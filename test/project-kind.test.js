@@ -29,6 +29,14 @@ test("a Remix project is recognised as web", () => {
   });
 });
 
+test("a website with exponential-backoff or export-to-csv is recognised as web (issue #565)", () => {
+  for (const dep of ["exponential-backoff", "export-to-csv", "expose-loader"]) {
+    withTree({ "a.css": ".btn:hover { color: red; }\n", "package.json": `{"dependencies":{"next":"15.0.0","${dep}":"1.0.0"}}` }, (root) => {
+      assert.strictEqual(hoverCount(root), 0, dep);
+    });
+  }
+});
+
 test("a scoped web framework other than Remix is still not mistaken for web", () => {
   withTree({ "a.css": ".btn:hover { color: red; }\n", "package.json": '{"dependencies":{"@remix-runner/x":"2"}}' }, (root) => {
     assert.strictEqual(hoverCount(root), 1);

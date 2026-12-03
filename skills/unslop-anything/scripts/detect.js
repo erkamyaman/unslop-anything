@@ -3894,7 +3894,9 @@ function projectKind(dir, kindCache) {
       }
     })();
     const has = (re) => deps.some((d) => re.test(d));
-    const mobile = has(/^(?:react-native|expo|@capacitor\/|@ionic\/|nativescript|@nativescript\/)/);
+    // Match "expo" / "react-native" exactly or as a prefix with "-" (#565), so
+    // exponential-backoff and export-to-csv don't make a website a phone app.
+    const mobile = has(/^(?:react-native(?:-|$)|expo(?:-|$)|@capacitor\/|@ionic\/|nativescript|@nativescript\/)/);
     const universal = has(/^(?:react-native-web|@expo\/metro-runtime)$/);
     const web = has(/^(?:react-dom|next|vue|nuxt|svelte|@sveltejs\/kit|astro|@angular\/core|solid-js|@remix-run\/.+|vite|preact|gatsby)$/);
     kind = mobile ? (universal ? "universal" : "mobile") : web ? "web" : "unknown";
