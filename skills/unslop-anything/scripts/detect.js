@@ -856,9 +856,9 @@ function isOwnTagAttribute(text, from, index) {
   return depth === 0 && quote === null;
 }
 
-// Ignore only references that decode to whitespace, in one pass. A label
-// containing &amp;#32; still has text, and JSX expressions are handled separately.
-function hasLiteralAriaLabel(value, stack) {
+// Decode numeric references and named whitespace in one pass. A label
+// containing &amp;#32; still has text.
+function decodeAriaAttribute(value, stack) {
   const references = /&#(?:[xX]([\da-fA-F]+)|(\d+))(;?)|&(?:Tab|NewLine|nbsp|NonBreakingSpace|ensp|emsp|emsp13|emsp14|numsp|puncsp|thinsp|ThinSpace|hairsp|VeryThinSpace|MediumSpace|ThickSpace);|&nbsp(?![\da-zA-Z=;])/g;
   return value.replace(references, (reference, hex, decimal, semicolon) => {
     if (hex === undefined && decimal === undefined) {
@@ -866,8 +866,19 @@ function hasLiteralAriaLabel(value, stack) {
     }
     if (!semicolon && stack !== "web") return reference;
     const code = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16);
-    return code <= 0x10ffff && /\s/u.test(String.fromCodePoint(code)) ? " " : reference;
-  }).trim().length > 0;
+    return code <= 0x10ffff ? String.fromCodePoint(code) : reference;
+  });
+}
+
+function decodeAriaString(value) {
+  const escapes = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", 0: "\0" };
+  return value.replace(/\\(?:u\{([\da-fA-F]+)\}|u([\da-fA-F]{4})|x([\da-fA-F]{2})|(\r\n|[\n\r\u2028\u2029])|([\s\S]))/g,
+    (escape, point, unicode, byte, newline, character) => {
+      if (newline) return "";
+      if (character !== undefined) return escapes[character] ?? character;
+      const code = Number.parseInt(point ?? unicode ?? byte, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : escape;
+    });
 }
 
 // An accessible name or a hidden image satisfies the image-alt check (#585).
@@ -904,14 +915,17 @@ function hasImageAriaAlternative(tag, from, stack) {
       textValue.lastIndex = start;
       const literal = textValue.exec(tag);
       if (!literal) return;
-      value = (literal[1] ?? literal[2] ?? literal[3]).trim();
+      value = literal[1] ?? literal[2] ?? literal[3];
+      value = (binding ? value : decodeAriaAttribute(value, stack)).trim();
     }
     if (braces || binding) {
-      const literal = /^(["'`])([\s\S]*)\1$/.exec(value);
-      if (literal) value = literal[2].trim();
-      else if (/^(?:null|undefined|false)$/.test(value)) return;
+      const quote = value[0];
+      if ((quote === '"' || quote === "'" || quote === "`") && value.length > 1 &&
+          value.endsWith(quote) && skipExpressionLiteral(value, 0, value.length) === value.length) {
+        value = decodeAriaString(value.slice(1, -1)).trim();
+      } else if (/^(?:null|undefined|false)$/.test(value)) return;
     }
-    found = hidden ? value === "true" : value.length > 0 && (braces || binding || hasLiteralAriaLabel(value, stack));
+    found = hidden ? value === "true" : value.length > 0;
   });
   return found;
 }

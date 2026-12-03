@@ -1948,6 +1948,34 @@ test("img-no-alt accepts ARIA names and hidden images (issue #585)", () => {
   }
 });
 
+test("img-no-alt reads HTML references in aria-hidden once (issue #585)", () => {
+  const rulesFor = (value) =>
+    scanSource(`<img src="photo.png" aria-hidden="${value}">`, "index.html").map((f) => f.rule);
+
+  assert.deepStrictEqual(rulesFor("&#116;rue"), []);
+  assert.deepStrictEqual(rulesFor("tr&#x75;e"), []);
+  assert.deepStrictEqual(rulesFor("&#102;alse"), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor("&amp;#116;rue"), ["img-no-alt"]);
+});
+
+test("img-no-alt checks the value of escaped ARIA strings (issue #585)", () => {
+  const rulesFor = (attributes) =>
+    scanSource(`<img src="photo.png" ${attributes} />`, "a.tsx").map((f) => f.rule);
+
+  for (const attributes of [
+    'aria-label={"\\t"}',
+    "aria-label={'\\n\\x20\\u00a0'}",
+    'aria-labelledby={`\\u{2003}`}',
+    'aria-label={"\\\n"}',
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes), ["img-no-alt"], attributes);
+  }
+  assert.deepStrictEqual(rulesFor('aria-label={"\\\\t"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-label={"&#32;"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-label={"\\tTeam photo"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-hidden={"tr\\u0075e"}'), []);
+});
+
 test("clickable-div flags a href-less anchor with onClick", () => {
   const findingsFor = (src) => scanSource(src, "a.tsx");
   const src = [
