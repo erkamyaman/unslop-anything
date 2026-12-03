@@ -170,6 +170,15 @@ test("safe-area-off skips multi-line background receivers without hiding contain
   assert.deepStrictEqual(lines("ZStack {\n  Color.black\n    .ignoresSafeArea()\n  VStack {\n    Text(\"Hi\")\n  }\n  .ignoresSafeArea()\n}\n"), [7]);
 });
 
+test("fixed-text-size catches UIFont italic and monospaced system fonts at a fixed size (issue #459)", () => {
+  const linesOf = (src) => scanSource(src, "Fonts.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  const fixed = "import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet b = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlet c = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)\nlet d = UIFont.systemFont(ofSize: 15)\n";
+  assert.deepStrictEqual(linesOf(fixed), [2, 3, 4, 5]);
+  // Quiet: a scaled font, or a file that already uses UIFontMetrics.
+  assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet m = UIFontMetrics(forTextStyle: .body)\n"), []);
+  assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlabel.adjustsFontForContentSizeCategory = true\n"), []);
+});
+
 test("fixed-text-size skips Swift files that build for macOS only", () => {
   const rulesOf = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   const text = 'Text("Hi").font(.system(size: 13))\n';
@@ -227,6 +236,101 @@ test("a JSX ignore comment on its own line silences the next line", () => {
   assert.deepStrictEqual(scanSource(src, "a.tsx").map((f) => `${f.rule}:${f.line}`), ["clickable-div:4"]);
   const spaced = "<View>\n  { /* unslop-anything-ignore */ }\n  <div onClick={go}>x</div>\n</View>\n";
   assert.deepStrictEqual(scanSource(spaced, "a.tsx"), []);
+});
+
+test("a template ignore comment on its own line silences the next line (issue #502)", () => {
+  const cases = [
+    ["{{-- unslop-anything-ignore oops-error --}}", "page.blade.php"],
+    ["{# unslop-anything-ignore oops-error #}", "page.twig"],
+    ["{# unslop-anything-ignore oops-error #}", "page.njk"],
+    ["{{!-- unslop-anything-ignore oops-error --}}", "page.hbs"],
+    ["{{! unslop-anything-ignore oops-error }}", "page.hbs"],
+    ["<%# unslop-anything-ignore oops-error %>", "page.ejs"],
+    ["<%# unslop-anything-ignore oops-error %>", "page.html.erb"],
+  ];
+  for (const [comment, file] of cases) {
+    assert.deepStrictEqual(scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }), []);
+  }
+  // A bare directive silences everything on the next line, in each syntax.
+  const bare = [
+    ["{{-- unslop-anything-ignore --}}", "page.blade.php"],
+    ["{# unslop-anything-ignore #}", "page.twig"],
+    ["{{!-- unslop-anything-ignore --}}", "page.hbs"],
+    ["{{! unslop-anything-ignore }}", "page.hbs"],
+    ["<%# unslop-anything-ignore %>", "page.ejs"],
+  ];
+  for (const [comment, file] of bare) {
+    assert.deepStrictEqual(scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }), []);
+  }
+  // Quiet case alongside: a comment naming a different rule silences nothing.
+  assert.deepStrictEqual(
+    scanSource("{# unslop-anything-ignore img-no-alt #}\n<p>Oops</p>\n", "page.twig", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:2"],
+  );
+});
+
+test("an ignore comment sharing its line with code does not silence the next line (CodeRabbit #537)", () => {
+  // Content after the closing delimiter means the line is not a standalone
+  // comment line, in each template syntax.
+  const cases = [
+    ["{# unslop-anything-ignore oops-error #}<p>safe</p>", "page.twig"],
+    ["{# unslop-anything-ignore #}<p>safe</p>", "page.twig"],
+    ["{{!-- unslop-anything-ignore oops-error --}}<p>safe</p>", "page.hbs"],
+    ["{{! unslop-anything-ignore oops-error }}<p>safe</p>", "page.hbs"],
+    ["<!-- unslop-anything-ignore oops-error --><p>safe</p>", "page.html"],
+    ["{{-- unslop-anything-ignore oops-error --}}<p>safe</p>", "page.blade.php"],
+    ["<%# unslop-anything-ignore oops-error %><p>safe</p>", "page.ejs"],
+  ];
+  for (const [comment, file] of cases) {
+    assert.deepStrictEqual(
+      scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+      ["oops-error:2"],
+    );
+  }
+  // Trailing whitespace does not break standalone-comment detection.
+  assert.deepStrictEqual(scanSource("{# unslop-anything-ignore oops-error #}  \n<p>Oops</p>\n", "page.twig", { kind: "web" }), []);
+  // Same for the tag-range path: a comment line with trailing code above a
+  // multi-line opening tag silences nothing inside that tag.
+  const tagRangeRepro = [
+    "export const Hero = () => (",
+    "  <section>",
+    "    {/* unslop-anything-ignore slop-gradient */}<p>safe</p>",
+    "    <div",
+    '      className="bg-gradient-to-r from-purple-500 to-pink-500"',
+    "    >",
+    "      Brand hero",
+    "    </div>",
+    "  </section>",
+    ");",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(tagRangeRepro, "Hero.tsx").filter((f) => f.rule === "slop-gradient").map((f) => f.line),
+    [5],
+  );
+});
+
+test("a bare template expression is not an ignore comment (CodeRabbit #537)", () => {
+  // {{ }} is an expression, not a comment: it must not silence its line.
+  assert.deepStrictEqual(
+    scanSource("<p>Oops</p> {{ unslop-anything-ignore }}\n", "page.hbs", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:1"],
+  );
+  assert.deepStrictEqual(
+    scanSource("<p>Oops</p> {{ unslop-anything-ignore }}\n", "page.twig", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:1"],
+  );
+  // A closed comment earlier on the line does not lend it comment context.
+  assert.deepStrictEqual(
+    scanSource("<p>Oops</p> {{! done }} {{ unslop-anything-ignore }}\n", "page.hbs", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:1"],
+  );
+  // Real Handlebars comments still silence their own line.
+  assert.deepStrictEqual(scanSource("<p>Oops</p> {{! unslop-anything-ignore }}\n", "page.hbs", { kind: "web" }), []);
+  assert.deepStrictEqual(scanSource("<p>Oops</p> {{!-- unslop-anything-ignore --}}\n", "page.hbs", { kind: "web" }), []);
+  // A bare directive after an interpolation example inside a long
+  // Handlebars comment is still inside that comment (CodeRabbit #537).
+  assert.deepStrictEqual(scanSource("<p>Oops</p> {{!-- e.g. {{name}} unslop-anything-ignore --}}\n", "page.hbs", { kind: "web" }), []);
+  assert.deepStrictEqual(scanSource("{{!-- e.g. {{name}} unslop-anything-ignore --}}\n<p>Oops</p>\n", "page.hbs", { kind: "web" }), []);
 });
 
 test("an ignore comment above a multi-line opening tag silences all lines in that opening tag only", () => {
@@ -1691,6 +1795,13 @@ test("hover-only does not combine classes from separate elements", () => {
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
 });
 
+test("hover-only stays quiet when :hover sits inside @media (hover: hover) (issue #455)", () => {
+  const lines = (src) => scanSource(src, "a.css", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line);
+  assert.deepStrictEqual(lines("@media (hover: hover) {\n  .row:hover { color: blue; }\n}\n"), []);
+  assert.deepStrictEqual(lines("@media (hover:hover) {\n  .row:hover { color: blue; }\n}\n"), []);
+  assert.deepStrictEqual(lines(".row:hover { color: blue; }\n"), [1]);
+});
+
 test("--platform overrides the detected project kind", () => {
   const found = new Set(scan([path.join(fixtures, "slop", "web")], { platform: "mobile" }).findings.map((f) => f.rule));
   assert.ok(found.has("hover-only"));
@@ -1811,6 +1922,12 @@ test("img-no-alt ignores role=presentation and role=none", () => {
   assert.deepStrictEqual(rulesFor('<img src="d.png" role={"presentation"} />\n'), []);
   assert.deepStrictEqual(rulesFor("<img src=\"e.png\" role={'none'} />\n"), []);
   assert.deepStrictEqual(rulesFor('<img src="f.png" role="PRESENTATION" />\n'), []);
+  // Unquoted HTML and JSX template-literal roles are decorative too (#399).
+  assert.deepStrictEqual(rulesFor('<img src="b.png" role=presentation />\n'), []);
+  assert.deepStrictEqual(rulesFor("<img src=c.png role=none>\n"), []);
+  assert.deepStrictEqual(rulesFor("<img src=\"d.png\" role={`presentation`} />\n"), []);
+  assert.deepStrictEqual(rulesFor("<img src=\"e.png\" role={`none`} />\n"), []);
+  assert.deepStrictEqual(rulesFor('<img src="decor.png" alt="" />\n'), []);
   assert.deepStrictEqual(rulesFor('<img src="g.png" data-role="presentation" />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<img src="h.png" role="button" />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<img src="i.png" />\n'), ["img-no-alt"]);
@@ -3795,6 +3912,14 @@ test("glass-everywhere counts a BackdropFilter and its ImageFilter.blur once (is
   );
 });
 
+test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
+  const blur = (style) => `let v = UIVisualEffectView(effect: UIBlurEffect(style: .${style}))`;
+  const two = ["import UIKit", blur("systemMaterial"), blur("systemThinMaterial")].join("\n");
+  assert.deepStrictEqual(scanSource(two, "Blur.swift"), []);
+  const three = [two, blur("systemUltraThinMaterial")].join("\n");
+  assert.deepStrictEqual(scanSource(three, "Blur.swift").map((f) => f.rule), ["glass-everywhere"]);
+});
+
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
   assert.deepStrictEqual(
     scanSource('<p className="uppercase tracking-[.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
@@ -4740,6 +4865,32 @@ test("drawer-nav catches Compose Material 2 ModalDrawer (issue #339)", () => {
     'fun Home() { Text("Home") }',
   ].join("\n");
   assert.deepStrictEqual(drawerLines(importOnly), []);
+});
+
+test("drawer-nav catches Compose Material 2 Scaffold drawerContent, not topBar (issue #462)", () => {
+  const drawerLines = (src, file = "Drawer.kt") =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  const scaffold = [
+    "@Composable",
+    "fun Home() {",
+    '    Scaffold(drawerContent = { Text("Inbox") }) { padding -> Content(padding) }',
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(drawerLines(scaffold), [3]);
+
+  const multiline = [
+    "@Composable",
+    "fun Home() {",
+    "    Scaffold(",
+    '        topBar = { TopAppBar(title = { Text("Home") }) },',
+    '        drawerContent = { Text("Inbox") },',
+    "    ) { padding -> Content(padding) }",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(drawerLines(multiline), [5]);
+
+  assert.deepStrictEqual(drawerLines(scaffold.replace("drawerContent", "topBar")), []);
 });
 
 test("drawer-nav catches Flutter CupertinoIcons.bars and line_horizontal_3 (issue #338)", () => {
@@ -5918,6 +6069,26 @@ test("fixed-text-size catches Flutter MediaQuery.withNoTextScaling and withClamp
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size catches Flutter textScaleFactor and TextScaler.linear at 1.0 (issue #456)", () => {
+  const lines = (src) => scanSource(src, "scale.dart", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  for (const src of [
+    "final a = Text('Hi', textScaleFactor: 1.0);\n",
+    "final b = Text('Hi', textScaleFactor: 1);\n",
+    "final c = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0));\n",
+  ]) assert.deepStrictEqual(lines(src), [1], src);
+  for (const src of [
+    "final d = Text('Hi', textScaleFactor: 1.5);\n",
+    "final e = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5));\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
+test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () => {
+  const lines = (src) => scanSource(src, "Fixed.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  assert.deepStrictEqual(lines('import SwiftUI\nlet a = Text("Hi").font(.custom("Inter", fixedSize: 17))\n'), [2]);
+  // Near miss: relativeTo: keeps the custom size scaling with Dynamic Type.
+  assert.deepStrictEqual(lines('import SwiftUI\nlet b = Text("Hi").font(.custom("Inter", size: 17, relativeTo: .body))\n'), []);
+});
+
 test("hover-only catches Vue, Svelte and Angular mouseenter handlers (issue #515)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind }).filter((f) => f.rule === "hover-only").map((f) => f.line);
   for (const [src, file] of [
@@ -5972,4 +6143,31 @@ test("back-gesture catches UIKit navigation item back-button hiding (issue #517)
   assert.deepStrictEqual(hits("navigationItem.setHidesBackButton(false, animated: true)\n"), []);
   assert.deepStrictEqual(hits("// navigationItem.hidesBackButton = true\n"), []);
   assert.deepStrictEqual(hits("otherNavigationItem.hidesBackButton = true\n"), []);
+});
+
+test("decorative-blob flags blurred colored blobs and stays quiet otherwise (issue #393)", () => {
+  const blobLines = (src) =>
+    scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  const hero = `export const Hero = () => (
+  <div className="relative">
+    <div className="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-purple-500/30 blur-3xl" />
+    <div className="pointer-events-none absolute right-0 top-1/3 size-96 rounded-full bg-indigo-400 opacity-20 blur-[120px]" />
+  </div>
+);
+`;
+  assert.deepStrictEqual(blobLines(hero), [3, 4]);
+  assert.deepStrictEqual(blobLines(`<div className="backdrop-blur-xl rounded-full bg-white/10" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<img className="absolute inset-0 blur-sm" src="a.jpg" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full blur-3xl bg-zinc-200" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<img className="absolute inset-0 blur-2xl" src="a.jpg" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-white bg-opacity-50 blur-3xl" />\n`), []);
+});
+
+test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
+  const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "welcome-back").map((f) => f.line);
+  assert.deepStrictEqual(lines("<h1>Hello, <%= @user.name %></h1>\n<h1>Welcome back, <%= name %>!</h1>\n", "a.html.erb"), [1, 2]);
+  assert.deepStrictEqual(lines("<h1>Hi, <%- user.name %></h1>\n", "a.ejs"), [1]);
+  assert.deepStrictEqual(lines("<p>Hello, <%- if admin %><% end %></p>\n", "a.html.erb"), []);
+  // A control tag prints nothing, and prose after the tag is not a greeting.
+  assert.deepStrictEqual(lines("<p>Hello, <% if admin %>x<% end %></p>\n<p>Hello, <%= name %> and team are listed below.</p>\n", "a.html.erb"), []);
 });

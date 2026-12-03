@@ -1,6 +1,6 @@
 {
   "name": "unslop-anything",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "description": "Finds and fixes AI-looking, template-looking, and website-in-a-phone UI in mobile apps, web apps, and websites, checking user friction first.",
   "author": { "name": "Erkam Yaman", "url": "https://github.com/erkamyaman" },
   "homepage": "https://github.com/erkamyaman/unslop-anything",

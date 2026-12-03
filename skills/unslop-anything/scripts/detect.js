@@ -12,7 +12,7 @@ const path = require("path");
 const VERSION = 1;
 // The package version that --version prints. The skill folder ships on its own, without the root package.json, so
 // it keeps its own copy; a test checks that it matches package.json.
-const PACKAGE_VERSION = "3.4.0";
+const PACKAGE_VERSION = "3.4.1";
 
 const STACK_BY_EXT = {
   ".swift": "swift",
@@ -67,7 +67,8 @@ const SKIP_DIRS = new Set([
   "www", ".unslop-anything", ".unslopovich", "Carthage", ".build", "generated", "__generated__",
 ]);
 
-const TEST_FILE = /(^|[./_-])(test|tests|spec|stories|story|preview|previews|fixture|fixtures|mock|mocks)\.[a-z]+$|_test\.dart$|PreviewParameterProvider\.kt$/i;
+// A bare name such as Story.tsx or Mock.ts is a real component, so a separator is required (issue #453).
+const TEST_FILE = /[./_-](test|tests|spec|stories|story|preview|previews|fixture|fixtures|mock|mocks)\.[a-z]+$|_test\.dart$|PreviewParameterProvider\.kt$/i;
 const TEST_FILE_NATIVE = /(?:Tests?|Previews)\.(?:swift|kt)$/;
 const TEST_DIR = /^(?:__tests__|__mocks__|__fixtures__|test|tests|testing|fixtures|mocks|androidTest|testDebug|UITests|e2e)$/;
 
@@ -2232,7 +2233,8 @@ const rules = [
       // does not count. backdropFilter in a JS style object counts the same
       // way, except backdropFilter: "none". CSS `backdrop-filter: none` (and the
       // -webkit- form) removes the blur as well.
-      const all = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
+      // UIKit's UIBlurEffect( counts as one surface (#466).
+      const all = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|\bUIBlurEffect\(|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
       // A `-webkit-backdrop-filter` written next to the standard property is
       // the same blur surface, not a second one (#298): the `backdrop-filter`
       // inside `-webkit-backdrop-filter` already matches, so a standard
@@ -2427,7 +2429,7 @@ const rules = [
     family: "performance",
     severity: "noticeable",
     stacks: ["js", "swift", "kotlin", "dart"],
-    message: "A list built by mapping items inside a plain scroll container. Every row renders up front.",
+    message: "A list built by mapping items inside a plain scroll container. Every row renders up front, which matters once the list can grow past a screen or two.",
     fix: "Use the virtualized list: FlatList or FlashList, List or LazyVStack, LazyColumn, ListView.builder. Then profile scrolling on a real device.",
     find({ code, stack }) {
       const hits = [];
@@ -2505,9 +2507,10 @@ const rules = [
     find({ code, stack }) {
       if (stack === "swift") {
         if (macOnlySwift(code)) return [];
-        const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*"[^"]*"\s*,\s*size:\s*[\d.]+\s*\)/, code)].map((m) => m.index);
+        const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*"[^"]*"\s*,\s*(?:size:\s*[\d.]+\s*\)|fixedSize:)/, code)].map((m) => m.index);
         if (!/UIFontMetrics|adjustsFontForContentSizeCategory/.test(code)) {
-          for (const m of matches(/UIFont\.(?:systemFont|boldSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
+          // Issue #459: italic and monospaced system fonts take a fixed size too.
+          for (const m of matches(/UIFont\.(?:systemFont|boldSystemFont|italicSystemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
         }
         return hits;
       }
@@ -2564,6 +2567,16 @@ const rules = [
       for (const m of matches(re, code)) {
         if (/^(?:name|icon)=/.test(m[0]) && formField.test(ownerTagName(code, m.index) ?? "")) continue;
         return [m.index];
+      }
+      // Compose Material 2 passes the drawer as a Scaffold argument (issue #462).
+      let spent = 0;
+      for (const m of matches(/\bScaffold\s*\(/g, code)) {
+        if (spent > SCAN_BUDGET) break;
+        const open = m.index + m[0].length - 1;
+        const close = closeOf(code, open);
+        spent += close - open;
+        const arg = /\bdrawerContent\s*=/.exec(code.slice(open, close));
+        if (arg) return [open + arg.index];
       }
       // Lucide calls the hamburger Menu (#518). "Menu" is also a plain word and a dropdown
       // component (MUI, React Native Paper), so it only counts in a Lucide import, aliased or
@@ -2788,6 +2801,31 @@ const rules = [
         if (!/\bbg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)\b/.test(c)) continue;
         if (!/\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c)) continue;
         if (!/\b(?:items-center|place-items-center|justify-center)\b/.test(c)) continue;
+        hits.push(m.index);
+      }
+      return hits;
+    },
+  },
+  {
+    // Blurred colored blob behind a hero (#393). A Tailwind class string with
+    // an absolute or fixed, fully rounded, heavily blurred, colored element.
+    // backdrop-blur-* is glass-everywhere, and gray-family blobs are neutral.
+    id: "decorative-blob",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web"],
+    message: "Blurred colored blob behind a hero, the old default decoration.",
+    fix: "Remove the blob. If the page needs depth, use a real image or a plain gradient that says something about the product.",
+    find({ code }) {
+      const hits = [];
+      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        const c = m[0];
+        if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) continue;
+        if (!/(?<![\w-])rounded-full(?![\w-])/.test(c)) continue;
+        const arbitrary = /(?<![\w-])blur-\[(\d+)px\](?![\w-])/.exec(c);
+        const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || (arbitrary && +arbitrary[1] >= 40);
+        if (!largeBlur) continue;
+        if (!/(?<![\w-])bg-(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}(?:\/\d+)?(?![\w-])/.test(c)) continue;
         hits.push(m.index);
       }
       return hits;
@@ -3197,13 +3235,15 @@ const rules = [
           || hasSpread
           || (stack === "web" && /\bv-bind\s*=\s*(?:"[^"]*\{\s*[^"]*\balt\s*(?::|[,}])[^"]*"|'[^']*\{\s*[^']*\balt\s*(?::|[,}])[^']*')/.test(tag))
           || (stack === "web" && /\s:?alt(?=[\s/>]|$)/.test(stripped));
-        // role="presentation" or role="none" is explicitly decorative. The
-        // leading whitespace keeps data-role and role inside another attribute
-        // value from counting; the value must be a static string (#399).
-        const roleAttr = /(?<=\s)role\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\})/i.exec(tag);
+        // role="presentation" or role="none" is explicitly decorative (axe
+        // image-alt agrees). Leading whitespace keeps data-role and a role=
+        // buried inside another attribute value from counting; the value must
+        // be a static string: quoted, unquoted HTML, or a JSX {"..."} /
+        // {'...'} / {`...`} literal (#399).
+        const roleAttr = /(?<=\s)role\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\}|[^\s/>"'{=]+)/i.exec(tag);
         const decorative =
           roleAttr &&
-          /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["']\s*(?:presentation|none)\s*["']\s*\})\s*$/i.test(
+          /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["'`]\s*(?:presentation|none)\s*["'`]\s*\}|(?:presentation|none))\s*$/i.test(
             roleAttr[1],
           );
         if (!hasAlt && !decorative) hits.push(m.index);
@@ -3357,7 +3397,7 @@ const rules = [
     stacks: null,
     message: "A greeting spending prime screen space.",
     fix: "Use that space for what a returning user came to do.",
-    find({ code }) {
+    find({ code, file }) {
       // Flag the greeting with or without "!": "Welcome back", "Welcome back,
       // Sarah", "Welcome back, {name}", "Welcome back!". Time-of-day greetings
       // ("Good morning", "Good afternoon", "Good evening", "Good ${timeOfDay}")
@@ -3374,8 +3414,9 @@ const rules = [
       // "Welcome back to the team page" stays quiet. A trailing emoji
       // ("Hello, {name} 👋"), including a skin-tone modifier ("👋🏽"), is
       // allowed before that boundary.
+      // The name may also be an ERB or EJS output tag.
       const hits = [];
-      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, code)) {
+      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, code)) {
         // "World", "there", "everyone" and "all" after the comma are not names,
         // and neither is a self-introduction ("Hi, I'm ...", "Hi, I am ...") (#474).
         const comma = m[0].indexOf(",");
@@ -3385,6 +3426,8 @@ const rules = [
           const word = /^[A-Za-z][A-Za-z'’\-]*/.exec(after);
           if (word && ["world", "there", "everyone", "all"].includes(word[0].toLowerCase())) continue;
         }
+        // In ERB, `<%-` is a trimmed control tag.
+        if (m[0].includes("<%-") && !/\.ejs$/i.test(file)) continue;
         // A greeting inside a log call is not shown to a returning user (#474).
         if (insideLogCall(code, m.index)) continue;
         hits.push(m.index);
@@ -3731,14 +3774,42 @@ function walk(target, opts, out = [], unreadableDirs = []) {
 }
 
 const IGNORE_DIRECTIVE_RE = /(?:unslop-anything|unslopovich)-ignore(?:\s+([A-Za-z](?:[\w-]*\w)?(?:(?:\s*,\s*|\s+)[A-Za-z](?:[\w-]*\w)?)*))?/;
-const OWN_COMMENT_LINE_RE = /^\s*(?:\/\/|\/\*|\{\s*\/\*|\*|<!--|#)/;
+// Template comment openers too (issue #502): {{--, {{!, {#, <%#.
+// A line that is ONLY a comment: the comment must close on the line with
+// only whitespace after it (CodeRabbit #537). Content after the closer
+// (e.g. `{# ... #}<p>x</p>`) means the line is not a standalone comment
+// line and must not silence the next line. `//`, `#` and `*` lines have no
+// closer, so the rest of the line is comment by definition.
+const OWN_COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/.*|\/\*.*\*\/|\{\s*\/\*.*\*\/\s*\}|\{\{--.*--\}\}|\{\{!.*\}\}|\{#.*#\}|<%#.*%>|\*.*|<!--.*-->|#.*)\s*$/;
 const OPENING_TAG_LINE_RE = /^\s*<([A-Za-z][\w:.-]*)(?=[\s/<>]|$)/;
+
+// True when the text before a directive ends inside a template comment
+// opened by `opener` and not yet closed by `closer` (CodeRabbit #537).
+function insideTemplateComment(before, opener, closer) {
+  const openAt = before.lastIndexOf(opener);
+  return openAt !== -1 && !before.slice(openAt + opener.length).includes(closer);
+}
 
 function lineMatchesIgnoreDirective(lineText, ruleId) {
   if (!lineText) return false;
   const m = IGNORE_DIRECTIVE_RE.exec(lineText);
   if (!m) return false;
-  return m[1] ? m[1].split(/\s*,\s*|\s+/).includes(ruleId) : /^\s*(?:$|-->|\*\/|--?(?=\s|$)|:)/.test(lineText.slice(m.index + m[0].length));
+  if (m[1]) return m[1].split(/\s*,\s*|\s+/).includes(ruleId);
+  const rest = lineText.slice(m.index + m[0].length);
+  // A bare directive silences the line only when the comment closes right
+  // after it (issue #502): --> and */ join --, : and end-of-line as closers.
+  if (/^\s*(?:$|-->|\*\/|--?(?=\s|$)|:)/.test(rest)) return true;
+  // Template closers (--}}, }}, #}, %>) only count when the directive sits
+  // inside a matching template comment: a bare {{ }} expression is not a
+  // comment, so its }} must not silence the line (CodeRabbit #537). The long
+  // Handlebars comment {{!-- ... --}} needs its own check: an interpolation
+  // example such as {{name}} inside it contains }} which would end the
+  // short {{! test early, even though the comment is still open.
+  const before = lineText.slice(0, m.index);
+  if (/^\s*(?:--}}|}})/.test(rest) && (insideTemplateComment(before, "{{!", "}}") || insideTemplateComment(before, "{{!--", "--}}") || insideTemplateComment(before, "{{--", "--}}"))) return true;
+  if (/^\s*#\}/.test(rest) && insideTemplateComment(before, "{#", "#}")) return true;
+  if (/^\s*%>/.test(rest) && insideTemplateComment(before, "<%#", "%>")) return true;
+  return false;
 }
 
 function skipTypeArguments(text, at) {
@@ -3771,7 +3842,7 @@ function collectIgnoredTagRanges(code, lines, starts) {
   const ranges = [];
   for (let i = 1; i < lines.length; i++) {
     const commentLine = lines[i - 1];
-    if (!OWN_COMMENT_LINE_RE.test(commentLine) || !IGNORE_DIRECTIVE_RE.test(commentLine)) continue;
+    if (!OWN_COMMENT_ONLY_LINE_RE.test(commentLine) || !IGNORE_DIRECTIVE_RE.test(commentLine)) continue;
     const codeLine = code.slice(starts[i], starts[i] + lines[i].length);
     const tagMatch = OPENING_TAG_LINE_RE.exec(codeLine);
     if (!tagMatch) continue;
@@ -3795,7 +3866,7 @@ function collectIgnoredTagRanges(code, lines, starts) {
 function ignoredByComment(lines, line, ruleId, index = -1, tagRanges = null) {
   if (lineMatchesIgnoreDirective(lines[line - 1], ruleId)) return true;
   const previous = lines[line - 2];
-  if (OWN_COMMENT_LINE_RE.test(previous || "") && lineMatchesIgnoreDirective(previous, ruleId)) {
+  if (OWN_COMMENT_ONLY_LINE_RE.test(previous || "") && lineMatchesIgnoreDirective(previous, ruleId)) {
     return true;
   }
   if (index >= 0 && tagRanges) {
