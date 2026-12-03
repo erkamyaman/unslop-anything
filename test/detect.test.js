@@ -1976,6 +1976,32 @@ test("img-no-alt checks the value of escaped ARIA strings (issue #585)", () => {
   assert.deepStrictEqual(rulesFor('aria-hidden={"tr\\u0075e"}'), []);
 });
 
+test("img-no-alt decodes markup before reading Vue and Angular ARIA bindings (issue #585)", () => {
+  const rulesFor = (attributes, file) =>
+    scanSource(`<img src="photo.png" ${attributes} />`, file).map((f) => f.rule);
+
+  for (const [file, binding] of [
+    ["a.vue", (attr) => ":" + attr],
+    ["a.component.html", (attr) => `[attr.${attr}]`],
+  ]) {
+    for (const [attr, value, expected] of [
+      ["aria-label", "'&#32;'", ["img-no-alt"]],
+      ["aria-label", "&apos;&nbsp;&apos;", ["img-no-alt"]],
+      ["aria-label", "&quot;&bsol;t&quot;", ["img-no-alt"]],
+      ["aria-labelledby", "&#39;&#x20;&#39;", ["img-no-alt"]],
+      ["aria-label", "'&amp;#32;'", []],
+      ["aria-label", "&quot;Team photo&quot;", []],
+      ["aria-hidden", "&#116;rue", []],
+      ["aria-hidden", "&quot;tr&#117;e&quot;", []],
+      ["aria-hidden", "&#102;alse", ["img-no-alt"]],
+      ["aria-hidden", "&quot;&amp;#116;rue&quot;", ["img-no-alt"]],
+    ]) {
+      const attributes = `${binding(attr)}="${value}"`;
+      assert.deepStrictEqual(rulesFor(attributes, file), expected, `${file}: ${attributes}`);
+    }
+  }
+});
+
 test("clickable-div flags a href-less anchor with onClick", () => {
   const findingsFor = (src) => scanSource(src, "a.tsx");
   const src = [

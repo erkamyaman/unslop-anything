@@ -856,15 +856,25 @@ function isOwnTagAttribute(text, from, index) {
   return depth === 0 && quote === null;
 }
 
-// Decode numeric references and named whitespace in one pass. A label
-// containing &amp;#32; still has text.
+const ARIA_ATTRIBUTE_ENTITIES = new Map(Object.entries({
+  amp: "&", AMP: "&", apos: "'", quot: '"', QUOT: '"',
+  bsol: "\\", grave: "`", DiacriticalGrave: "`",
+  Tab: "\t", NewLine: "\n", nbsp: "\u00a0", NonBreakingSpace: "\u00a0",
+  ensp: "\u2002", emsp: "\u2003", emsp13: "\u2004", emsp14: "\u2005",
+  numsp: "\u2007", puncsp: "\u2008", thinsp: "\u2009", ThinSpace: "\u2009",
+  hairsp: "\u200a", VeryThinSpace: "\u200a", MediumSpace: "\u205f", ThickSpace: "\u205f\u200a",
+}));
+
+// Decode numeric references and named characters that affect blank values or
+// string syntax. A label containing &amp;#32; still has text after one pass.
 function decodeAriaAttribute(value, stack) {
-  const references = /&#(?:[xX]([\da-fA-F]+)|(\d+))(;?)|&(?:Tab|NewLine|nbsp|NonBreakingSpace|ensp|emsp|emsp13|emsp14|numsp|puncsp|thinsp|ThinSpace|hairsp|VeryThinSpace|MediumSpace|ThickSpace);|&nbsp(?![\da-zA-Z=;])/g;
-  return value.replace(references, (reference, hex, decimal, semicolon) => {
-    if (hex === undefined && decimal === undefined) {
-      return stack === "web" || reference.endsWith(";") ? " " : reference;
+  const references = /&#(?:[xX]([\da-fA-F]+)|(\d+))(;?)|&([A-Za-z][\dA-Za-z]*);|&(AMP|amp|QUOT|quot|nbsp)(?![\dA-Za-z=;])/g;
+  return value.replace(references, (reference, hex, decimal, semicolon, named, legacy) => {
+    if (named) return ARIA_ATTRIBUTE_ENTITIES.get(named) ?? reference;
+    if (stack !== "web" && !semicolon) return reference;
+    if (legacy) {
+      return ARIA_ATTRIBUTE_ENTITIES.get(legacy);
     }
-    if (!semicolon && stack !== "web") return reference;
     const code = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16);
     return code <= 0x10ffff ? String.fromCodePoint(code) : reference;
   });
@@ -915,8 +925,8 @@ function hasImageAriaAlternative(tag, from, stack) {
       textValue.lastIndex = start;
       const literal = textValue.exec(tag);
       if (!literal) return;
-      value = literal[1] ?? literal[2] ?? literal[3];
-      value = (binding ? value : decodeAriaAttribute(value, stack)).trim();
+      // Vue and Angular decode the attribute before parsing the expression.
+      value = decodeAriaAttribute(literal[1] ?? literal[2] ?? literal[3], stack).trim();
     }
     if (braces || binding) {
       const quote = value[0];
