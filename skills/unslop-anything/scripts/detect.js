@@ -12,7 +12,7 @@ const path = require("path");
 const VERSION = 1;
 // The package version that --version prints. The skill folder ships on its own, without the root package.json, so
 // it keeps its own copy; a test checks that it matches package.json.
-const PACKAGE_VERSION = "3.4.0";
+const PACKAGE_VERSION = "3.4.1";
 
 const STACK_BY_EXT = {
   ".swift": "swift",
@@ -2109,7 +2109,8 @@ const rules = [
       // does not count. backdropFilter in a JS style object counts the same
       // way, except backdropFilter: "none". CSS `backdrop-filter: none` (and the
       // -webkit- form) removes the blur as well.
-      const all = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
+      // UIKit's UIBlurEffect( counts as one surface (#466).
+      const all = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|\bUIBlurEffect\(|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
       // A `-webkit-backdrop-filter` written next to the standard property is
       // the same blur surface, not a second one (#298): the `backdrop-filter`
       // inside `-webkit-backdrop-filter` already matches, so a standard
@@ -2382,7 +2383,7 @@ const rules = [
     find({ code, stack }) {
       if (stack === "swift") {
         if (macOnlySwift(code)) return [];
-        const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*"[^"]*"\s*,\s*size:\s*[\d.]+\s*\)/, code)].map((m) => m.index);
+        const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*"[^"]*"\s*,\s*(?:size:\s*[\d.]+\s*\)|fixedSize:)/, code)].map((m) => m.index);
         if (!/UIFontMetrics|adjustsFontForContentSizeCategory/.test(code)) {
           // Issue #459: italic and monospaced system fonts take a fixed size too.
           for (const m of matches(/UIFont\.(?:systemFont|boldSystemFont|italicSystemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
@@ -2439,6 +2440,16 @@ const rules = [
       for (const m of matches(re, code)) {
         if (/^(?:name|icon)=/.test(m[0]) && formField.test(ownerTagName(code, m.index) ?? "")) continue;
         return [m.index];
+      }
+      // Compose Material 2 passes the drawer as a Scaffold argument (issue #462).
+      let spent = 0;
+      for (const m of matches(/\bScaffold\s*\(/g, code)) {
+        if (spent > SCAN_BUDGET) break;
+        const open = m.index + m[0].length - 1;
+        const close = closeOf(code, open);
+        spent += close - open;
+        const arg = /\bdrawerContent\s*=/.exec(code.slice(open, close));
+        if (arg) return [open + arg.index];
       }
       // Lucide calls the hamburger Menu (#518). "Menu" is also a plain word and a dropdown
       // component (MUI, React Native Paper), so it only counts in a Lucide import, aliased or
@@ -2663,6 +2674,31 @@ const rules = [
         if (!/\bbg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)\b/.test(c)) continue;
         if (!/\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c)) continue;
         if (!/\b(?:items-center|place-items-center|justify-center)\b/.test(c)) continue;
+        hits.push(m.index);
+      }
+      return hits;
+    },
+  },
+  {
+    // Blurred colored blob behind a hero (#393). A Tailwind class string with
+    // an absolute or fixed, fully rounded, heavily blurred, colored element.
+    // backdrop-blur-* is glass-everywhere, and gray-family blobs are neutral.
+    id: "decorative-blob",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web"],
+    message: "Blurred colored blob behind a hero, the old default decoration.",
+    fix: "Remove the blob. If the page needs depth, use a real image or a plain gradient that says something about the product.",
+    find({ code }) {
+      const hits = [];
+      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        const c = m[0];
+        if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) continue;
+        if (!/(?<![\w-])rounded-full(?![\w-])/.test(c)) continue;
+        const arbitrary = /(?<![\w-])blur-\[(\d+)px\](?![\w-])/.exec(c);
+        const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || (arbitrary && +arbitrary[1] >= 40);
+        if (!largeBlur) continue;
+        if (!/(?<![\w-])bg-(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}(?:\/\d+)?(?![\w-])/.test(c)) continue;
         hits.push(m.index);
       }
       return hits;
