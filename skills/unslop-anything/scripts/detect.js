@@ -3325,10 +3325,24 @@ const rules = [
       }
       // A rule inside `@media print` does not cover a removal on screen.
       const covers = (key, rule) => visibleFor.has(key) && [...visibleFor.get(key).values()].some((conditions) => conditions.every((c) => rule.conditions.includes(c)));
+      // Innermost rules do not overlap and come in source order, so the rule
+      // around a removal is found by binary search, keeping a long sheet linear.
+      const ruleAt = (at) => {
+        let lo = 0;
+        let hi = cssRules.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cssRules[mid].start <= at) lo = mid + 1;
+          else hi = mid;
+        }
+        const r = cssRules[lo - 1];
+        return r && at < r.end ? r : undefined;
+      };
+      const fileHasFocusVisible = /focus-visible/.test(code);
       for (const at of removals) {
-        const rule = cssRules.find((r) => at >= r.start && at < r.end);
+        const rule = ruleAt(at);
         if (!rule) {
-          if (!/focus-visible/.test(code)) hits.push(at);
+          if (!fileHasFocusVisible) hits.push(at);
           continue;
         }
         // A ring or border drawn by a focus rule replaces the outline, and so

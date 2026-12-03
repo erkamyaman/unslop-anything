@@ -169,6 +169,7 @@ const hostile = [
   ["slop-gradient", "js", repeat("linear-gradient(", 200000)],
   ["drawer-nav", "kotlin", repeat("Scaffold(", 200000)],
   ["tracked-caps-label", "js", repeat('<thead><TableCell className="uppercase tracking-wide">a</TableCell>', 900000)],
+  ["focus-removed", "css", repeat(".a:focus{outline:none}", 900000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
