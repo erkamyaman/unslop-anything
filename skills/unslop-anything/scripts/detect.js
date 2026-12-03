@@ -856,8 +856,22 @@ function isOwnTagAttribute(text, from, index) {
   return depth === 0 && quote === null;
 }
 
+// Ignore only references that decode to whitespace, in one pass. A label
+// containing &amp;#32; still has text, and JSX expressions are handled separately.
+function hasLiteralAriaLabel(value, stack) {
+  const references = /&#(?:[xX]([\da-fA-F]+)|(\d+))(;?)|&(?:Tab|NewLine|nbsp|NonBreakingSpace|ensp|emsp|emsp13|emsp14|numsp|puncsp|thinsp|ThinSpace|hairsp|VeryThinSpace|MediumSpace|ThickSpace);|&nbsp(?![\da-zA-Z=;])/g;
+  return value.replace(references, (reference, hex, decimal, semicolon) => {
+    if (hex === undefined && decimal === undefined) {
+      return stack === "web" || reference.endsWith(";") ? " " : reference;
+    }
+    if (!semicolon && stack !== "web") return reference;
+    const code = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16);
+    return code <= 0x10ffff && /\s/u.test(String.fromCodePoint(code)) ? " " : reference;
+  }).trim().length > 0;
+}
+
 // An accessible name or a hidden image satisfies the image-alt check (#585).
-function hasImageAriaAlternative(tag, from) {
+function hasImageAriaAlternative(tag, from, stack) {
   if (!/aria-label|aria-hidden/i.test(tag)) return false;
   const attribute = /(?:(v-bind:|:)?(aria-label(?:ledby)?|aria-hidden)|\[attr\.(aria-label(?:ledby)?|aria-hidden)\])(?=[\s=/>]|$)(\s*=\s*)?/iy;
   const textValue = /"([^"]*)"|'([^']*)'|([^\s"'{}=<>]+)/y;
@@ -897,7 +911,7 @@ function hasImageAriaAlternative(tag, from) {
       if (literal) value = literal[2].trim();
       else if (/^(?:null|undefined|false)$/.test(value)) return;
     }
-    found = hidden ? value === "true" : value.length > 0;
+    found = hidden ? value === "true" : value.length > 0 && (braces || binding || hasLiteralAriaLabel(value, stack));
   });
   return found;
 }
@@ -3462,7 +3476,7 @@ const rules = [
           /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["'`]\s*(?:presentation|none)\s*["'`]\s*\}|(?:presentation|none))\s*$/i.test(
             roleAttr[1],
           );
-        if (!hasAlt && !decorative && !hasImageAriaAlternative(tag, m[0].length)) hits.push(m.index);
+        if (!hasAlt && !decorative && !hasImageAriaAlternative(tag, m[0].length, stack)) hits.push(m.index);
       }
       return hits;
     },

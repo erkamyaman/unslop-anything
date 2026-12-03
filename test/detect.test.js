@@ -1900,8 +1900,11 @@ test("img-no-alt accepts ARIA names and hidden images (issue #585)", () => {
 
   for (const [file, attributes] of [
     ["index.html", 'aria-label="Team photo"'],
+    ["index.html", 'aria-label="&amp;#32;"'],
+    ["index.html", 'aria-label="&#32;Team photo"'],
     ["index.html", 'aria-labelledby="team-heading"'],
     ["a.tsx", 'aria-label={"Team photo"}'],
+    ["a.tsx", 'aria-label={"&#32;"}'],
     ["a.tsx", "aria-labelledby={headingId}"],
     ["a.vue", ':aria-label="photoLabel"'],
     ["a.vue", 'v-bind:aria-labelledby="headingId"'],
@@ -1920,6 +1923,10 @@ test("img-no-alt accepts ARIA names and hidden images (issue #585)", () => {
   for (const [file, attributes] of [
     ["index.html", 'aria-label=""'],
     ["index.html", 'aria-label="   "'],
+    ["index.html", 'aria-label="&#32;"'],
+    ["index.html", 'aria-label="&#x20;"'],
+    ["index.html", 'aria-label="&#32"'],
+    ["index.html", 'aria-label="&nbsp;&Tab;"'],
     ["index.html", 'aria-labelledby=""'],
     ["index.html", "aria-label"],
     ["a.tsx", 'aria-label={""}'],
