@@ -5975,6 +5975,53 @@ test("entrance-everywhere flags the same entrance on three or more blocks", () =
   assert.deepStrictEqual(entrances(once, "a.tsx"), []);
 });
 
+test("entrance-everywhere reads @vueuse/motion entrances (#587)", () => {
+  const entrances = (src, file) => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  // The directive with an :initial state, three times: flagged once, on the first.
+  const directive = [
+    "<template>",
+    '  <section v-motion :initial="{ opacity: 0, y: 40 }" :enter="{ opacity: 1, y: 0 }">Features</section>',
+    '  <section v-motion :initial="{ opacity: 0, y: 40 }" :enter="{ opacity: 1, y: 0 }">Pricing</section>',
+    '  <section v-motion :initial="{ opacity: 0, y: 40 }" :enter="{ opacity: 1, y: 0 }">FAQ</section>',
+    "</template>",
+  ].join("\n");
+  assert.deepStrictEqual(entrances(directive, "Home.vue"), [2]);
+
+  // v-motion="name" and v-bind:initial are the same forms.
+  const named = [
+    "<template>",
+    '  <section v-motion="fade" v-bind:initial="{ opacity: 0, y: 40 }" :enter="{ opacity: 1, y: 0 }">Features</section>',
+    '  <section v-motion="fade" v-bind:initial="{ opacity: 0, y: 40 }" :enter="{ opacity: 1, y: 0 }">Pricing</section>',
+    '  <section v-motion="fade" v-bind:initial="{ opacity: 0, y: 40 }" :enter="{ opacity: 1, y: 0 }">FAQ</section>',
+    "</template>",
+  ].join("\n");
+  assert.deepStrictEqual(entrances(named, "Home.vue"), [2]);
+
+  // The slide presets, in any direction and with -visible-once-, count too.
+  const presets = [
+    "<template>",
+    "  <section v-motion-slide-visible-once-bottom>Features</section>",
+    "  <section v-motion-slide-bottom>Pricing</section>",
+    "  <section v-motion-slide-left>FAQ</section>",
+    "</template>",
+  ].join("\n");
+  assert.deepStrictEqual(entrances(presets, "Landing.vue"), [2]);
+
+  // Near misses stay quiet: an :initial with no movement, the fade and pop
+  // presets, and only two entrances of one form.
+  const noOffset = directive.replace(/y: 40/g, "y: 0");
+  assert.deepStrictEqual(entrances(noOffset, "Home.vue"), []);
+  const fade = [
+    "  <section v-motion-fade>a</section>",
+    "  <section v-motion-fade>b</section>",
+    "  <section v-motion-fade>c</section>",
+  ].join("\n");
+  assert.deepStrictEqual(entrances(fade, "a.vue"), []);
+  const pop = fade.replace(/v-motion-fade/g, "v-motion-pop");
+  assert.deepStrictEqual(entrances(pop, "a.vue"), []);
+  assert.deepStrictEqual(entrances(presets.split("\n").slice(0, 3).join("\n"), "Landing.vue"), []);
+});
+
 test("entrance-everywhere keys each hit to the tag it sits in, past a < in an attribute", () => {
   const entrances = (src, file) => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
   // A comparison inside an attribute expression is not a tag, so the Motion

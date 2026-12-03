@@ -3072,15 +3072,9 @@ const rules = [
       // variant names do not match.
       const zero = (v) => /^["'`]?-?(?:0+(?:\.0*)?|\.0+)(?:px|%|r?em|vh|vw)?["'`]?$/.test(v);
       const offset = (v) => v !== undefined && v !== "" && !zero(v);
-      for (const m of matches(/<(?:motion|m)\.\w+\b/, code)) {
-        const expressions = [];
-        tagEnd(code, m.index + m[0].length, (a, b) => expressions.push([a, b]));
-        const initial = expressions.find(([a]) => /(?:^|\s)initial\s*=\s*$/.test(code.slice(m.index, a - 1)));
-        if (!initial || expressions.some(([a]) => /(?:^|\s)exit\s*=\s*$/.test(code.slice(m.index, a - 1)))) continue;
-        const object = code.slice(initial[0], initial[1]).trim();
-        if (!object.startsWith("{") || !object.endsWith("}")) continue;
-        // Split on top-level commas only, so a nested transition: { y: 0 }
-        // neither hides the entrance nor supplies its values.
+      // Top-level "key: value" pairs of a {...} object string, quoted keys
+      // included. Nested objects stay whole, as one value.
+      const propsOf = (object) => {
         const props = {};
         const pairs = [];
         let level = 0;
@@ -3104,6 +3098,19 @@ const rules = [
           const colon = pair.indexOf(":");
           if (colon > 0) props[pair.slice(0, colon).trim().replace(/^["'`]|["'`]$/g, "")] = pair.slice(colon + 1).trim();
         }
+        return props;
+      };
+      for (const m of matches(/<(?:motion|m)\.\w+\b/, code)) {
+        const expressions = [];
+        tagEnd(code, m.index + m[0].length, (a, b) => expressions.push([a, b]));
+        const initial = expressions.find(([a]) => /(?:^|\s)initial\s*=\s*$/.test(code.slice(m.index, a - 1)));
+        if (!initial || expressions.some(([a]) => /(?:^|\s)exit\s*=\s*$/.test(code.slice(m.index, a - 1)))) continue;
+        const object = code.slice(initial[0], initial[1]).trim();
+        if (!object.startsWith("{") || !object.endsWith("}")) continue;
+        // Split on top-level commas only, so a nested transition: { y: 0 }
+        // neither hides the entrance nor supplies its values. The same split
+        // reads @vueuse/motion's :initial below.
+        const props = propsOf(object);
         if (props.opacity !== undefined && zero(props.opacity) && (offset(props.x) || offset(props.y))) add(m.index);
       }
       // AOS: data-aos="fade-*" or data-aos="slide-*", quoted, in braces, or
@@ -3113,6 +3120,33 @@ const rules = [
       for (const m of matches(aos, code)) {
         const start = element(m.index);
         if (start !== m.index && isOwnTagAttribute(code, start + 1, m.index)) add(m.index);
+      }
+      // @vueuse/motion (issue #587): the v-motion directive (with or without a preset
+      // name as its value) whose bound :initial object has a zero opacity and
+      // a non-zero x or y — v-bind:initial is the same binding — or a
+      // v-motion-slide-* preset directive in any direction, optionally
+      // -visible-once-. The other presets (v-motion-fade, v-motion-pop, ...)
+      // and an :initial without an offset stay quiet.
+      const attrsOf = (i) => {
+        const start = element(i);
+        if (start === i) return null;
+        let end = code.length;
+        for (const [a, b] of tags) if (a === start && b < end) end = b;
+        return code.slice(start, end);
+      };
+      for (const m of matches(/(?<![\w-])v-motion(?![\w-])/, code)) {
+        const attrs = attrsOf(m.index);
+        if (!attrs) continue;
+        const initial = /(?<![\w-])(?::|v-bind:)initial\s*=\s*(["'`])([\s\S]*?)\1/.exec(attrs);
+        if (!initial) continue;
+        let object = initial[2].trim();
+        if (object.startsWith("(") && object.endsWith(")")) object = object.slice(1, -1).trim();
+        if (!object.startsWith("{") || !object.endsWith("}")) continue;
+        const props = propsOf(object);
+        if (props.opacity !== undefined && zero(props.opacity) && (offset(props.x) || offset(props.y))) add(m.index);
+      }
+      for (const m of matches(/(?<![\w-])v-motion-slide-(?:(?:visible|visible-once)-)?(?:top|bottom|left|right)\b/, code)) {
+        add(m.index);
       }
       // tailwindcss-animate / tw-animate-css: animate-in with fade-in and
       // slide-in-from-* in one class string. Only unprefixed classes count,
