@@ -3112,7 +3112,7 @@ const rules = [
         // role="presentation" or role="none" is explicitly decorative (axe
         // image-alt agrees). Leading whitespace keeps data-role and a role=
         // buried inside another attribute value from counting; the value must
-        // be a static string — quoted, unquoted HTML, or a JSX {"..."} /
+        // be a static string: quoted, unquoted HTML, or a JSX {"..."} /
         // {'...'} / {`...`} literal (#399).
         const roleAttr = /(?<=\s)role\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\}|[^\s/>"'{=]+)/i.exec(tag);
         const decorative =
