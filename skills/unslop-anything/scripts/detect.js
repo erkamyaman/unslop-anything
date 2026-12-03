@@ -12,7 +12,7 @@ const path = require("path");
 const VERSION = 1;
 // The package version that --version prints. The skill folder ships on its own, without the root package.json, so
 // it keeps its own copy; a test checks that it matches package.json.
-const PACKAGE_VERSION = "3.4.0";
+const PACKAGE_VERSION = "3.4.1";
 
 const STACK_BY_EXT = {
   ".swift": "swift",
@@ -67,7 +67,8 @@ const SKIP_DIRS = new Set([
   "www", ".unslop-anything", ".unslopovich", "Carthage", ".build", "generated", "__generated__",
 ]);
 
-const TEST_FILE = /(^|[./_-])(test|tests|spec|stories|story|preview|previews|fixture|fixtures|mock|mocks)\.[a-z]+$|_test\.dart$|PreviewParameterProvider\.kt$/i;
+// A bare name such as Story.tsx or Mock.ts is a real component, so a separator is required (issue #453).
+const TEST_FILE = /[./_-](test|tests|spec|stories|story|preview|previews|fixture|fixtures|mock|mocks)\.[a-z]+$|_test\.dart$|PreviewParameterProvider\.kt$/i;
 const TEST_FILE_NATIVE = /(?:Tests?|Previews)\.(?:swift|kt)$/;
 const TEST_DIR = /^(?:__tests__|__mocks__|__fixtures__|test|tests|testing|fixtures|mocks|androidTest|testDebug|UITests|e2e)$/;
 
@@ -1853,7 +1854,9 @@ const rules = [
     find({ code, stack, file }) {
       const re = stack === "xml"
         ? /#(?:[fF]{2})?(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b/
-        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|646[cC][fF]{2}|535[bB][fF]2)\b|<HelloWave\b|<ParallaxScrollView\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload/;
+        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|646[cC][fF]{2}|535[bB][fF]2)\b|<HelloWave\b|<ParallaxScrollView\b|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload/;
+      // <NuxtWelcome> is Nuxt's starter screen and --color-theme-1: #ff3e00 is
+      // SvelteKit's demo theme (#397); #ff3e00 alone is Svelte's brand orange.
       // #646cff / #535bf2 are create-vite's starter link and hover colors,
       // #61dafb is Create React App's (App.css), fine in a React logo file.
       // One finding per file, like drawer-nav: the default tint and the
@@ -2319,7 +2322,7 @@ const rules = [
     family: "performance",
     severity: "noticeable",
     stacks: ["js", "swift", "kotlin", "dart"],
-    message: "A list built by mapping items inside a plain scroll container. Every row renders up front.",
+    message: "A list built by mapping items inside a plain scroll container. Every row renders up front, which matters once the list can grow past a screen or two.",
     fix: "Use the virtualized list: FlatList or FlashList, List or LazyVStack, LazyColumn, ListView.builder. Then profile scrolling on a real device.",
     find({ code, stack }) {
       const hits = [];
@@ -2399,7 +2402,8 @@ const rules = [
         if (macOnlySwift(code)) return [];
         const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*"[^"]*"\s*,\s*(?:size:\s*[\d.]+\s*\)|fixedSize:)/, code)].map((m) => m.index);
         if (!/UIFontMetrics|adjustsFontForContentSizeCategory/.test(code)) {
-          for (const m of matches(/UIFont\.(?:systemFont|boldSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
+          // Issue #459: italic and monospaced system fonts take a fixed size too.
+          for (const m of matches(/UIFont\.(?:systemFont|boldSystemFont|italicSystemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
         }
         return hits;
       }
@@ -2428,8 +2432,9 @@ const rules = [
     fix: "Keep edge-swipe back on iOS and predictive back on Android. Guard only real data loss (PopScope, OnBackPressedCallback, usePreventRemove) and say why.",
     find({ code, stack }) {
       const re = {
+        // Issue #461: the receiver can be force-unwrapped (!.) as well as optional-chained (?.).
         // Issue #517: UIKit also hides the Back button through navigationItem.
-        swift: /interactivePopGestureRecognizer\??\.isEnabled\s*=\s*false|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
+        swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
         js: /gestureEnabled\s*[:=]\s*\{?\s*false|fullScreenGestureEnabled\s*[:=]\s*\{?\s*false/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
@@ -3049,7 +3054,21 @@ const rules = [
       // A star may carry an emoji variation selector (U+FE0F), so a run of
       // five "⭐️" counts as five stars. The numeric forms take an integer
       // numerator and any number of decimal digits.
-      const re = /\b(?:trusted|loved|used) by (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s*(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses)|\bjoin (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|others|creators)|\b\d+x (?:faster|better|more productive|cheaper)\b|\brated\s+\d+(?:\.\d+)?\s*\/\s*5\b|\b\d\.\d+\s+out of 5\b|\b[1-5]\s+out of 5 stars\b|(?<![★⭐]\uFE0F?)(?:[★⭐]\uFE0F?){4,5}(?![★⭐])/i;
+      // Social proof without a number is just as unverifiable (#402): "Trusted
+      // by the world's best teams", "Join thousands of happy customers", "Used
+      // by teams at Google, Meta and Stripe", "Loved by developers everywhere".
+      // "teams at" only counts when an organization name follows, so "Used
+      // by teams at the start of each sprint" and "Used by teams at the same
+      // time" stay quiet (checked after the match, since the pattern is
+      // case-insensitive). A lowercase name still counts ("at npm"), and the
+      // name may wrap onto the next line ("teams\nat Google"). A phrase with
+      // no audience word after it, like "Used by the build step" or "Trusted
+      // by default", still stays quiet, and the
+      // join branch needs thousands, millions or hundreds, so "Join the
+      // waitlist" and "Join our Discord" stay quiet. "world's" accepts a plain,
+      // curly or backslash-escaped apostrophe, and every audience word needs a
+      // word boundary after it, so "userspace" stays quiet.
+      const re = /\b(?:trusted|loved|used) by (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s*(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses)\b|\bjoin (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|others|creators)\b|\b(?:trusted|loved|used) by (?:the world(?:\\?['\u2019])s (?:best|leading|top)\s+(?:teams|companies|developers|users|customers|people|businesses|creators)\b|(?:thousands|millions) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|teams\s+at\b|developers everywhere\b)|\bjoin (?:thousands|millions|hundreds) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|\b\d+x (?:faster|better|more productive|cheaper)\b|\brated\s+\d+(?:\.\d+)?\s*\/\s*5\b|\b\d\.\d+\s+out of 5\b|\b[1-5]\s+out of 5 stars\b|(?<![★⭐]\uFE0F?)(?:[★⭐]\uFE0F?){4,5}(?![★⭐])/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // Only the star branch has carve-outs; the numeric claims always count.
@@ -3061,6 +3080,20 @@ const rules = [
           // A star string sliced or indexed by the rating renders a
           // data-driven rating; it is not itself a claim.
           if (isStarTemplate(code, m)) continue;
+        }
+        // "Used by teams at ..." only counts with an organization name after
+        // it; "at the start of each sprint" and "at the same time" are
+        // ordinary usage, not a claim. The pattern is case-insensitive, so
+        // this check runs on the source. A lowercase name still counts
+        // ("at npm"), so the check is a stopword list, not a capital
+        // letter: only words that can never be an organization name are
+        // out. The name may wrap onto the next line ("teams\nat Google").
+        if (/teams\s+at$/i.test(m[0])) {
+          const after = code.slice(m.index + m[0].length);
+          const next = /^\s*([A-Za-z][\w-]*(?:\.[\w-]+)*)/.exec(after);
+          const stopwords =
+            /^(?:the|a|an|each|every|all|any|some|no|this|that|these|those|same|such|other|another|its|it|our|their|his|her|my|your|one|first|last|next|new|own|more|most|less|least|few|many|much|several|both|either|neither|what|which|who|whom|whose|when|where|why|how|and|or|but|if|then|than|so|as|at|by|for|from|in|into|of|on|to|with|without)$/i;
+          if (!next || stopwords.test(next[1])) continue;
         }
         hits.push(m.index);
       }
@@ -3211,13 +3244,15 @@ const rules = [
           || hasSpread
           || (stack === "web" && /\bv-bind\s*=\s*(?:"[^"]*\{\s*[^"]*\balt\s*(?::|[,}])[^"]*"|'[^']*\{\s*[^']*\balt\s*(?::|[,}])[^']*')/.test(tag))
           || (stack === "web" && /\s:?alt(?=[\s/>]|$)/.test(stripped));
-        // role="presentation" or role="none" is explicitly decorative. The
-        // leading whitespace keeps data-role and role inside another attribute
-        // value from counting; the value must be a static string (#399).
-        const roleAttr = /(?<=\s)role\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\})/i.exec(tag);
+        // role="presentation" or role="none" is explicitly decorative (axe
+        // image-alt agrees). Leading whitespace keeps data-role and a role=
+        // buried inside another attribute value from counting; the value must
+        // be a static string: quoted, unquoted HTML, or a JSX {"..."} /
+        // {'...'} / {`...`} literal (#399).
+        const roleAttr = /(?<=\s)role\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\}|[^\s/>"'{=]+)/i.exec(tag);
         const decorative =
           roleAttr &&
-          /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["']\s*(?:presentation|none)\s*["']\s*\})\s*$/i.test(
+          /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["'`]\s*(?:presentation|none)\s*["'`]\s*\}|(?:presentation|none))\s*$/i.test(
             roleAttr[1],
           );
         if (!hasAlt && !decorative) hits.push(m.index);
@@ -3371,7 +3406,7 @@ const rules = [
     stacks: null,
     message: "A greeting spending prime screen space.",
     fix: "Use that space for what a returning user came to do.",
-    find({ code }) {
+    find({ code, file }) {
       // Flag the greeting with or without "!": "Welcome back", "Welcome back,
       // Sarah", "Welcome back, {name}", "Welcome back!". Time-of-day greetings
       // ("Good morning", "Good afternoon", "Good evening", "Good ${timeOfDay}")
@@ -3388,8 +3423,9 @@ const rules = [
       // "Welcome back to the team page" stays quiet. A trailing emoji
       // ("Hello, {name} 👋"), including a skin-tone modifier ("👋🏽"), is
       // allowed before that boundary.
+      // The name may also be an ERB or EJS output tag.
       const hits = [];
-      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, code)) {
+      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:\$?\{[^}\n]*\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, code)) {
         // "World", "there", "everyone" and "all" after the comma are not names,
         // and neither is a self-introduction ("Hi, I'm ...", "Hi, I am ...") (#474).
         const comma = m[0].indexOf(",");
@@ -3399,6 +3435,8 @@ const rules = [
           const word = /^[A-Za-z][A-Za-z'’\-]*/.exec(after);
           if (word && ["world", "there", "everyone", "all"].includes(word[0].toLowerCase())) continue;
         }
+        // In ERB, `<%-` is a trimmed control tag.
+        if (m[0].includes("<%-") && !/\.ejs$/i.test(file)) continue;
         // A greeting inside a log call is not shown to a returning user (#474).
         if (insideLogCall(code, m.index)) continue;
         hits.push(m.index);
@@ -3745,14 +3783,42 @@ function walk(target, opts, out = [], unreadableDirs = []) {
 }
 
 const IGNORE_DIRECTIVE_RE = /(?:unslop-anything|unslopovich)-ignore(?:\s+([A-Za-z](?:[\w-]*\w)?(?:(?:\s*,\s*|\s+)[A-Za-z](?:[\w-]*\w)?)*))?/;
-const OWN_COMMENT_LINE_RE = /^\s*(?:\/\/|\/\*|\{\s*\/\*|\*|<!--|#)/;
+// Template comment openers too (issue #502): {{--, {{!, {#, <%#.
+// A line that is ONLY a comment: the comment must close on the line with
+// only whitespace after it (CodeRabbit #537). Content after the closer
+// (e.g. `{# ... #}<p>x</p>`) means the line is not a standalone comment
+// line and must not silence the next line. `//`, `#` and `*` lines have no
+// closer, so the rest of the line is comment by definition.
+const OWN_COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/.*|\/\*.*\*\/|\{\s*\/\*.*\*\/\s*\}|\{\{--.*--\}\}|\{\{!.*\}\}|\{#.*#\}|<%#.*%>|\*.*|<!--.*-->|#.*)\s*$/;
 const OPENING_TAG_LINE_RE = /^\s*<([A-Za-z][\w:.-]*)(?=[\s/<>]|$)/;
+
+// True when the text before a directive ends inside a template comment
+// opened by `opener` and not yet closed by `closer` (CodeRabbit #537).
+function insideTemplateComment(before, opener, closer) {
+  const openAt = before.lastIndexOf(opener);
+  return openAt !== -1 && !before.slice(openAt + opener.length).includes(closer);
+}
 
 function lineMatchesIgnoreDirective(lineText, ruleId) {
   if (!lineText) return false;
   const m = IGNORE_DIRECTIVE_RE.exec(lineText);
   if (!m) return false;
-  return m[1] ? m[1].split(/\s*,\s*|\s+/).includes(ruleId) : /^\s*(?:$|-->|\*\/|--?(?=\s|$)|:)/.test(lineText.slice(m.index + m[0].length));
+  if (m[1]) return m[1].split(/\s*,\s*|\s+/).includes(ruleId);
+  const rest = lineText.slice(m.index + m[0].length);
+  // A bare directive silences the line only when the comment closes right
+  // after it (issue #502): --> and */ join --, : and end-of-line as closers.
+  if (/^\s*(?:$|-->|\*\/|--?(?=\s|$)|:)/.test(rest)) return true;
+  // Template closers (--}}, }}, #}, %>) only count when the directive sits
+  // inside a matching template comment: a bare {{ }} expression is not a
+  // comment, so its }} must not silence the line (CodeRabbit #537). The long
+  // Handlebars comment {{!-- ... --}} needs its own check: an interpolation
+  // example such as {{name}} inside it contains }} which would end the
+  // short {{! test early, even though the comment is still open.
+  const before = lineText.slice(0, m.index);
+  if (/^\s*(?:--}}|}})/.test(rest) && (insideTemplateComment(before, "{{!", "}}") || insideTemplateComment(before, "{{!--", "--}}") || insideTemplateComment(before, "{{--", "--}}"))) return true;
+  if (/^\s*#\}/.test(rest) && insideTemplateComment(before, "{#", "#}")) return true;
+  if (/^\s*%>/.test(rest) && insideTemplateComment(before, "<%#", "%>")) return true;
+  return false;
 }
 
 function skipTypeArguments(text, at) {
@@ -3785,7 +3851,7 @@ function collectIgnoredTagRanges(code, lines, starts) {
   const ranges = [];
   for (let i = 1; i < lines.length; i++) {
     const commentLine = lines[i - 1];
-    if (!OWN_COMMENT_LINE_RE.test(commentLine) || !IGNORE_DIRECTIVE_RE.test(commentLine)) continue;
+    if (!OWN_COMMENT_ONLY_LINE_RE.test(commentLine) || !IGNORE_DIRECTIVE_RE.test(commentLine)) continue;
     const codeLine = code.slice(starts[i], starts[i] + lines[i].length);
     const tagMatch = OPENING_TAG_LINE_RE.exec(codeLine);
     if (!tagMatch) continue;
@@ -3809,7 +3875,7 @@ function collectIgnoredTagRanges(code, lines, starts) {
 function ignoredByComment(lines, line, ruleId, index = -1, tagRanges = null) {
   if (lineMatchesIgnoreDirective(lines[line - 1], ruleId)) return true;
   const previous = lines[line - 2];
-  if (OWN_COMMENT_LINE_RE.test(previous || "") && lineMatchesIgnoreDirective(previous, ruleId)) {
+  if (OWN_COMMENT_ONLY_LINE_RE.test(previous || "") && lineMatchesIgnoreDirective(previous, ruleId)) {
     return true;
   }
   if (index >= 0 && tagRanges) {
