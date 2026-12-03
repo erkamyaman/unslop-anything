@@ -1894,6 +1894,53 @@ test("img-no-alt ignores role=presentation and role=none", () => {
   assert.deepStrictEqual(rulesFor("<img src=\"k.png\" title='role=\"presentation\"' />\n"), ["img-no-alt"]);
 });
 
+test("img-no-alt accepts ARIA names and hidden images (issue #585)", () => {
+  const rulesFor = (attributes, file) =>
+    scanSource(`<img src="photo.png" ${attributes} />\n`, file).map((f) => f.rule);
+
+  for (const [file, attributes] of [
+    ["index.html", 'aria-label="Team photo"'],
+    ["index.html", 'aria-labelledby="team-heading"'],
+    ["a.tsx", 'aria-label={"Team photo"}'],
+    ["a.tsx", "aria-labelledby={headingId}"],
+    ["a.vue", ':aria-label="photoLabel"'],
+    ["a.vue", 'v-bind:aria-labelledby="headingId"'],
+    ["a.component.html", '[attr.aria-label]="photoLabel"'],
+    ["a.component.html", '[attr.aria-labelledby]="headingId"'],
+    ["index.html", 'aria-hidden="true"'],
+    ["index.html", "aria-hidden=true"],
+    ["a.tsx", "aria-hidden={true}"],
+    ["a.tsx", "aria-hidden"],
+    ["a.vue", ':aria-hidden="true"'],
+    ["a.component.html", '[attr.aria-hidden]="true"'],
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes, file), [], `${file}: ${attributes}`);
+  }
+
+  for (const [file, attributes] of [
+    ["index.html", 'aria-label=""'],
+    ["index.html", 'aria-label="   "'],
+    ["index.html", 'aria-labelledby=""'],
+    ["index.html", "aria-label"],
+    ["a.tsx", 'aria-label={""}'],
+    ["a.tsx", "aria-label={null}"],
+    ["a.vue", ":aria-label=\"''\""],
+    ["a.component.html", "[attr.aria-labelledby]=\"''\""],
+    ["index.html", 'aria-hidden="false"'],
+    ["a.tsx", "aria-hidden={false}"],
+    ["a.tsx", "aria-hidden={isHidden}"],
+    ["a.vue", ':aria-hidden="isHidden"'],
+    ["index.html", 'data-aria-label="Acme"'],
+    ["index.html", 'data-aria-hidden="true"'],
+    ["index.html", 'title="aria-label"'],
+    ["index.html", "title='Example aria-label=\"Acme\"'"],
+    ["index.html", "title = aria-hidden"],
+    ["a.tsx", 'title={format("example aria-hidden=true")}'],
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes, file), ["img-no-alt"], `${file}: ${attributes}`);
+  }
+});
+
 test("clickable-div flags a href-less anchor with onClick", () => {
   const findingsFor = (src) => scanSource(src, "a.tsx");
   const src = [

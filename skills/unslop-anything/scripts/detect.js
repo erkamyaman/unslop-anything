@@ -712,15 +712,15 @@ function skipExpressionLiteral(text, at, end) {
 
 // Walks an opening tag from `from` and returns the index of its closing ">", or -1. A > inside a
 // quoted attribute value (title="a > b") does not end the tag, and a brace inside a string or a
-// regex literal in an expression (onLoad={() => f("}")}) does not close it. `own(i)` is called
-// for each character outside {...} expressions: the element's own attributes.
+// regex literal in an expression (onLoad={() => f("}")}) does not close it. `own(i, quote)`
+// is called for each character outside {...} expressions, with the active quote if any.
 function walkTag(text, from, own, onExpression) {
   let depth = 0;
   let quote = null;
   let expressionStart = -1;
   for (let i = from; i < text.length; i++) {
     const c = text[i];
-    if (own && depth === 0) own(i);
+    if (own && depth === 0) own(i, quote);
     if (quote) {
       if (c === "\\" && depth > 0) i++;
       else if (c === quote) quote = null;
@@ -854,6 +854,52 @@ function isOwnTagAttribute(text, from, index) {
     else if (c === "}" && depth > 0) depth--;
   }
   return depth === 0 && quote === null;
+}
+
+// An accessible name or a hidden image satisfies the image-alt check (#585).
+function hasImageAriaAlternative(tag, from) {
+  if (!/aria-label|aria-hidden/i.test(tag)) return false;
+  const attribute = /(?:(v-bind:|:)?(aria-label(?:ledby)?|aria-hidden)|\[attr\.(aria-label(?:ledby)?|aria-hidden)\])(?=[\s=/>]|$)(\s*=\s*)?/iy;
+  const textValue = /"([^"]*)"|'([^']*)'|([^\s"'{}=<>]+)/y;
+  let previous = "";
+  let found = false;
+  walkTag(tag, from, (i, quote) => {
+    if (found || /\s/.test(tag[i])) return;
+    const afterEquals = previous === "=";
+    previous = tag[i];
+    if (quote || afterEquals || !/\s/.test(tag[i - 1])) return;
+    attribute.lastIndex = i;
+    const match = attribute.exec(tag);
+    if (!match) return;
+
+    const hidden = (match[2] ?? match[3]).toLowerCase() === "aria-hidden";
+    const binding = Boolean(match[1] || match[3]);
+    if (!match[4]) {
+      found = hidden && !binding;
+      return;
+    }
+
+    const start = attribute.lastIndex;
+    const braces = tag[start] === "{";
+    let value;
+    if (braces) {
+      const end = jsxExpressionEnd(tag, start + 1);
+      if (end === -1) return;
+      value = tag.slice(start + 1, end).trim();
+    } else {
+      textValue.lastIndex = start;
+      const literal = textValue.exec(tag);
+      if (!literal) return;
+      value = (literal[1] ?? literal[2] ?? literal[3]).trim();
+    }
+    if (braces || binding) {
+      const literal = /^(["'`])([\s\S]*)\1$/.exec(value);
+      if (literal) value = literal[2].trim();
+      else if (/^(?:null|undefined|false)$/.test(value)) return;
+    }
+    found = hidden ? value === "true" : value.length > 0;
+  });
+  return found;
 }
 
 function containingTagName(text, index) {
@@ -3416,7 +3462,7 @@ const rules = [
           /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["'`]\s*(?:presentation|none)\s*["'`]\s*\}|(?:presentation|none))\s*$/i.test(
             roleAttr[1],
           );
-        if (!hasAlt && !decorative) hits.push(m.index);
+        if (!hasAlt && !decorative && !hasImageAriaAlternative(tag, m[0].length)) hits.push(m.index);
       }
       return hits;
     },
