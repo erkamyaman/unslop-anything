@@ -2000,6 +2000,10 @@ test("img-no-alt decodes markup before reading Vue and Angular ARIA bindings (is
       assert.deepStrictEqual(rulesFor(attributes, file), expected, `${file}: ${attributes}`);
     }
   }
+  assert.deepStrictEqual(rulesFor(':aria-label="&quot;&bsol;x20&quot;"', "a.vue"), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('[attr.aria-label]="&quot;&bsol;x20&quot;"', "a.component.html"), []);
+  assert.deepStrictEqual(rulesFor(':aria-hidden="&quot;tr&bsol;x75e&quot;"', "a.vue"), []);
+  assert.deepStrictEqual(rulesFor('[attr.aria-hidden]="&quot;tr&bsol;x75e&quot;"', "a.component.html"), ["img-no-alt"]);
 });
 
 test("clickable-div flags a href-less anchor with onClick", () => {

@@ -880,11 +880,13 @@ function decodeAriaAttribute(value, stack) {
   });
 }
 
-function decodeAriaString(value) {
+function decodeAriaString(value, angularBinding) {
   const escapes = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", 0: "\0" };
   return value.replace(/\\(?:u\{([\da-fA-F]+)\}|u([\da-fA-F]{4})|x([\da-fA-F]{2})|(\r\n|[\n\r\u2028\u2029])|([\s\S]))/g,
     (escape, point, unicode, byte, newline, character) => {
-      if (newline) return "";
+      // Angular uses its own expression lexer. For example, \x20 becomes "x20".
+      if (angularBinding && (point || byte || character === "b" || character === "0")) return escape.slice(1);
+      if (newline) return angularBinding ? newline : "";
       if (character !== undefined) return escapes[character] ?? character;
       const code = Number.parseInt(point ?? unicode ?? byte, 16);
       return code <= 0x10ffff ? String.fromCodePoint(code) : escape;
@@ -908,7 +910,8 @@ function hasImageAriaAlternative(tag, from, stack) {
     if (!match) return;
 
     const hidden = (match[2] ?? match[3]).toLowerCase() === "aria-hidden";
-    const binding = Boolean(match[1] || match[3]);
+    const angularBinding = Boolean(match[3]);
+    const binding = Boolean(match[1]) || angularBinding;
     if (!match[4]) {
       found = hidden && !binding;
       return;
@@ -932,7 +935,7 @@ function hasImageAriaAlternative(tag, from, stack) {
       const quote = value[0];
       if ((quote === '"' || quote === "'" || quote === "`") && value.length > 1 &&
           value.endsWith(quote) && skipExpressionLiteral(value, 0, value.length) === value.length) {
-        value = decodeAriaString(value.slice(1, -1)).trim();
+        value = decodeAriaString(value.slice(1, -1), angularBinding).trim();
       } else if (/^(?:null|undefined|false)$/.test(value)) return;
     }
     found = hidden ? value === "true" : value.length > 0;
