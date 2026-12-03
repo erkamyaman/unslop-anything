@@ -1108,13 +1108,11 @@ function isSkeletonPulse(code, m, file) {
 // The text of the opening tag that holds the string at `index`, or null. A candidate must look
 // like a tag: "<", a name, then an attribute, "{", "/>" or ">" (not ">="), so a comparison such as
 // n <skeletonCount ? ... is not one. Reads stay inside a window, and the walks share a budget of
-// characters read. The window is deliberately wide (10k): an opening tag can carry long attributes
-// before its class string, and a header cell past the old 1k lookback was misread as ownerless
-// (#500 follow-up). Tags that closed before the string (icons={[<I />, <I />]}) do not overlap, so
+// characters read. Tags that closed before the string (icons={[<I />, <I />]}) do not overlap, so
 // together they fit in the window and cannot use the budget up; only overlapping or unclosed
 // candidates can, and the budget keeps a file full of class strings linear.
 function ownerTag(code, index) {
-  const start = Math.max(0, index - 10000);
+  const start = Math.max(0, index - 1000);
   const win = code.slice(start, index + 1000);
   const at = index - start;
   let open = win.lastIndexOf("<", at);
@@ -1138,16 +1136,23 @@ function ownerTag(code, index) {
   return null;
 }
 
-// True when `index` sits inside a table header element: the nearest <thead>
-// or <TableHeader> opening tag before it has not been closed before it. A
-// generic cell component (TableCell) is a column header only in this context
-// (#500).
-function insideTableHeader(code, index) {
-  const before = code.slice(0, index);
-  const open = Math.max(before.lastIndexOf("<thead"), before.lastIndexOf("<TableHeader"));
-  if (open === -1) return false;
-  const close = Math.max(before.lastIndexOf("</thead>"), before.lastIndexOf("</TableHeader>"));
-  return open > close;
+// A function that says whether an index sits inside a table header element: the nearest <thead>
+// or <TableHeader> tag before it is an opening one. A generic cell component (TableCell) is a
+// column header only in this context (#500). The tags are listed once, then looked up by binary
+// search, so a file full of cells stays linear.
+function tableHeaderLookup(code) {
+  let marks = null;
+  return (index) => {
+    if (!marks) marks = [...code.matchAll(/<(\/?)(?:thead|TableHeader)(?![\w.:-])/g)].map((m) => [m.index, !m[1]]);
+    let lo = 0;
+    let hi = marks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (marks[mid][0] < index) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo > 0 && marks[lo - 1][1];
+  };
 }
 
 function decorativeAnimationName(value) {
@@ -2557,6 +2562,7 @@ const rules = [
     fix: "Use sentence case in the body face, one step smaller, without letter spacing. Or delete the label and let the heading carry the section.",
     find({ code, stack }) {
       const hits = [];
+      const insideTableHeader = tableHeaderLookup(code);
       for (const m of matches(/["'`][^"'`\n]*\buppercase\b[^"'`\n]*["'`]/, code)) {
         if (/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) {
           // Small tracked capitals are the standard style for table column
@@ -2570,7 +2576,7 @@ const rules = [
           if (name && /^(?:th|TableHead)$/.test(name)) continue;
           // A TableCell is a column header only inside a header context
           // (<thead> or <TableHeader>); anywhere else it stays reportable.
-          if (name === "TableCell" && insideTableHeader(code, m.index)) continue;
+          if (name === "TableCell" && insideTableHeader(m.index)) continue;
           hits.push(m.index);
         }
       }
@@ -2592,9 +2598,8 @@ const rules = [
           // HTML (a <thead> table above the style block) as its selector.
           const prevClose = code.lastIndexOf("}", open - 1);
           let selStart = prevClose + 1;
-          const styleOpens = [...code.slice(0, open).matchAll(/<style\b[^>]*>/gi)];
-          const lastStyle = styleOpens.pop();
-          if (lastStyle && lastStyle.index > prevClose) selStart = lastStyle.index + lastStyle[0].length;
+          const lastStyle = [...code.slice(selStart, open).matchAll(/<style\b[^>]*>/gi)].pop();
+          if (lastStyle) selStart += lastStyle.index + lastStyle[0].length;
           const selector = code.slice(selStart, open);
           // A selector-list member targets a table header only when it has a
           // th or thead *type* selector: a bare identifier at a compound

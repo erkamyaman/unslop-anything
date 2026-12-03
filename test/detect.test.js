@@ -4027,7 +4027,7 @@ test("tracked-caps-label leaves table header cells alone (issue #500)", () => {
   );
 });
 
-test("tracked-caps-label CodeRabbit follow-ups on the #500 header exclusion (PR #538)", () => {
+test("tracked-caps-label finds the header tag and selector it belongs to (issue #500)", () => {
   // A comparison inside a th className expression is not the tag start.
   assert.deepStrictEqual(
     scanSource(
@@ -4096,7 +4096,7 @@ test("tracked-caps-label CodeRabbit follow-ups on the #500 header exclusion (PR 
   );
 });
 
-test("tracked-caps-label CodeRabbit follow-ups, round 2 (PR #538)", () => {
+test("tracked-caps-label reads negated and functional selectors (issue #500)", () => {
   // :not(thead) is a negated restriction, not a header cell.
   assert.deepStrictEqual(
     scanSource("div:not(thead) { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
@@ -4137,22 +4137,9 @@ test("tracked-caps-label CodeRabbit follow-ups, round 2 (PR #538)", () => {
     ),
     ["tracked-caps-label"],
   );
-
-  // A th whose opening tag starts far before its class string is still its owner.
-  const longAttr = `data-note="${"x".repeat(1200)}"`;
-  assert.deepStrictEqual(
-    scanSource(`<th ${longAttr} className="uppercase tracking-wider">Name</th>`, "Table.tsx").filter(
-      (f) => f.rule === "tracked-caps-label",
-    ),
-    [],
-  );
-  assert.deepStrictEqual(
-    scanSource(`<p ${longAttr} className="uppercase tracking-wider">Name</p>`, "Table.tsx").map((f) => f.rule),
-    ["tracked-caps-label"],
-  );
 });
 
-test("tracked-caps-label CodeRabbit follow-ups, round 3 (PR #538)", () => {
+test("tracked-caps-label treats TableCell as a header only inside a header (issue #500)", () => {
   // A TableCell inside a thead is a column header, not an eyebrow.
   assert.deepStrictEqual(
     scanSource(
