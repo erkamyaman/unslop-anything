@@ -167,6 +167,7 @@ const hostile = [
   ["nested-cards", "js", repeat("<Card ", 200000)],
   ["nested-cards", "kotlin", repeat("Card {", 200000)],
   ["slop-gradient", "js", repeat("linear-gradient(", 200000)],
+  ["drawer-nav", "kotlin", repeat("Scaffold(", 200000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {

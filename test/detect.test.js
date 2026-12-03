@@ -120,6 +120,15 @@ test("safe-area-off skips multi-line background receivers without hiding contain
   assert.deepStrictEqual(lines("ZStack {\n  Color.black\n    .ignoresSafeArea()\n  VStack {\n    Text(\"Hi\")\n  }\n  .ignoresSafeArea()\n}\n"), [7]);
 });
 
+test("fixed-text-size catches UIFont italic and monospaced system fonts at a fixed size (issue #459)", () => {
+  const linesOf = (src) => scanSource(src, "Fonts.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  const fixed = "import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet b = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlet c = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)\nlet d = UIFont.systemFont(ofSize: 15)\n";
+  assert.deepStrictEqual(linesOf(fixed), [2, 3, 4, 5]);
+  // Quiet: a scaled font, or a file that already uses UIFontMetrics.
+  assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet m = UIFontMetrics(forTextStyle: .body)\n"), []);
+  assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlabel.adjustsFontForContentSizeCategory = true\n"), []);
+});
+
 test("fixed-text-size skips Swift files that build for macOS only", () => {
   const rulesOf = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   const text = 'Text("Hi").font(.system(size: 13))\n';
@@ -1639,6 +1648,13 @@ test("hover-only does not combine classes from separate elements", () => {
     <span className="group-hover:opacity-100">Actions</span>
   `;
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
+});
+
+test("hover-only stays quiet when :hover sits inside @media (hover: hover) (issue #455)", () => {
+  const lines = (src) => scanSource(src, "a.css", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line);
+  assert.deepStrictEqual(lines("@media (hover: hover) {\n  .row:hover { color: blue; }\n}\n"), []);
+  assert.deepStrictEqual(lines("@media (hover:hover) {\n  .row:hover { color: blue; }\n}\n"), []);
+  assert.deepStrictEqual(lines(".row:hover { color: blue; }\n"), [1]);
 });
 
 test("--platform overrides the detected project kind", () => {
@@ -3745,6 +3761,14 @@ test("glass-everywhere counts a BackdropFilter and its ImageFilter.blur once (is
   );
 });
 
+test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
+  const blur = (style) => `let v = UIVisualEffectView(effect: UIBlurEffect(style: .${style}))`;
+  const two = ["import UIKit", blur("systemMaterial"), blur("systemThinMaterial")].join("\n");
+  assert.deepStrictEqual(scanSource(two, "Blur.swift"), []);
+  const three = [two, blur("systemUltraThinMaterial")].join("\n");
+  assert.deepStrictEqual(scanSource(three, "Blur.swift").map((f) => f.rule), ["glass-everywhere"]);
+});
+
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
   assert.deepStrictEqual(
     scanSource('<p className="uppercase tracking-[.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
@@ -4690,6 +4714,32 @@ test("drawer-nav catches Compose Material 2 ModalDrawer (issue #339)", () => {
     'fun Home() { Text("Home") }',
   ].join("\n");
   assert.deepStrictEqual(drawerLines(importOnly), []);
+});
+
+test("drawer-nav catches Compose Material 2 Scaffold drawerContent, not topBar (issue #462)", () => {
+  const drawerLines = (src, file = "Drawer.kt") =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  const scaffold = [
+    "@Composable",
+    "fun Home() {",
+    '    Scaffold(drawerContent = { Text("Inbox") }) { padding -> Content(padding) }',
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(drawerLines(scaffold), [3]);
+
+  const multiline = [
+    "@Composable",
+    "fun Home() {",
+    "    Scaffold(",
+    '        topBar = { TopAppBar(title = { Text("Home") }) },',
+    '        drawerContent = { Text("Inbox") },',
+    "    ) { padding -> Content(padding) }",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(drawerLines(multiline), [5]);
+
+  assert.deepStrictEqual(drawerLines(scaffold.replace("drawerContent", "topBar")), []);
 });
 
 test("drawer-nav catches Flutter CupertinoIcons.bars and line_horizontal_3 (issue #338)", () => {
@@ -5868,6 +5918,13 @@ test("fixed-text-size catches Flutter MediaQuery.withNoTextScaling and withClamp
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () => {
+  const lines = (src) => scanSource(src, "Fixed.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  assert.deepStrictEqual(lines('import SwiftUI\nlet a = Text("Hi").font(.custom("Inter", fixedSize: 17))\n'), [2]);
+  // Near miss: relativeTo: keeps the custom size scaling with Dynamic Type.
+  assert.deepStrictEqual(lines('import SwiftUI\nlet b = Text("Hi").font(.custom("Inter", size: 17, relativeTo: .body))\n'), []);
+});
+
 test("hover-only catches Vue, Svelte and Angular mouseenter handlers (issue #515)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind }).filter((f) => f.rule === "hover-only").map((f) => f.line);
   for (const [src, file] of [
@@ -5922,4 +5979,22 @@ test("back-gesture catches UIKit navigation item back-button hiding (issue #517)
   assert.deepStrictEqual(hits("navigationItem.setHidesBackButton(false, animated: true)\n"), []);
   assert.deepStrictEqual(hits("// navigationItem.hidesBackButton = true\n"), []);
   assert.deepStrictEqual(hits("otherNavigationItem.hidesBackButton = true\n"), []);
+});
+
+test("decorative-blob flags blurred colored blobs and stays quiet otherwise (issue #393)", () => {
+  const blobLines = (src) =>
+    scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  const hero = `export const Hero = () => (
+  <div className="relative">
+    <div className="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-purple-500/30 blur-3xl" />
+    <div className="pointer-events-none absolute right-0 top-1/3 size-96 rounded-full bg-indigo-400 opacity-20 blur-[120px]" />
+  </div>
+);
+`;
+  assert.deepStrictEqual(blobLines(hero), [3, 4]);
+  assert.deepStrictEqual(blobLines(`<div className="backdrop-blur-xl rounded-full bg-white/10" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<img className="absolute inset-0 blur-sm" src="a.jpg" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full blur-3xl bg-zinc-200" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<img className="absolute inset-0 blur-2xl" src="a.jpg" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-white bg-opacity-50 blur-3xl" />\n`), []);
 });
