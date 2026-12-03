@@ -46,6 +46,13 @@ test("UIKit slop is caught", () => {
   }
 });
 
+test("back-gesture flags a force-unwrapped interactivePopGestureRecognizer (issue #461)", () => {
+  const lines = (src, file = "Back.swift") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  const src = "import UIKit\nfunc a() { navigationController!.interactivePopGestureRecognizer!.isEnabled = false }\nfunc b() { navigationController?.interactivePopGestureRecognizer?.isEnabled = false }\nfunc c() { navigationController?.interactivePopGestureRecognizer?.isEnabled = true }\n";
+  assert.deepStrictEqual(lines(src), [2, 3]);
+  assert.deepStrictEqual(lines("navigationController!.interactivePopGestureRecognizer!.isEnabled = falseAlarm\n"), []);
+});
+
 test("Compose slop is caught", () => {
   const found = rulesIn("MainScreen.kt");
   for (const id of ["template-theme", "unvirtualized-list", "nested-cards", "status-dot", "drawer-nav", "back-gesture", "vague-button", "gradient-text", "glow-shadow"]) {
@@ -120,6 +127,15 @@ test("safe-area-off skips multi-line background receivers without hiding contain
   assert.deepStrictEqual(lines("ZStack {\n  Color.black\n    .ignoresSafeArea()\n  VStack {\n    Text(\"Hi\")\n  }\n  .ignoresSafeArea()\n}\n"), [7]);
 });
 
+test("fixed-text-size catches UIFont italic and monospaced system fonts at a fixed size (issue #459)", () => {
+  const linesOf = (src) => scanSource(src, "Fonts.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  const fixed = "import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet b = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlet c = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)\nlet d = UIFont.systemFont(ofSize: 15)\n";
+  assert.deepStrictEqual(linesOf(fixed), [2, 3, 4, 5]);
+  // Quiet: a scaled font, or a file that already uses UIFontMetrics.
+  assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet m = UIFontMetrics(forTextStyle: .body)\n"), []);
+  assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlabel.adjustsFontForContentSizeCategory = true\n"), []);
+});
+
 test("fixed-text-size skips Swift files that build for macOS only", () => {
   const rulesOf = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   const text = 'Text("Hi").font(.system(size: 13))\n';
@@ -177,6 +193,101 @@ test("a JSX ignore comment on its own line silences the next line", () => {
   assert.deepStrictEqual(scanSource(src, "a.tsx").map((f) => `${f.rule}:${f.line}`), ["clickable-div:4"]);
   const spaced = "<View>\n  { /* unslop-anything-ignore */ }\n  <div onClick={go}>x</div>\n</View>\n";
   assert.deepStrictEqual(scanSource(spaced, "a.tsx"), []);
+});
+
+test("a template ignore comment on its own line silences the next line (issue #502)", () => {
+  const cases = [
+    ["{{-- unslop-anything-ignore oops-error --}}", "page.blade.php"],
+    ["{# unslop-anything-ignore oops-error #}", "page.twig"],
+    ["{# unslop-anything-ignore oops-error #}", "page.njk"],
+    ["{{!-- unslop-anything-ignore oops-error --}}", "page.hbs"],
+    ["{{! unslop-anything-ignore oops-error }}", "page.hbs"],
+    ["<%# unslop-anything-ignore oops-error %>", "page.ejs"],
+    ["<%# unslop-anything-ignore oops-error %>", "page.html.erb"],
+  ];
+  for (const [comment, file] of cases) {
+    assert.deepStrictEqual(scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }), []);
+  }
+  // A bare directive silences everything on the next line, in each syntax.
+  const bare = [
+    ["{{-- unslop-anything-ignore --}}", "page.blade.php"],
+    ["{# unslop-anything-ignore #}", "page.twig"],
+    ["{{!-- unslop-anything-ignore --}}", "page.hbs"],
+    ["{{! unslop-anything-ignore }}", "page.hbs"],
+    ["<%# unslop-anything-ignore %>", "page.ejs"],
+  ];
+  for (const [comment, file] of bare) {
+    assert.deepStrictEqual(scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }), []);
+  }
+  // Quiet case alongside: a comment naming a different rule silences nothing.
+  assert.deepStrictEqual(
+    scanSource("{# unslop-anything-ignore img-no-alt #}\n<p>Oops</p>\n", "page.twig", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:2"],
+  );
+});
+
+test("an ignore comment sharing its line with code does not silence the next line (CodeRabbit #537)", () => {
+  // Content after the closing delimiter means the line is not a standalone
+  // comment line, in each template syntax.
+  const cases = [
+    ["{# unslop-anything-ignore oops-error #}<p>safe</p>", "page.twig"],
+    ["{# unslop-anything-ignore #}<p>safe</p>", "page.twig"],
+    ["{{!-- unslop-anything-ignore oops-error --}}<p>safe</p>", "page.hbs"],
+    ["{{! unslop-anything-ignore oops-error }}<p>safe</p>", "page.hbs"],
+    ["<!-- unslop-anything-ignore oops-error --><p>safe</p>", "page.html"],
+    ["{{-- unslop-anything-ignore oops-error --}}<p>safe</p>", "page.blade.php"],
+    ["<%# unslop-anything-ignore oops-error %><p>safe</p>", "page.ejs"],
+  ];
+  for (const [comment, file] of cases) {
+    assert.deepStrictEqual(
+      scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+      ["oops-error:2"],
+    );
+  }
+  // Trailing whitespace does not break standalone-comment detection.
+  assert.deepStrictEqual(scanSource("{# unslop-anything-ignore oops-error #}  \n<p>Oops</p>\n", "page.twig", { kind: "web" }), []);
+  // Same for the tag-range path: a comment line with trailing code above a
+  // multi-line opening tag silences nothing inside that tag.
+  const tagRangeRepro = [
+    "export const Hero = () => (",
+    "  <section>",
+    "    {/* unslop-anything-ignore slop-gradient */}<p>safe</p>",
+    "    <div",
+    '      className="bg-gradient-to-r from-purple-500 to-pink-500"',
+    "    >",
+    "      Brand hero",
+    "    </div>",
+    "  </section>",
+    ");",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(tagRangeRepro, "Hero.tsx").filter((f) => f.rule === "slop-gradient").map((f) => f.line),
+    [5],
+  );
+});
+
+test("a bare template expression is not an ignore comment (CodeRabbit #537)", () => {
+  // {{ }} is an expression, not a comment: it must not silence its line.
+  assert.deepStrictEqual(
+    scanSource("<p>Oops</p> {{ unslop-anything-ignore }}\n", "page.hbs", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:1"],
+  );
+  assert.deepStrictEqual(
+    scanSource("<p>Oops</p> {{ unslop-anything-ignore }}\n", "page.twig", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:1"],
+  );
+  // A closed comment earlier on the line does not lend it comment context.
+  assert.deepStrictEqual(
+    scanSource("<p>Oops</p> {{! done }} {{ unslop-anything-ignore }}\n", "page.hbs", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:1"],
+  );
+  // Real Handlebars comments still silence their own line.
+  assert.deepStrictEqual(scanSource("<p>Oops</p> {{! unslop-anything-ignore }}\n", "page.hbs", { kind: "web" }), []);
+  assert.deepStrictEqual(scanSource("<p>Oops</p> {{!-- unslop-anything-ignore --}}\n", "page.hbs", { kind: "web" }), []);
+  // A bare directive after an interpolation example inside a long
+  // Handlebars comment is still inside that comment (CodeRabbit #537).
+  assert.deepStrictEqual(scanSource("<p>Oops</p> {{!-- e.g. {{name}} unslop-anything-ignore --}}\n", "page.hbs", { kind: "web" }), []);
+  assert.deepStrictEqual(scanSource("{{!-- e.g. {{name}} unslop-anything-ignore --}}\n<p>Oops</p>\n", "page.hbs", { kind: "web" }), []);
 });
 
 test("an ignore comment above a multi-line opening tag silences all lines in that opening tag only", () => {
@@ -1768,6 +1879,12 @@ test("img-no-alt ignores role=presentation and role=none", () => {
   assert.deepStrictEqual(rulesFor('<img src="d.png" role={"presentation"} />\n'), []);
   assert.deepStrictEqual(rulesFor("<img src=\"e.png\" role={'none'} />\n"), []);
   assert.deepStrictEqual(rulesFor('<img src="f.png" role="PRESENTATION" />\n'), []);
+  // Unquoted HTML and JSX template-literal roles are decorative too (#399).
+  assert.deepStrictEqual(rulesFor('<img src="b.png" role=presentation />\n'), []);
+  assert.deepStrictEqual(rulesFor("<img src=c.png role=none>\n"), []);
+  assert.deepStrictEqual(rulesFor("<img src=\"d.png\" role={`presentation`} />\n"), []);
+  assert.deepStrictEqual(rulesFor("<img src=\"e.png\" role={`none`} />\n"), []);
+  assert.deepStrictEqual(rulesFor('<img src="decor.png" alt="" />\n'), []);
   assert.deepStrictEqual(rulesFor('<img src="g.png" data-role="presentation" />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<img src="h.png" role="button" />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<img src="i.png" />\n'), ["img-no-alt"]);
@@ -2593,6 +2710,38 @@ test("unverified-claim allows one adjective between the number and the noun", ()
   assert.deepStrictEqual(rulesFor("<p>Join 10,000 growing businesses</p>\n"), ["unverified-claim"]);
   // A time phrase is not a social-proof claim.
   assert.deepStrictEqual(rulesFor("<p>Join 10 minutes early</p>\n"), []);
+});
+
+test("unverified-claim flags social proof without a number (issue #402)", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  // The issue's repro: all four lines are social proof with no number to check.
+  assert.deepStrictEqual(rulesFor("<p>Trusted by the world's best teams</p>\n"), ["unverified-claim"]);
+  // The curly apostrophe form flags too.
+  assert.deepStrictEqual(rulesFor("<p>Trusted by the world’s best teams</p>\n"), ["unverified-claim"]);
+  // The backslash-escaped apostrophe form (single-quoted JS string) flags too.
+  assert.deepStrictEqual(rulesFor("<p>Trusted by the world\\'s best teams</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Join thousands of happy customers</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Used by teams at Google, Meta and Stripe</p>\n"), ["unverified-claim"]);
+  // A lowercase organization name counts too ("at npm").
+  assert.deepStrictEqual(rulesFor("<p>Used by teams at npm</p>\n"), ["unverified-claim"]);
+  // So does the name wrapping onto the next line.
+  assert.deepStrictEqual(rulesFor("<p>Used by teams\nat Google</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Loved by developers everywhere</p>\n"), ["unverified-claim"]);
+  // But "teams at" followed by ordinary usage, not an organization, stays quiet.
+  assert.deepStrictEqual(rulesFor("<p>Used by teams at the start of each sprint</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Used by teams at the same time</p>\n"), []);
+  // A bare audience word is ordinary prose, not a claim.
+  assert.deepStrictEqual(rulesFor("<p>Used by teams to configure X</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>This setting is used by developers who self-host.</p>\n"), []);
+  // But a phrase with no audience word after it, or a different "join", stays quiet.
+  assert.deepStrictEqual(rulesFor("<p>Used by the build step</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Trusted by default</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Join the waitlist</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Join our Discord</p>\n"), []);
+  // An audience word that is only the prefix of a longer word stays quiet.
+  assert.deepStrictEqual(rulesFor("<p>Trusted by the world's best userspace</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Trusted by 10,000 userspace</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Join thousands of userspace</p>\n"), []);
 });
 
 test("unverified-claim flags invented star ratings, not ratings built from data", () => {
@@ -3838,6 +3987,206 @@ Widget quiet2() => Text('FAQ');`,
   );
 });
 
+test("tracked-caps-label leaves table header cells alone (issue #500)", () => {
+  assert.deepStrictEqual(
+    scanSource(
+      '<thead><tr><th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Name</th></tr></thead>',
+      "Table.tsx",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource(
+      '<TableHead className="uppercase tracking-wider">Name</TableHead>',
+      "Table.tsx",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource(
+      "th { text-transform: uppercase; letter-spacing: 0.05em; font-size: 12px; }",
+      "table.css",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource(
+      "thead th { text-transform: uppercase; letter-spacing: 0.05em; }",
+      "table.css",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+
+  assert.deepStrictEqual(
+    scanSource('<p className="text-xs uppercase tracking-wider">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource(".eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+});
+
+test("tracked-caps-label finds the header tag and selector it belongs to (issue #500)", () => {
+  // A comparison inside a th className expression is not the tag start.
+  assert.deepStrictEqual(
+    scanSource(
+      '<th className={n < 1 ? "uppercase tracking-wider" : ""}>Name</th>',
+      "Table.tsx",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource(
+      '<th className={n<1 ? "uppercase tracking-wider" : ""}>Name</th>',
+      "Table.tsx",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+  // A paragraph class and a string after </th> still report.
+  assert.deepStrictEqual(
+    scanSource(
+      '<th className="uppercase tracking-wider">Name</th>\n<p className="uppercase tracking-wider">Features</p>',
+      "Table.tsx",
+    ).map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+
+  // A <thead> table before the <style> block does not suppress the rule.
+  assert.deepStrictEqual(
+    scanSource(
+      "<table><thead><tr><th>Name</th></tr></thead></table>\n<style>.eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }</style>",
+      "page.html",
+    ).map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+
+  // .thead-label is a class name, not a header element.
+  assert.deepStrictEqual(
+    scanSource(".thead-label { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource("thead { text-transform: uppercase; letter-spacing: 0.1em; }", "table.css").filter(
+      (f) => f.rule === "tracked-caps-label",
+    ),
+    [],
+  );
+
+  // A mixed selector list keeps its eyebrow finding whatever the member order.
+  assert.deepStrictEqual(
+    scanSource(".eyebrow, th { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource("th, .eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource("th, thead th { text-transform: uppercase; letter-spacing: 0.05em; }", "table.css").filter(
+      (f) => f.rule === "tracked-caps-label",
+    ),
+    [],
+  );
+});
+
+test("tracked-caps-label reads negated and functional selectors (issue #500)", () => {
+  // :not(thead) is a negated restriction, not a header cell.
+  assert.deepStrictEqual(
+    scanSource("div:not(thead) { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+  // A positive thead restriction still excludes.
+  assert.deepStrictEqual(
+    scanSource("div:is(thead) { text-transform: uppercase; letter-spacing: 0.1em; }", "table.css").filter(
+      (f) => f.rule === "tracked-caps-label",
+    ),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource("thead:not(.sticky) { text-transform: uppercase; letter-spacing: 0.1em; }", "table.css").filter(
+      (f) => f.rule === "tracked-caps-label",
+    ),
+    [],
+  );
+
+  // :nth-child(2n + 1) stays one compound selector; th .eyebrow still resolves to .eyebrow.
+  assert.deepStrictEqual(
+    scanSource("th:nth-child(2n + 1) { text-transform: uppercase; letter-spacing: 0.05em; }", "table.css").filter(
+      (f) => f.rule === "tracked-caps-label",
+    ),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource("th .eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource("td:nth-child(2n + 1) { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+});
+
+test("tracked-caps-label treats TableCell as a header only inside a header (issue #500)", () => {
+  // A TableCell inside a thead is a column header, not an eyebrow.
+  assert.deepStrictEqual(
+    scanSource(
+      '<thead><tr><TableCell className="uppercase tracking-wider">Name</TableCell></tr></thead>',
+      "Table.tsx",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+  // A TableCell inside a TableHeader component is a column header too.
+  assert.deepStrictEqual(
+    scanSource(
+      '<TableHeader><TableRow><TableCell className="uppercase tracking-wider">Name</TableCell></TableRow></TableHeader>',
+      "Table.tsx",
+    ).filter((f) => f.rule === "tracked-caps-label"),
+    [],
+  );
+  // A TableCell outside a header context still reports.
+  assert.deepStrictEqual(
+    scanSource(
+      '<tbody><tr><TableCell className="uppercase tracking-wider">Name</TableCell></tr></tbody>',
+      "Table.tsx",
+    ).map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+
+  // :has(thead) is a relational argument, not a header restriction.
+  assert.deepStrictEqual(
+    scanSource("section:has(thead) > .eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+  // Several :not() clauses in one selector are all stripped.
+  assert.deepStrictEqual(
+    scanSource("div:not(.a):not(.b):not(thead) { text-transform: uppercase; letter-spacing: 0.1em; }", "eyebrow.css").map(
+      (f) => f.rule,
+    ),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource("thead:not(.a):not(.b) { text-transform: uppercase; letter-spacing: 0.05em; }", "table.css").filter(
+      (f) => f.rule === "tracked-caps-label",
+    ),
+    [],
+  );
+});
+
 test("drawer-nav catches both line.3.horizontal and older line.horizontal.3 SF Symbols", () => {
   assert.deepStrictEqual(
     scanSource('Image(systemName: "line.3.horizontal")', "Menu.swift").map((f) => f.rule),
@@ -4282,6 +4631,22 @@ test("template-theme catches Next.js and Create React App starter leftovers", ()
   for (const file of ["logo.tsx", "icon.css", "brand.css"]) {
     assert.deepStrictEqual(rulesFor(".logo { color: #61dafb; }", file), []);
   }
+});
+
+test("template-theme catches Nuxt and SvelteKit starter leftovers (issue #397)", () => {
+  const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule).filter((r) => r === "template-theme");
+
+  // Nuxt's welcome screen, from `npx nuxi init`.
+  assert.deepStrictEqual(rulesFor("<template>\n  <div>\n    <NuxtWelcome />\n  </div>\n</template>\n", "app.vue"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor("<template>\n  <nuxt-welcome />\n</template>\n", "app.vue"), ["template-theme"]);
+
+  // SvelteKit's demo theme property.
+  assert.deepStrictEqual(rulesFor(":root {\n  --color-theme-1: #ff3e00;\n  --color-theme-2: #4075a6;\n}\n", "app.css"), ["template-theme"]);
+
+  // Svelte's orange on its own, and a component that only starts with the name, stay quiet.
+  assert.deepStrictEqual(rulesFor(".badge { color: #ff3e00; }\n", "app.css"), []);
+  assert.deepStrictEqual(rulesFor("<template>\n  <NuxtWelcomeBanner />\n</template>\n", "app.vue"), []);
+  assert.deepStrictEqual(rulesFor("<template>\n  <nuxt-welcome-banner />\n</template>\n", "app.vue"), []);
 });
 
 test("slop-gradient reads rgb() and hsl() stops", () => {
@@ -5975,6 +6340,19 @@ test("fixed-text-size catches Flutter MediaQuery.withNoTextScaling and withClamp
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size catches Flutter textScaleFactor and TextScaler.linear at 1.0 (issue #456)", () => {
+  const lines = (src) => scanSource(src, "scale.dart", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  for (const src of [
+    "final a = Text('Hi', textScaleFactor: 1.0);\n",
+    "final b = Text('Hi', textScaleFactor: 1);\n",
+    "final c = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0));\n",
+  ]) assert.deepStrictEqual(lines(src), [1], src);
+  for (const src of [
+    "final d = Text('Hi', textScaleFactor: 1.5);\n",
+    "final e = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5));\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () => {
   const lines = (src) => scanSource(src, "Fixed.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   assert.deepStrictEqual(lines('import SwiftUI\nlet a = Text("Hi").font(.custom("Inter", fixedSize: 17))\n'), [2]);
@@ -6054,4 +6432,13 @@ test("decorative-blob flags blurred colored blobs and stays quiet otherwise (iss
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full blur-3xl bg-zinc-200" />\n`), []);
   assert.deepStrictEqual(blobLines(`<img className="absolute inset-0 blur-2xl" src="a.jpg" />\n`), []);
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-white bg-opacity-50 blur-3xl" />\n`), []);
+});
+
+test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
+  const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "welcome-back").map((f) => f.line);
+  assert.deepStrictEqual(lines("<h1>Hello, <%= @user.name %></h1>\n<h1>Welcome back, <%= name %>!</h1>\n", "a.html.erb"), [1, 2]);
+  assert.deepStrictEqual(lines("<h1>Hi, <%- user.name %></h1>\n", "a.ejs"), [1]);
+  assert.deepStrictEqual(lines("<p>Hello, <%- if admin %><% end %></p>\n", "a.html.erb"), []);
+  // A control tag prints nothing, and prose after the tag is not a greeting.
+  assert.deepStrictEqual(lines("<p>Hello, <% if admin %>x<% end %></p>\n<p>Hello, <%= name %> and team are listed below.</p>\n", "a.html.erb"), []);
 });
