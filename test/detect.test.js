@@ -5829,6 +5829,7 @@ test("status-dot reads JS style objects with quoted sizes and percent radii (iss
   assert.strictEqual(dots('<span style={{ width: 40, height: 40, borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
   assert.strictEqual(dots('<span style={{ width: 8, height: 8, borderRadius: "2px" }} />\n', "StatusRow.tsx"), 0);
   assert.strictEqual(dots('<span style={{ width: "8px", height: "10px", borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
+  assert.ok(dots('<View style={{ height: 40, flexDirection: "row" }}>\n  <View style={{ width: 8, height: "8px", borderRadius: "50%" }} />\n</View>\n', "StatusRow.tsx") === 1);
 });
 
 test("status-dot catches Tailwind arbitrary pixel sizes", () => {

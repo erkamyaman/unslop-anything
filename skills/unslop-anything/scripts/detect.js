@@ -2131,14 +2131,14 @@ const rules = [
           const unit = (m[2] || "").toLowerCase();
           return unit === "%" ? n >= 50 : jsPx(n, unit) >= w / 2;
         };
-        const heightRe = new RegExp(`\\bheight\\s*:\\s*${jsDimTok}`, "i");
+        const heightRe = new RegExp(`\\bheight\\s*:\\s*${jsDimTok}`, "gi");
         const radiusRe = new RegExp(`\\bborderRadius\\s*:\\s*${jsRadTok}`, "i");
         for (const m of matches(new RegExp(`\\bwidth\\s*:\\s*${jsDimTok}`, "g"), code)) {
           const w = parseJsDim(m);
           if (!small(w)) continue;
           const around = code.slice(Math.max(0, m.index - 120), m.index + 200);
-          const height = heightRe.exec(around);
-          if (height && parseJsDim(height) === w && jsRound(radiusRe.exec(around), w)) hits.push(m.index);
+          if (!jsRound(radiusRe.exec(around), w)) continue;
+          if ([...around.matchAll(heightRe)].some((h) => parseJsDim(h) === w)) hits.push(m.index);
         }
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-(?:1|1\.5|2|2\.5|3)\b[^"'`\n]*["'`]/, code)) {
           const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
