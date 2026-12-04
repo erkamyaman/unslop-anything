@@ -3728,13 +3728,29 @@ const rules = [
       // An icon written as <i> (Font Awesome, Bootstrap Icons) or an inline <svg> with a click
       // handler is just as unreachable by keyboard (#358); <input>, <iframe> and <svgIcon> are other tags.
       const budget = { spent: 0 };
+      const quoted = [];
+      let quotedIdx = 0;
       for (const m of matches(/<(?:div|span|li|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|i|svg)(?=[\s/>])/, code)) {
+        while (quotedIdx < quoted.length && quoted[quotedIdx][1] <= m.index) quotedIdx++;
+        if (quotedIdx < quoted.length && m.index >= quoted[quotedIdx][0]) continue;
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index + m[0].length, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
         // Only this element's own attributes: a nested element inside {...} is checked on its own.
         let top = m[0];
-        walkTag(code, m.index + m[0].length, (i, quote) => { if (!quote) top += code[i]; });
+        let quoteStart = -1;
+        walkTag(code, m.index + m[0].length, (i, quote) => {
+          if (quote) {
+            if (quoteStart === -1) quoteStart = i;
+          } else {
+            if (quoteStart !== -1) {
+              quoted.push([quoteStart, i]);
+              quoteStart = -1;
+            }
+            top += code[i];
+          }
+        });
+        if (quoteStart !== -1) quoted.push([quoteStart, end === -1 ? code.length : end]);
         // onClick/onclick (React, HTML), onClick$ (Qwik), @click/v-on:click (Vue, Alpine),
         // x-on:click (Alpine), on:click (Svelte) and (click) (Angular).
         const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];

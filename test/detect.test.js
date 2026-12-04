@@ -7622,6 +7622,8 @@ test("clickable-div ignores handler names inside quoted attribute values (issue 
   assert.deepStrictEqual(lines('<td title="Angular: (click)=save()">Event</td>\n', "cheatsheet.html"), []);
   assert.deepStrictEqual(lines('<img src="/demo.png" alt="A div with onclick= and no role" />\n', "Post.tsx"), []);
   assert.deepStrictEqual(lines('<div data-snippet="<button onClick={save}>">\n', "Post.tsx"), []);
+  assert.deepStrictEqual(lines('<div title="<span onclick=\'save()\'>"></div>\n', "Post.tsx"), []);
+  assert.deepStrictEqual(lines('<div render={<span onClick={save} />} />\n', "Post.tsx"), [1]);
   assert.deepStrictEqual(lines(
     '<div onClick={open}>\n<span @click="open">\n<td (click)="open()">\n<li on:click={open}>\n<span title="@click= example" @click="open">\n',
     "Real.vue",
