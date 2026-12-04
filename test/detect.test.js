@@ -1136,6 +1136,39 @@ test("transition-all flags transitionProperty: \"all\" in JS style objects, not 
   assert.deepStrictEqual(lines('const s = { transitionProperty: "opacity", pointerEvents: "all" };\n'), []);
 });
 
+test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and create() with no properties (issue #650)", () => {
+  const lines = (src, file = "Card.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "transition-all").map((f) => f.line);
+
+  for (const src of [
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create("all"),\n}));\n',
+    "const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create('all', { duration: 300 }),\n}));\n",
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(["all"]),\n}));\n',
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(["opacity", "all"], { duration: 200 }),\n}));\n',
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(),\n}));\n',
+    'const { transitions } = useTheme();\nconst t = transitions.create(["all", "transform"]);\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [2], src);
+  }
+
+  // Only the first use in a file is reported.
+  assert.deepStrictEqual(
+    lines('const a = theme.transitions.create("all");\nconst b = theme.transitions.create();\n'),
+    [1],
+  );
+
+  // Near misses stay quiet.
+  for (const src of [
+    'const t = theme.transitions.create("opacity");\n',
+    'const t = theme.transitions.create(["transform", "box-shadow"], { duration: 200 });\n',
+    'const t = theme.transitions.create("all-in-one");\n',
+    'const t = theme.transitions.create(["all-in-one"]);\n',
+    'const t = theme.transitions.create(["opacity"], { easing: "all" });\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("reduced-motion flags animations with no prefers-reduced-motion fallback (issue #72)", () => {
   // Only the reduced-motion rule: decorative-pulse (#383) reports bounce whether or not it is guarded.
   const reducedOnly = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion");
