@@ -3473,18 +3473,47 @@ const rules = [
       // the same quote after it, across lines, as long as it holds only
       // classes. Otherwise (an apostrophe in JSX text, @apply in CSS) it is
       // the run of text between any quote marks or line ends around it.
+      let animateSpent = 0;
+      const scanBack = (from, chars) => {
+        for (let i = from - 1; i >= 0; i--) {
+          animateSpent++;
+          if (chars.includes(code[i])) return i;
+          if (animateSpent > SCAN_BUDGET) return -2;
+        }
+        return -1;
+      };
+      const scanForward = (from, chars) => {
+        for (let i = from; i < code.length; i++) {
+          animateSpent++;
+          if (chars.includes(code[i])) return i;
+          if (animateSpent > SCAN_BUDGET) return -2;
+        }
+        return code.length;
+      };
+      const fadeInRe = /(?<![^\s])fade-in(?:-\d+)?(?![^\s])/;
+      const slideInRe = /(?<![^\s])slide-in-from-(?:top|bottom|left|right|start|end)(?:-[\w.]+|-\[[^\]\s]+\])?(?![^\s])/;
       for (const m of matches(/(?<![^\s"'`])animate-in(?![^\s"'`])/, code)) {
-        const q = Math.max(...["\"", "'", "`"].map((c) => code.lastIndexOf(c, m.index)));
-        const close = q === -1 ? -1 : code.indexOf(code[q], m.index);
+        if (animateSpent > SCAN_BUDGET) break;
+        const q = scanBack(m.index, "\"'`");
+        if (q === -2) break;
+        let close = -1;
+        if (q !== -1) {
+          close = code.indexOf(code[q], m.index);
+          animateSpent += (close === -1 ? code.length : close) - m.index;
+          if (animateSpent > SCAN_BUDGET) break;
+        }
         let start = q;
         let str = close === -1 ? null : code.slice(q + 1, close);
         if (str === null || /[<>{};]/.test(str)) {
-          start = Math.max(...["\"", "'", "`", "\n"].map((c) => code.lastIndexOf(c, m.index)));
-          const ends = ["\"", "'", "`", "\n"].map((c) => code.indexOf(c, m.index)).filter((i) => i >= 0);
-          str = code.slice(start + 1, ends.length ? Math.min(...ends) : code.length);
+          start = scanBack(m.index, "\"'`\n");
+          if (start === -2) break;
+          const end = scanForward(m.index, "\"'`\n");
+          if (end === -2) break;
+          str = code.slice(start + 1, end);
         }
-        const cls = (name) => new RegExp(`(?<![^\\s])${name}(?![^\\s])`).test(str);
-        if (cls("fade-in(?:-\\d+)?") && cls("slide-in-from-(?:top|bottom|left|right|start|end)(?:-[\\w.]+|-\\[[^\\]\\s]+\\])?")) add(start + 1);
+        animateSpent += str.length;
+        if (animateSpent > SCAN_BUDGET) break;
+        if (fadeInRe.test(str) && slideInRe.test(str)) add(start + 1);
       }
       return hits.size >= 3 ? [Math.min(...hits)] : [];
     },
