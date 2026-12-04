@@ -3263,6 +3263,26 @@ test("hover-scale flags a standalone translate lift, not zero, downward, x-only,
   assert.deepStrictEqual(rulesFor(".card { translate: 0 -4px; }\n"), []);
 });
 
+test("hover-scale flags :hover in a selector list or followed by :not() (issue #581)", () => {
+  const lines = (src) => scanSource(src, "cards.css", { kind: "web" }).filter((f) => f.rule === "hover-scale").map((f) => f.line);
+  assert.deepStrictEqual(
+    lines(".card:hover,\n.card:focus-within {\n  transform: translateY(-4px);\n}\n"),
+    [1],
+  );
+  assert.deepStrictEqual(
+    lines(".card:hover:not(.is-disabled) {\n  transform: scale(1.05);\n}\n"),
+    [1],
+  );
+  assert.deepStrictEqual(lines(".card:hover {\n  transform: translateY(-4px);\n}\n"), [1]);
+  // Descendant after :hover zooms content inside the card, not the card.
+  assert.deepStrictEqual(lines(".card:hover img { transform: scale(1.1); }\n"), []);
+  // Scale below the 1.02 threshold stays quiet even with a selector list.
+  assert.deepStrictEqual(lines(".card:hover, .card:focus-within { transform: scale(1.01); }\n"), []);
+  // No lift or scale in the rule body.
+  assert.deepStrictEqual(lines(".card:hover:not(.x) { color: red; }\n"), []);
+});
+
+
 test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", () => {
   const rulesFor = (src, file = "Card.tsx") => scanSource(src, file).map((f) => f.rule);
   // Repro: Card.tsx
