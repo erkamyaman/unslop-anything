@@ -3006,11 +3006,19 @@ const rules = [
     id: "keyboard-cover",
     family: "interaction",
     severity: "minor",
-    stacks: ["js"],
+    stacks: ["js", "dart"],
     platforms: ["mobile", "universal"],
     message: "Screen with a text input and no keyboard handling. The keyboard may cover the field.",
-    fix: "Use KeyboardAvoidingView, automaticallyAdjustKeyboardInsets, or the project's keyboard library, and set keyboardShouldPersistTaps on the scroll view. Check it on a small phone.",
-    find({ code, file }) {
+    fix: "Use KeyboardAvoidingView, automaticallyAdjustKeyboardInsets, or the project's keyboard library, and set keyboardShouldPersistTaps on the scroll view. In Flutter, leave Scaffold's resizeToAvoidBottomInset on, or pad the body by MediaQuery.viewInsetsOf(context).bottom. Check it on a small phone.",
+    find({ code, stack, file }) {
+      // Flutter (#566): Scaffold moves its body above the keyboard unless a screen sets
+      // resizeToAvoidBottomInset: false. Report the flag when the file has a text field and
+      // does not pad by the keyboard inset itself (viewInsets.bottom or viewInsetsOf).
+      if (stack === "dart") {
+        if (!/\b(?:Cupertino)?TextField\s*\(|\bTextFormField\s*\(/.test(code)) return [];
+        if (/\bviewInsets\.bottom\b|\bviewInsetsOf\s*\(/.test(code)) return [];
+        return [...matches(/\bresizeToAvoidBottomInset\s*:\s*false\b/, code)].map((m) => m.index);
+      }
       const input = /<TextInput\b/.exec(code);
       if (!input) return [];
       const where = projectRelative(file).replace(/\\/g, "/");

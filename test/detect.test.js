@@ -7614,3 +7614,54 @@ test("welcome-back skips a greeting in Kotlin println and Dart log() (issue #640
   assert.deepStrictEqual(lines('println("Welcome back, $name")\nText("Welcome back, $name")\n', "Home.kt"), [2]);
   assert.deepStrictEqual(lines("log('Welcome back, $name');\nText('Welcome back, $name');\n", "home.dart"), [2]);
 });
+
+const flutterKeyboardCover = (src, kind = "mobile") => scanSource(src, "lib/screens/login_screen.dart", { kind })
+  .filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
+const flutterScreen = (flag, fields, extra = "") => [
+  "Widget build(BuildContext context) {",
+  "  return Scaffold(",
+  `    resizeToAvoidBottomInset: ${flag},`,
+  `    body: Column(children: [${extra}`,
+  ...fields.map((f) => `      ${f},`),
+  "    ]),",
+  "  );",
+  "}",
+].join("\n") + "\n";
+
+test("keyboard-cover flags resizeToAvoidBottomInset: false next to a TextField (issue #566)", () => {
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField(decoration: InputDecoration(labelText: 'Email'))", "TextField(obscureText: true)"])), [3]);
+  for (const kind of ["mobile", "universal"]) assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"]), kind), [3], kind);
+  // Spacing, a value on the next line, and each Scaffold in a file that has two.
+  assert.deepStrictEqual(flutterKeyboardCover("Scaffold(resizeToAvoidBottomInset :false, body: TextField());\n"), [1]);
+  assert.deepStrictEqual(flutterKeyboardCover("Scaffold(\n  resizeToAvoidBottomInset:\n      false,\n  body: TextField(),\n);\n"), [2]);
+  assert.deepStrictEqual(flutterKeyboardCover("Scaffold(resizeToAvoidBottomInset: false, body: TextField());\nScaffold(\n  resizeToAvoidBottomInset: false,\n);\n"), [1, 3]);
+});
+
+test("keyboard-cover flags resizeToAvoidBottomInset: false next to a TextFormField (issue #566)", () => {
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextFormField(validator: validateEmail)"])), [3]);
+});
+
+test("keyboard-cover flags resizeToAvoidBottomInset: false next to a CupertinoTextField (issue #566)", () => {
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["CupertinoTextField(placeholder: 'Email')"])), [3]);
+});
+
+test("keyboard-cover leaves a Flutter screen alone when it handles the keyboard (issue #566)", () => {
+  // The flag left on, no text field on the screen, or the screen already pads by the keyboard inset.
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("true", ["TextField()"])), []);
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["Text('Hello')", "ElevatedButton(onPressed: go, child: Text('Go'))"])), []);
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"], "\n      SizedBox(height: MediaQuery.of(context).viewInsets.bottom),")), []);
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"], "\n      SizedBox(height: MediaQuery.viewInsetsOf(context).bottom),")), []);
+  // A commented-out flag is not a setting.
+  assert.deepStrictEqual(flutterKeyboardCover("// Scaffold(resizeToAvoidBottomInset: false)\nScaffold(body: TextField());\n"), []);
+});
+
+test("keyboard-cover stays quiet for a Flutter screen in a web project (issue #566)", () => {
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"]), "web"), []);
+});
+
+test("keyboard-cover still flags a React Native TextInput the same way (issue #566)", () => {
+  const rn = (src, file) => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
+  assert.deepStrictEqual(rn('<View>\n  <ScrollView><TextInput placeholder="Email" /></ScrollView>\n</View>\n', "LoginScreen.tsx"), [2]);
+  assert.deepStrictEqual(rn('<KeyboardAvoidingView>\n  <TextInput />\n</KeyboardAvoidingView>\n', "LoginScreen.tsx"), []);
+  assert.deepStrictEqual(rn("<View><TextInput /></View>\n", "Form.tsx"), []);
+});
