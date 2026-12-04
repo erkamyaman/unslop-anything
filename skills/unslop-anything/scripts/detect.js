@@ -1464,6 +1464,26 @@ function isTextBrush(code, index) {
   return false;
 }
 
+function hasGradientBindingAt(code, variable, index) {
+  const declaration = new RegExp(
+    `\\bval\\s+${variable}(?:\\s*:\\s*[^=\\n]{1,100})?\\s*=\\s*(?:remember\\s*\\{\\s*)?Brush\\.\\w+Gradient\\b`,
+    "g",
+  );
+  const beforeUse = code.slice(0, index);
+  for (const match of matches(declaration, beforeUse)) {
+    let from = match.index + match[0].length;
+    if (code[from] === "(") from = closeOf(code, from);
+    if (/remember\s*\{/.test(match[0])) {
+      while (/\s/.test(code[from] || "")) from++;
+      if (code[from] === "}") from++;
+    }
+    const region = bindingRegion(code.slice(from), variable);
+    const use = index - from;
+    if (use >= 0 && use < region.length && region.slice(use, use + variable.length) === variable) return true;
+  }
+  return false;
+}
+
 // Match messages inside log calls or error constructors still open at `index`.
 // Issue #473: a returned or rejected Error can carry an internal message too. Issue #457: Kotlin throw has no "new"; Timber is Android's logger.
 // A closed call leaves any following UI copy visible to the rule.
@@ -1558,7 +1578,7 @@ function bindingRegion(rest, variable) {
   const blockEndOf = (brace) => closeAt.get(brace) ?? region.length;
 
   const events = [];
-  const write = new RegExp(`(?<![\\w$.])(?:(const|let|var|val)\\s+)?${variable}\\s*=(?![=>])`, "g");
+  const write = new RegExp(`(?<![\\w$.])(?:(const|let|var|val)\\s+)?${variable}(?:\\s*:\\s*[^=;\\n]{1,100})?\\s*=(?![=>])`, "g");
   for (const m of matches(write, region)) {
     events.push({ index: m.index, declares: Boolean(m[1]), shadows: null });
   }
@@ -2090,6 +2110,23 @@ const rules = [
       // are plain gradient surfaces, not text, so they stay with slop-gradient.
       for (const m of matches(/brush\s*=\s*Brush\.\w+Gradient/, code)) {
         if (isTextBrush(code, m.index)) hits.push(m.index);
+      }
+      // Issue #577: a gradient brush kept in a val (often inside remember { }) and passed by name.
+      const gradientVals = [...matches(/\bval\s+(\w+)(?:\s*:\s*[^=\n]{1,100})?\s*=\s*(?:remember\s*\{\s*)?Brush\.\w+Gradient\b/, code)];
+      const declared = new Map();
+      let next = 0;
+      let spent = 0;
+      for (const m of matches(/brush\s*=\s*(\w+)(?![\w.(])/, code)) {
+        for (; next < gradientVals.length && gradientVals[next].index < m.index; next++) {
+          const name = gradientVals[next][1];
+          declared.set(name, (declared.get(name) ?? 0) + 1);
+        }
+        const count = declared.get(m[1]);
+        if (!count) continue;
+        spent += count * code.length;
+        if (spent > SCAN_BUDGET) break;
+        const variableAt = m.index + m[0].lastIndexOf(m[1]);
+        if (isTextBrush(code, m.index) && hasGradientBindingAt(code, m[1], variableAt)) hits.push(m.index);
       }
       return hits;
     },
@@ -3994,6 +4031,12 @@ const rules = [
         const labelOpen = actionEnd + trailingLabel[0].length - 1;
         const labelEnd = closeOf(code, labelOpen);
         if (hasVagueLabel(code.slice(labelOpen, labelEnd))) hits.push(m.index);
+      }
+      // UIKit (#567): button.setTitle("Submit", for: .normal) is only ever a
+      // button title. As with Button("..."), only a whole vague string counts,
+      // so "Submit order", NSLocalizedString(...) or a variable stays quiet.
+      for (const m of matches(/\bsetTitle\s*\(\s*"([^"\\]*)"\s*,\s*for\s*:/, code)) {
+        if (isVagueText(m[1])) hits.push(m.index);
       }
       // Repeated vague link labels (issue #407): a row of "Learn more" /
       // "Read more" links says nothing about where each one goes (WCAG 2.4.4,

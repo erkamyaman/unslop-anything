@@ -929,6 +929,18 @@ test("vague-button catches SwiftUI trailing-closure Button { ... } label: { ... 
   assert.deepStrictEqual(lines('Button("Save") { label("Submit") }\n'), []);
 });
 
+test("vague-button reads a UIKit setTitle label (issue #567)", () => {
+  const lines = (src) => scanSource(src, "CheckoutViewController.swift", { kind: "mobile" }).filter((f) => f.rule === "vague-button").map((f) => f.line);
+  assert.deepStrictEqual(lines('override func viewDidLoad() {\n  submitButton.setTitle("Submit", for: .normal)\n}\n'), [2]);
+  assert.deepStrictEqual(lines('button.setTitle("Click here", for: .normal)\n'), [1]);
+  assert.deepStrictEqual(lines('button.setTitle("Tap here", for: [])\n'), [1]);
+  assert.deepStrictEqual(lines('button.setTitle("SUBMIT", for: .highlighted)\n'), [1]);
+  // A specific label, a localized string and a variable stay quiet.
+  assert.deepStrictEqual(lines('button.setTitle("Submit order", for: .normal)\n'), []);
+  assert.deepStrictEqual(lines('button.setTitle(NSLocalizedString("submit", comment: ""), for: .normal)\n'), []);
+  assert.deepStrictEqual(lines("button.setTitle(title, for: .normal)\n"), []);
+});
+
 test("vague-button reads the value of a submit or button input (issue #145)", () => {
   const lines = (src, file = "form.html") => scanSource(src, file).filter((f) => f.rule === "vague-button").map((f) => f.line);
   assert.deepStrictEqual(lines('<form>\n  <input type="submit" value="Submit">\n</form>\n'), [2]);
@@ -1347,6 +1359,48 @@ test("gradient-text flags text brushes only, not gradient backgrounds (issue #66
   assert.deepStrictEqual(scanSource(spanStyle, "a.kt").map((f) => f.rule), ["gradient-text"]);
   const copied = "Text(\"Hi\", style = MaterialTheme.typography.headlineLarge.copy(brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))))\n";
   assert.deepStrictEqual(scanSource(copied, "a.kt").map((f) => f.rule), ["gradient-text"]);
+});
+
+test("gradient-text flags a text brush kept in a val (issue #577)", () => {
+  const declared = "val gradient = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0891B2)))\n";
+  const byName = "Text(\"Hello\", style = TextStyle(brush = gradient))\n";
+  assert.deepStrictEqual(scanSource(declared + byName, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+  const remembered = "val gradient = remember { Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0891B2))) }\n";
+  assert.deepStrictEqual(scanSource(remembered + byName, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+  const copied = "Text(\"Hi\", style = headline.copy(brush = gradient))\n";
+  assert.deepStrictEqual(scanSource(declared + copied, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+  // Quiet: a gradient background with the same val, a solid brush, and no matching val.
+  const background = "Box(Modifier.background(brush = gradient))\n";
+  assert.deepStrictEqual(scanSource(declared + background, "Hero.kt", { kind: "mobile" }), []);
+  const solid = "val solid = SolidColor(Color.Blue)\nText(\"Hello\", style = TextStyle(brush = solid))\n";
+  assert.deepStrictEqual(scanSource(solid, "Hero.kt", { kind: "mobile" }), []);
+  assert.deepStrictEqual(scanSource(byName, "Hero.kt", { kind: "mobile" }), []);
+});
+
+test("gradient-text resolves typed brush declarations in their lexical scope", () => {
+  const source = `fun gradientTitle() {
+  val gradient: Brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
+  Text("Gradient", style = TextStyle(brush = gradient))
+}
+fun solidTitle() {
+  val gradient: Brush = SolidColor(Color.Blue)
+  Text("Solid", style = TextStyle(brush = gradient))
+}
+`;
+  assert.deepStrictEqual(scanSource(source, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+});
+
+test("gradient-text respects a shadowed brush within and after its block", () => {
+  const source = `fun title() {
+  val gradient = remember { Brush.linearGradient(listOf(Color.Red, Color.Blue)) }
+  run {
+    val gradient: Brush = SolidColor(Color.Blue)
+    Text("Solid", style = TextStyle(brush = gradient))
+  }
+  Text("Gradient", style = TextStyle(brush = gradient))
+}
+`;
+  assert.deepStrictEqual(scanSource(source, "Hero.kt", { kind: "mobile" }).map((f) => f.line), [7]);
 });
 
 test("gradient-text detects JavaScript background clip properties (issue #576)", () => {
