@@ -1120,6 +1120,54 @@ test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #5
   assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
 });
 
+test("reduced-motion covers a CSS spinner written with animation-name (issue #625)", () => {
+  const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // Issue repro: the longhand names a spinner's keyframes and stays quiet; `none` does not claim them.
+  const spin = `.spinner {
+  animation-name: spin;
+  animation-duration: 1s;
+  animation-iteration-count: infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+`;
+  const none = `.spinner {
+  animation-name: none;
+  animation-duration: 1s;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+`;
+  assert.deepStrictEqual(reduced(spin, "a.css"), []);
+  assert.deepStrictEqual(reduced(none, "a.css"), [5]);
+  // A quoted name and a comma list both attach the keyframes to the spinner.
+  const quoted = `.spinner {
+  animation-name: "spin";
+  animation-duration: 1s;
+  animation-iteration-count: infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+`;
+  const list = `.spinner {
+  animation-name: spin, fade;
+  animation-duration: 1s;
+  animation-iteration-count: infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes fade {
+  to { opacity: 0.4; }
+}
+`;
+  assert.deepStrictEqual(reduced(quoted, "a.css"), []);
+  assert.deepStrictEqual(reduced(list, "a.css"), []);
+});
+
 test("slop-gradient reads Android #AARRGGBB colors", () => {
   const src = '<gradient android:startColor="#FF7C3AED" android:endColor="#FFEC4899"/>\n';
   assert.deepStrictEqual(scanSource(src, "bg.xml").map((f) => f.rule), ["slop-gradient"]);
@@ -1510,6 +1558,18 @@ test("gradient-text flags Flutter text painted with a gradient shader (issue #14
   const wideStart = Date.now();
   assert.deepStrictEqual(lines(wide), []);
   assert.ok(Date.now() - wideStart < 200, `took ${Date.now() - wideStart} ms`);
+});
+
+test("decorative-pulse reads a long stylesheet line with no braces in linear time (issue #609)", () => {
+  const pulse = rules.find((r) => r.id === "decorative-pulse");
+  const find = (code) => pulse.find({ code: blankComments(code, "css"), stack: "css", file: "a.css" });
+  const started = Date.now();
+  assert.deepStrictEqual(find("a ".repeat(50000)), []);
+  assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+  // Real pulsing rules are still flagged, with or without a preceding rule.
+  const rule = ".dot { animation: pulse 2s infinite; }\n@keyframes pulse { 0% { opacity: 1; } 50% { opacity: .5; } }\n";
+  assert.strictEqual(find(rule).length, 1);
+  assert.strictEqual(find(`a { color: red; }\n${rule}`).length, 1);
 });
 
 test("0xRRGGBB colors are read alongside 0xFFRRGGBB", () => {
@@ -6490,6 +6550,63 @@ test("entrance-everywhere reads Vue's v-motion from @vueuse/motion (issue #587)"
   );
 });
 
+test("entrance-everywhere reads Motion for Vue's bound :initial on <motion.*> (issue #629)", () => {
+  const entrances = (sections, file = "Landing.vue") =>
+    scanSource(`<template>\n${sections.map((s) => `  ${s}`).join("\n")}\n</template>\n`, file, { kind: "web" })
+      .filter((f) => f.rule === "entrance-everywhere")
+      .map((f) => f.line);
+  const three = (s) => [s, s, s];
+
+  // A bound :initial or v-bind:initial that fades and moves in, reported once at the first.
+  for (const s of [
+    '<motion.section :initial="{ opacity: 0, y: 40 }" :while-in-view="{ opacity: 1, y: 0 }">a</motion.section>',
+    '<motion.div :initial="{ opacity: 0, x: -20 }">a</motion.div>',
+    "<m.div v-bind:initial=\"{ opacity: 0, y: '2rem' }\">a</m.div>",
+    '<motion.section class="py-8" :initial=\'{ opacity: 0, y: 40 }\'>a</motion.section>',
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [2], s);
+  }
+  // The JSX form keeps working in the same kind of file.
+  assert.deepStrictEqual(entrances(three("<motion.div initial={{ opacity: 0, y: 20 }}>a</motion.div>"), "a.tsx"), [2]);
+
+  // An :exit or v-bind:exit makes it a transition between states, like exit= in JSX.
+  for (const s of [
+    '<motion.section :initial="{ opacity: 0, y: 40 }" :exit="{ opacity: 0 }">a</motion.section>',
+    '<motion.section v-bind:exit="{ opacity: 0 }" :initial="{ opacity: 0, y: 40 }">a</motion.section>',
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [], s);
+  }
+  // Inside AnimatePresence they still do not count.
+  const presence = ["<AnimatePresence>", ...three('<motion.div :initial="{ opacity: 0, y: 40 }">a</motion.div>'), "</AnimatePresence>"];
+  assert.deepStrictEqual(entrances(presence), []);
+
+  // Near misses stay quiet.
+  for (const s of [
+    '<motion.section :initial="{ opacity: 0 }">a</motion.section>',
+    '<motion.section :initial="{ opacity: 0, y: 0 }">a</motion.section>',
+    '<motion.section :initial="{ opacity: 0, transition: { y: 40 } }">a</motion.section>',
+    '<motion.section :initial="hidden">a</motion.section>',
+    '<motion.section initial="{ opacity: 0, y: 40 }">a</motion.section>',
+    `<motion.section title='x :initial="{ opacity: 0, y: 40 }"'>a</motion.section>`,
+    `<motion.section title=':initial="{ opacity: 0, y: 40 }"'>a</motion.section>`,
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [], s);
+  }
+  // Mixed with v-motion, they count together.
+  assert.deepStrictEqual(
+    entrances([
+      '<motion.section :initial="{ opacity: 0, y: 40 }">a</motion.section>',
+      '<section v-motion :initial="{ opacity: 0, y: 40 }">b</section>',
+      '<section data-aos="fade-up">c</section>',
+    ]),
+    [2],
+  );
+  assert.deepStrictEqual(
+    entrances(['<motion.section :initial="{ opacity: 0, y: 40 }">a</motion.section>', "<section>b</section>"]),
+    [],
+  );
+});
+
 test("icon-tile catches Jetpack Compose tinted rounded-square icons", () => {
   const boxFlagged = scanSource(
     `@Composable
@@ -7139,4 +7256,16 @@ test("focus-removed flags outline: none inside a :focus-visible rule (issue #618
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; box-shadow: 0 0 0 2px blue; }\n"), []);
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; outline-style: solid; outline-width: 2px; outline-color: blue; }\n"), []);
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; }\n.btn:focus-visible { outline: 2px solid; }\n"), []);
+test("tracked-caps-label reads quoted attribute values in table header selectors (issue #626)", () => {
+  const lines = (selector) =>
+    scanSource(`${selector} {\n  text-transform: uppercase;\n  letter-spacing: 0.1em;\n}\n`, "a.css")
+      .filter((f) => f.rule === "tracked-caps-label")
+      .map((f) => f.line);
+  for (const q of ['"', "'"]) {
+    // A `)` or `]` inside quotes does not end the group, so the quoted thead or th is not the selector's.
+    assert.deepStrictEqual(lines(`.eyebrow:not([data-x=${q}) thead${q}])`), [2], q);
+    assert.deepStrictEqual(lines(`.eyebrow[title=${q}a] th${q}]`), [2], q);
+  }
+  // A space inside quotes does not split the compound selector: this one is still a th.
+  assert.deepStrictEqual(lines('th[title="a] b"]'), []);
 });

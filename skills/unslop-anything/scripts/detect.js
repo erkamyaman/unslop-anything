@@ -3247,8 +3247,10 @@ const rules = [
       }
       // Plain CSS (#383): a rule whose animation loops forever on a decorative
       // keyframe name. Spinners and loaders are left alone. Guards do not matter here.
+      // The lookbehind keeps a match from starting mid-rule, so a long line with no
+      // braces is read once instead of once per character (#609).
       for (const sheet of stylesheets(code, stack)) {
-        for (const m of matches(/[^{};]*\{([^{}]*)\}/, sheet.text)) {
+        for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
           const body = m[1];
           const selector = m[0].slice(0, m[0].indexOf("{"));
           if (!hasDecorativeLoop(selector, body)) continue;
@@ -3405,12 +3407,35 @@ const rules = [
         }
         return props.opacity !== undefined && zero(props.opacity) && (offset(props.x) || offset(props.y));
       };
+      // Motion for Vue (motion-v) uses the same components with bound
+      // attributes: :initial="{ ... }" or v-bind:initial="{ ... }" (#629). Only
+      // a real attribute of the tag counts, not the same text in another value.
+      const bound = {
+        initial: /(?<=\s)(?::|v-bind:)initial\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+        exit: /(?<=\s)(?::|v-bind:)exit\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+      };
+      let motionSpent = 0;
+      const boundAttribute = (start, tag, name) => {
+        for (const b of tag.matchAll(bound[name])) {
+          motionSpent += b.index;
+          if (motionSpent > SCAN_BUDGET) return null;
+          if (isOwnTagAttribute(code, start + 1, start + b.index)) return b[1] ?? b[2];
+        }
+        return undefined;
+      };
       for (const m of matches(/<(?:motion|m)\.\w+\b/, code)) {
         const expressions = [];
-        tagEnd(code, m.index + m[0].length, (a, b) => expressions.push([a, b]));
+        const end = tagEnd(code, m.index + m[0].length, (a, b) => expressions.push([a, b]));
         const initial = expressions.find(([a]) => /(?:^|\s)initial\s*=\s*$/.test(code.slice(m.index, a - 1)));
-        if (!initial || expressions.some(([a]) => /(?:^|\s)exit\s*=\s*$/.test(code.slice(m.index, a - 1)))) continue;
-        if (entranceObject(code.slice(initial[0], initial[1]))) add(m.index);
+        if (initial) {
+          if (!expressions.some(([a]) => /(?:^|\s)exit\s*=\s*$/.test(code.slice(m.index, a - 1))) && entranceObject(code.slice(initial[0], initial[1]))) add(m.index);
+          continue;
+        }
+        if (end === -1 || motionSpent > SCAN_BUDGET) continue;
+        const tag = code.slice(m.index, end);
+        motionSpent += tag.length;
+        const object = boundAttribute(m.index, tag, "initial");
+        if (typeof object === "string" && boundAttribute(m.index, tag, "exit") === undefined && entranceObject(object)) add(m.index);
       }
       // Vue's @vueuse/motion (#587): a v-motion directive whose :initial (or
       // v-bind:initial) object is an entrance as above, or a v-motion-slide-*
