@@ -43,19 +43,19 @@ These break the web for real people. They are Critical or Noticeable, whatever t
 
 ### Sites
 
-- The centered hero: tracked-caps eyebrow pill [`tracked-caps-label`] ("✨ New: AI-powered"), a gradient headline [`gradient-text`, `slop-gradient`], a subhead that repeats it, two buttons, and a blurred blob behind
+- The centered hero: tracked-caps eyebrow pill [`tracked-caps-label`] ("✨ New: AI-powered"), a gradient headline [`gradient-text`, `slop-gradient`], a subhead that repeats it, two buttons, and a blurred blob behind [`decorative-blob`]
 - A hero that does not show the product, or shows a hand-drawn fake browser window
-- Three feature cards with an icon tile, a two-word title, and a sentence each, repeated for every section
+- Three feature cards with an icon tile [`icon-tile`], a two-word title, and a sentence each, repeated for every section
 - Logo walls, testimonial grids with stock avatars, "Trusted by 10,000+ teams", "10x faster" [`unverified-claim`]
 - A pricing table with a glowing "Most popular" card and a checklist that is the same on every plan
 - An email sign-up band at the end of every page, whatever the page is for
-- Scroll-jacking, parallax, and every section fading up on scroll
+- Scroll-jacking, parallax, and every section fading up on scroll [`entrance-everywhere`]
 - More than about 80 words on one screen of a landing page; a headline longer than two lines at 1280 wide
 - The hero's headline, sentence, and main action not all visible at 1280 by 800
 
 ### The web's new default
 
-The calm generated look on the web is specific enough to name: Inter or Geist everywhere, zinc or slate neutrals, `rounded-lg border shadow-sm` cards, `text-muted-foreground` under every title, a `Badge` on every row, a two-column bento grid, and a dark mode that is the same layout in gray. Kits like shadcn/ui are fine as building blocks; untouched defaults on every surface are the tell. Ask what in the page is specific to this product. If the answer is only the copy, it is the default.
+The calm generated look on the web is specific enough to name: Inter [`default-font`] or Geist everywhere, zinc or slate neutrals, `rounded-lg border shadow-sm` cards, `text-muted-foreground` under every title, a `Badge` on every row, a two-column bento grid, and a dark mode that is the same layout in gray. Kits like shadcn/ui are fine as building blocks; untouched defaults on every surface are the tell. Ask what in the page is specific to this product. If the answer is only the copy, it is the default.
 
 ## Native building blocks for the web
 
