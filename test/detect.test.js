@@ -7614,3 +7614,13 @@ test("welcome-back skips a greeting in Kotlin println and Dart log() (issue #640
   assert.deepStrictEqual(lines('println("Welcome back, $name")\nText("Welcome back, $name")\n', "Home.kt"), [2]);
   assert.deepStrictEqual(lines("log('Welcome back, $name');\nText('Welcome back, $name');\n", "home.dart"), [2]);
 });
+
+test("status-dot ignores Tailwind spinners (animate-spin), which are loading indicators", () => {
+  const dots = (src) => scanSource(src, "Spinner.tsx").filter((f) => f.rule === "status-dot").length;
+  const spinner = 'export const S = () => <span className="w-3 h-3 border-2 border-t-slate-500 rounded-full animate-spin" />;';
+  const arbitrary = 'export const S = () => <span className="w-[10px] h-[10px] rounded-full animate-spin" />;';
+  const dot = 'export const D = () => <span className="w-3 h-3 rounded-full bg-green-500" />;';
+  assert.strictEqual(dots(spinner), 0);
+  assert.strictEqual(dots(arbitrary), 0);
+  assert.strictEqual(dots(dot), 1);
+});
