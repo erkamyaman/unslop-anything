@@ -4273,6 +4273,23 @@ Widget quiet2() => Text('FAQ');`,
   );
 });
 
+test("tracked-caps-label checks SwiftUI kerning, tracking and the spacing threshold (issue #571)", () => {
+  const findings = (...modifiers) => scanSource(
+    ['Text("Overview")', ...modifiers.map((modifier) => `    ${modifier}`)].join("\n"),
+    "Section.swift",
+    { kind: "mobile" },
+  ).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
+
+  const uppercase = ".textCase(.uppercase)";
+  for (const spacing of [".kerning(1.5)", ".tracking(2)"]) {
+    assert.deepStrictEqual(findings(uppercase, spacing), [2], spacing);
+    assert.deepStrictEqual(findings(spacing, uppercase), [3], spacing);
+  }
+  assert.deepStrictEqual(findings(uppercase, ".kerning(0.5)"), []);
+  assert.deepStrictEqual(findings(uppercase, ".tracking(0.8)"), []);
+  assert.deepStrictEqual(findings(".kerning(2)"), []);
+});
+
 test("tracked-caps-label leaves table header cells alone (issue #500)", () => {
   assert.deepStrictEqual(
     scanSource(
