@@ -180,6 +180,8 @@ const hostile = [
   ["decorative-blob", "css", repeat("a ", 300000)],
   ["placeholder-label", "web", repeat("<mat-form-field>", 200000)],
   ["placeholder-label", "js", repeat("<FormItem>", 200000)],
+  ["fixed-text-size", "swift", repeat(".dynamicTypeSize((", 200000)],
+  ["fixed-text-size", "swift", repeat("#Preview {", 200000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {

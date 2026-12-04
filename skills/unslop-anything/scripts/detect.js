@@ -2667,9 +2667,17 @@ const rules = [
           accessibility4: 10, accessibility5: 11,
         };
         const dynSize = "(?:DynamicTypeSize\\s*\\.\\s*|\\.)(xSmall|small|medium|large|xLarge|xxLarge|xxxLarge|accessibility[1-5])\\b";
-        for (const m of matches(/\.dynamicTypeSize\s*\(/, code)) {
-          const open = m.index + m[0].length - 1;
-          const args = code.slice(open + 1, closeOf(code, open) - 1).trim();
+        const previews = [];
+        const preview = /#Preview\b[^{\n]{0,200}\{|:\s*PreviewProvider\b[^{\n]{0,200}\{/g;
+        for (let p; (p = preview.exec(code)); ) {
+          const end = closeOf(code, p.index + p[0].length - 1);
+          previews.push([p.index, end]);
+          preview.lastIndex = end;
+        }
+        const inPreview = (i) => previews.some(([a, b]) => i > a && i < b);
+        for (const m of matches(/\.dynamicTypeSize\s*\(([^()\n]{0,200})\)/, code)) {
+          if (inPreview(m.index)) continue;
+          const args = m[1].trim();
           const rangeOp = /\.\.\.|\.\.</.exec(args);
           if (!rangeOp) {
             if (new RegExp(`^${dynSize}$`).test(args)) hits.push(m.index);
@@ -2687,7 +2695,7 @@ const rules = [
         for (const m of matches(
           /\.environment\s*\(\s*\\\.sizeCategory\s*,\s*(?:ContentSizeCategory\s*\.\s*|\.)(?:extraSmall|small|medium|large|extraLarge|extraExtraLarge|extraExtraExtraLarge|accessibilityMedium|accessibilityLarge|accessibilityExtraLarge|accessibilityExtraExtraLarge|accessibilityExtraExtraExtraLarge)\s*\)|\.environment\s*\(\s*\\\.dynamicTypeSize\s*,\s*(?:DynamicTypeSize\s*\.\s*|\.)(?:xSmall|small|medium|large|xLarge|xxLarge|xxxLarge|accessibility[1-5])\s*\)/,
           code,
-        )) hits.push(m.index);
+        )) if (!inPreview(m.index)) hits.push(m.index);
         return hits;
       }
       const re = {

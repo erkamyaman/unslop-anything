@@ -6775,6 +6775,8 @@ test("fixed-text-size catches SwiftUI .dynamicTypeSize pinned or capped at the d
   ]) assert.deepStrictEqual(lines(src), [], src);
   // macOS-only files are already skipped by the Swift branch.
   assert.deepStrictEqual(lines("import AppKit\nContentView()\n    .dynamicTypeSize(.large)\n"), []);
+  assert.deepStrictEqual(lines("#Preview {\n    ContentView()\n        .environment(\\.sizeCategory, .accessibilityExtraLarge)\n}\n"), []);
+  assert.deepStrictEqual(lines("struct ContentView_Previews: PreviewProvider {\n    static var previews: some View {\n        ContentView().dynamicTypeSize(.xxxLarge)\n    }\n}\nContentView()\n    .dynamicTypeSize(.large)\n"), [7]);
 });
 
 test("fixed-text-size catches Android style items with fixed dp sizes (issue #460)", () => {
