@@ -3654,8 +3654,16 @@ const rules = [
       // An outline set again after the removal wins in every state, when it
       // names a style: `outline: 2px` alone resets the style to none.
       const restoresOutline = (at, end) => {
-        const later = /\boutline\s*:\s*([^;]*)/i.exec(code.slice(at + 1, end));
-        return Boolean(later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1]));
+        const tail = code.slice(at + 1, end);
+        const later = /\boutline\s*:\s*([^;]*)/i.exec(tail);
+        if (later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1])) return true;
+        const style = /\boutline-style\s*:\s*([^;]*)/i.exec(tail);
+        if (!style || !/\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(style[1])) return false;
+        const width = /\boutline-width\s*:\s*([^;]*)/i.exec(tail);
+        if (width && /^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])/.test(width[1].trim())) return false;
+        const color = /\boutline-color\s*:\s*([^;]*)/i.exec(tail);
+        if (color && /\btransparent\b/i.test(color[1])) return false;
+        return true;
       };
       // A rule that only removes the outline does not provide a replacement
       // :focus-visible style for itself or another rule (#618).
@@ -3697,7 +3705,7 @@ const rules = [
         if (rule.parts.every((s) => s.includes(":focus")) && drawsFocusIndicator(rule.body, mixins)) continue;
         if (restoresOutline(at, rule.end)) continue;
         // Each selector of a list needs its own replacement; only `:not(:focus-visible)` exempts itself (#618).
-        if (covers("*", rule) || rule.parts.every((s) => /:not\([^)]*:focus-visible\b[^)]*\)/.test(s) || covers(focusTarget(s), rule))) continue;
+        if (covers("*", rule) || rule.parts.every((s) => /:not\((?:[^)]*,)?\s*:focus-visible\s*(?:,[^)]*)?\)/.test(s) || covers(focusTarget(s), rule))) continue;
         hits.push(at);
       }
       return hits;

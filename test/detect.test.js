@@ -7132,8 +7132,11 @@ test("focus-removed flags outline: none inside a :focus-visible rule (issue #618
   // A :focus-visible rule that only removes the outline must not enter visibleFor and hide another removal.
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; }\n.btn:focus { outline: none; }\n"), [1, 2]);
   assert.deepStrictEqual(lines("*:focus-visible { outline: none; }\n.card:focus { outline: none; }\n"), [1, 2]);
-  // Quiet: :not(:focus-visible), a ring in the same rule, or a separate :focus-visible rule that draws an outline.
+  // A compound negation like :not(.disabled:focus-visible) still matches keyboard-focused enabled buttons.
+  assert.deepStrictEqual(lines(".btn:focus:not(.disabled:focus-visible) { outline: none; }\n"), [1]);
+  // Quiet: :not(:focus-visible), a ring in the same rule, longhand restoration, or a separate :focus-visible rule that draws an outline.
   assert.deepStrictEqual(lines(".btn:focus:not(:focus-visible) { outline: none; }\n"), []);
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; box-shadow: 0 0 0 2px blue; }\n"), []);
+  assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; outline-style: solid; outline-width: 2px; outline-color: blue; }\n"), []);
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; }\n.btn:focus-visible { outline: 2px solid; }\n"), []);
 });
