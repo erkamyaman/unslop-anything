@@ -2702,6 +2702,18 @@ test("placeholder-label checks shadcn/ui <Input> and <Textarea> (issue #495)", (
   assert.deepStrictEqual(rulesFor('<InputGroup placeholder="Email" />\n<InputOTP placeholder="000000" />\n'), []);
 });
 
+test("placeholder-label accepts Angular Material mat-label inside mat-form-field (issue #563)", () => {
+  const rulesFor = (src) => scanSource(src, "login.component.html", { kind: "web" }).map((f) => f.rule);
+  // The issue's repro: mat-label is the real label; placeholder is only a hint.
+  assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Email</mat-label>\n  <input matInput placeholder="you@example.com" formControlName="email">\n</mat-form-field>\n'), []);
+  assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Notes</mat-label>\n  <textarea matInput placeholder="Optional details"></textarea>\n</mat-form-field>\n'), []);
+  // Near misses still report: no mat-label, or matInput outside any mat-form-field.
+  assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <input matInput placeholder="you@example.com" formControlName="email">\n</mat-form-field>\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<input matInput placeholder="you@example.com" formControlName="email">\n'), ["placeholder-label"]);
+  // Two placeholder fields in one mat-form-field: same rule as FormItem (only a single field counts).
+  assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Contact</mat-label>\n  <input matInput placeholder="Email">\n  <input matInput placeholder="Phone">\n</mat-form-field>\n'), ["placeholder-label", "placeholder-label"]);
+});
+
 test("unverified-claim allows one adjective between the number and the noun", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>Join 10,000+ customers</p>\n"), ["unverified-claim"]);

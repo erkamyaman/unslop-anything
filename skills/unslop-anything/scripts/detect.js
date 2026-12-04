@@ -3445,7 +3445,9 @@ const rules = [
         const close = code.indexOf(`</${m[1]}>`, tagClose + 1);
         if (close !== -1) wrapped.push([m.index, close]);
       }
-      for (const m of matches(/<(FormControl|FormItem|Field\.Root)(?=[\s/>])/, code)) {
+      // Angular Material's <mat-form-field> wires a <mat-label> to the control
+      // the same way (issue #563).
+      for (const m of matches(/<(FormControl|FormItem|Field\.Root|mat-form-field)(?=[\s/>])/, code)) {
         const tagClose = tagEnd(code, m.index + m[0].length);
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
         let depth = 1;
@@ -3460,7 +3462,7 @@ const rules = [
         }
         if (close === -1) continue;
         const body = code.slice(tagClose, close);
-        if (!/<(?:FormLabel|Field\.Label)(?=[\s/>])/.test(body)) continue;
+        if (!/<(?:FormLabel|Field\.Label|mat-label)(?=[\s/>])/.test(body)) continue;
         const fields = [...matches(/<(?:input|textarea|Input|Textarea)(?=[\s/>])/, body)].filter((f) => /[\s:]placeholder\s*=/.test(body.slice(f.index, tagEnd(body, f.index + f[0].length))));
         if (fields.length === 1) wrapped.push([m.index, close]);
       }
