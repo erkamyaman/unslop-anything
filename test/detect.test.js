@@ -6390,6 +6390,30 @@ test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () =>
   assert.deepStrictEqual(lines('import SwiftUI\nlet b = Text("Hi").font(.custom("Inter", size: 17, relativeTo: .body))\n'), []);
 });
 
+test("fixed-text-size catches SwiftUI .dynamicTypeSize pinned or capped at the default size (issue #579)", () => {
+  const lines = (src) => scanSource(src, "RootView.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  // Pin to one size, or cap at the default (.large) / below.
+  for (const src of [
+    "ContentView()\n    .dynamicTypeSize(.large)\n",
+    "ContentView()\n    .dynamicTypeSize(DynamicTypeSize.medium)\n",
+    "ContentView()\n    .dynamicTypeSize(...DynamicTypeSize.large)\n",
+    "ContentView()\n    .dynamicTypeSize(DynamicTypeSize.xSmall ... .large)\n",
+    "ContentView()\n    .dynamicTypeSize(... .medium)\n",
+    "ContentView()\n    .environment(\\.sizeCategory, .large)\n",
+    "ContentView()\n    .environment(\\.dynamicTypeSize, .large)\n",
+    "ContentView()\n    .environment(\\.sizeCategory, ContentSizeCategory.extraSmall)\n",
+  ]) assert.deepStrictEqual(lines(src), [2], src);
+  // Cap above the default still lets text grow; open-ended from-range too.
+  for (const src of [
+    "ContentView()\n    .dynamicTypeSize(...DynamicTypeSize.accessibility2)\n",
+    "ContentView()\n    .dynamicTypeSize(.xLarge ... .accessibility5)\n",
+    "ContentView()\n    .dynamicTypeSize(.large...)\n",
+    "ContentView()\n    .environment(\\.locale, .current)\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+  // macOS-only files are already skipped by the Swift branch.
+  assert.deepStrictEqual(lines("import AppKit\nContentView()\n    .dynamicTypeSize(.large)\n"), []);
+});
+
 test("fixed-text-size catches Android style items with fixed dp sizes (issue #460)", () => {
   const lines = (body) => scanSource(`<resources>\n  <style name="Caption">\n${body}\n  </style>\n</resources>\n`, "styles.xml")
     .filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
