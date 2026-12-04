@@ -2039,8 +2039,8 @@ function isGlowValue(value, stack) {
 
 const SCAN_BUDGET = 10_000_000;
 
-function budgetedTagEnd(code, from, budget) {
-  const end = walkTag(code, from);
+function budgetedTagEnd(code, from, budget, onExpression) {
+  const end = walkTag(code, from, undefined, onExpression);
   budget.spent += (end === -1 ? code.length : end) - from;
   return end === -1 ? code.indexOf(">", from) : end;
 }
@@ -3531,26 +3531,38 @@ const rules = [
         initial: /(?<=\s)(?::|v-bind:)initial\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
         exit: /(?<=\s)(?::|v-bind:)exit\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
       };
-      let motionSpent = 0;
+      const motionBudget = { spent: 0 };
       const boundAttribute = (start, tag, name) => {
         for (const b of tag.matchAll(bound[name])) {
-          motionSpent += b.index;
-          if (motionSpent > SCAN_BUDGET) return null;
+          motionBudget.spent += b.index;
+          if (motionBudget.spent > SCAN_BUDGET) return null;
           if (isOwnTagAttribute(code, start + 1, start + b.index)) return b[1] ?? b[2];
         }
         return undefined;
       };
+      const hasAttrBefore = (start, end, name) => {
+        let i = end - 1;
+        while (i >= start && /\s/.test(code[i])) i--;
+        if (i < start || code[i] !== "=") return false;
+        i--;
+        while (i >= start && /\s/.test(code[i])) i--;
+        const nameStart = i - name.length + 1;
+        if (nameStart < start || code.slice(nameStart, i + 1) !== name) return false;
+        return nameStart === start || /\s/.test(code[nameStart - 1]);
+      };
       for (const m of matches(/<(?:motion|m)\.\w+\b/, code)) {
+        if (motionBudget.spent > SCAN_BUDGET) break;
         const expressions = [];
-        const end = tagEnd(code, m.index + m[0].length, (a, b) => expressions.push([a, b]));
-        const initial = expressions.find(([a]) => /(?:^|\s)initial\s*=\s*$/.test(code.slice(m.index, a - 1)));
+        const end = budgetedTagEnd(code, m.index + m[0].length, motionBudget, (a, b) => expressions.push([a, b]));
+        const initial = expressions.find(([a]) => hasAttrBefore(m.index, a - 1, "initial"));
         if (initial) {
-          if (!expressions.some(([a]) => /(?:^|\s)exit\s*=\s*$/.test(code.slice(m.index, a - 1))) && entranceObject(code.slice(initial[0], initial[1]))) add(m.index);
+          if (!expressions.some(([a]) => hasAttrBefore(m.index, a - 1, "exit")) && entranceObject(code.slice(initial[0], initial[1]))) add(m.index);
           continue;
         }
-        if (end === -1 || motionSpent > SCAN_BUDGET) continue;
+        if (end === -1) continue;
+        if (motionBudget.spent > SCAN_BUDGET) break;
         const tag = code.slice(m.index, end);
-        motionSpent += tag.length;
+        motionBudget.spent += tag.length;
         const object = boundAttribute(m.index, tag, "initial");
         if (typeof object === "string" && boundAttribute(m.index, tag, "exit") === undefined && entranceObject(object)) add(m.index);
       }
@@ -3588,18 +3600,47 @@ const rules = [
       // the same quote after it, across lines, as long as it holds only
       // classes. Otherwise (an apostrophe in JSX text, @apply in CSS) it is
       // the run of text between any quote marks or line ends around it.
+      let animateSpent = 0;
+      const scanBack = (from, chars) => {
+        for (let i = from - 1; i >= 0; i--) {
+          animateSpent++;
+          if (chars.includes(code[i])) return i;
+          if (animateSpent > SCAN_BUDGET) return -2;
+        }
+        return -1;
+      };
+      const scanForward = (from, chars) => {
+        for (let i = from; i < code.length; i++) {
+          animateSpent++;
+          if (chars.includes(code[i])) return i;
+          if (animateSpent > SCAN_BUDGET) return -2;
+        }
+        return code.length;
+      };
+      const fadeInRe = /(?<![^\s])fade-in(?:-\d+)?(?![^\s])/;
+      const slideInRe = /(?<![^\s])slide-in-from-(?:top|bottom|left|right|start|end)(?:-[\w.]+|-\[[^\]\s]+\])?(?![^\s])/;
       for (const m of matches(/(?<![^\s"'`])animate-in(?![^\s"'`])/, code)) {
-        const q = Math.max(...["\"", "'", "`"].map((c) => code.lastIndexOf(c, m.index)));
-        const close = q === -1 ? -1 : code.indexOf(code[q], m.index);
+        if (animateSpent > SCAN_BUDGET) break;
+        const q = scanBack(m.index, "\"'`");
+        if (q === -2) break;
+        let close = -1;
+        if (q !== -1) {
+          close = code.indexOf(code[q], m.index);
+          animateSpent += (close === -1 ? code.length : close) - m.index;
+          if (animateSpent > SCAN_BUDGET) break;
+        }
         let start = q;
         let str = close === -1 ? null : code.slice(q + 1, close);
         if (str === null || /[<>{};]/.test(str)) {
-          start = Math.max(...["\"", "'", "`", "\n"].map((c) => code.lastIndexOf(c, m.index)));
-          const ends = ["\"", "'", "`", "\n"].map((c) => code.indexOf(c, m.index)).filter((i) => i >= 0);
-          str = code.slice(start + 1, ends.length ? Math.min(...ends) : code.length);
+          start = scanBack(m.index, "\"'`\n");
+          if (start === -2) break;
+          const end = scanForward(m.index, "\"'`\n");
+          if (end === -2) break;
+          str = code.slice(start + 1, end);
         }
-        const cls = (name) => new RegExp(`(?<![^\\s])${name}(?![^\\s])`).test(str);
-        if (cls("fade-in(?:-\\d+)?") && cls("slide-in-from-(?:top|bottom|left|right|start|end)(?:-[\\w.]+|-\\[[^\\]\\s]+\\])?")) add(start + 1);
+        animateSpent += str.length;
+        if (animateSpent > SCAN_BUDGET) break;
+        if (fadeInRe.test(str) && slideInRe.test(str)) add(start + 1);
       }
       return hits.size >= 3 ? [Math.min(...hits)] : [];
     },
