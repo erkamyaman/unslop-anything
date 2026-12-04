@@ -4184,6 +4184,7 @@ test("sparkle-icon flags Iconify sparkle names with a style or size, not near mi
     "material-symbols:auto-awesome",
     "material-symbols:auto-awesome-outline",
     "ic:outline-auto-awesome",
+    "ic:baseline-auto-awesome",
     "i-heroicons-sparkles-20-solid",
     "i-ph-sparkle-fill",
     "i-material-symbols-auto-awesome",
