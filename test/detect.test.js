@@ -7529,7 +7529,14 @@ test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in 
     "  onIonRouteDidChange={() => track()}",
     "  swipeGesture={false}",
     ">",
-  ].join("\n"), "App.tsx"), [1, 6]);
+    '<IonRouterOutlet title={count > 0 ? "Many" : "One"} swipeGesture={false} />',
+    "<IonRouterOutlet animated={a < b} swipeGesture={false} />",
+  ].join("\n"), "App.tsx"), [1, 6, 8, 9]);
+  assert.deepStrictEqual(lines([
+    '<ion-nav-carousel swipe-gesture="false"></ion-nav-carousel>',
+    '<ion-nav-link [swipeGesture]="false"></ion-nav-link>',
+    '<ion-router-outlet title="a > b" swipe-gesture="false"></ion-router-outlet>',
+  ].join("\n"), "index.html"), [3]);
   assert.deepStrictEqual(lines([
     "<template>",
     '  <custom-carousel swipe-gesture="false" />',

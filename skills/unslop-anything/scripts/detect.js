@@ -2930,9 +2930,7 @@ const rules = [
       if (stack === "js" || stack === "web") {
         const attribute = /(?<![\w-])(?:swipeGesture\s*=\s*\{\s*false\s*\}|\[swipeGesture\]\s*=\s*["']\s*false\s*["']|(?::|v-bind:)?swipe-gesture\s*=\s*["']\s*false\s*["'])/;
         for (const m of matches(attribute, code)) {
-          const tag = code.lastIndexOf("<", m.index);
-          if (tag === -1 || m.index - tag > 2000 || /[^=]>/.test(code.slice(tag, m.index))) continue;
-          if (/^<(?:ion-router-outlet|ion-nav|IonRouterOutlet|IonNav)\b/.test(code.slice(tag, tag + 20))) hits.push(m.index);
+          if (/^(?:ion-router-outlet|ion-nav|IonRouterOutlet|IonNav)$/.test(ownerTagName(code, m.index) ?? "")) hits.push(m.index);
         }
         hits.sort((a, b) => a - b);
       }

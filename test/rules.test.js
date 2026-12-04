@@ -151,6 +151,8 @@ const hostile = [
   ["clickable-div", "js", repeat("<a ", 60000)],
   ["img-no-alt", "js", repeat('<img src="a" ', 150000)],
   ["sparkle-icon", "js", repeat('<ion-icon name="sparkles" ', 30000)],
+  ["back-gesture", "js", repeat("<IonNav swipeGesture={false} ", 300000)],
+  ["back-gesture", "web", repeat('<ion-nav swipe-gesture="false"></ion-nav> ', 300000)],
   ["safe-area-off", "swift", repeat(".ignoresSafeArea()", 100000)],
   ["reduced-motion", "js", repeat("'a\\", 150000)],
   ["transition-all", "css", repeat("transition: ", 400000)],
