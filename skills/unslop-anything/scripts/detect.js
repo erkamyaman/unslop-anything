@@ -2627,7 +2627,7 @@ const rules = [
       const hits = [...matches(re, code)].map((m) => m.index);
       // Android Studio names the drawable ic_auto_awesome_24 or baseline_auto_awesome_24, where \b
       // does not match, so these names count only as a drawable reference (#572).
-      const drawable = /(?<=@drawable\/|\bR\.drawable\.)(?:(?:ic|baseline|outline|round|sharp|twotone)_)?auto_(?:awesome|fix_(?:high|normal|off))(?:_\d+)?\b/;
+      const drawable = /(?<=@drawable\/|\bR\.drawable\.)(?:ic_)?(?:(?:baseline|outline|round|sharp|twotone)_)?auto_(?:awesome|fix_(?:high|normal|off))(?:_\d+)?\b/;
       for (const m of matches(drawable, code)) if (!hits.includes(m.index)) hits.push(m.index);
       // Lucide's Stars is an alias of Sparkles (#408), but "Stars" is also a plain word and a
       // common rating component. It counts in a Lucide import, and as a <Stars> tag only in a

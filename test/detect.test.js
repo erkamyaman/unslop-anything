@@ -4168,6 +4168,7 @@ test("sparkle-icon flags Android sparkle drawables, not settings keys (issue #57
   assert.deepStrictEqual(sparkleLines("fab.setImageResource(R.drawable.baseline_auto_awesome_24)\n", "MainActivity.kt"), [1]);
   assert.deepStrictEqual(sparkleLines("fab.setImageResource(R.drawable.outline_auto_fix_normal_20)\n", "MainActivity.kt"), [1]);
   assert.deepStrictEqual(sparkleLines("fab.setImageResource(R.drawable.auto_awesome)\n", "MainActivity.kt"), [1]);
+  assert.deepStrictEqual(sparkleLines("fab.setImageResource(R.drawable.ic_baseline_auto_awesome_24)\n", "MainActivity.kt"), [1]);
 
   assert.deepStrictEqual(sparkleLines("val auto_awesome_enabled = true\n", "Settings.kt"), []);
   assert.deepStrictEqual(sparkleLines('<resources>\n  <string name="auto_awesome_title">Magic</string>\n</resources>\n', "strings.xml"), []);
