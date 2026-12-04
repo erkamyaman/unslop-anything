@@ -574,6 +574,25 @@ test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue
   assert.deepStrictEqual(buzz("<p>Fast.Seamless, secure.</p>\n<p>Supercharged sync.</p>\n", "Hero.tsx"), [1, 2]);
 });
 
+test("template-theme flags the current create-vite starter (issue #651)", () => {
+  // Issue #651: create-vite replaced its starter templates in January 2026
+  // (vitejs/vite#21432), so the old #646cff / #535bf2 link colors are gone and the
+  // accent is #aa3bff. The starter screen now says "save to test HMR".
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "template-theme").map((f) => f.line);
+  assert.deepStrictEqual(lines(":root {\n  --accent: #aa3bff;\n  --accent-bg: rgba(170, 59, 255, 0.1);\n}\n", "index.css"), [2]);
+  assert.deepStrictEqual(lines('const accent = "#AA3BFF";\n', "App.tsx"), [1]);
+  assert.deepStrictEqual(lines("<style>\n.a { color: #aa3bff; }\n</style>\n", "App.vue"), [2]);
+  assert.deepStrictEqual(lines("<p>\n  Edit <code>src/App.tsx</code> and save to test <code>HMR</code>\n</p>\n", "App.tsx"), [2]);
+  // The old starter is still reported.
+  assert.deepStrictEqual(lines("a { color: #646cff; }\n", "index.css"), [1]);
+  // Near misses: #c084fc is the starter's dark-mode accent but also Tailwind's
+  // purple-400, and the starter text without its markup is plain copy.
+  assert.deepStrictEqual(lines(":root {\n  --accent-dark: #c084fc;\n}\n", "index.css"), []);
+  assert.deepStrictEqual(lines(":root {\n  --accent: #aa3bf0;\n}\n", "index.css"), []);
+  assert.deepStrictEqual(lines("<p>Edit the file and save to test HMR</p>\n", "App.tsx"), []);
+});
+
 test("ignore comments from before the rename still work", () => {
   const src = '// unslopovich-ignore oops-error\nconst a = "Oops";\nconst b = "Oops"; // unslopovich-ignore\nconst c = "Oops";\n';
   assert.deepStrictEqual(scanSource(src, "a.ts").map((f) => f.line), [4]);
@@ -3830,6 +3849,36 @@ test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", (
   assert.deepStrictEqual(rulesFor('<motion.div whileTap={{ scale: 1.05 }}>x</motion.div>\n'), []);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1.01 }}>x</motion.div>\n'), []);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ y: 4 }}>x</motion.div>\n'), []);
+});
+
+test("hover-scale flags Motion whileHover translateY and quoted negative lengths (issue #654)", () => {
+  const rulesFor = (src, file = "Card.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "hover-scale").map((f) => f.line);
+
+  for (const src of [
+    '<motion.div whileHover={{ translateY: -4 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: -0.5 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ translateY: '-0.25rem' }}>Card</motion.div>\n",
+    '<motion.div whileHover={{ y: "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ opacity: 1, y: '-0.25rem' }}>Card</motion.div>\n",
+    '<motion.div whileHover={{ "translateY": "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ 'y': -4 }}>Card</motion.div>\n",
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), [1], src);
+  }
+
+  for (const src of [
+    '<motion.div whileHover={{ translateY: 0 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: -0 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ y: "0px" }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ y: "-0px" }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: 4 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateX: -4 }}>Card</motion.div>\n',
+    '<motion.div initial={{ y: -4 }}>Card</motion.div>\n',
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), [], src);
+  }
 });
 
 test("glow-shadow catches Android shadowColor on one line or with alpha", () => {
