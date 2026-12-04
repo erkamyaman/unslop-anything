@@ -3448,11 +3448,18 @@ const rules = [
       const presence = [];
       let depth = 0;
       let open = -1;
+      const presenceBudget = { spent: 0 };
+      const isSelfClosing = (start, end) => {
+        let i = end - 1;
+        while (i >= start && /\s/.test(code[i])) i--;
+        return i >= start && code[i] === "/";
+      };
       for (const m of matches(/<(\/?)AnimatePresence\b/, code)) {
-        const end = tagEnd(code, m.index + m[0].length);
+        if (presenceBudget.spent > SCAN_BUDGET) break;
+        const end = budgetedTagEnd(code, m.index + m[0].length, presenceBudget);
         if (m[1]) {
           if (depth > 0 && --depth === 0) presence.push([open, end === -1 ? code.length : end]);
-        } else if (end === -1 || !/\/\s*$/.test(code.slice(m.index, end))) {
+        } else if (end === -1 || !isSelfClosing(m.index, end)) {
           if (depth++ === 0) open = m.index;
         }
       }
