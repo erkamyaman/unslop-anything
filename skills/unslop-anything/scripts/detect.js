@@ -1931,6 +1931,11 @@ const rules = [
       for (const m of matches(/brush\s*=\s*Brush\.\w+Gradient/, code)) {
         if (isTextBrush(code, m.index)) hits.push(m.index);
       }
+      // Issue #577: a gradient brush kept in a val (often inside remember { }) and passed by name.
+      for (const m of matches(/brush\s*=\s*(\w+)(?![\w.(])/, code)) {
+        const declared = new RegExp(`\\bval\\s+${m[1]}\\s*=\\s*(?:remember\\s*\\{\\s*)?Brush\\.\\w+Gradient\\b`);
+        if (isTextBrush(code, m.index) && declared.test(code)) hits.push(m.index);
+      }
       return hits;
     },
   },

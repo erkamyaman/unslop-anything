@@ -1329,6 +1329,22 @@ test("gradient-text flags text brushes only, not gradient backgrounds (issue #66
   assert.deepStrictEqual(scanSource(copied, "a.kt").map((f) => f.rule), ["gradient-text"]);
 });
 
+test("gradient-text flags a text brush kept in a val (issue #577)", () => {
+  const declared = "val gradient = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0891B2)))\n";
+  const byName = "Text(\"Hello\", style = TextStyle(brush = gradient))\n";
+  assert.deepStrictEqual(scanSource(declared + byName, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+  const remembered = "val gradient = remember { Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0891B2))) }\n";
+  assert.deepStrictEqual(scanSource(remembered + byName, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+  const copied = "Text(\"Hi\", style = headline.copy(brush = gradient))\n";
+  assert.deepStrictEqual(scanSource(declared + copied, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+  // Quiet: a gradient background with the same val, a solid brush, and no matching val.
+  const background = "Box(Modifier.background(brush = gradient))\n";
+  assert.deepStrictEqual(scanSource(declared + background, "Hero.kt", { kind: "mobile" }), []);
+  const solid = "val solid = SolidColor(Color.Blue)\nText(\"Hello\", style = TextStyle(brush = solid))\n";
+  assert.deepStrictEqual(scanSource(solid, "Hero.kt", { kind: "mobile" }), []);
+  assert.deepStrictEqual(scanSource(byName, "Hero.kt", { kind: "mobile" }), []);
+});
+
 test("gradient-text flags Flutter text painted with a gradient shader (issue #147)", () => {
   const lines = (src) => scanSource(src, "title.dart").filter((f) => f.rule === "gradient-text").map((f) => f.line);
   const title = "Text('Welcome', style: TextStyle(foreground: Paint()..shader = const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF22C55E)]).createShader(bounds)))\n";
