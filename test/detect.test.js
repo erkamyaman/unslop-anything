@@ -7614,3 +7614,14 @@ test("welcome-back skips a greeting in Kotlin println and Dart log() (issue #640
   assert.deepStrictEqual(lines('println("Welcome back, $name")\nText("Welcome back, $name")\n', "Home.kt"), [2]);
   assert.deepStrictEqual(lines("log('Welcome back, $name');\nText('Welcome back, $name');\n", "home.dart"), [2]);
 });
+
+test("invented-stat skips percentages in <option> and <button> (issue #667)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  assert.deepStrictEqual(lines(
+    '<select id="zoom">\n  <option value="0.5">50%</option>\n  <option value="1" selected>100%</option>\n  <option value="2">200%</option>\n</select>\n',
+    "editor.html",
+  ), []);
+  assert.deepStrictEqual(lines('<button onClick={() => setZoom(1)}>100%</button>\n<Button>50%</Button>\n<option>1k+</option>\n', "Toolbar.tsx"), []);
+  assert.deepStrictEqual(lines('<div className="stat">98%</div>\n<span>10k+</span>\n<p>$2.5M</p>\n<dd>99.9%</dd>\n', "Stats.tsx"), [1, 2, 3, 4]);
+});
