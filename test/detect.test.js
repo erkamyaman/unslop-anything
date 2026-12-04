@@ -1088,6 +1088,26 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   );
 });
 
+test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #580)", () => {
+  const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
+  const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // Issue repro: a CSS spinner matches Tailwind animate-spin (quiet); a bounce badge still flags.
+  const spinner = ".spinner { animation: spin 1s linear infinite; }\n@keyframes spin { to { transform: rotate(360deg); } }\n";
+  assert.deepStrictEqual(rules(spinner, "spinner.css"), []);
+  assert.deepStrictEqual(rules('<div className="h-4 w-4 animate-spin rounded-full border-2" />\n', "Spinner.tsx"), []);
+  const badge = ".badge { animation: bounce 1s infinite; }\n@keyframes bounce { 50% { transform: translateY(-4px); } }\n";
+  assert.deepStrictEqual(rules(badge, "badge.css"), ["decorative-pulse", "reduced-motion"]);
+  // Other loading selectors and their keyframes stay quiet too.
+  assert.deepStrictEqual(rules(".loader { animation: spin 1s linear infinite; }\n@keyframes spin { to { transform: rotate(360deg); } }\n", "a.css"), []);
+  assert.deepStrictEqual(rules(".loading-dots { animation: loading 1s infinite; }\n@keyframes loading { 50% { opacity: 0.4; } }\n", "a.css"), []);
+  assert.deepStrictEqual(rules(".skeleton { animation: shimmer 1.2s linear infinite; }\n@keyframes shimmer { to { background-position: -200% 0; } }\n", "a.css"), []);
+  // A spinner plus another animation still reports once, at the other animation.
+  assert.deepStrictEqual(reduced(`${spinner}${badge}`, "mixed.css"), [3]);
+  // Near misses: selector is not a loader, or the selector list mixes in a non-loading member.
+  assert.deepStrictEqual(reduced(".card { animation: spin-in 0.3s; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
+});
+
 test("slop-gradient reads Android #AARRGGBB colors", () => {
   const src = '<gradient android:startColor="#FF7C3AED" android:endColor="#FFEC4899"/>\n';
   assert.deepStrictEqual(scanSource(src, "bg.xml").map((f) => f.rule), ["slop-gradient"]);
@@ -1329,6 +1349,69 @@ test("gradient-text flags text brushes only, not gradient backgrounds (issue #66
   assert.deepStrictEqual(scanSource(copied, "a.kt").map((f) => f.rule), ["gradient-text"]);
 });
 
+test("gradient-text detects JavaScript background clip properties (issue #576)", () => {
+  const flagged = [
+    '<Typography sx={{ WebkitBackgroundClip: "text" }}>Ship faster</Typography>\n',
+    "<h1 style={{ backgroundClip: \"text\" }}>Ship faster</h1>\n",
+    "<h1 style={{ backgroundClip: 'text' }}>Ship faster</h1>\n",
+    "<h1 style={{ backgroundClip: `text` }}>Ship faster</h1>\n",
+    '<Typography sx={{ "WebkitBackgroundClip": "text" }}>Ship faster</Typography>\n',
+    '<Typography sx={{ "-webkit-background-clip": "text" }}>Ship faster</Typography>\n',
+    '<Typography sx={{ "backgroundClip": "text" }}>Ship faster</Typography>\n',
+    '<h1 style={{ note: \'backgroundClip: "text",\', backgroundClip: "text" }} />\n',
+    '<h1 css={{ WebkitBackgroundClip: "text" }}>Ship faster</h1>\n',
+    'const Title = styled.h1({ "-webkit-background-clip": "text" });\n',
+    'const heroTitle = { backgroundClip: "text", color: "transparent" };\n',
+    '<Box sx={{ "& .title": { backgroundClip: "text" } }} />\n',
+  ];
+
+  for (const source of flagged) {
+    assert.deepStrictEqual(
+      scanSource(source, "Hero.tsx").filter((f) => f.rule === "gradient-text").map((f) => f.rule),
+      ["gradient-text"],
+      source,
+    );
+  }
+
+  const quiet = [
+    '<h1 style={{ backgroundClip: "padding-box" }}>Title</h1>\n',
+    '<h1 style={{ backgroundClip: "border-box" }}>Title</h1>\n',
+    '<h1 style={{ textBackgroundClip: "text" }}>Title</h1>\n',
+    '<h1 style={{ backgroundClip: "text something" }} />\n',
+    'const textBackgroundClip = "text";\n',
+  ];
+
+  for (const source of quiet) {
+    assert.deepStrictEqual(
+      scanSource(source, "Hero.tsx").filter((f) => f.rule === "gradient-text"),
+      [],
+      source,
+    );
+  }
+
+  // A JSX-looking sequence in a JavaScript string must not hide real JSX.
+  const afterString = 'const hint = "<X {";\nconst Hero = () => <h1 style={{ backgroundClip: \'text\' }} />;\n';
+  assert.deepStrictEqual(
+    scanSource(afterString, "Hero.tsx").filter((f) => f.rule === "gradient-text").map((f) => f.line),
+    [2],
+  );
+
+  // Report the property's line, not the opening JSX tag's line.
+  const multiline = '<h1 style={{\n  color: "red",\n  backgroundClip: "text",\n}} />\n';
+  assert.deepStrictEqual(
+    scanSource(multiline, "Hero.tsx").filter((f) => f.rule === "gradient-text").map((f) => f.line),
+    [3],
+  );
+});
+
+test("gradient-text bounds scanning of unterminated JSX tag candidates", () => {
+  const source = "<X ".repeat(30_000);
+  assert.deepStrictEqual(
+    scanSource(source, "Hero.tsx").filter((f) => f.rule === "gradient-text"),
+    [],
+  );
+});
+
 test("gradient-text flags Flutter text painted with a gradient shader (issue #147)", () => {
   const lines = (src) => scanSource(src, "title.dart").filter((f) => f.rule === "gradient-text").map((f) => f.line);
   const title = "Text('Welcome', style: TextStyle(foreground: Paint()..shader = const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF22C55E)]).createShader(bounds)))\n";
@@ -1474,6 +1557,51 @@ test("welcome-back stays quiet for non-names, self-introductions and log calls (
   // Near misses: a real name still fires, with or without an expression.
   assert.deepStrictEqual(scanSource("<h1>Hello, Sarah!</h1>\n", "a.tsx").map((f) => f.rule), ["welcome-back"]);
   assert.deepStrictEqual(scanSource("<h1>Hi, {name}</h1>\n", "a.tsx").map((f) => f.rule), ["welcome-back"]);
+});
+
+test("welcome-back catches a plain Welcome with a name and greetings without a comma (issue #568)", () => {
+  const lines = (src, file = "Home.tsx") =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "welcome-back").map((f) => f.line);
+
+  // "Welcome, {name}" in every name form the comma branch accepts.
+  for (const [src, file] of [
+    ["<h1>Welcome, {user.firstName}!</h1>\n", "Home.tsx"],
+    ["<h1>{`Welcome, ${user.name}`}</h1>\n", "Home.tsx"],
+    ['Text("Welcome, \\(user.name)")\n', "HomeView.swift"],
+    ['Text("Welcome, $name")\n', "Home.kt"],
+    ['val greeting = String.format("Welcome, %1$s", name)\n', "Home.kt"],
+    ["<h1>Welcome, <%= user.name %></h1>\n", "home.html.erb"],
+    ["<h1>Welcome, Sarah!</h1>\n", "Home.tsx"],
+    ["<h1>Welcome, Mary Jane</h1>\n", "Home.tsx"],
+  ]) {
+    assert.deepStrictEqual(lines(src, file), [1], src);
+  }
+
+  // No comma: only an interpolated name counts, with or without a trailing emoji.
+  for (const [src, file] of [
+    ["<h1>Hi {user.firstName} 👋</h1>\n", "Home.tsx"],
+    ["<h1>{`Hey ${name}`}</h1>\n", "Home.tsx"],
+    ['Text("Hello \\(user.name)")\n', "HomeView.swift"],
+    ["<h1>Welcome {user.firstName}</h1>\n", "Home.tsx"],
+    ['Text("Hi $name 👋🏽")\n', "Home.kt"],
+    ["Text('Hey $name!')\n", "home.dart"],
+  ]) {
+    assert.deepStrictEqual(lines(src, file), [1], src);
+  }
+
+  // Near misses stay quiet.
+  for (const src of [
+    "<h1>Welcome to Acme</h1>\n",
+    "<h1>Welcome, everyone!</h1>\n",
+    "<p>Welcome, {count} new members joined</p>\n",
+    "<h1>Hi there</h1>\n",
+    "<p>Hello world</p>\n",
+    "<p>Hi Sarah</p>\n",
+    'console.log(`Welcome, ${user.name}`);\n',
+    'console.log(`Hi ${user.name}`);\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
 });
 
 test("XML ignore comments work", () => {
@@ -1892,6 +2020,118 @@ test("img-no-alt ignores role=presentation and role=none", () => {
   // another attribute's value still need alt text.
   assert.deepStrictEqual(rulesFor('<img src="j.png" role={isDecorative ? "none" : "img"} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor("<img src=\"k.png\" title='role=\"presentation\"' />\n"), ["img-no-alt"]);
+});
+
+test("img-no-alt accepts ARIA names and hidden images (issue #585)", () => {
+  const rulesFor = (attributes, file) =>
+    scanSource(`<img src="photo.png" ${attributes} />\n`, file).map((f) => f.rule);
+
+  for (const [file, attributes] of [
+    ["index.html", 'aria-label="Team photo"'],
+    ["index.html", 'aria-label="&amp;#32;"'],
+    ["index.html", 'aria-label="&#32;Team photo"'],
+    ["index.html", 'aria-labelledby="team-heading"'],
+    ["a.tsx", 'aria-label={"Team photo"}'],
+    ["a.tsx", 'aria-label={"&#32;"}'],
+    ["a.tsx", "aria-labelledby={headingId}"],
+    ["a.vue", ':aria-label="photoLabel"'],
+    ["a.vue", 'v-bind:aria-labelledby="headingId"'],
+    ["a.component.html", '[attr.aria-label]="photoLabel"'],
+    ["a.component.html", '[attr.aria-labelledby]="headingId"'],
+    ["index.html", 'aria-hidden="true"'],
+    ["index.html", "aria-hidden=true"],
+    ["a.tsx", "aria-hidden={true}"],
+    ["a.tsx", "aria-hidden"],
+    ["a.vue", ':aria-hidden="true"'],
+    ["a.component.html", '[attr.aria-hidden]="true"'],
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes, file), [], `${file}: ${attributes}`);
+  }
+
+  for (const [file, attributes] of [
+    ["index.html", 'aria-label=""'],
+    ["index.html", 'aria-label="   "'],
+    ["index.html", 'aria-label="&#32;"'],
+    ["index.html", 'aria-label="&#x20;"'],
+    ["index.html", 'aria-label="&#32"'],
+    ["index.html", 'aria-label="&nbsp;&Tab;"'],
+    ["index.html", 'aria-labelledby=""'],
+    ["index.html", "aria-label"],
+    ["a.tsx", 'aria-label={""}'],
+    ["a.tsx", "aria-label={null}"],
+    ["a.vue", ":aria-label=\"''\""],
+    ["a.component.html", "[attr.aria-labelledby]=\"''\""],
+    ["index.html", 'aria-hidden="false"'],
+    ["a.tsx", "aria-hidden={false}"],
+    ["a.tsx", "aria-hidden={isHidden}"],
+    ["a.vue", ':aria-hidden="isHidden"'],
+    ["index.html", 'data-aria-label="Acme"'],
+    ["index.html", 'data-aria-hidden="true"'],
+    ["index.html", 'title="aria-label"'],
+    ["index.html", "title='Example aria-label=\"Acme\"'"],
+    ["index.html", "title = aria-hidden"],
+    ["a.tsx", 'title={format("example aria-hidden=true")}'],
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes, file), ["img-no-alt"], `${file}: ${attributes}`);
+  }
+});
+
+test("img-no-alt reads HTML references in aria-hidden once (issue #585)", () => {
+  const rulesFor = (value) =>
+    scanSource(`<img src="photo.png" aria-hidden="${value}">`, "index.html").map((f) => f.rule);
+
+  assert.deepStrictEqual(rulesFor("&#116;rue"), []);
+  assert.deepStrictEqual(rulesFor("tr&#x75;e"), []);
+  assert.deepStrictEqual(rulesFor("&#102;alse"), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor("&amp;#116;rue"), ["img-no-alt"]);
+});
+
+test("img-no-alt checks the value of escaped ARIA strings (issue #585)", () => {
+  const rulesFor = (attributes) =>
+    scanSource(`<img src="photo.png" ${attributes} />`, "a.tsx").map((f) => f.rule);
+
+  for (const attributes of [
+    'aria-label={"\\t"}',
+    "aria-label={'\\n\\x20\\u00a0'}",
+    'aria-labelledby={`\\u{2003}`}',
+    'aria-label={"\\\n"}',
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes), ["img-no-alt"], attributes);
+  }
+  assert.deepStrictEqual(rulesFor('aria-label={"\\\\t"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-label={"&#32;"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-label={"\\tTeam photo"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-hidden={"tr\\u0075e"}'), []);
+});
+
+test("img-no-alt decodes markup before reading Vue and Angular ARIA bindings (issue #585)", () => {
+  const rulesFor = (attributes, file) =>
+    scanSource(`<img src="photo.png" ${attributes} />`, file).map((f) => f.rule);
+
+  for (const [file, binding] of [
+    ["a.vue", (attr) => ":" + attr],
+    ["a.component.html", (attr) => `[attr.${attr}]`],
+  ]) {
+    for (const [attr, value, expected] of [
+      ["aria-label", "'&#32;'", ["img-no-alt"]],
+      ["aria-label", "&apos;&nbsp;&apos;", ["img-no-alt"]],
+      ["aria-label", "&quot;&bsol;t&quot;", ["img-no-alt"]],
+      ["aria-labelledby", "&#39;&#x20;&#39;", ["img-no-alt"]],
+      ["aria-label", "'&amp;#32;'", []],
+      ["aria-label", "&quot;Team photo&quot;", []],
+      ["aria-hidden", "&#116;rue", []],
+      ["aria-hidden", "&quot;tr&#117;e&quot;", []],
+      ["aria-hidden", "&#102;alse", ["img-no-alt"]],
+      ["aria-hidden", "&quot;&amp;#116;rue&quot;", ["img-no-alt"]],
+    ]) {
+      const attributes = `${binding(attr)}="${value}"`;
+      assert.deepStrictEqual(rulesFor(attributes, file), expected, `${file}: ${attributes}`);
+    }
+  }
+  assert.deepStrictEqual(rulesFor(':aria-label="&quot;&bsol;x20&quot;"', "a.vue"), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('[attr.aria-label]="&quot;&bsol;x20&quot;"', "a.component.html"), []);
+  assert.deepStrictEqual(rulesFor(':aria-hidden="&quot;tr&bsol;x75e&quot;"', "a.vue"), []);
+  assert.deepStrictEqual(rulesFor('[attr.aria-hidden]="&quot;tr&bsol;x75e&quot;"', "a.component.html"), ["img-no-alt"]);
 });
 
 test("clickable-div flags a href-less anchor with onClick", () => {
@@ -5181,6 +5421,37 @@ test("drawer-nav catches @expo/vector-icons bars icon name (issue #337)", () => 
   assert.deepStrictEqual(drawerLines('<FontAwesome name="bars-progress" size={24} />\n'), []);
 });
 
+test("drawer-nav catches Font Awesome's faBars object and fa-bars class (issue #557)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "Header.tsx", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  // The icon object, reported once per file at its first use.
+  assert.deepStrictEqual(
+    drawerLines('import { faBars } from "@fortawesome/free-solid-svg-icons";\n<FontAwesomeIcon icon={faBars} />\n'),
+    [1],
+  );
+  assert.deepStrictEqual(drawerLines("<FontAwesomeIcon icon={faBars} />\n"), [1]);
+
+  // The class, beside any style class.
+  for (const cls of ["fa-solid fa-bars", "fas fa-bars", "fa-bars fa-lg", "fa-regular fa-bars"]) {
+    assert.deepStrictEqual(drawerLines(`<i className="${cls}" />\n`), [1], cls);
+  }
+
+  // Longer names are other icons.
+  for (const src of [
+    "<FontAwesomeIcon icon={faBarsProgress} />\n",
+    "<FontAwesomeIcon icon={faBarsStaggered} />\n",
+    '<i className="fa-solid fa-bars-progress" />\n',
+    '<i className="fa-solid fa-bars-staggered" />\n',
+  ]) {
+    assert.deepStrictEqual(drawerLines(src), [], src);
+  }
+
+  // The rule stays mobile and universal only.
+  assert.deepStrictEqual(drawerLines("<FontAwesomeIcon icon={faBars} />\n", "web"), []);
+  assert.deepStrictEqual(drawerLines('<i className="fa-solid fa-bars" />\n', "web"), []);
+});
+
 test("sparkle-icon catches Material Design Icons' creation icon (issue #357)", () => {
   const sparkleLines = (src, file, kind) =>
     scanSource(src, file, { kind }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
@@ -5642,6 +5913,20 @@ test("status-dot catches plain CSS dots in stylesheets and style blocks", () => 
   assert.ok(dots(".dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; }", "a.css") === 1, "missed rem dot");
 });
 
+test("status-dot reads JS style objects with quoted sizes and percent radii (issue #578)", () => {
+  const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
+  assert.ok(dots('<span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e" }} />\n', "StatusRow.tsx") === 1);
+  assert.ok(dots('<span style={{ width: "8px", height: "8px", borderRadius: 4, background: "#22c55e" }} />\n', "StatusRow.tsx") === 1);
+  assert.ok(dots("<span style={{ width: 8, height: 8, borderRadius: 4, background: \"#22c55e\" }} />\n", "StatusRow.tsx") === 1);
+  assert.ok(dots("<span :style=\"{ width: '0.5rem', height: '0.5rem', borderRadius: '50%' }\" />\n", "StatusRow.vue") === 1);
+  assert.ok(dots('<Box sx={{ width: "8px", height: "8px", borderRadius: "4px", bgcolor: "success.main" }} />\n', "StatusRow.tsx") === 1);
+
+  assert.strictEqual(dots('<span style={{ width: 40, height: 40, borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
+  assert.strictEqual(dots('<span style={{ width: 8, height: 8, borderRadius: "2px" }} />\n', "StatusRow.tsx"), 0);
+  assert.strictEqual(dots('<span style={{ width: "8px", height: "10px", borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
+  assert.ok(dots('<View style={{ height: 40, flexDirection: "row" }}>\n  <View style={{ width: 8, height: "8px", borderRadius: "50%" }} />\n</View>\n', "StatusRow.tsx") === 1);
+});
+
 test("status-dot catches Tailwind arbitrary pixel sizes", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   assert.ok(dots('<span className="w-[6px] h-[6px] rounded-full bg-emerald-400" />', "a.tsx") === 1);
@@ -6044,6 +6329,58 @@ test("entrance-everywhere reads data-aos as a whole attribute name", () => {
   assert.deepStrictEqual(entrances(braced, "a.tsx"), [1]);
 });
 
+test("entrance-everywhere reads Vue's v-motion from @vueuse/motion (issue #587)", () => {
+  const entrances = (sections, file = "Home.vue") =>
+    scanSource(`<template>\n${sections.map((s) => `  ${s}`).join("\n")}\n</template>\n`, file, { kind: "web" })
+      .filter((f) => f.rule === "entrance-everywhere")
+      .map((f) => f.line);
+  const three = (s) => [s, s, s];
+
+  // v-motion with an initial state that fades and moves in, reported once at the first.
+  for (const s of [
+    '<section v-motion :initial="{ opacity: 0, y: 40 }" :enter="{ opacity: 1, y: 0 }">a</section>',
+    '<section v-motion="fadeUp" :initial="{ opacity: 0, x: -20 }" :enter="{ opacity: 1, x: 0 }">a</section>',
+    "<section v-motion v-bind:initial=\"{ opacity: 0, y: '2rem' }\" :enter=\"{ opacity: 1, y: 0 }\">a</section>",
+    '<section :initial="{ opacity: 0, y: 40 }" v-motion :enter="{ opacity: 1, y: 0 }">a</section>',
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [2], s);
+  }
+  // Slide presets.
+  for (const s of [
+    "<section v-motion-slide-bottom>a</section>",
+    "<section v-motion-slide-visible-once-bottom>a</section>",
+    '<section class="py-8" v-motion-slide-left>a</section>',
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [2], s);
+  }
+  // Mixed forms count together.
+  assert.deepStrictEqual(
+    entrances([
+      "<section v-motion-slide-top>a</section>",
+      '<section v-motion :initial="{ opacity: 0, y: 40 }">b</section>',
+      '<section data-aos="fade-up">c</section>',
+    ]),
+    [2],
+  );
+
+  // Near misses stay quiet.
+  for (const s of [
+    '<section v-motion :initial="{ opacity: 0 }" :enter="{ opacity: 1 }">a</section>',
+    '<section v-motion :initial="{ opacity: 0, y: 0 }">a</section>',
+    '<section v-motion :initial="{ opacity: 0, transition: { y: 40 } }">a</section>',
+    '<section :initial="{ opacity: 0, y: 40 }">a</section>',
+    "<section v-motion-fade>a</section>",
+    "<section v-motion-pop>a</section>",
+    '<section title="v-motion-slide-bottom">a</section>',
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [], s);
+  }
+  assert.deepStrictEqual(
+    entrances(["<section v-motion-slide-bottom>a</section>", "<section v-motion-slide-bottom>b</section>"]),
+    [],
+  );
+});
+
 test("icon-tile catches Jetpack Compose tinted rounded-square icons", () => {
   const boxFlagged = scanSource(
     `@Composable
@@ -6258,6 +6595,20 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   // Near miss: a LazyColumn virtualizes its rows, so the same loop stays quiet.
   const lazy = "@Composable\nfun A(items: List<Item>) {\n    LazyColumn {\n        items.forEachIndexed { i, item -> Row(item) }\n    }\n}\n";
   assert.deepStrictEqual(lines(lazy), []);
+});
+
+test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView (issue #555)", () => {
+  const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
+  assert.deepStrictEqual(lines(`ScrollView {\n  ${row}}\n`), [1]);
+  assert.deepStrictEqual(lines(`ScrollView(showsIndicators: false) {\n  ${row}}\n`), [1]);
+  // The VStack form still reports once.
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    ${row}  }\n}\n`), [1]);
+
+  // Near misses: lazy stacks, horizontal scrollers and List virtualize or stay short.
+  assert.deepStrictEqual(lines(`ScrollView {\n  LazyVStack {\n    ${row}  }\n}\n`), []);
+  assert.deepStrictEqual(lines(`ScrollView(.horizontal) {\n  ${row}}\n`), []);
+  assert.deepStrictEqual(lines(`List {\n  ${row}}\n`), []);
 });
 
 test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issue #497)", () => {
@@ -6485,6 +6836,18 @@ test("zoom-disabled reads user-scalable=false and any letter case (issue #514)",
   assert.deepStrictEqual(tag("DATA-MAXIMUM-SCALE=1"), []);
 });
 
+test("back-gesture ignores fullScreenGestureEnabled: false, the React Navigation default (issue #569)", () => {
+  const lines = (src) => scanSource(src, "App.tsx", { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ fullScreenGestureEnabled: false }} />\n'), []);
+  assert.deepStrictEqual(lines('<Stack.Screen fullScreenGestureEnabled={false} />\n'), []);
+  assert.deepStrictEqual(lines("options.fullScreenGestureEnabled = false;\n"), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ fullScreenGestureEnabled: true }} />\n'), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false }} />\n'), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen gestureEnabled={false} />\n'), [1]);
+  assert.deepStrictEqual(lines("options.gestureEnabled = false;\n"), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />\n'), [1]);
+});
+
 test("back-gesture catches UIKit navigation item back-button hiding (issue #517)", () => {
   const hits = (source) => scanSource(source, "DetailViewController.swift", { kind: "mobile" })
     .filter((finding) => finding.rule === "back-gesture")
@@ -6519,6 +6882,66 @@ test("decorative-blob flags blurred colored blobs and stays quiet otherwise (iss
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-white bg-opacity-50 blur-3xl" />\n`), []);
 });
 
+test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (issue #574)", () => {
+  const blob = (src, file) =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.rule);
+  const cssBlob = `.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  background: #7c3aed;
+}
+`;
+  assert.deepStrictEqual(blob(cssBlob, "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob, "hero.scss"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob, "hero.less"), ["decorative-blob"]);
+  assert.deepStrictEqual(
+    blob(
+      `<template><div class="blob" /></template>
+<style>
+.blob { position: absolute; border-radius: 9999px; filter: blur(64px); background: rgb(236 72 153 / 0.4); }
+</style>
+`,
+      "Hero.vue",
+    ),
+    ["decorative-blob"],
+  );
+  assert.deepStrictEqual(
+    blob(
+      `<div class="blob"></div>
+<style>
+.blob { position: fixed; border-radius: 50%; filter: blur(80px); background: #7c3aed; }
+</style>
+`,
+      "Hero.svelte",
+    ),
+    ["decorative-blob"],
+  );
+  assert.deepStrictEqual(
+    blob(
+      `---
+const title = "Hero";
+---
+<div class="blob"></div>
+<style>
+.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #7c3aed; }
+</style>
+`,
+      "Hero.astro",
+    ),
+    ["decorative-blob"],
+  );
+  // Tailwind path still works.
+  assert.deepStrictEqual(blob(`<div className="absolute rounded-full blur-3xl bg-violet-500/30" />\n`, "Hero.tsx"), ["decorative-blob"]);
+  // Near misses stay quiet.
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; filter: blur(8px); background: #7c3aed; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; backdrop-filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #e5e7eb; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 8px; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { border-radius: 50%; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+});
+
+
 test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "welcome-back").map((f) => f.line);
   assert.deepStrictEqual(lines("<h1>Hello, <%= @user.name %></h1>\n<h1>Welcome back, <%= name %>!</h1>\n", "a.html.erb"), [1, 2]);
@@ -6526,4 +6949,24 @@ test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   assert.deepStrictEqual(lines("<p>Hello, <%- if admin %><% end %></p>\n", "a.html.erb"), []);
   // A control tag prints nothing, and prose after the tag is not a greeting.
   assert.deepStrictEqual(lines("<p>Hello, <% if admin %>x<% end %></p>\n<p>Hello, <%= name %> and team are listed below.</p>\n", "a.html.erb"), []);
+});
+
+test("invented-stat reads android:text in Android layout XML, not preview text or strings (issue #586)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  const layout = `<LinearLayout>
+    <TextView android:text="98%" />
+    <TextView android:text="12k+" />
+    <TextView
+        android:id="@+id/stat"
+        android:text='+24%' />
+    <TextView android:text="1.2M" />
+</LinearLayout>
+`;
+  assert.deepStrictEqual(lines(layout, "res/layout/fragment_stats.xml"), [2, 3, 6, 7]);
+  // Preview-only text, string references, prose, sizes and string resources stay quiet.
+  assert.deepStrictEqual(lines('<TextView tools:text="98%" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<TextView android:text="@string/uptime" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<TextView android:text="Save 20% today" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<TextView android:layout_width="100dp" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<resources>\n    <string name="uptime">98%</string>\n</resources>\n', "res/values/strings.xml"), []);
 });
