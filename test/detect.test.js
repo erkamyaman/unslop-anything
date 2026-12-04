@@ -7256,6 +7256,13 @@ test("focus-removed flags outline: none inside a :focus-visible rule (issue #618
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; box-shadow: 0 0 0 2px blue; }\n"), []);
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; outline-style: solid; outline-width: 2px; outline-color: blue; }\n"), []);
   assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; }\n.btn:focus-visible { outline: 2px solid; }\n"), []);
+  assert.deepStrictEqual(lines(".btn:focus { outline: 0; outline-style: solid; }\n"), [1]);
+  assert.deepStrictEqual(lines(".btn:focus { outline-width: 0; outline-style: solid; }\n"), [1]);
+  assert.deepStrictEqual(lines(".btn:focus { outline: 0; outline-style: solid; outline-width: 2px; }\n"), []);
+  assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; outline-style: solid; outline-color: transparent; outline-color: blue; }\n"), []);
+  assert.deepStrictEqual(lines(".btn:focus-visible { outline: none; outline-style: solid; outline-color: blue; outline-color: transparent; }\n"), [1]);
+});
+
 test("tracked-caps-label reads quoted attribute values in table header selectors (issue #626)", () => {
   const lines = (selector) =>
     scanSource(`${selector} {\n  text-transform: uppercase;\n  letter-spacing: 0.1em;\n}\n`, "a.css")

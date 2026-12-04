@@ -3682,11 +3682,14 @@ const rules = [
         const tail = code.slice(at + 1, end);
         const later = /\boutline\s*:\s*([^;]*)/i.exec(tail);
         if (later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1])) return true;
-        const style = /\boutline-style\s*:\s*([^;]*)/i.exec(tail);
+        const last = (re) => [...tail.matchAll(re)].pop();
+        const style = last(/\boutline-style\s*:\s*([^;]*)/gi);
         if (!style || !/\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(style[1])) return false;
-        const width = /\boutline-width\s*:\s*([^;]*)/i.exec(tail);
-        if (width && /^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])/.test(width[1].trim())) return false;
-        const color = /\boutline-color\s*:\s*([^;]*)/i.exec(tail);
+        const width = last(/\boutline-width\s*:\s*([^;]*)/gi);
+        const zeroWidth = /outline\s*:\s*[0.]|outline-?width/iy;
+        zeroWidth.lastIndex = at;
+        if (width ? /^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])/.test(width[1].trim()) : zeroWidth.test(code)) return false;
+        const color = last(/\boutline-color\s*:\s*([^;]*)/gi);
         if (color && /\btransparent\b/i.test(color[1])) return false;
         return true;
       };
