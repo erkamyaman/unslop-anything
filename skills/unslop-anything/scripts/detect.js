@@ -2679,9 +2679,9 @@ const rules = [
     family: "looks-generated",
     severity: "minor",
     stacks: ["js", "web"],
-    message: "Lucide's generic feature icons (Zap, Rocket, Shield...) at the default stroke (first import in this file).",
+    message: "Lucide's generic feature icons (Zap, Rocket, Shield...) at the default stroke (first use in this file).",
     fix: "Pick icons that name the action, not the mood. If the set should stay, give it a house style (stroke width, size) instead of the defaults. If the stroke is already set globally on .lucide in CSS, add default-lucide to ignoreRules in .unslop-anything/config.json.",
-    find({ code }) {
+    find({ code, stack }) {
       // Reported once per file, like transition-all: the tell is a grid of
       // three or more stock feature icons, not one icon. Sparkles is left
       // to sparkle-icon. A name counts only as a whole name, with Lucide's
@@ -2710,6 +2710,8 @@ const rules = [
         strokes = strokes.slice(0, m.index) + blank + strokes.slice(end);
       }
       if (/(?<![\w-])(?:strokeWidth|stroke-width|absoluteStrokeWidth)(?![\w-])/.test(strokes)) return [];
+      // Nuxt UI and Iconify name the same icons as strings: "i-lucide-zap", "lucide:shield-check" (#653).
+      const iconify = /^(?:i-lucide-|lucide:)(zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)$/;
       const feature = /^(?:Lucide)?(Zap|Rocket|Shield|ShieldCheck|TrendingUp|Target|Award|Layers|Cpu)(?:Icon)?$/;
       const re = /\bimport\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*["'](?:lucide-(?:react|react-native|vue-next|svelte|angular|preact|solid)|@lucide\/(?:vue|svelte|astro))["']/;
       const names = new Set();
@@ -2721,6 +2723,12 @@ const rules = [
           const base = name && feature.exec(name)?.[1];
           if (base) names.add(base);
         }
+      }
+      for (const literal of stringLiterals(code, stack)) {
+        const name = iconify.exec(literal.contents)?.[1];
+        if (!name) continue;
+        names.add(name.replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase()));
+        if (first === -1 || literal.start < first) first = literal.start;
       }
       return names.size >= 3 ? [first] : [];
     },

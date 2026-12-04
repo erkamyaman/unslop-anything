@@ -6364,6 +6364,21 @@ test("default-lucide flags three stock feature icons once, on the import line", 
   assert.deepStrictEqual(rulesFor('import { Users, Lock, Globe, Bell, Star, Heart, CheckCircle } from "lucide-react";\n'), []);
 });
 
+test("default-lucide counts Lucide icons named as Iconify strings (issue #653)", () => {
+  const lucideLines = (src, file = "Features.vue") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-lucide").map((f) => f.line);
+  const nuxt = '<script setup>\nconst features = [\n  { icon: "i-lucide-zap", title: "Fast" },\n  { icon: "i-lucide-rocket", title: "Launch" },\n  { icon: "i-lucide-shield-check", title: "Secure" },\n];\n</script>\n';
+  assert.deepStrictEqual(lucideLines(nuxt), [3]);
+  const iconify = '<template>\n  <Icon name="lucide:zap" />\n  <Icon name="lucide:rocket" />\n  <Icon name="lucide:trending-up" />\n</template>\n';
+  assert.deepStrictEqual(lucideLines(iconify), [2]);
+  const mixed = 'import { Zap, Rocket } from "lucide-vue-next";\nconst icon = "i-lucide-target";\n';
+  assert.deepStrictEqual(lucideLines(mixed, "Features.ts"), [1]);
+
+  const two = '<Icon name="lucide:zap" />\n<Icon name="lucide:rocket" />\n';
+  assert.deepStrictEqual(lucideLines(two), []);
+  const others = '<Icon name="lucide:zap" />\n<Icon name="i-lucide-zap-off" />\n<Icon name="i-lucide-shield-alert" />\n<Icon name="i-heroicons-bolt" />\n<Icon name="tabler:rocket" />\n';
+  assert.deepStrictEqual(lucideLines(others), []);
+});
+
 test("default-lucide flags a Vue SFC importing from lucide-vue-next", () => {
   const sfc = [
     "<script setup>",
