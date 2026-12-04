@@ -6697,6 +6697,7 @@ test("back-gesture ignores fullScreenGestureEnabled: false, the React Navigation
   assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ fullScreenGestureEnabled: true }} />\n'), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false }} />\n'), [1]);
   assert.deepStrictEqual(lines('<Stack.Screen gestureEnabled={false} />\n'), [1]);
+  assert.deepStrictEqual(lines("options.gestureEnabled = false;\n"), [1]);
   assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />\n'), [1]);
 });
 
