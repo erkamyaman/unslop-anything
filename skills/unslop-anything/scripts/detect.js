@@ -3069,7 +3069,7 @@ const rules = [
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
       // and a non-gray background. backdrop-filter is glass-everywhere.
       for (const sheet of stylesheets(code, stack)) {
-        for (const m of matches(/[^{};]*\{([^{}]*)\}/, sheet.text)) {
+        for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
           const body = m[1];
           if (!/(?<![\w-])position\s*:\s*(?:absolute|fixed)\b/i.test(body)) continue;
           // Full circle: 50%/100%, or a large px radius (Tailwind rounded-full is 9999px).
