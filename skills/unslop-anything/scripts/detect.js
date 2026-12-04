@@ -1254,9 +1254,66 @@ function animationShorthand(value) {
   });
 }
 
+// Selectors that look like loading UI, same test decorative-pulse uses (#383 / #580):
+// `.spinner`, `.loader`, `.loading-dots`, `.skeleton`, `.shimmer`. Every comma-separated
+// member must match; a mixed list (`.spinner, .card`) still counts as motion to report.
+function isLoadingCssSelector(selector) {
+  const parts = splitCssValue(selector, ",").filter(Boolean);
+  return parts.length > 0 && parts.every((part) => /\b(?:spin|loader|loading|skeleton|shimmer)/i.test(part));
+}
+
+// Keyframe names a rule's animation: / animation-name: points at. Used so reduced-motion
+// can skip a loading rule and the @keyframes it names the same way animate-spin is skipped.
+function cssAnimationNames(body) {
+  const names = [];
+  const nonName = /^(?:none|infinite|alternate(?:-reverse)?|backwards|forwards|both|normal|reverse|running|paused|ease(?:-in(?:-out)?|-out)?|linear|step-(?:start|end)|steps?\([^)]*\)|cubic-bezier\([^)]*\))$/i;
+  const uncommented = body.replace(/\/\*[\s\S]*?\*\//g, " ");
+  for (const declaration of splitCssValue(uncommented, ";")) {
+    const named = /^\s*animation-name\s*:\s*([\s\S]*?)\s*$/i.exec(declaration);
+    if (named) {
+      for (const part of splitCssValue(named[1].replace(/!\s*important\s*$/i, ""), ",")) {
+        const name = part.trim().replace(/^(?:"([\s\S]*)"|'([\s\S]*)')$/, "$1$2");
+        if (name && !/^none$/i.test(name)) names.push(name);
+      }
+      continue;
+    }
+    const short = /^\s*animation\s*:\s*([\s\S]*?)\s*$/i.exec(declaration);
+    if (!short) continue;
+    const value = short[1].replace(/!\s*important\s*$/i, "").trim();
+    if (/^none\b/i.test(value)) continue;
+    for (const item of splitCssValue(value, ",")) {
+      for (const token of cssTokens(item)) {
+        if (/^-?(?:\d*\.)?\d+m?s$/i.test(token) || nonName.test(token)) continue;
+        const name = token.replace(/^(?:"([\s\S]*)"|'([\s\S]*)')$/, "$1$2");
+        if (name) names.push(name);
+        break;
+      }
+    }
+  }
+  return names;
+}
+
+// Loading-only animation: declarations and the @keyframes names they use (#580).
+function loadingCssMotion(code, stack) {
+  const keyframes = new Set();
+  const animations = new Set();
+  for (const sheet of stylesheets(code, stack)) {
+    for (const m of matches(/[^{};]*\{([^{}]*)\}/, sheet.text)) {
+      const body = m[1];
+      const selector = m[0].slice(0, m[0].indexOf("{"));
+      if (!isLoadingCssSelector(selector)) continue;
+      const bodyAt = sheet.offset + m.index + m[0].indexOf("{") + 1;
+      for (const a of matches(/\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, body)) {
+        animations.add(bodyAt + a.index);
+      }
+      for (const name of cssAnimationNames(body)) keyframes.add(name);
+    }
+  }
+  return { keyframes, animations };
+}
+
 function hasDecorativeLoop(selector, body) {
-  const isLoadingSelector = (part) => /\b(?:spin|loader|loading|skeleton|shimmer)/i.test(part);
-  if (splitCssValue(selector, ",").every(isLoadingSelector)) return false;
+  if (isLoadingCssSelector(selector)) return false;
 
   const effective = {
     name: null,
@@ -2983,8 +3040,19 @@ const rules = [
       if (/\buseReducedMotion(?:Config)?\s*\(|\bAccessibilityInfo\.isReduceMotionEnabled\b|\bReduceMotion\./.test(unquoted)) return [];
       const hits = [];
       // Plain CSS: the first @keyframes block or animation: declaration.
-      const css = matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, code).next();
-      if (!css.done) hits.push(css.value.index);
+      // Loading spinners are skipped like Tailwind animate-spin (#580): a rule
+      // whose selectors all look like loading, and the @keyframes it names.
+      const loading = loadingCssMotion(code, stack);
+      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, code)) {
+        if (/^@keyframes\b/.test(m[0])) {
+          const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
+          if (name && loading.keyframes.has(name)) continue;
+        } else if (loading.animations.has(m.index)) {
+          continue;
+        }
+        hits.push(m.index);
+        break;
+      }
       // Tailwind: an animate-* class with no motion-safe: or
       // motion-reduce: variant in the same class string. animate-spin is
       // a spinner and animate-none turns motion off, so neither counts;

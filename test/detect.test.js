@@ -1088,6 +1088,26 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   );
 });
 
+test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #580)", () => {
+  const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
+  const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // Issue repro: a CSS spinner matches Tailwind animate-spin (quiet); a bounce badge still flags.
+  const spinner = ".spinner { animation: spin 1s linear infinite; }\n@keyframes spin { to { transform: rotate(360deg); } }\n";
+  assert.deepStrictEqual(rules(spinner, "spinner.css"), []);
+  assert.deepStrictEqual(rules('<div className="h-4 w-4 animate-spin rounded-full border-2" />\n', "Spinner.tsx"), []);
+  const badge = ".badge { animation: bounce 1s infinite; }\n@keyframes bounce { 50% { transform: translateY(-4px); } }\n";
+  assert.deepStrictEqual(rules(badge, "badge.css"), ["decorative-pulse", "reduced-motion"]);
+  // Other loading selectors and their keyframes stay quiet too.
+  assert.deepStrictEqual(rules(".loader { animation: spin 1s linear infinite; }\n@keyframes spin { to { transform: rotate(360deg); } }\n", "a.css"), []);
+  assert.deepStrictEqual(rules(".loading-dots { animation: loading 1s infinite; }\n@keyframes loading { 50% { opacity: 0.4; } }\n", "a.css"), []);
+  assert.deepStrictEqual(rules(".skeleton { animation: shimmer 1.2s linear infinite; }\n@keyframes shimmer { to { background-position: -200% 0; } }\n", "a.css"), []);
+  // A spinner plus another animation still reports once, at the other animation.
+  assert.deepStrictEqual(reduced(`${spinner}${badge}`, "mixed.css"), [3]);
+  // Near misses: selector is not a loader, or the selector list mixes in a non-loading member.
+  assert.deepStrictEqual(reduced(".card { animation: spin-in 0.3s; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
+});
+
 test("slop-gradient reads Android #AARRGGBB colors", () => {
   const src = '<gradient android:startColor="#FF7C3AED" android:endColor="#FFEC4899"/>\n';
   assert.deepStrictEqual(scanSource(src, "bg.xml").map((f) => f.rule), ["slop-gradient"]);
