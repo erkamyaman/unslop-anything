@@ -180,6 +180,8 @@ const hostile = [
   ["entrance-everywhere", "js", repeat("animate-in ", 300000)],
   ["entrance-everywhere", "js", repeat("animate-in\n", 300000)],
   ["entrance-everywhere", "js", '"' + repeat("animate-in ", 300000) + '"'],
+  ["entrance-everywhere", "js", repeat("<motion.div ", 300000)],
+  ["entrance-everywhere", "js", repeat("<motion.div a={", 300000) + ">"],
   ["reduced-motion", "css", repeat("a ", 300000)],
   ["decorative-blob", "css", repeat("a ", 300000)],
   ["decorative-pulse", "css", repeat("a ", 100000)],
