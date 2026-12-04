@@ -2885,13 +2885,14 @@ const rules = [
     // Blurred colored blob behind a hero (#393). A Tailwind class string with
     // an absolute or fixed, fully rounded, heavily blurred, colored element.
     // backdrop-blur-* is glass-everywhere, and gray-family blobs are neutral.
+    // Plain CSS (#574): the same four parts in one stylesheet rule.
     id: "decorative-blob",
     family: "looks-generated",
     severity: "minor",
-    stacks: ["js", "web"],
+    stacks: ["js", "web", "css"],
     message: "Blurred colored blob behind a hero, the old default decoration.",
     fix: "Remove the blob. If the page needs depth, use a real image or a plain gradient that says something about the product.",
-    find({ code }) {
+    find({ code, stack }) {
       const hits = [];
       for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
         const c = m[0];
@@ -2902,6 +2903,23 @@ const rules = [
         if (!largeBlur) continue;
         if (!/(?<![\w-])bg-(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}(?:\/\d+)?(?![\w-])/.test(c)) continue;
         hits.push(m.index);
+      }
+      // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
+      // and a non-gray background. backdrop-filter is glass-everywhere.
+      for (const sheet of stylesheets(code, stack)) {
+        for (const m of matches(/[^{};]*\{([^{}]*)\}/, sheet.text)) {
+          const body = m[1];
+          if (!/(?<![\w-])position\s*:\s*(?:absolute|fixed)\b/i.test(body)) continue;
+          // Full circle: 50%/100%, or a large px radius (Tailwind rounded-full is 9999px).
+          if (!/(?<![\w-])border-radius\s*:\s*(?:50%|100%|(?:\d{3,}(?:\.\d+)?px)\b)/i.test(body)) continue;
+          const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(\d+(?:\.\d+)?)px\s*\)/i.exec(body);
+          if (!blur || +blur[1] < 40) continue;
+          const bg = /(?<![\w-])background(?:-color)?\s*:\s*([^;{}]+)/i.exec(body);
+          if (!bg) continue;
+          const colors = [...hexColors(bg[1], "css"), ...cssFunctionColors(bg[1])];
+          if (!colors.some(isSaturated) && !SLOP_COLOR_NAME.test(bg[1])) continue;
+          hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
+        }
       }
       return hits;
     },

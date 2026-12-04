@@ -6507,6 +6507,66 @@ test("decorative-blob flags blurred colored blobs and stays quiet otherwise (iss
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-white bg-opacity-50 blur-3xl" />\n`), []);
 });
 
+test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (issue #574)", () => {
+  const blob = (src, file) =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.rule);
+  const cssBlob = `.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  background: #7c3aed;
+}
+`;
+  assert.deepStrictEqual(blob(cssBlob, "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob, "hero.scss"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob, "hero.less"), ["decorative-blob"]);
+  assert.deepStrictEqual(
+    blob(
+      `<template><div class="blob" /></template>
+<style>
+.blob { position: absolute; border-radius: 9999px; filter: blur(64px); background: rgb(236 72 153 / 0.4); }
+</style>
+`,
+      "Hero.vue",
+    ),
+    ["decorative-blob"],
+  );
+  assert.deepStrictEqual(
+    blob(
+      `<div class="blob"></div>
+<style>
+.blob { position: fixed; border-radius: 50%; filter: blur(80px); background: #7c3aed; }
+</style>
+`,
+      "Hero.svelte",
+    ),
+    ["decorative-blob"],
+  );
+  assert.deepStrictEqual(
+    blob(
+      `---
+const title = "Hero";
+---
+<div class="blob"></div>
+<style>
+.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #7c3aed; }
+</style>
+`,
+      "Hero.astro",
+    ),
+    ["decorative-blob"],
+  );
+  // Tailwind path still works.
+  assert.deepStrictEqual(blob(`<div className="absolute rounded-full blur-3xl bg-violet-500/30" />\n`, "Hero.tsx"), ["decorative-blob"]);
+  // Near misses stay quiet.
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; filter: blur(8px); background: #7c3aed; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; backdrop-filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #e5e7eb; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 8px; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`.blob { border-radius: 50%; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+});
+
+
 test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "welcome-back").map((f) => f.line);
   assert.deepStrictEqual(lines("<h1>Hello, <%= @user.name %></h1>\n<h1>Welcome back, <%= name %>!</h1>\n", "a.html.erb"), [1, 2]);
