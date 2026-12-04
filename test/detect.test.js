@@ -3809,6 +3809,8 @@ test("hover-scale flags Motion whileHover translateY and quoted negative lengths
     "<motion.div whileHover={{ translateY: '-0.25rem' }}>Card</motion.div>\n",
     '<motion.div whileHover={{ y: "-4px" }}>Card</motion.div>\n',
     "<motion.div whileHover={{ opacity: 1, y: '-0.25rem' }}>Card</motion.div>\n",
+    '<motion.div whileHover={{ "translateY": "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ 'y': -4 }}>Card</motion.div>\n",
   ]) {
     assert.deepStrictEqual(rulesFor(src), [1], src);
   }
