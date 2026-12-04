@@ -1214,6 +1214,17 @@ test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #5
   assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
 });
 
+test("reduced-motion reads a motion variant in another string of the same cn() call (issue #655)", () => {
+  const motionLines = (src) => scanSource(src, "Hint.tsx", { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce", "motion-reduce:animate-none")}>Scroll</div>\n'), []);
+  assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce", className, "motion-reduce:animate-none")}>Scroll</div>\n'), []);
+  assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce", clsx(active && "motion-safe:animate-pulse"))}>Scroll</div>\n'), []);
+  assert.deepStrictEqual(motionLines('<div className={cn(clsx("animate-bounce"), "motion-reduce:animate-none")}>Scroll</div>\n'), []);
+
+  assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce", "text-sm")}>Scroll</div>\n'), [1]);
+  assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce")} /><p className={cn("motion-reduce:hidden")}>Scroll</p>\n'), [1]);
+});
+
 test("reduced-motion covers a CSS spinner written with animation-name (issue #625)", () => {
   const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   // Issue repro: the longhand names a spinner's keyframes and stays quiet; `none` does not claim them.
