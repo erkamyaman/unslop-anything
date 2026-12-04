@@ -1147,6 +1147,7 @@ test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and cre
     'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(["opacity", "all"], { duration: 200 }),\n}));\n',
     'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(),\n}));\n',
     'const { transitions } = useTheme();\nconst t = transitions.create(["all", "transform"]);\n',
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions\n    .create("all"),\n}));\n',
   ]) {
     assert.deepStrictEqual(lines(src), [2], src);
   }
