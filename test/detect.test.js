@@ -3524,13 +3524,14 @@ test("hover-scale reads :hover in a selector list or before :not() (issue #581)"
   assert.deepStrictEqual(lines(".card:hover {\n  transform: translateY(-4px);\n}\n"), [1]);
   // Further pseudo-classes on the same element, and the scale and translate properties.
   assert.deepStrictEqual(rulesFor(".card:hover:is(.is-active) {\n  transform: scale(1.05);\n}\n"), ["hover-scale"]);
-    assert.deepStrictEqual(rulesFor(".card:hover:focus-visible {\n  transform: translateY(-4px);\n}\n"), ["hover-scale"]);
-    assert.deepStrictEqual(rulesFor(".card:hover:not(.is-disabled) {\n  scale: 1.05;\n}\n"), ["hover-scale"]);
-    assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within {\n  translate: 0 -4px;\n}\n"), ["hover-scale"]);
-    // Near misses stay quiet: a descendant after :hover, a sub-threshold scale in a list, and a :not() guard with no lift.
-    assert.deepStrictEqual(rulesFor(".card:hover img { transform: scale(1.1); }\n"), []);
-    assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within { transform: scale(1.01); }\n"), []);
-    assert.deepStrictEqual(rulesFor(".card:hover:not(.x) { color: red; }\n"), []);
+  assert.deepStrictEqual(rulesFor(".card:hover:focus-visible {\n  transform: translateY(-4px);\n}\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover:not(.is-disabled) {\n  scale: 1.05;\n}\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within {\n  translate: 0 -4px;\n}\n"), ["hover-scale"]);
+  // Near misses stay quiet: a descendant after :hover, a sub-threshold scale in a list, and a :not() guard with no lift.
+  assert.deepStrictEqual(rulesFor(".card:hover img { transform: scale(1.1); }\n"), []);
+  assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within { transform: scale(1.01); }\n"), []);
+  assert.deepStrictEqual(rulesFor(".card:hover:not(.x) { color: red; }\n"), []);
+  assert.deepStrictEqual(scanSource("<p>Use :hover, then</p>\n<style>.a { transform: translateY(-4px) }</style>\n", "Card.vue", { kind: "web" }).filter((f) => f.rule === "hover-scale"), []);
 });
 
 test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", () => {
