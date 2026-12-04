@@ -1385,7 +1385,7 @@ function loadingCssMotion(code, stack) {
   const keyframes = new Set();
   const animations = new Set();
   for (const sheet of stylesheets(code, stack)) {
-    for (const m of matches(/[^{};]*\{([^{}]*)\}/, sheet.text)) {
+    for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
       const body = m[1];
       const selector = m[0].slice(0, m[0].indexOf("{"));
       if (!isLoadingCssSelector(selector)) continue;
