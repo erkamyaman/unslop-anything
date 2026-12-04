@@ -4369,7 +4369,13 @@ const rules = [
       for (const m of matches(re, code)) {
         if (m[0][0] === ">") {
           const open = code.lastIndexOf("<", m.index);
-          if (open !== -1 && /^<\s*(?:option|button)\b/i.test(code.slice(open, m.index))) continue;
+          if (
+            open !== -1 &&
+            /^<\s*(?:option|button)(?=[\s/>])/i.test(code.slice(open, m.index + 1)) &&
+            walkTag(code, open + 1) === m.index
+          ) {
+            continue;
+          }
         }
         hits.push(m.index);
       }
