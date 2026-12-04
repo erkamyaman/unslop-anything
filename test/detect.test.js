@@ -574,6 +574,25 @@ test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue
   assert.deepStrictEqual(buzz("<p>Fast.Seamless, secure.</p>\n<p>Supercharged sync.</p>\n", "Hero.tsx"), [1, 2]);
 });
 
+test("template-theme flags the current create-vite starter (issue #651)", () => {
+  // Issue #651: create-vite replaced its starter templates in January 2026
+  // (vitejs/vite#21432), so the old #646cff / #535bf2 link colors are gone and the
+  // accent is #aa3bff. The starter screen now says "save to test HMR".
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "template-theme").map((f) => f.line);
+  assert.deepStrictEqual(lines(":root {\n  --accent: #aa3bff;\n  --accent-bg: rgba(170, 59, 255, 0.1);\n}\n", "index.css"), [2]);
+  assert.deepStrictEqual(lines('const accent = "#AA3BFF";\n', "App.tsx"), [1]);
+  assert.deepStrictEqual(lines("<style>\n.a { color: #aa3bff; }\n</style>\n", "App.vue"), [2]);
+  assert.deepStrictEqual(lines("<p>\n  Edit <code>src/App.tsx</code> and save to test <code>HMR</code>\n</p>\n", "App.tsx"), [2]);
+  // The old starter is still reported.
+  assert.deepStrictEqual(lines("a { color: #646cff; }\n", "index.css"), [1]);
+  // Near misses: #c084fc is the starter's dark-mode accent but also Tailwind's
+  // purple-400, and the starter text without its markup is plain copy.
+  assert.deepStrictEqual(lines(":root {\n  --accent-dark: #c084fc;\n}\n", "index.css"), []);
+  assert.deepStrictEqual(lines(":root {\n  --accent: #aa3bf0;\n}\n", "index.css"), []);
+  assert.deepStrictEqual(lines("<p>Edit the file and save to test HMR</p>\n", "App.tsx"), []);
+});
+
 test("ignore comments from before the rename still work", () => {
   const src = '// unslopovich-ignore oops-error\nconst a = "Oops";\nconst b = "Oops"; // unslopovich-ignore\nconst c = "Oops";\n';
   assert.deepStrictEqual(scanSource(src, "a.ts").map((f) => f.line), [4]);
@@ -1134,6 +1153,40 @@ test("transition-all flags transitionProperty: \"all\" in JS style objects, not 
   assert.deepStrictEqual(lines('const s = { transitionProperty: "color, all" };\n').map(([line]) => line), [1]);
   assert.deepStrictEqual(lines('const s = { transitionProperty: "allowed" };\n'), []);
   assert.deepStrictEqual(lines('const s = { transitionProperty: "opacity", pointerEvents: "all" };\n'), []);
+});
+
+test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and create() with no properties (issue #650)", () => {
+  const lines = (src, file = "Card.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "transition-all").map((f) => f.line);
+
+  for (const src of [
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create("all"),\n}));\n',
+    "const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create('all', { duration: 300 }),\n}));\n",
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(["all"]),\n}));\n',
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(["opacity", "all"], { duration: 200 }),\n}));\n',
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions.create(),\n}));\n',
+    'const { transitions } = useTheme();\nconst t = transitions.create(["all", "transform"]);\n',
+    'const Card = styled(Paper)(({ theme }) => ({\n  transition: theme.transitions\n    .create("all"),\n}));\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [2], src);
+  }
+
+  // Only the first use in a file is reported.
+  assert.deepStrictEqual(
+    lines('const a = theme.transitions.create("all");\nconst b = theme.transitions.create();\n'),
+    [1],
+  );
+
+  // Near misses stay quiet.
+  for (const src of [
+    'const t = theme.transitions.create("opacity");\n',
+    'const t = theme.transitions.create(["transform", "box-shadow"], { duration: 200 });\n',
+    'const t = theme.transitions.create("all-in-one");\n',
+    'const t = theme.transitions.create(["all-in-one"]);\n',
+    'const t = theme.transitions.create(["opacity"], { easing: "all" });\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
 });
 
 test("reduced-motion flags animations with no prefers-reduced-motion fallback (issue #72)", () => {
@@ -3796,6 +3849,36 @@ test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", (
   assert.deepStrictEqual(rulesFor('<motion.div whileTap={{ scale: 1.05 }}>x</motion.div>\n'), []);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1.01 }}>x</motion.div>\n'), []);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ y: 4 }}>x</motion.div>\n'), []);
+});
+
+test("hover-scale flags Motion whileHover translateY and quoted negative lengths (issue #654)", () => {
+  const rulesFor = (src, file = "Card.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "hover-scale").map((f) => f.line);
+
+  for (const src of [
+    '<motion.div whileHover={{ translateY: -4 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: -0.5 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ translateY: '-0.25rem' }}>Card</motion.div>\n",
+    '<motion.div whileHover={{ y: "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ opacity: 1, y: '-0.25rem' }}>Card</motion.div>\n",
+    '<motion.div whileHover={{ "translateY": "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ 'y': -4 }}>Card</motion.div>\n",
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), [1], src);
+  }
+
+  for (const src of [
+    '<motion.div whileHover={{ translateY: 0 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: -0 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ y: "0px" }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ y: "-0px" }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: 4 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateX: -4 }}>Card</motion.div>\n',
+    '<motion.div initial={{ y: -4 }}>Card</motion.div>\n',
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), [], src);
+  }
 });
 
 test("glow-shadow catches Android shadowColor on one line or with alpha", () => {
@@ -7624,4 +7707,29 @@ test("invented-stat skips percentages in <option> and <button> (issue #667)", ()
   ), []);
   assert.deepStrictEqual(lines('<button onClick={() => setZoom(1)}>100%</button>\n<Button>50%</Button>\n<option>1k+</option>\n', "Toolbar.tsx"), []);
   assert.deepStrictEqual(lines('<div className="stat">98%</div>\n<span>10k+</span>\n<p>$2.5M</p>\n<dd>99.9%</dd>\n<button-stat>98%</button-stat>\n<Button.Stat>98%</Button.Stat>\n', "Stats.tsx"), [1, 2, 3, 4, 5, 6]);
+});
+
+test("clickable-div ignores handler names inside quoted attribute values (issue #666)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "clickable-div").map((f) => f.line);
+  assert.deepStrictEqual(lines('<span class="hint" title="Listen for clicks with @click=&quot;save&quot;">?</span>\n', "Docs.vue"), []);
+  assert.deepStrictEqual(lines('<td title="Angular: (click)=save()">Event</td>\n', "cheatsheet.html"), []);
+  assert.deepStrictEqual(lines('<img src="/demo.png" alt="A div with onclick= and no role" />\n', "Post.tsx"), []);
+  assert.deepStrictEqual(lines('<div data-snippet="<button onClick={save}>">\n', "Post.tsx"), []);
+  assert.deepStrictEqual(lines('<div title="<span onclick=\'save()\'>"></div>\n', "Post.tsx"), []);
+  assert.deepStrictEqual(lines('<div render={<span onClick={save} />} />\n', "Post.tsx"), [1]);
+  assert.deepStrictEqual(lines(
+    '<div onClick={open}>\n<span @click="open">\n<td (click)="open()">\n<li on:click={open}>\n<span title="@click= example" @click="open">\n',
+    "Real.vue",
+  ), [1, 2, 3, 4, 5]);
+});
+
+test("status-dot ignores Tailwind spinners (animate-spin), which are loading indicators", () => {
+  const dots = (src) => scanSource(src, "Spinner.tsx").filter((f) => f.rule === "status-dot").length;
+  const spinner = 'export const S = () => <span className="w-3 h-3 border-2 border-t-slate-500 rounded-full animate-spin" />;';
+  const arbitrary = 'export const S = () => <span className="w-[10px] h-[10px] rounded-full animate-spin" />;';
+  const dot = 'export const D = () => <span className="w-3 h-3 rounded-full bg-green-500" />;';
+  assert.strictEqual(dots(spinner), 0);
+  assert.strictEqual(dots(arbitrary), 0);
+  assert.strictEqual(dots(dot), 1);
 });
