@@ -1620,8 +1620,9 @@ function topLevelOnly(text) {
   return parts.join("");
 }
 
-function callEnd(text, open, from = open) {
+function callEnd(text, open, from = open, budget) {
   const end = closeIndex(text, open, true);
+  if (budget) budget.spent += (end >= 0 ? end : text.length) - open;
   if (end >= 0) return end;
   const eol = text.indexOf("\n", from);
   return eol < 0 ? text.length : eol;
@@ -2220,10 +2221,11 @@ const rules = [
     find({ code, stack, file }) {
       const re = stack === "xml"
         ? /#(?:[fF]{2})?(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b/
-        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|646[cC][fF]{2}|535[bB][fF]2)\b|<HelloWave\b|<ParallaxScrollView\b|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload/;
+        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|646[cC][fF]{2}|535[bB][fF]2|[aA][aA]3[bB][fF]{2})\b|<HelloWave\b|<ParallaxScrollView\b|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload|Edit\s*<code>\s*src\/[^<]+\s*<\/code>\s*and save to test\s*<code>\s*HMR\s*<\/code>/;
       // <NuxtWelcome> is Nuxt's starter screen and --color-theme-1: #ff3e00 is
       // SvelteKit's demo theme (#397); #ff3e00 alone is Svelte's brand orange.
-      // #646cff / #535bf2 are create-vite's starter link and hover colors,
+      // #646cff / #535bf2 were create-vite's starter link and hover colors, and
+      // #aa3bff is the accent its 2026 templates set instead (vitejs/vite#21432),
       // #61dafb is Create React App's (App.css), fine in a React logo file.
       // One finding per file, like drawer-nav: the default tint and the
       // starter-screen components are the same leftover.
@@ -2344,13 +2346,15 @@ const rules = [
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-(?:1|1\.5|2|2\.5|3)\b[^"'`\n]*["'`]/, code)) {
           const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
           const both = new RegExp(`\\bw-${dim}`).test(m[0]) && new RegExp(`\\bh-${dim}`).test(m[0]);
+          // A spinner is small and round too, but it is a loading indicator, not a status dot.
+          if (/\banimate-spin\b/.test(m[0])) continue;
           if (/\brounded-full\b/.test(m[0]) && (both || new RegExp(`\\bsize-${dim}`).test(m[0]))) hits.push(m.index);
         }
         // Arbitrary Tailwind sizes: w-[6px] h-[6px] and size-[8px] with rounded-full.
         // The lookbehind keeps min-w-[8px] and max-h-[8px] from supplying a dimension.
         const tailwindSize = (name) => new RegExp(`(?<![-\\w])${name}-\\[(\\d+(?:\\.\\d+)?)px\\]`);
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-\[\d+(?:\.\d+)?px\][^"'`\n]*["'`]/, code)) {
-          if (!/\brounded-full\b/.test(m[0])) continue;
+          if (!/\brounded-full\b/.test(m[0]) || /\banimate-spin\b/.test(m[0])) continue;
           const w = tailwindSize("w").exec(m[0]);
           const h = tailwindSize("h").exec(m[0]);
           const s = tailwindSize("size").exec(m[0]);
@@ -2606,7 +2610,11 @@ const rules = [
       // Check the complete string literal so a quoted symbol is only flagged
       // when the literal is exactly that symbol; substrings and apostrophes
       // inside longer text stay quiet.
-      const symbol = /^(?:sparkles?(?:\.[a-z0-9._-]+)?|wand\.and\.(?:stars|sparkles)(?:\.[a-z0-9._-]+)?|[a-z0-9-]+:sparkles?|i-[a-z0-9-]+-sparkles?|wand-magic-sparkles)$/;
+      // An Iconify name may carry a style word before or after it, and a size: "ph:sparkle-fill",
+      // "heroicons:sparkles-20-solid", "ic:outline-auto-awesome" (#652).
+      const iconifyStyle = "(?:baseline|solid|outline|outlined|fill|filled|bold|duotone|light|thin|line|sharp|round|rounded|twotone)";
+      const iconifyName = `(?:${iconifyStyle}-)?(?:sparkles?|wand-sparkles|auto-awesome)(?:-\\d+)?(?:-${iconifyStyle})?`;
+      const symbol = new RegExp(`^(?:sparkles?(?:\\.[a-z0-9._-]+)?|wand\\.and\\.(?:stars|sparkles)(?:\\.[a-z0-9._-]+)?|[a-z0-9-]+:${iconifyName}|i-[a-z0-9-]+-${iconifyName}|wand-magic-sparkles)$`);
       // Fluent UI names its sparkle SparkleRegular, SparkleFilled, or sized like Sparkle24Regular (#324).
       // Material Design Icons (@mdi/font, @mdi/js, Vuetify, MaterialCommunityIcons) call it
       // creation (#357). That is an ordinary word, so only mdi-creation, mdiCreation and an
@@ -2622,6 +2630,10 @@ const rules = [
       const ioniconsImport = /\bimport\s*\{([^}]*)\}\s*from\s*["']ionicons\/icons["']/;
       const re = /\bauto_awesome\b|\bAutoAwesome(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bSparkles\b|\bSparklesIcon\b|\bSparkle\b|\bSparkleIcon\b|\bSparkles?FillIcon\b|\bSparks(?:Solid)?\b|\bIconSparkles\b|\bWandSparkles\b|\bWandSparklesIcon\b|✨|\b(?:Hi(?:Outline|Mini)?|Lu|Tb|Pi|Ph|Bs|Io|Ri)Sparkles?(?:Fill|Line|Outline|Sharp|Bold|Duotone|Light|Thin)?\b|\bRiSparkling(?:2)?(?:Fill|Line)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoAwesome\b|\bfa(?:WandMagic)?Sparkles\b|(?<![\w-])fa-(?:wand-magic-)?sparkles(?![\w-])|(?<![\w-])ph-sparkle(?![\w-])|(?<![\w-])ri-sparkling(?:-2)?-(?:line|fill)(?![\w-])|\bBsStars\b|(?<![\w-])bi-stars(?![\w-])|\bSparkle(?:\d{2})?(?:Regular|Filled)\b|\bWand2(?:Icon)?\b|\bStarsIcon\b|\bLucideStars\b|\bAutoFix(?:High|Normal|Off)(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoFix(?:High|Normal|Off)\b|(?<!\b(?:const|let|var|final)\s+)\bauto_fix_(?:high|normal|off)\b(?!\??\s*(?::|=(?!=)))/;
       const hits = [...matches(re, code)].map((m) => m.index);
+      // Android Studio names the drawable ic_auto_awesome_24 or baseline_auto_awesome_24, where \b
+      // does not match, so these names count only as a drawable reference (#572).
+      const drawable = /(?<=@drawable\/|\bR\.drawable\.)(?:ic_)?(?:(?:baseline|outline|round|sharp|twotone)_)?auto_(?:awesome|fix_(?:high|normal|off))(?:_\d+)?\b/;
+      for (const m of matches(drawable, code)) if (!hits.includes(m.index)) hits.push(m.index);
       // Lucide's Stars is an alias of Sparkles (#408), but "Stars" is also a plain word and a
       // common rating component. It counts in a Lucide import, and as a <Stars> tag only in a
       // file that imports it from Lucide.
@@ -2679,9 +2691,9 @@ const rules = [
     family: "looks-generated",
     severity: "minor",
     stacks: ["js", "web"],
-    message: "Lucide's generic feature icons (Zap, Rocket, Shield...) at the default stroke (first import in this file).",
+    message: "Lucide's generic feature icons (Zap, Rocket, Shield...) at the default stroke (first use in this file).",
     fix: "Pick icons that name the action, not the mood. If the set should stay, give it a house style (stroke width, size) instead of the defaults. If the stroke is already set globally on .lucide in CSS, add default-lucide to ignoreRules in .unslop-anything/config.json.",
-    find({ code }) {
+    find({ code, stack }) {
       // Reported once per file, like transition-all: the tell is a grid of
       // three or more stock feature icons, not one icon. Sparkles is left
       // to sparkle-icon. A name counts only as a whole name, with Lucide's
@@ -2710,6 +2722,8 @@ const rules = [
         strokes = strokes.slice(0, m.index) + blank + strokes.slice(end);
       }
       if (/(?<![\w-])(?:strokeWidth|stroke-width|absoluteStrokeWidth)(?![\w-])/.test(strokes)) return [];
+      // Nuxt UI and Iconify name the same icons as strings: "i-lucide-zap", "lucide:shield-check" (#653).
+      const iconify = /^(?:i-lucide-|lucide:)(zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)$/;
       const feature = /^(?:Lucide)?(Zap|Rocket|Shield|ShieldCheck|TrendingUp|Target|Award|Layers|Cpu)(?:Icon)?$/;
       const re = /\bimport\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*["'](?:lucide-(?:react|react-native|vue-next|svelte|angular|preact|solid)|@lucide\/(?:vue|svelte|astro))["']/;
       const names = new Set();
@@ -2721,6 +2735,12 @@ const rules = [
           const base = name && feature.exec(name)?.[1];
           if (base) names.add(base);
         }
+      }
+      for (const literal of stringLiterals(code, stack)) {
+        const name = iconify.exec(literal.contents)?.[1];
+        if (!name) continue;
+        names.add(name.replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase()));
+        if (first === -1 || literal.start < first) first = literal.start;
       }
       return names.size >= 3 ? [first] : [];
     },
@@ -3006,11 +3026,19 @@ const rules = [
     id: "keyboard-cover",
     family: "interaction",
     severity: "minor",
-    stacks: ["js"],
+    stacks: ["js", "dart"],
     platforms: ["mobile", "universal"],
     message: "Screen with a text input and no keyboard handling. The keyboard may cover the field.",
-    fix: "Use KeyboardAvoidingView, automaticallyAdjustKeyboardInsets, or the project's keyboard library, and set keyboardShouldPersistTaps on the scroll view. Check it on a small phone.",
-    find({ code, file }) {
+    fix: "Use KeyboardAvoidingView, automaticallyAdjustKeyboardInsets, or the project's keyboard library, and set keyboardShouldPersistTaps on the scroll view. In Flutter, leave Scaffold's resizeToAvoidBottomInset on, or pad the body by MediaQuery.viewInsetsOf(context).bottom. Check it on a small phone.",
+    find({ code, stack, file }) {
+      // Flutter (#566): Scaffold moves its body above the keyboard unless a screen sets
+      // resizeToAvoidBottomInset: false. Report the flag when the file has a text field and
+      // does not pad by the keyboard inset itself (viewInsets.bottom or viewInsetsOf).
+      if (stack === "dart") {
+        if (!/\b(?:Cupertino)?TextField\s*\(|\bTextFormField\s*\(/.test(code)) return [];
+        if (/\bviewInsets\s*\.\s*bottom\b|\bviewInsetsOf\s*\(/.test(code)) return [];
+        return [...matches(/\bresizeToAvoidBottomInset\s*:\s*false\b/, code)].map((m) => m.index);
+      }
       const input = /<TextInput\b/.exec(code);
       if (!input) return [];
       const where = projectRelative(file).replace(/\\/g, "/");
@@ -3194,6 +3222,28 @@ const rules = [
           const ls = /android:letterSpacing\s*=\s*["'](\d+(?:\.\d+)?)["']/.exec(block);
           if (ls && +ls[1] >= 0.05) hits.push(m.index);
         }
+        // Android text appearances can set both properties as <item>s in values styles.
+        // Pair only within one <style>, and report the textAllCaps item itself.
+        const styleOpen = /<style\b[^<>]*>/gi;
+        const styleEnd = /<\/style\s*>/gi;
+        for (let style; (style = styleOpen.exec(code)); ) {
+          const bodyOffset = style.index + style[0].length;
+          styleEnd.lastIndex = bodyOffset;
+          const end = styleEnd.exec(code);
+          if (!end) break;
+          styleOpen.lastIndex = styleEnd.lastIndex;
+          const capsItems = [];
+          let hasLetterSpacing = false;
+          for (const item of matches(/<item\b([^<>]*)>([^<]*)<\/item\s*>/i, code.slice(bodyOffset, end.index))) {
+            const name = /\bname\s*=\s*["']([^"']+)["']/.exec(item[1])?.[1];
+            const value = item[2].trim();
+            if ((name === "android:textAllCaps" || name === "textAllCaps") && value === "true") {
+              capsItems.push(item.index);
+            }
+            if (name === "android:letterSpacing" && Number(value) >= 0.05) hasLetterSpacing = true;
+          }
+          if (hasLetterSpacing) for (const index of capsItems) hits.push(bodyOffset + index);
+        }
       }
       return hits;
     },
@@ -3262,13 +3312,56 @@ const rules = [
         return hits;
       }
       if (stack === "swift") {
+        const isFaintAlpha = (raw) => { const v = Number(raw); return v >= 0.05 && v <= 0.2; };
+        const isFaint = (s) => /\.(?:tertiary|quaternary)\b/.test(s) || [...matches(/\.opacity\s*\(\s*(\d*\.?\d+)\s*\)/, s)].some((x) => isFaintAlpha(x[1]));
+        const hasTileFrame = (arg) => {
+          const fm = /^\s*\(\s*width:\s*(\d+(?:\.\d+)?)\s*,\s*height:\s*(\d+(?:\.\d+)?)\s*\)/.exec(arg);
+          if (!fm) return false;
+          const w = Number(fm[1]), h = Number(fm[2]);
+          return w >= 28 && w <= 56 && h >= 28 && h <= 56;
+        };
+        let spent = 0;
+        // Walk balanced modifiers so multi-line and trailing-closure .background(...) stay in scope (issue #659).
         for (const m of matches(/\bImage\s*\(\s*systemName:/, code)) {
-          const lineEnd = code.indexOf("\n", m.index) === -1 ? code.length : code.indexOf("\n", m.index);
-          const around = code.slice(m.index, lineEnd) + /^(?:\n[ \t]*\.[^\n]*){0,12}/.exec(code.slice(lineEnd))[0];
-          if (!/\.frame\s*\(\s*width:\s*(?:2[89]|[34]\d|5[0-6])(?:\.\d+)?\s*,\s*height:\s*(?:2[89]|[34]\d|5[0-6])(?:\.\d+)?\s*\)/.test(around)) continue;
-          if (!/\.background\s*\([^)\n]*(?:\.opacity\s*\(\s*0?\.(?:0[5-9]|1\d?|20?)\s*\)|\.(?:tertiary|quaternary)\b)/.test(around)) continue;
-          if (!/(?:(?:\.clipShape\s*\(|\bin:)\s*(?:RoundedRectangle\s*\(|\.rect\s*\(\s*cornerRadius:)|\.cornerRadius\s*\()/.test(around)) continue;
-          hits.push(m.index);
+          if (spent > SCAN_BUDGET) break;
+          const window = code.slice(m.index, m.index + 1500);
+          let pos = closeIndex(window, window.indexOf("("));
+          spent += pos < 0 ? window.length : pos;
+          if (pos === -1) continue;
+          let hasFrame = false, hasShape = false;
+          const bgs = [];
+          for (let step = 0; step < 12; step++) {
+            const mod = /^\s*\.(\w+)/.exec(window.slice(pos));
+            if (!mod) break;
+            const argStart = pos + mod[0].length;
+            let end = argStart;
+            for (const open of [/^[ \t]*\(/, /^[ \t]*\{/]) {
+              const hit = open.exec(window.slice(end));
+              if (!hit) continue;
+              end = closeIndex(window, end + hit[0].length - 1);
+              spent += end < 0 ? window.length - argStart : end - argStart;
+              if (end === -1) break;
+            }
+            if (end === -1) break;
+            const arg = window.slice(argStart, end);
+            if (mod[1] === "frame" && hasTileFrame(arg)) hasFrame = true;
+            else if (mod[1] === "cornerRadius" && /^\s*\(/.test(arg)) hasShape = true;
+            else if (mod[1] === "clipShape" && /^\s*\(\s*(?:RoundedRectangle\s*\(|\.rect\s*\(\s*cornerRadius:)/.test(arg)) hasShape = true;
+            else if (mod[1] === "background" && arg) bgs.push(arg);
+            pos = end;
+          }
+          if (!hasFrame || !bgs.length) continue;
+          const isTileBg = (bg) => {
+            for (const rr of matches(/\bRoundedRectangle\s*\(/, bg)) {
+              const rrEnd = closeIndex(bg, rr.index + rr[0].length - 1);
+              const fill = rrEnd !== -1 && /^\s*\.fill\s*\(/.exec(bg.slice(rrEnd));
+              const fillEnd = fill ? closeIndex(bg, rrEnd + fill[0].length - 1) : -1;
+              const postOp = fillEnd !== -1 ? /^\s*\.opacity\s*\(\s*(\d*\.?\d+)\s*\)/.exec(bg.slice(fillEnd)) : null;
+              if (fillEnd !== -1 && (isFaint(bg.slice(rrEnd + fill[0].length - 1, fillEnd)) || (postOp && isFaintAlpha(postOp[1])))) return true;
+            }
+            return isFaint(bg) && (hasShape || /\bin:\s*(?:RoundedRectangle\s*\(|\.rect\s*\(\s*cornerRadius:)/.test(bg));
+          };
+          if (bgs.some(isTileBg)) hits.push(m.index);
         }
         return hits;
       }
@@ -3344,7 +3437,10 @@ const rules = [
       // A shorthand whose first layer names no property (`transition: .3s
       // ease`, `transition: ease-in 200ms`) defaults to `all` as well; the
       // whole layer must be timing values, so `.2s opacity` stays quiet.
-      const first = matches(/\btransition-all\b|transition(?:-property|Property)?:(?:\s*["'`])?[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)/, code).next();
+      // MUI's `theme.transitions.create(...)` defaults to `["all"]` when called
+      // with no properties, and also animates everything when passed `"all"` or
+      // an array containing `"all"` (#650).
+      const first = matches(/\btransition-all\b|transition(?:-property|Property)?:(?:\s*["'`])?[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\1(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\2(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
       return first.done ? [] : [first.value.index];
     },
   },
@@ -3358,7 +3454,7 @@ const rules = [
     find({ code }) {
       // `group-hover/card:` is a Tailwind named group (3.2 and later, #287).
       // `-translate-y-0` moves by zero, so only `0.5` and up count as a lift (#322).
-      return [...matches(/\b(?:group-hover(?:\/[\w-]+)?|hover):(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\]|scale-1(?:0[2-9]|[1-9]\d)\b|scale-\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|[2-9]\d*(?:\.\d+)?)\])|(?:&?:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*|["']&?:hover["']\s*:\s*)\{[^}]{0,1500}?transform:[^;}]{0,200}?\b(?:scale(?:3d)?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|[2-9]\d*(?:\.\d+)?)\b|translateY\(\s*-\s*(?:\d*\.)?\d+|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:\d*\.)?\d+)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])scale\s*:\s*(?:1\.0[2-9]\d*|1\.[1-9]\d*)\b|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])translate\s*:\s*(?:[^\s;}()]|\([^()]*\))+\s+-\s*(?:\d*\.)?\d+|\bwhileHover=\{\s*\{[^}]{0,1000}?\b(?:scale\s*:\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|[2-9]\d*(?:\.\d+)?)|y\s*:\s*-\s*(?:\d*\.)?\d+)\b/, code)].map((m) => m.index);
+      return [...matches(/\b(?:group-hover(?:\/[\w-]+)?|hover):(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\]|scale-1(?:0[2-9]|[1-9]\d)\b|scale-\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|[2-9]\d*(?:\.\d+)?)\])|(?:&?:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*|["']&?:hover["']\s*:\s*)\{[^}]{0,1500}?transform:[^;}]{0,200}?\b(?:scale(?:3d)?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|[2-9]\d*(?:\.\d+)?)\b|translateY\(\s*-\s*(?:\d*\.)?\d+|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:\d*\.)?\d+)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])scale\s*:\s*(?:1\.0[2-9]\d*|1\.[1-9]\d*)\b|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])translate\s*:\s*(?:[^\s;}()]|\([^()]*\))+\s+-\s*(?:\d*\.)?\d+|\bwhileHover=\{\s*\{[^}]{0,1000}?(?:\bscale\s*:\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|[2-9]\d*(?:\.\d+)?)\b|(?:(["'])(?:translateY|y)\1|\b(?:translateY|y))\s*:\s*(?:-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)\b|(["'`])\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)(?:[a-zA-Z%]+)?\s*\2))/, code)].map((m) => m.index);
     },
   },
   {
@@ -3422,8 +3518,22 @@ const rules = [
       // motion-reduce: variant in the same class string. animate-spin is
       // a spinner and animate-none turns motion off, so neither counts;
       // skeleton pulses are loading states, like decorative-pulse.
+      // The variant may sit in another string of the same cn(...) call, the
+      // outermost one (#655). The calls are found once for all strings.
+      const calls = [];
+      const budget = { spent: 0 };
+      for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code)) {
+        if (calls.length && c.index < calls[calls.length - 1][1]) continue;
+        if (budget.spent > SCAN_BUDGET) break;
+        const open = c.index + c[0].length - 1;
+        calls.push([open, callEnd(code, open, open, budget)]);
+      }
+      let next = 0;
       for (const m of matches(/["'`][^"'`\n]*\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s"'`\]]+\])[^"'`\n]*["'`]/, code)) {
-        if (/\bmotion-(?:safe|reduce):/.test(m[0])) continue;
+        while (next < calls.length && calls[next][1] <= m.index) next++;
+        const call = next < calls.length && calls[next][0] < m.index ? calls[next] : null;
+        if (call && call[2] === undefined) call[2] = /\bmotion-(?:safe|reduce):/.test(code.slice(call[0], call[1]));
+        if (call ? call[2] : /\bmotion-(?:safe|reduce):/.test(m[0])) continue;
         if (isSkeletonPulse(code, m, file)) continue;
         hits.push(m.index);
         break;
@@ -3728,13 +3838,29 @@ const rules = [
       // An icon written as <i> (Font Awesome, Bootstrap Icons) or an inline <svg> with a click
       // handler is just as unreachable by keyboard (#358); <input>, <iframe> and <svgIcon> are other tags.
       const budget = { spent: 0 };
+      const quoted = [];
+      let quotedIdx = 0;
       for (const m of matches(/<(?:div|span|li|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|i|svg)(?=[\s/>])/, code)) {
+        while (quotedIdx < quoted.length && quoted[quotedIdx][1] <= m.index) quotedIdx++;
+        if (quotedIdx < quoted.length && m.index >= quoted[quotedIdx][0]) continue;
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index + m[0].length, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
         // Only this element's own attributes: a nested element inside {...} is checked on its own.
         let top = m[0];
-        walkTag(code, m.index + m[0].length, (i) => { top += code[i]; });
+        let quoteStart = -1;
+        walkTag(code, m.index + m[0].length, (i, quote) => {
+          if (quote) {
+            if (quoteStart === -1) quoteStart = i;
+          } else {
+            if (quoteStart !== -1) {
+              quoted.push([quoteStart, i]);
+              quoteStart = -1;
+            }
+            top += code[i];
+          }
+        });
+        if (quoteStart !== -1) quoted.push([quoteStart, end === -1 ? code.length : end]);
         // onClick/onclick (React, HTML), onClick$ (Qwik), @click/v-on:click (Vue, Alpine),
         // x-on:click (Alpine), on:click (Svelte) and (click) (Angular).
         const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];
@@ -4365,7 +4491,21 @@ const rules = [
         String.raw`>\s*${stat}\s*<|\bText\(\s*(?:text\s*=\s*)?["']${stat}["']|\b(?:value|stat|metric|count|total|number|figure)\s*:\s*["']${stat}["']`,
         "g",
       );
-      return [...matches(re, code)].map((m) => m.index);
+      const hits = [];
+      for (const m of matches(re, code)) {
+        if (m[0][0] === ">") {
+          const open = code.lastIndexOf("<", m.index);
+          if (
+            open !== -1 &&
+            /^<\s*(?:option|button)(?=[\s/>])/i.test(code.slice(open, m.index + 1)) &&
+            walkTag(code, open + 1) === m.index
+          ) {
+            continue;
+          }
+        }
+        hits.push(m.index);
+      }
+      return hits;
     },
   },
 ];
