@@ -7479,3 +7479,44 @@ test("clickable-div leaves Alpine's @click.outside and @click.away alone (issue 
     assert.deepStrictEqual(clickLines(`<div class="overlay" ${attr}>Settings</div>\n`), [1], attr);
   }
 });
+
+test("oops-error skips println, Swift fatalError and its kin, Kotlin error() and Dart log() (issue #640)", () => {
+  const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind })
+    .filter((f) => f.rule === "oops-error").map((f) => f.line);
+  assert.deepStrictEqual(lines([
+    "fun load() {",
+    '    println("Something went wrong loading the feed")',
+    "}",
+    'fun cached(): Feed = cache ?: error("Oops, the cache is empty")',
+    'Text("Something went wrong")',
+    'toast.error("Something went wrong")',
+  ].join("\n"), "Feed.kt"), [5, 6]);
+  assert.deepStrictEqual(lines([
+    'guard let url else { fatalError("Something went wrong building the URL") }',
+    'preconditionFailure("Something went wrong")',
+    'assertionFailure("Oops, no session")',
+    'println("Something went wrong")',
+    'Text("Something went wrong")',
+  ].join("\n"), "Api.swift"), [5]);
+  assert.deepStrictEqual(lines([
+    'import "dart:developer";',
+    "void load() {",
+    '  log("Something went wrong loading the feed");',
+    '  developer.log("Oops, the cache is empty");',
+    "}",
+    'Text("Something went wrong");',
+  ].join("\n"), "feed.dart"), [6]);
+  assert.deepStrictEqual(lines([
+    'const { error } = useToast(); error("Something went wrong");',
+    'toast.error("Something went wrong");',
+    'log("Something went wrong");',
+    'println("Something went wrong");',
+  ].join("\n"), "Feed.ts", "web"), [1, 2, 3]);
+});
+
+test("welcome-back skips a greeting in Kotlin println and Dart log() (issue #640)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "mobile" })
+    .filter((f) => f.rule === "welcome-back").map((f) => f.line);
+  assert.deepStrictEqual(lines('println("Welcome back, $name")\nText("Welcome back, $name")\n', "Home.kt"), [2]);
+  assert.deepStrictEqual(lines("log('Welcome back, $name');\nText('Welcome back, $name');\n", "home.dart"), [2]);
+});
