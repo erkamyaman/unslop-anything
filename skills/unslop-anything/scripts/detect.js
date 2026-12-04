@@ -712,15 +712,15 @@ function skipExpressionLiteral(text, at, end) {
 
 // Walks an opening tag from `from` and returns the index of its closing ">", or -1. A > inside a
 // quoted attribute value (title="a > b") does not end the tag, and a brace inside a string or a
-// regex literal in an expression (onLoad={() => f("}")}) does not close it. `own(i)` is called
-// for each character outside {...} expressions: the element's own attributes.
+// regex literal in an expression (onLoad={() => f("}")}) does not close it. `own(i, quote)`
+// is called for each character outside {...} expressions, with the active quote if any.
 function walkTag(text, from, own, onExpression) {
   let depth = 0;
   let quote = null;
   let expressionStart = -1;
   for (let i = from; i < text.length; i++) {
     const c = text[i];
-    if (own && depth === 0) own(i);
+    if (own && depth === 0) own(i, quote);
     if (quote) {
       if (c === "\\" && depth > 0) i++;
       else if (c === quote) quote = null;
@@ -854,6 +854,93 @@ function isOwnTagAttribute(text, from, index) {
     else if (c === "}" && depth > 0) depth--;
   }
   return depth === 0 && quote === null;
+}
+
+const ARIA_ATTRIBUTE_ENTITIES = new Map(Object.entries({
+  amp: "&", AMP: "&", apos: "'", quot: '"', QUOT: '"',
+  bsol: "\\", grave: "`", DiacriticalGrave: "`",
+  Tab: "\t", NewLine: "\n", nbsp: "\u00a0", NonBreakingSpace: "\u00a0",
+  ensp: "\u2002", emsp: "\u2003", emsp13: "\u2004", emsp14: "\u2005",
+  numsp: "\u2007", puncsp: "\u2008", thinsp: "\u2009", ThinSpace: "\u2009",
+  hairsp: "\u200a", VeryThinSpace: "\u200a", MediumSpace: "\u205f", ThickSpace: "\u205f\u200a",
+}));
+
+// Decode numeric references and named characters that affect blank values or
+// string syntax. A label containing &amp;#32; still has text after one pass.
+function decodeAriaAttribute(value, stack) {
+  const references = /&#(?:[xX]([\da-fA-F]+)|(\d+))(;?)|&([A-Za-z][\dA-Za-z]*);|&(AMP|amp|QUOT|quot|nbsp)(?![\dA-Za-z=;])/g;
+  return value.replace(references, (reference, hex, decimal, semicolon, named, legacy) => {
+    if (named) return ARIA_ATTRIBUTE_ENTITIES.get(named) ?? reference;
+    if (stack !== "web" && !semicolon) return reference;
+    if (legacy) {
+      return ARIA_ATTRIBUTE_ENTITIES.get(legacy);
+    }
+    const code = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : reference;
+  });
+}
+
+function decodeAriaString(value, angularBinding) {
+  const escapes = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", 0: "\0" };
+  return value.replace(/\\(?:u\{([\da-fA-F]+)\}|u([\da-fA-F]{4})|x([\da-fA-F]{2})|(\r\n|[\n\r\u2028\u2029])|([\s\S]))/g,
+    (escape, point, unicode, byte, newline, character) => {
+      // Angular uses its own expression lexer. For example, \x20 becomes "x20".
+      if (angularBinding && (point || byte || character === "b" || character === "0")) return escape.slice(1);
+      if (newline) return angularBinding ? newline : "";
+      if (character !== undefined) return escapes[character] ?? character;
+      const code = Number.parseInt(point ?? unicode ?? byte, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : escape;
+    });
+}
+
+// An accessible name or a hidden image satisfies the image-alt check (#585).
+function hasImageAriaAlternative(tag, from, stack) {
+  if (!/aria-label|aria-hidden/i.test(tag)) return false;
+  const attribute = /(?:(v-bind:|:)?(aria-label(?:ledby)?|aria-hidden)|\[attr\.(aria-label(?:ledby)?|aria-hidden)\])(?=[\s=/>]|$)(\s*=\s*)?/iy;
+  const textValue = /"([^"]*)"|'([^']*)'|([^\s"'{}=<>]+)/y;
+  let previous = "";
+  let found = false;
+  walkTag(tag, from, (i, quote) => {
+    if (found || /\s/.test(tag[i])) return;
+    const afterEquals = previous === "=";
+    previous = tag[i];
+    if (quote || afterEquals || !/\s/.test(tag[i - 1])) return;
+    attribute.lastIndex = i;
+    const match = attribute.exec(tag);
+    if (!match) return;
+
+    const hidden = (match[2] ?? match[3]).toLowerCase() === "aria-hidden";
+    const angularBinding = Boolean(match[3]);
+    const binding = Boolean(match[1]) || angularBinding;
+    if (!match[4]) {
+      found = hidden && !binding;
+      return;
+    }
+
+    const start = attribute.lastIndex;
+    const braces = tag[start] === "{";
+    let value;
+    if (braces) {
+      const end = jsxExpressionEnd(tag, start + 1);
+      if (end === -1) return;
+      value = tag.slice(start + 1, end).trim();
+    } else {
+      textValue.lastIndex = start;
+      const literal = textValue.exec(tag);
+      if (!literal) return;
+      // Vue and Angular decode the attribute before parsing the expression.
+      value = decodeAriaAttribute(literal[1] ?? literal[2] ?? literal[3], stack).trim();
+    }
+    if (braces || binding) {
+      const quote = value[0];
+      if ((quote === '"' || quote === "'" || quote === "`") && value.length > 1 &&
+          value.endsWith(quote) && skipExpressionLiteral(value, 0, value.length) === value.length) {
+        value = decodeAriaString(value.slice(1, -1), angularBinding).trim();
+      } else if (/^(?:null|undefined|false)$/.test(value)) return;
+    }
+    found = hidden ? value === "true" : value.length > 0;
+  });
+  return found;
 }
 
 function containingTagName(text, index) {
@@ -2547,8 +2634,9 @@ const rules = [
     message: "Hamburger menu or navigation drawer. It hides the top destinations behind a tap.",
     fix: "Ask first. Use tabs for three to five peer destinations; keep a drawer only for many destinations or a large-screen rail.",
     find({ code }) {
+      // Font Awesome's hamburger is also the faBars object and the fa-bars class (#557).
       // Issue #463: match JSX <DrawerLayoutAndroid tags while skipping TypeScript generics like useRef<DrawerLayoutAndroid>(null).
-      const re = /["']line\.(?:3\.horizontal|horizontal\.3)["']|\bIcons\.(?:Default\.|Filled\.|Outlined\.|Rounded\.|Sharp\.)?Menu\b|\bIcons\.menu(?:_rounded|_outlined|_sharp)?\b|\bCupertinoIcons\.(?:bars|line_horizontal_3)\b|\b(?:name|icon)=["'](?:menu(?:-outline|-sharp)?|bars)["']|\bcreateDrawerNavigator\b|from\s+["']expo-router\/drawer["']|\b(?:(?:Modal|Dismissible)NavigationDrawer|ModalDrawer)\s*\(|\b(?:drawer|endDrawer):\s*(?:const\s+)?\w*Drawer\b|<ion-menu\b|<IonMenu(?:Button|Toggle)?\b|<(?:q-drawer|QDrawer)(?![\w-])|<(?:mat-sidenav|mat-drawer)(?![\w-])|<(?:v-navigation-drawer|VNavigationDrawer)(?![\w-])|\bBars3(?:BottomLeft|BottomRight|CenterLeft)?Icon\b|\bIconMenu2\b|<(?:androidx\.drawerlayout\.widget|android\.support\.v4\.widget)\.DrawerLayout\b|<DrawerLayoutAndroid(?=\s+[A-Za-z_{]|\s*\/|\s*>(?!\s*[(\[,;|&=?)>]))/;
+      const re = /["']line\.(?:3\.horizontal|horizontal\.3)["']|\bIcons\.(?:Default\.|Filled\.|Outlined\.|Rounded\.|Sharp\.)?Menu\b|\bIcons\.menu(?:_rounded|_outlined|_sharp)?\b|\bCupertinoIcons\.(?:bars|line_horizontal_3)\b|\b(?:name|icon)=["'](?:menu(?:-outline|-sharp)?|bars)["']|\bfaBars\b|(?<![\w-])fa-bars(?![\w-])|\bcreateDrawerNavigator\b|from\s+["']expo-router\/drawer["']|\b(?:(?:Modal|Dismissible)NavigationDrawer|ModalDrawer)\s*\(|\b(?:drawer|endDrawer):\s*(?:const\s+)?\w*Drawer\b|<ion-menu\b|<IonMenu(?:Button|Toggle)?\b|<(?:q-drawer|QDrawer)(?![\w-])|<(?:mat-sidenav|mat-drawer)(?![\w-])|<(?:v-navigation-drawer|VNavigationDrawer)(?![\w-])|\bBars3(?:BottomLeft|BottomRight|CenterLeft)?Icon\b|\bIconMenu2\b|<(?:androidx\.drawerlayout\.widget|android\.support\.v4\.widget)\.DrawerLayout\b|<DrawerLayoutAndroid(?=\s+[A-Za-z_{]|\s*\/|\s*>(?!\s*[(\[,;|&=?)>]))/;
       const formField = /^(?:input|select|textarea|option|form|button|fieldset|output|meta|iframe|object|param|map|slot|details)$/i;
       for (const m of matches(re, code)) {
         if (/^(?:name|icon)=/.test(m[0]) && formField.test(ownerTagName(code, m.index) ?? "")) continue;
@@ -3418,7 +3506,7 @@ const rules = [
           /^\s*(?:"\s*(?:presentation|none)\s*"|'\s*(?:presentation|none)\s*'|\{\s*["'`]\s*(?:presentation|none)\s*["'`]\s*\}|(?:presentation|none))\s*$/i.test(
             roleAttr[1],
           );
-        if (!hasAlt && !decorative) hits.push(m.index);
+        if (!hasAlt && !decorative && !hasImageAriaAlternative(tag, m[0].length, stack)) hits.push(m.index);
       }
       return hits;
     },
@@ -3751,13 +3839,19 @@ const rules = [
     id: "invented-stat",
     family: "truthfulness",
     severity: "minor",
-    stacks: ["swift", "kotlin", "dart", "js", "web"],
+    stacks: ["swift", "kotlin", "dart", "js", "web", "xml"],
     message: "Hard-coded statistic in the interface.",
     fix: "Compute it from real data, or mark it as placeholder content. Stat tiles with invented numbers mislead users.",
-    find({ code }) {
+    find({ code, stack }) {
       // A number with %, k, M or + shown as text: JSX text, Text("..."), or a
       // value/stat field in a data literal. Widths and other style values are not text.
       const stat = String.raw`[+↑↓]?\d{1,3}(?:[.,]\d{1,3})*\s*(?:%|[kKM]\+?|\+)`;
+      // Issue #586: in Android XML only android:text is shown text; a >98%< match
+      // would also read strings.xml values, and tools:text is preview-only.
+      if (stack === "xml") {
+        const xmlRe = new RegExp(String.raw`\bandroid:text\s*=\s*["']${stat}["']`, "g");
+        return [...matches(xmlRe, code)].map((m) => m.index);
+      }
       const re = new RegExp(
         String.raw`>\s*${stat}\s*<|\bText\(\s*(?:text\s*=\s*)?["']${stat}["']|\b(?:value|stat|metric|count|total|number|figure)\s*:\s*["']${stat}["']`,
         "g",

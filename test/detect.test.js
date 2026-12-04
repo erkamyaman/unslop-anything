@@ -1894,6 +1894,118 @@ test("img-no-alt ignores role=presentation and role=none", () => {
   assert.deepStrictEqual(rulesFor("<img src=\"k.png\" title='role=\"presentation\"' />\n"), ["img-no-alt"]);
 });
 
+test("img-no-alt accepts ARIA names and hidden images (issue #585)", () => {
+  const rulesFor = (attributes, file) =>
+    scanSource(`<img src="photo.png" ${attributes} />\n`, file).map((f) => f.rule);
+
+  for (const [file, attributes] of [
+    ["index.html", 'aria-label="Team photo"'],
+    ["index.html", 'aria-label="&amp;#32;"'],
+    ["index.html", 'aria-label="&#32;Team photo"'],
+    ["index.html", 'aria-labelledby="team-heading"'],
+    ["a.tsx", 'aria-label={"Team photo"}'],
+    ["a.tsx", 'aria-label={"&#32;"}'],
+    ["a.tsx", "aria-labelledby={headingId}"],
+    ["a.vue", ':aria-label="photoLabel"'],
+    ["a.vue", 'v-bind:aria-labelledby="headingId"'],
+    ["a.component.html", '[attr.aria-label]="photoLabel"'],
+    ["a.component.html", '[attr.aria-labelledby]="headingId"'],
+    ["index.html", 'aria-hidden="true"'],
+    ["index.html", "aria-hidden=true"],
+    ["a.tsx", "aria-hidden={true}"],
+    ["a.tsx", "aria-hidden"],
+    ["a.vue", ':aria-hidden="true"'],
+    ["a.component.html", '[attr.aria-hidden]="true"'],
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes, file), [], `${file}: ${attributes}`);
+  }
+
+  for (const [file, attributes] of [
+    ["index.html", 'aria-label=""'],
+    ["index.html", 'aria-label="   "'],
+    ["index.html", 'aria-label="&#32;"'],
+    ["index.html", 'aria-label="&#x20;"'],
+    ["index.html", 'aria-label="&#32"'],
+    ["index.html", 'aria-label="&nbsp;&Tab;"'],
+    ["index.html", 'aria-labelledby=""'],
+    ["index.html", "aria-label"],
+    ["a.tsx", 'aria-label={""}'],
+    ["a.tsx", "aria-label={null}"],
+    ["a.vue", ":aria-label=\"''\""],
+    ["a.component.html", "[attr.aria-labelledby]=\"''\""],
+    ["index.html", 'aria-hidden="false"'],
+    ["a.tsx", "aria-hidden={false}"],
+    ["a.tsx", "aria-hidden={isHidden}"],
+    ["a.vue", ':aria-hidden="isHidden"'],
+    ["index.html", 'data-aria-label="Acme"'],
+    ["index.html", 'data-aria-hidden="true"'],
+    ["index.html", 'title="aria-label"'],
+    ["index.html", "title='Example aria-label=\"Acme\"'"],
+    ["index.html", "title = aria-hidden"],
+    ["a.tsx", 'title={format("example aria-hidden=true")}'],
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes, file), ["img-no-alt"], `${file}: ${attributes}`);
+  }
+});
+
+test("img-no-alt reads HTML references in aria-hidden once (issue #585)", () => {
+  const rulesFor = (value) =>
+    scanSource(`<img src="photo.png" aria-hidden="${value}">`, "index.html").map((f) => f.rule);
+
+  assert.deepStrictEqual(rulesFor("&#116;rue"), []);
+  assert.deepStrictEqual(rulesFor("tr&#x75;e"), []);
+  assert.deepStrictEqual(rulesFor("&#102;alse"), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor("&amp;#116;rue"), ["img-no-alt"]);
+});
+
+test("img-no-alt checks the value of escaped ARIA strings (issue #585)", () => {
+  const rulesFor = (attributes) =>
+    scanSource(`<img src="photo.png" ${attributes} />`, "a.tsx").map((f) => f.rule);
+
+  for (const attributes of [
+    'aria-label={"\\t"}',
+    "aria-label={'\\n\\x20\\u00a0'}",
+    'aria-labelledby={`\\u{2003}`}',
+    'aria-label={"\\\n"}',
+  ]) {
+    assert.deepStrictEqual(rulesFor(attributes), ["img-no-alt"], attributes);
+  }
+  assert.deepStrictEqual(rulesFor('aria-label={"\\\\t"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-label={"&#32;"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-label={"\\tTeam photo"}'), []);
+  assert.deepStrictEqual(rulesFor('aria-hidden={"tr\\u0075e"}'), []);
+});
+
+test("img-no-alt decodes markup before reading Vue and Angular ARIA bindings (issue #585)", () => {
+  const rulesFor = (attributes, file) =>
+    scanSource(`<img src="photo.png" ${attributes} />`, file).map((f) => f.rule);
+
+  for (const [file, binding] of [
+    ["a.vue", (attr) => ":" + attr],
+    ["a.component.html", (attr) => `[attr.${attr}]`],
+  ]) {
+    for (const [attr, value, expected] of [
+      ["aria-label", "'&#32;'", ["img-no-alt"]],
+      ["aria-label", "&apos;&nbsp;&apos;", ["img-no-alt"]],
+      ["aria-label", "&quot;&bsol;t&quot;", ["img-no-alt"]],
+      ["aria-labelledby", "&#39;&#x20;&#39;", ["img-no-alt"]],
+      ["aria-label", "'&amp;#32;'", []],
+      ["aria-label", "&quot;Team photo&quot;", []],
+      ["aria-hidden", "&#116;rue", []],
+      ["aria-hidden", "&quot;tr&#117;e&quot;", []],
+      ["aria-hidden", "&#102;alse", ["img-no-alt"]],
+      ["aria-hidden", "&quot;&amp;#116;rue&quot;", ["img-no-alt"]],
+    ]) {
+      const attributes = `${binding(attr)}="${value}"`;
+      assert.deepStrictEqual(rulesFor(attributes, file), expected, `${file}: ${attributes}`);
+    }
+  }
+  assert.deepStrictEqual(rulesFor(':aria-label="&quot;&bsol;x20&quot;"', "a.vue"), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('[attr.aria-label]="&quot;&bsol;x20&quot;"', "a.component.html"), []);
+  assert.deepStrictEqual(rulesFor(':aria-hidden="&quot;tr&bsol;x75e&quot;"', "a.vue"), []);
+  assert.deepStrictEqual(rulesFor('[attr.aria-hidden]="&quot;tr&bsol;x75e&quot;"', "a.component.html"), ["img-no-alt"]);
+});
+
 test("clickable-div flags a href-less anchor with onClick", () => {
   const findingsFor = (src) => scanSource(src, "a.tsx");
   const src = [
@@ -5169,6 +5281,37 @@ test("drawer-nav catches @expo/vector-icons bars icon name (issue #337)", () => 
   assert.deepStrictEqual(drawerLines('<FontAwesome name="bars-progress" size={24} />\n'), []);
 });
 
+test("drawer-nav catches Font Awesome's faBars object and fa-bars class (issue #557)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "Header.tsx", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  // The icon object, reported once per file at its first use.
+  assert.deepStrictEqual(
+    drawerLines('import { faBars } from "@fortawesome/free-solid-svg-icons";\n<FontAwesomeIcon icon={faBars} />\n'),
+    [1],
+  );
+  assert.deepStrictEqual(drawerLines("<FontAwesomeIcon icon={faBars} />\n"), [1]);
+
+  // The class, beside any style class.
+  for (const cls of ["fa-solid fa-bars", "fas fa-bars", "fa-bars fa-lg", "fa-regular fa-bars"]) {
+    assert.deepStrictEqual(drawerLines(`<i className="${cls}" />\n`), [1], cls);
+  }
+
+  // Longer names are other icons.
+  for (const src of [
+    "<FontAwesomeIcon icon={faBarsProgress} />\n",
+    "<FontAwesomeIcon icon={faBarsStaggered} />\n",
+    '<i className="fa-solid fa-bars-progress" />\n',
+    '<i className="fa-solid fa-bars-staggered" />\n',
+  ]) {
+    assert.deepStrictEqual(drawerLines(src), [], src);
+  }
+
+  // The rule stays mobile and universal only.
+  assert.deepStrictEqual(drawerLines("<FontAwesomeIcon icon={faBars} />\n", "web"), []);
+  assert.deepStrictEqual(drawerLines('<i className="fa-solid fa-bars" />\n', "web"), []);
+});
+
 test("sparkle-icon catches Material Design Icons' creation icon (issue #357)", () => {
   const sparkleLines = (src, file, kind) =>
     scanSource(src, file, { kind }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
@@ -6528,4 +6671,24 @@ test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   assert.deepStrictEqual(lines("<p>Hello, <%- if admin %><% end %></p>\n", "a.html.erb"), []);
   // A control tag prints nothing, and prose after the tag is not a greeting.
   assert.deepStrictEqual(lines("<p>Hello, <% if admin %>x<% end %></p>\n<p>Hello, <%= name %> and team are listed below.</p>\n", "a.html.erb"), []);
+});
+
+test("invented-stat reads android:text in Android layout XML, not preview text or strings (issue #586)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  const layout = `<LinearLayout>
+    <TextView android:text="98%" />
+    <TextView android:text="12k+" />
+    <TextView
+        android:id="@+id/stat"
+        android:text='+24%' />
+    <TextView android:text="1.2M" />
+</LinearLayout>
+`;
+  assert.deepStrictEqual(lines(layout, "res/layout/fragment_stats.xml"), [2, 3, 6, 7]);
+  // Preview-only text, string references, prose, sizes and string resources stay quiet.
+  assert.deepStrictEqual(lines('<TextView tools:text="98%" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<TextView android:text="@string/uptime" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<TextView android:text="Save 20% today" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<TextView android:layout_width="100dp" />\n', "res/layout/a.xml"), []);
+  assert.deepStrictEqual(lines('<resources>\n    <string name="uptime">98%</string>\n</resources>\n', "res/values/strings.xml"), []);
 });
