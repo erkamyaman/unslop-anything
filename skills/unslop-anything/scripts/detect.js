@@ -2908,15 +2908,26 @@ const rules = [
         // Issue #517: UIKit also hides the Back button through navigationItem.
         // Issue #569: fullScreenGestureEnabled defaults to false; only gestureEnabled: false turns swipe back off.
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
-        // Issue #639: Ionic turns iOS swipe back off app-wide (swipeBackEnabled) or per outlet (swipeGesture).
-        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false|\bswipeBackEnabled\s*:\s*false\b|\bswipeGesture\s*=\s*\{\s*false\s*\}/,
+        // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
+        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false|\bswipeBackEnabled\s*:\s*false\b/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
-        // Issue #639: only Ionic's forms in Angular, Vue and HTML templates.
-        web: /\bswipeBackEnabled\s*:\s*false\b|\[swipeGesture\]\s*=\s*["']\s*false\s*["']|(?<![\w-])(?::|v-bind:)?swipe-gesture\s*=\s*["']\s*false\s*["']/,
+        web: /\bswipeBackEnabled\s*:\s*false\b/,
       }[stack];
-      return [...matches(re, code)].map((m) => m.index);
+      const hits = [...matches(re, code)].map((m) => m.index);
+      // Issue #639: per outlet, swipeGesture false in JSX, Angular (also inline templates in .ts)
+      // and Vue/HTML. Only on Ionic's router outlet and nav; other components may share the name.
+      if (stack === "js" || stack === "web") {
+        const attribute = /(?<![\w-])(?:swipeGesture\s*=\s*\{\s*false\s*\}|\[swipeGesture\]\s*=\s*["']\s*false\s*["']|(?::|v-bind:)?swipe-gesture\s*=\s*["']\s*false\s*["'])/;
+        for (const m of matches(attribute, code)) {
+          const tag = code.lastIndexOf("<", m.index);
+          if (tag === -1 || m.index - tag > 2000 || /[^=]>/.test(code.slice(tag, m.index))) continue;
+          if (/^<(?:ion-router-outlet|ion-nav|IonRouterOutlet|IonNav)\b/.test(code.slice(tag, tag + 20))) hits.push(m.index);
+        }
+        hits.sort((a, b) => a - b);
+      }
+      return hits;
     },
   },
   {
