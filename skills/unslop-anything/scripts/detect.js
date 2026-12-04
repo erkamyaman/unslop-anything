@@ -3661,19 +3661,23 @@ const rules = [
       }
       // Angular Material's <mat-form-field> wires a <mat-label> to the control
       // the same way (issue #563).
+      const fieldBudget = { spent: 0 };
       for (const m of matches(/<(FormControl|FormItem|Field\.Root|mat-form-field)(?=[\s/>])/, code)) {
-        const tagClose = tagEnd(code, m.index + m[0].length);
+        if (fieldBudget.spent > SCAN_BUDGET) break;
+        const tagClose = budgetedTagEnd(code, m.index + m[0].length, fieldBudget);
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
         let depth = 1;
         let close = -1;
         for (const t of matches(new RegExp(`<(/?)${m[1].replace(".", "\\.")}(?=[\\s/>])`), code.slice(tagClose))) {
+          if (fieldBudget.spent > SCAN_BUDGET) break;
           if (t[1]) {
             if (--depth === 0) { close = tagClose + t.index; break; }
           } else {
-            const end = tagEnd(code, tagClose + t.index + t[0].length);
+            const end = budgetedTagEnd(code, tagClose + t.index + t[0].length, fieldBudget);
             if (end !== -1 && code[end - 1] !== "/") depth++;
           }
         }
+        fieldBudget.spent += (close === -1 ? code.length : close) - tagClose;
         if (close === -1) continue;
         const body = code.slice(tagClose, close);
         if (!/<(?:FormLabel|Field\.Label|mat-label)(?=[\s/>])/.test(body)) continue;
