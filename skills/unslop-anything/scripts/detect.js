@@ -2899,7 +2899,7 @@ const rules = [
     id: "back-gesture",
     family: "native-fit",
     severity: "noticeable",
-    stacks: ["swift", "js", "kotlin", "dart", "xml"],
+    stacks: ["swift", "js", "kotlin", "dart", "xml", "web"],
     message: "System back gesture disabled, hidden, or handled the deprecated way.",
     fix: "Keep edge-swipe back on iOS and predictive back on Android. Guard only real data loss (PopScope, OnBackPressedCallback, usePreventRemove) and say why.",
     find({ code, stack }) {
@@ -2908,10 +2908,13 @@ const rules = [
         // Issue #517: UIKit also hides the Back button through navigationItem.
         // Issue #569: fullScreenGestureEnabled defaults to false; only gestureEnabled: false turns swipe back off.
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
-        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false/,
+        // Issue #639: Ionic turns iOS swipe back off app-wide (swipeBackEnabled) or per outlet (swipeGesture).
+        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false|\bswipeBackEnabled\s*:\s*false\b|\bswipeGesture\s*=\s*\{\s*false\s*\}/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
+        // Issue #639: only Ionic's forms in Angular, Vue and HTML templates.
+        web: /\bswipeBackEnabled\s*:\s*false\b|\[swipeGesture\]\s*=\s*["']\s*false\s*["']|(?<![\w-])(?::|v-bind:)?swipe-gesture\s*=\s*["']\s*false\s*["']/,
       }[stack];
       return [...matches(re, code)].map((m) => m.index);
     },

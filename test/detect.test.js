@@ -7479,3 +7479,32 @@ test("clickable-div leaves Alpine's @click.outside and @click.away alone (issue 
     assert.deepStrictEqual(clickLines(`<div class="overlay" ${attr}>Settings</div>\n`), [1], attr);
   }
 });
+
+test("back-gesture reports Ionic's swipeBackEnabled: false and swipeGesture false (issue #639)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "mobile" })
+    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  assert.deepStrictEqual(lines([
+    "setupIonicReact({ swipeBackEnabled: false });",
+    "setupIonicReact({ swipeBackEnabled: true });",
+    "<IonRouterOutlet swipeGesture={false}>",
+    "<IonRouterOutlet swipeGesture={true}>",
+    "<IonRouterOutlet swipeGesture={canSwipe}>",
+  ].join("\n"), "App.tsx"), [1, 3]);
+  assert.deepStrictEqual(lines("app.use(IonicVue, { swipeBackEnabled: false });\n", "main.ts"), [1]);
+  assert.deepStrictEqual(lines("IonicModule.forRoot({ swipeBackEnabled: false })\n", "app.module.js"), [1]);
+  assert.deepStrictEqual(lines([
+    "<ion-app>",
+    '  <ion-router-outlet [swipeGesture]="false"></ion-router-outlet>',
+    '  <ion-router-outlet [swipeGesture]="canSwipe"></ion-router-outlet>',
+    "</ion-app>",
+  ].join("\n"), "app.component.html"), [2]);
+  assert.deepStrictEqual(lines([
+    "<template>",
+    '  <ion-router-outlet :swipe-gesture="false" />',
+    '  <ion-nav swipe-gesture="false"></ion-nav>',
+    '  <ion-router-outlet :swipe-gesture="canSwipe" />',
+    "</template>",
+  ].join("\n"), "App.vue"), [2, 3]);
+  assert.deepStrictEqual(lines('<template>\n  <div :gesture-enabled="false">Home</div>\n</template>\n', "Home.vue"), []);
+  assert.deepStrictEqual(lines('<ion-nav swipe-gesture="false"></ion-nav>\n', "index.html"), [1]);
+});
