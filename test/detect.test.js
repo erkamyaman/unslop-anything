@@ -3798,6 +3798,34 @@ test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", (
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ y: 4 }}>x</motion.div>\n'), []);
 });
 
+test("hover-scale flags Motion whileHover translateY and quoted negative lengths (issue #654)", () => {
+  const rulesFor = (src, file = "Card.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "hover-scale").map((f) => f.line);
+
+  for (const src of [
+    '<motion.div whileHover={{ translateY: -4 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: -0.5 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ translateY: '-0.25rem' }}>Card</motion.div>\n",
+    '<motion.div whileHover={{ y: "-4px" }}>Card</motion.div>\n',
+    "<motion.div whileHover={{ opacity: 1, y: '-0.25rem' }}>Card</motion.div>\n",
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), [1], src);
+  }
+
+  for (const src of [
+    '<motion.div whileHover={{ translateY: 0 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: -0 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ y: "0px" }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ y: "-0px" }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateY: 4 }}>Card</motion.div>\n',
+    '<motion.div whileHover={{ translateX: -4 }}>Card</motion.div>\n',
+    '<motion.div initial={{ y: -4 }}>Card</motion.div>\n',
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), [], src);
+  }
+});
+
 test("glow-shadow catches Android shadowColor on one line or with alpha", () => {
   const oneLine = '<TextView android:shadowColor="#7C3AED" android:shadowRadius="20" />';
   const multiLine = '<TextView\n    android:shadowColor="#807C3AED"\n    android:shadowRadius="20" />';
