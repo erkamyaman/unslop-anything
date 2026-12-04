@@ -3481,10 +3481,12 @@ const rules = [
         const open = c.index + c[0].length - 1;
         calls.push([open, callEnd(code, open, open, budget)]);
       }
+      let next = 0;
       for (const m of matches(/["'`][^"'`\n]*\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s"'`\]]+\])[^"'`\n]*["'`]/, code)) {
-        const call = calls.find(([open, close]) => m.index > open && m.index < close);
-        const scope = call ? code.slice(call[0], call[1]) : m[0];
-        if (/\bmotion-(?:safe|reduce):/.test(scope)) continue;
+        while (next < calls.length && calls[next][1] <= m.index) next++;
+        const call = next < calls.length && calls[next][0] < m.index ? calls[next] : null;
+        if (call && call[2] === undefined) call[2] = /\bmotion-(?:safe|reduce):/.test(code.slice(call[0], call[1]));
+        if (call ? call[2] : /\bmotion-(?:safe|reduce):/.test(m[0])) continue;
         if (isSkeletonPulse(code, m, file)) continue;
         hits.push(m.index);
         break;

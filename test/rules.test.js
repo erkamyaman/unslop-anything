@@ -156,6 +156,8 @@ const hostile = [
   ["safe-area-off", "swift", repeat(".ignoresSafeArea()", 100000)],
   ["reduced-motion", "js", repeat("'a\\", 150000)],
   ["reduced-motion", "js", repeat("cn(\n", 200000) + '"animate-bounce"'],
+  ["reduced-motion", "js", "cn(" + repeat('"animate-bounce", ', 900000) + '"motion-reduce:animate-none")'],
+  ["reduced-motion", "js", repeat('cn("motion-safe:animate-bounce");\n', 3400000)],
   ["transition-all", "css", repeat("transition: ", 400000)],
   ["status-dot", "css", "a {" + repeat("width: 8px; ", 300000) + "}"],
   ["status-dot", "css", repeat("a { width: 8px; ", 300000)],
