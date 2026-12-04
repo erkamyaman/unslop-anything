@@ -1345,6 +1345,32 @@ test("gradient-text flags a text brush kept in a val (issue #577)", () => {
   assert.deepStrictEqual(scanSource(byName, "Hero.kt", { kind: "mobile" }), []);
 });
 
+test("gradient-text resolves typed brush declarations in their lexical scope", () => {
+  const source = `fun gradientTitle() {
+  val gradient: Brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
+  Text("Gradient", style = TextStyle(brush = gradient))
+}
+fun solidTitle() {
+  val gradient: Brush = SolidColor(Color.Blue)
+  Text("Solid", style = TextStyle(brush = gradient))
+}
+`;
+  assert.deepStrictEqual(scanSource(source, "Hero.kt", { kind: "mobile" }).map((f) => f.rule), ["gradient-text"]);
+});
+
+test("gradient-text respects a shadowed brush within and after its block", () => {
+  const source = `fun title() {
+  val gradient = remember { Brush.linearGradient(listOf(Color.Red, Color.Blue)) }
+  run {
+    val gradient: Brush = SolidColor(Color.Blue)
+    Text("Solid", style = TextStyle(brush = gradient))
+  }
+  Text("Gradient", style = TextStyle(brush = gradient))
+}
+`;
+  assert.deepStrictEqual(scanSource(source, "Hero.kt", { kind: "mobile" }).map((f) => f.line), [7]);
+});
+
 test("gradient-text flags Flutter text painted with a gradient shader (issue #147)", () => {
   const lines = (src) => scanSource(src, "title.dart").filter((f) => f.rule === "gradient-text").map((f) => f.line);
   const title = "Text('Welcome', style: TextStyle(foreground: Paint()..shader = const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF22C55E)]).createShader(bounds)))\n";

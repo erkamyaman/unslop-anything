@@ -1320,6 +1320,26 @@ function isTextBrush(code, index) {
   return false;
 }
 
+function hasGradientBindingAt(code, variable, index) {
+  const declaration = new RegExp(
+    `\\bval\\s+${variable}(?:\\s*:\\s*[^=\\n]+)?\\s*=\\s*(?:remember\\s*\\{\\s*)?Brush\\.\\w+Gradient\\b`,
+    "g",
+  );
+  const beforeUse = code.slice(0, index);
+  for (const match of matches(declaration, beforeUse)) {
+    let from = match.index + match[0].length;
+    if (code[from] === "(") from = closeOf(code, from);
+    if (/remember\s*\{/.test(match[0])) {
+      while (/\s/.test(code[from] || "")) from++;
+      if (code[from] === "}") from++;
+    }
+    const region = bindingRegion(code.slice(from), variable);
+    const use = index - from;
+    if (use >= 0 && use < region.length && region.slice(use, use + variable.length) === variable) return true;
+  }
+  return false;
+}
+
 // Match messages inside log calls or error constructors still open at `index`.
 // Issue #473: a returned or rejected Error can carry an internal message too. Issue #457: Kotlin throw has no "new"; Timber is Android's logger.
 // A closed call leaves any following UI copy visible to the rule.
@@ -1398,7 +1418,7 @@ function bindingRegion(rest, variable) {
   const blockEndOf = (brace) => closeAt.get(brace) ?? region.length;
 
   const events = [];
-  const write = new RegExp(`(?<![\\w$.])(?:(const|let|var|val)\\s+)?${variable}\\s*=(?![=>])`, "g");
+  const write = new RegExp(`(?<![\\w$.])(?:(const|let|var|val)\\s+)?${variable}(?:\\s*:\\s*[^=;\\n]+)?\\s*=(?![=>])`, "g");
   for (const m of matches(write, region)) {
     events.push({ index: m.index, declares: Boolean(m[1]), shadows: null });
   }
@@ -1933,8 +1953,8 @@ const rules = [
       }
       // Issue #577: a gradient brush kept in a val (often inside remember { }) and passed by name.
       for (const m of matches(/brush\s*=\s*(\w+)(?![\w.(])/, code)) {
-        const declared = new RegExp(`\\bval\\s+${m[1]}\\s*=\\s*(?:remember\\s*\\{\\s*)?Brush\\.\\w+Gradient\\b`);
-        if (isTextBrush(code, m.index) && declared.test(code)) hits.push(m.index);
+        const variableAt = m.index + m[0].lastIndexOf(m[1]);
+        if (isTextBrush(code, m.index) && hasGradientBindingAt(code, m[1], variableAt)) hits.push(m.index);
       }
       return hits;
     },
