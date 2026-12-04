@@ -3016,7 +3016,7 @@ const rules = [
       // does not pad by the keyboard inset itself (viewInsets.bottom or viewInsetsOf).
       if (stack === "dart") {
         if (!/\b(?:Cupertino)?TextField\s*\(|\bTextFormField\s*\(/.test(code)) return [];
-        if (/\bviewInsets\.bottom\b|\bviewInsetsOf\s*\(/.test(code)) return [];
+        if (/\bviewInsets\s*\.\s*bottom\b|\bviewInsetsOf\s*\(/.test(code)) return [];
         return [...matches(/\bresizeToAvoidBottomInset\s*:\s*false\b/, code)].map((m) => m.index);
       }
       const input = /<TextInput\b/.exec(code);

@@ -7651,6 +7651,9 @@ test("keyboard-cover leaves a Flutter screen alone when it handles the keyboard 
   assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["Text('Hello')", "ElevatedButton(onPressed: go, child: Text('Go'))"])), []);
   assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"], "\n      SizedBox(height: MediaQuery.of(context).viewInsets.bottom),")), []);
   assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"], "\n      SizedBox(height: MediaQuery.viewInsetsOf(context).bottom),")), []);
+  // The inset read may be spaced or split across lines, as dart format writes long chains.
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"], "\n      SizedBox(height: MediaQuery.of(context).viewInsets .bottom),")), []);
+  assert.deepStrictEqual(flutterKeyboardCover(flutterScreen("false", ["TextField()"], "\n      SizedBox(height: MediaQuery.of(context)\n          .viewInsets\n          .bottom),")), []);
   // A commented-out flag is not a setting.
   assert.deepStrictEqual(flutterKeyboardCover("// Scaffold(resizeToAvoidBottomInset: false)\nScaffold(body: TextField());\n"), []);
 });
