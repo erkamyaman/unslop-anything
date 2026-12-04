@@ -570,6 +570,52 @@ test("emoji pickers are not icon findings, labeled emoji are", () => {
   assert.deepStrictEqual(scanSource("<Text>🚀 Fast</Text>", "a.tsx").map((f) => f.rule), ["emoji-icon"]);
 });
 
+test("emoji-icon ignores native logs while still reporting UI copy (issue #636)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "mobile" })
+    .filter((f) => f.rule === "emoji-icon").map((f) => f.line);
+  assert.deepStrictEqual(lines([
+    'print("✅ Saved profile")',
+    'NSLog("✅ Saved profile")',
+    'print(',
+    '  "✅ Saved profile"',
+    '); Text("🚀 Fast")',
+  ].join("\n"), "Store.swift"), [5]);
+  assert.deepStrictEqual(lines([
+    'Log.d(TAG, "🚀 Upload started")',
+    'Log.e(TAG, "🚀 Upload started")',
+    'Timber.d("🚀 Upload started")',
+    'Text("🚀 Fast")',
+  ].join("\n"), "Screen.kt"), [4]);
+  assert.deepStrictEqual(lines([
+    "debugPrint('✅ Saved profile');",
+    "print('✅ Saved profile');",
+    "Text('✅ Done');",
+  ].join("\n"), "screen.dart"), [3]);
+  assert.deepStrictEqual(lines([
+    'console.log("🚀 Upload started");',
+    'new Response("🚀 Upload started");',
+    'throw new Error("🚀 Upload started");',
+    '<Text>🚀 Fast</Text>',
+  ].join("\n"), "Screen.tsx"), [4]);
+  assert.deepStrictEqual(lines([
+    'print("""',
+    '    ( ✅ Saved profile',
+    '    """)',
+    'Text("🚀 Fast")',
+  ].join("\n"), "Store.swift"), [4]);
+  assert.deepStrictEqual(lines([
+    "print(r'\\');",
+    'Text("🚀 Fast");',
+  ].join("\n"), "screen.dart"), [2]);
+  assert.deepStrictEqual(lines([
+    'print(#"\\"#)',
+    'print(##"""',
+    '    ( ✅ Saved profile',
+    '    """##)',
+    'Text("🚀 Fast")',
+  ].join("\n"), "Store.swift"), [5]);
+});
+
 test("an emoji beside a number or an interpolated value and a word is still an icon stand-in", () => {
   const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
   assert.deepStrictEqual(rules("<span>🔥 0-day streak</span>", "a.html"), ["emoji-icon"]);
@@ -902,6 +948,26 @@ test("vague-button catches Swift, Compose and Flutter buttons", () => {
   // Specific labels stay quiet.
   assert.deepStrictEqual(scanSource('Button("Save address")', "a.swift"), []);
   assert.deepStrictEqual(scanSource('Text("Save address")', "a.kt"), []);
+});
+
+test("vague-button reads extended floating action button labels (issue #622)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "mobile" })
+    .filter((f) => f.rule === "vague-button").map((f) => f.line);
+  assert.deepStrictEqual(lines([
+    'ExtendedFloatingActionButton(onClick = { save() }) { Text("Submit") }',
+    'ExtendedFloatingActionButton(text = { Text("Tap here") }, icon = { Icon(Icons.Default.Check, null) }, onClick = { save() })',
+    'ExtendedFloatingActionButton(onClick = { save() }) { Text("Save address") }',
+    'FloatingActionButton(onClick = { save() }) { Icon(Icons.Default.Add, null) }',
+    'ExtendedFloatingActionButton(onClick = { confirm { Text("Submit") } }) { Text("Save address") }',
+    'ExtendedFloatingActionButton(onClick = { confirm(text = { Text("Submit") }) }, text = { Text("Save address") })',
+  ].join("\n"), "Screen.kt"), [1, 2]);
+  assert.deepStrictEqual(lines([
+    'FloatingActionButton.extended(onPressed: save, label: const Text("Submit"), icon: const Icon(Icons.check));',
+    'FloatingActionButton.extended(onPressed: save, label: const Text("Save address"));',
+    'FloatingActionButton(onPressed: save, child: const Icon(Icons.add));',
+    'FloatingActionButton.extended(onPressed: () => confirm(const Text("Submit")), label: const Text("Save address"));',
+    'FloatingActionButton.extended(onPressed: () => confirm(label: const Text("Submit")), label: const Text("Save address"));',
+  ].join("\n"), "screen.dart"), [1]);
 });
 
 test("vague-button catches CupertinoButton, FilledTonalButton and ElevatedButton.icon (issue #471)", () => {
@@ -3066,6 +3132,27 @@ test("placeholder-label accepts Angular Material mat-label inside mat-form-field
   assert.deepStrictEqual(rulesFor('<input matInput placeholder="you@example.com" formControlName="email">\n'), ["placeholder-label"]);
   // Two placeholder fields in one mat-form-field: same rule as FormItem (only a single field counts).
   assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Contact</mat-label>\n  <input matInput placeholder="Email">\n  <input matInput placeholder="Phone">\n</mat-form-field>\n'), ["placeholder-label", "placeholder-label"]);
+});
+
+test("placeholder-label accepts Angular ARIA label bindings (issue #638)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  const angular = [
+    '<input type="search" placeholder="Search orders" [attr.aria-label]="searchLabel" />',
+    '<textarea placeholder="Message" [attr.aria-labelledby] = "headingId"></textarea>',
+    '<input placeholder="Search" aria-label="Search orders" />',
+    '<textarea placeholder="Message" aria-labelledby="heading"></textarea>',
+    '<input placeholder="Search" [attr.aria-describedby]="hintId" />',
+    '<input placeholder="Search" data-aria-label="Search orders" />',
+    '<input placeholder="Search" data-example=" [attr.aria-label]=fake " />',
+  ].join("\n");
+  assert.deepStrictEqual(lines(angular, "search.component.html"), [5, 6, 7]);
+  assert.deepStrictEqual(lines('<template><input placeholder="Search" :aria-label="searchLabel" /></template>', "Search.vue"), []);
+  const jsx = [
+    "<input placeholder={`it's`} aria-label={searchLabel} title='Search' />",
+    "<input placeholder='Search' title={` [attr.aria-label]=fake `} />",
+  ].join("\n");
+  assert.deepStrictEqual(lines(jsx, "Search.tsx"), [2]);
 });
 
 test("unverified-claim allows one adjective between the number and the noun", () => {
@@ -6077,6 +6164,58 @@ test("status-dot reads JS style objects with quoted sizes and percent radii (iss
   assert.ok(dots('<View style={{ height: 40, flexDirection: "row" }}>\n  <View style={{ width: 8, height: "8px", borderRadius: "50%" }} />\n</View>\n', "StatusRow.tsx") === 1);
 });
 
+test("status-dot reads static dimensions in tagged CSS templates (issue #621)", () => {
+  const lines = (src) => scanSource(src, "Dot.tsx").filter((f) => f.rule === "status-dot").map((f) => f.line);
+  assert.deepStrictEqual(lines([
+    'const Dot = styled.span`',
+    '  width: 8px;',
+    '  height: 8px;',
+    '  border-radius: 50%;',
+    '  background: #22c55e;',
+    '`;',
+  ].join("\n")), [2]);
+  assert.deepStrictEqual(lines([
+    'const Dot = styled(Component)`height: 8px; width: 8px; border-radius: 4px;`;',
+    'const dot = css`',
+    '  width: 8px; height: 8px; border-radius: 50%;',
+    '  background: ${({ active }) => active ? "green" : "gray"};',
+    '`;',
+    'const DotWithTemplateColor = styled("span")`',
+    '  color: ${() => `rgb(${red}, 0, 0)`};',
+    '  width: 8px; height: 8px; border-radius: 50%;',
+    '`;',
+  ].join("\n")), [1, 3, 8]);
+  assert.deepStrictEqual(lines([
+    'const Dot = styled.span<{ active: boolean; }>`width: 8px; height: 8px; border-radius: 50%;`;',
+    'const A = css`color: ${"`"};`; const B = css`width: 8px; height: 8px; border-radius: 50%;`;',
+  ].join("\n")), [1, 2]);
+  assert.deepStrictEqual(lines([
+    'const Dot = styled.div`',
+    '  ${({ active }) => active && css`',
+    '    width: 8px; height: 8px; border-radius: 50%;',
+    '  `}',
+    '`;',
+  ].join("\n")), [3]);
+  assert.deepStrictEqual(lines([
+    'const css = 0, other = 0;',
+    'const compare = css<other;',
+    'const result = other > `width: 8px; height: 8px; border-radius: 50%;`;',
+  ].join("\n")), []);
+  assert.deepStrictEqual(lines([
+    'const Avatar = styled.img`width: 24px; height: 24px; border-radius: 50%;`;',
+    'const Square = styled.span`width: 8px; height: 8px;`;',
+    'const Dynamic = styled.span`width: ${size}px; height: 8px; border-radius: 50%;`;',
+    'const Radius = css`width: 8px; height: 8px; border-radius: ${rounding};`;',
+    'const Copy = `width: 8px; height: 8px; border-radius: 50%;`;',
+    'const Hover = styled.span`width: 8px; height: 8px; &:hover { border-radius: 50%; }`;',
+  ].join("\n")), []);
+  assert.deepStrictEqual(lines([
+    "const Reviews = () => <p>Our customers' reviews</p>;",
+    'const Quote = () => <p>She said "hi</p>;',
+    'const Dot = styled.span`width: 8px; height: 8px; border-radius: 50%;`;',
+  ].join("\n")), [3]);
+});
+
 test("status-dot catches Tailwind arbitrary pixel sizes", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   assert.ok(dots('<span className="w-[6px] h-[6px] rounded-full bg-emerald-400" />', "a.tsx") === 1);
@@ -7295,4 +7434,48 @@ test("tracked-caps-label reads quoted attribute values in table header selectors
   }
   // A space inside quotes does not split the compound selector: this one is still a th.
   assert.deepStrictEqual(lines('th[title="a] b"]'), []);
+});
+
+test("invented-stat matches figures with a currency sign (issue #641)", () => {
+  const hits = (code, file, opts = { kind: "web" }) =>
+    scanSource(code, file, opts)
+      .filter((f) => f.rule === "invented-stat")
+      .map((f) => f.line);
+  assert.deepStrictEqual(hits("<p>$2.5M</p>\n", "Stats.tsx"), [1]);
+  assert.deepStrictEqual(hits('const stats = [{ value: "$10K+", label: "Paid out" }];\n', "stats.ts"), [1]);
+  assert.deepStrictEqual(hits('const stats = [{ stat: "£500K" }];\n', "stats.ts"), [1]);
+  assert.deepStrictEqual(hits('Text("€1.2M")\n', "Stats.swift"), [1]);
+  assert.deepStrictEqual(hits('Text("\\$2.5M")\n', "Stats.kt", { kind: "kotlin" }), [1]);
+  assert.deepStrictEqual(hits("Text('\\$1.2M')\n", "Stats.dart"), [1]);
+  // Near misses stay quiet
+  assert.deepStrictEqual(hits("<p>$49</p>\n", "Price.tsx"), []);
+  assert.deepStrictEqual(hits("<p>$9.99</p>\n", "Price.tsx"), []);
+  assert.deepStrictEqual(hits('const x = { value: "$49" };\n', "price.ts"), []);
+  assert.deepStrictEqual(hits("<span>Save $10K</span>\n", "Banner.tsx"), []);
+});
+
+test("clickable-div leaves Alpine's @click.outside and @click.away alone (issue #637)", () => {
+  const clickLines = (src, file = "menu.html") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+
+  const menu = [
+    '<div x-data="{ open: false }">',
+    '  <button @click="open = !open">Account</button>',
+    '  <div x-show="open" @click.outside="open = false">Settings</div>',
+    '  <div x-show="open" x-on:click.outside="open = false">Settings</div>',
+    '  <div x-show="open" @click.away="open = false">Settings</div>',
+    '  <div x-show="open" x-on:click.away="open = false">Settings</div>',
+    '  <div x-show="open" @click.outside.window="open = false">Settings</div>',
+    "</div>",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(clickLines(menu), []);
+
+  // A plain click handler next to `.outside` is still a click on the element.
+  assert.deepStrictEqual(clickLines('<div @click.outside="open = false" @click="pick()">Settings</div>\n'), [1]);
+  assert.deepStrictEqual(clickLines('<div @click="pick()" x-on:click.away="open = false">Settings</div>\n'), [1]);
+  // Other modifiers keep the click on the element itself.
+  for (const attr of ['@click.self="open = false"', '@click.prevent="pick()"', 'x-on:click.stop="pick()"', '@click="pick()"', '@click.outsider="pick()"']) {
+    assert.deepStrictEqual(clickLines(`<div class="overlay" ${attr}>Settings</div>\n`), [1], attr);
+  }
 });
