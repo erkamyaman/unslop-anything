@@ -5630,6 +5630,19 @@ test("status-dot catches plain CSS dots in stylesheets and style blocks", () => 
   assert.ok(dots(".dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; }", "a.css") === 1, "missed rem dot");
 });
 
+test("status-dot reads JS style objects with quoted sizes and percent radii (issue #578)", () => {
+  const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
+  assert.ok(dots('<span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e" }} />\n', "StatusRow.tsx") === 1);
+  assert.ok(dots('<span style={{ width: "8px", height: "8px", borderRadius: 4, background: "#22c55e" }} />\n', "StatusRow.tsx") === 1);
+  assert.ok(dots("<span style={{ width: 8, height: 8, borderRadius: 4, background: \"#22c55e\" }} />\n", "StatusRow.tsx") === 1);
+  assert.ok(dots("<span :style=\"{ width: '0.5rem', height: '0.5rem', borderRadius: '50%' }\" />\n", "StatusRow.vue") === 1);
+  assert.ok(dots('<Box sx={{ width: "8px", height: "8px", borderRadius: "4px", bgcolor: "success.main" }} />\n', "StatusRow.tsx") === 1);
+
+  assert.strictEqual(dots('<span style={{ width: 40, height: 40, borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
+  assert.strictEqual(dots('<span style={{ width: 8, height: 8, borderRadius: "2px" }} />\n', "StatusRow.tsx"), 0);
+  assert.strictEqual(dots('<span style={{ width: "8px", height: "10px", borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
+});
+
 test("status-dot catches Tailwind arbitrary pixel sizes", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   assert.ok(dots('<span className="w-[6px] h-[6px] rounded-full bg-emerald-400" />', "a.tsx") === 1);

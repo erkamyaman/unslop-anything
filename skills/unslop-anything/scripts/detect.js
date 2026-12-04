@@ -2032,12 +2032,26 @@ const rules = [
       const hits = [];
       const small = (n) => n >= 3 && n <= 12;
       if (stack === "js" || stack === "web") {
-        for (const m of matches(/\bwidth:\s*(\d{1,2})\b/, code)) {
-          const n = +m[1];
-          if (!small(n)) continue;
-          const around = code.slice(Math.max(0, m.index - 120), m.index + 160);
-          const radius = /borderRadius:\s*(\d+)/.exec(around);
-          if (new RegExp(`height:\\s*${n}\\b`).test(around) && radius && +radius[1] >= n / 2) hits.push(m.index);
+        // JS style / MUI sx / Vue :style: bare numbers and quoted lengths (issue #578).
+        const jsNum = "(?:\\d+(?:\\.\\d+)?|\\.\\d+)";
+        const jsDimTok = `(?:["'\`](${jsNum})(px|rem)?["'\`]|(${jsNum}))`;
+        const jsRadTok = `(?:["'\`](${jsNum})(px|rem|%)["'\`]|(${jsNum}))`;
+        const jsPx = (n, unit) => (unit === "rem" ? n * 16 : n);
+        const parseJsDim = (m) => (m ? jsPx(+(m[1] || m[3]), (m[2] || "").toLowerCase()) : NaN);
+        const jsRound = (m, w) => {
+          if (!m) return false;
+          const n = +(m[1] || m[3]);
+          const unit = (m[2] || "").toLowerCase();
+          return unit === "%" ? n >= 50 : jsPx(n, unit) >= w / 2;
+        };
+        const heightRe = new RegExp(`\\bheight\\s*:\\s*${jsDimTok}`, "i");
+        const radiusRe = new RegExp(`\\bborderRadius\\s*:\\s*${jsRadTok}`, "i");
+        for (const m of matches(new RegExp(`\\bwidth\\s*:\\s*${jsDimTok}`, "g"), code)) {
+          const w = parseJsDim(m);
+          if (!small(w)) continue;
+          const around = code.slice(Math.max(0, m.index - 120), m.index + 200);
+          const height = heightRe.exec(around);
+          if (height && parseJsDim(height) === w && jsRound(radiusRe.exec(around), w)) hits.push(m.index);
         }
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-(?:1|1\.5|2|2\.5|3)\b[^"'`\n]*["'`]/, code)) {
           const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
