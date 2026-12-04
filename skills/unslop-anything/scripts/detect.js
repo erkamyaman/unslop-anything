@@ -1466,7 +1466,7 @@ function isTextBrush(code, index) {
 
 function hasGradientBindingAt(code, variable, index) {
   const declaration = new RegExp(
-    `\\bval\\s+${variable}(?:\\s*:\\s*[^=\\n]+)?\\s*=\\s*(?:remember\\s*\\{\\s*)?Brush\\.\\w+Gradient\\b`,
+    `\\bval\\s+${variable}(?:\\s*:\\s*[^=\\n]{1,100})?\\s*=\\s*(?:remember\\s*\\{\\s*)?Brush\\.\\w+Gradient\\b`,
     "g",
   );
   const beforeUse = code.slice(0, index);
@@ -1578,7 +1578,7 @@ function bindingRegion(rest, variable) {
   const blockEndOf = (brace) => closeAt.get(brace) ?? region.length;
 
   const events = [];
-  const write = new RegExp(`(?<![\\w$.])(?:(const|let|var|val)\\s+)?${variable}(?:\\s*:\\s*[^=;\\n]+)?\\s*=(?![=>])`, "g");
+  const write = new RegExp(`(?<![\\w$.])(?:(const|let|var|val)\\s+)?${variable}(?:\\s*:\\s*[^=;\\n]{1,100})?\\s*=(?![=>])`, "g");
   for (const m of matches(write, region)) {
     events.push({ index: m.index, declares: Boolean(m[1]), shadows: null });
   }
@@ -2112,7 +2112,19 @@ const rules = [
         if (isTextBrush(code, m.index)) hits.push(m.index);
       }
       // Issue #577: a gradient brush kept in a val (often inside remember { }) and passed by name.
+      const gradientVals = [...matches(/\bval\s+(\w+)(?:\s*:\s*[^=\n]{1,100})?\s*=\s*(?:remember\s*\{\s*)?Brush\.\w+Gradient\b/, code)];
+      const declared = new Map();
+      let next = 0;
+      let spent = 0;
       for (const m of matches(/brush\s*=\s*(\w+)(?![\w.(])/, code)) {
+        for (; next < gradientVals.length && gradientVals[next].index < m.index; next++) {
+          const name = gradientVals[next][1];
+          declared.set(name, (declared.get(name) ?? 0) + 1);
+        }
+        const count = declared.get(m[1]);
+        if (!count) continue;
+        spent += count * code.length;
+        if (spent > SCAN_BUDGET) break;
         const variableAt = m.index + m[0].lastIndexOf(m[1]);
         if (isTextBrush(code, m.index) && hasGradientBindingAt(code, m[1], variableAt)) hits.push(m.index);
       }

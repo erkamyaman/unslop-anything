@@ -187,6 +187,9 @@ const hostile = [
   ["hover-scale", "css", repeat(":hover:not(a", 200000)],
   ["default-font", "js", repeat("fontFamily: {", 200000)],
   ["default-font", "js", "fontFamily: {" + repeat("{}", 100000) + "}"],
+  ["gradient-text", "kotlin", repeat("TextStyle(brush = g) ", 200000)],
+  ["gradient-text", "kotlin", repeat("val g = Brush.linearGradient(", 200000) + repeat("TextStyle(brush = g) ", 100000)],
+  ["gradient-text", "kotlin", repeat("val g = Brush.linearGradient() TextStyle(brush = g) ", 200000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
