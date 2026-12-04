@@ -4076,6 +4076,21 @@ test("sparkle-icon flags Iconify and Nuxt sparkle icon names, not prose or unrel
   assert.deepStrictEqual(findings.map((f) => f.line), [2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
+test("sparkle-icon flags Android sparkle drawables, not settings keys (issue #572)", () => {
+  const sparkleLines = (src, file) => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  const layout = (tag) => `<LinearLayout>\n  ${tag}\n</LinearLayout>\n`;
+  assert.deepStrictEqual(sparkleLines(layout('<ImageButton android:src="@drawable/ic_auto_awesome_24" />'), "toolbar.xml"), [2]);
+  assert.deepStrictEqual(sparkleLines(layout('<ImageButton android:src="@drawable/ic_auto_fix_high_24" />'), "toolbar.xml"), [2]);
+  assert.deepStrictEqual(sparkleLines(layout('<ImageView app:srcCompat="@drawable/twotone_auto_fix_off" />'), "toolbar.xml"), [2]);
+  assert.deepStrictEqual(sparkleLines("fab.setImageResource(R.drawable.baseline_auto_awesome_24)\n", "MainActivity.kt"), [1]);
+  assert.deepStrictEqual(sparkleLines("fab.setImageResource(R.drawable.outline_auto_fix_normal_20)\n", "MainActivity.kt"), [1]);
+  assert.deepStrictEqual(sparkleLines("fab.setImageResource(R.drawable.auto_awesome)\n", "MainActivity.kt"), [1]);
+
+  assert.deepStrictEqual(sparkleLines("val auto_awesome_enabled = true\n", "Settings.kt"), []);
+  assert.deepStrictEqual(sparkleLines('<resources>\n  <string name="auto_awesome_title">Magic</string>\n</resources>\n', "strings.xml"), []);
+  assert.deepStrictEqual(sparkleLines(layout('<ImageButton android:src="@drawable/ic_awesome_24" />'), "toolbar.xml"), []);
+});
+
 test("sparkle-icon flags react-icons sparkle names, not unrelated icons", () => {
   const sparkleLines = (src) => scanSource(src, "Ai.tsx").filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   // Issue #197: the repro.
