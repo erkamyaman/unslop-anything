@@ -2527,8 +2527,9 @@ const rules = [
       const re = {
         // Issue #461: the receiver can be force-unwrapped (!.) as well as optional-chained (?.).
         // Issue #517: UIKit also hides the Back button through navigationItem.
+        // Issue #569: fullScreenGestureEnabled defaults to false; only gestureEnabled: false turns swipe back off.
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
-        js: /gestureEnabled\s*[:=]\s*\{?\s*false|fullScreenGestureEnabled\s*[:=]\s*\{?\s*false/,
+        js: /(?<![\w.])gestureEnabled\s*[:=]\s*\{?\s*false/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
