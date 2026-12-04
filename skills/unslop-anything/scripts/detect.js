@@ -1968,8 +1968,8 @@ function isGlowValue(value, stack) {
 
 const SCAN_BUDGET = 10_000_000;
 
-function budgetedTagEnd(code, from, budget) {
-  const end = walkTag(code, from);
+function budgetedTagEnd(code, from, budget, onExpression) {
+  const end = walkTag(code, from, undefined, onExpression);
   budget.spent += (end === -1 ? code.length : end) - from;
   return end === -1 ? code.indexOf(">", from) : end;
 }
@@ -3416,26 +3416,38 @@ const rules = [
         initial: /(?<=\s)(?::|v-bind:)initial\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
         exit: /(?<=\s)(?::|v-bind:)exit\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
       };
-      let motionSpent = 0;
+      const motionBudget = { spent: 0 };
       const boundAttribute = (start, tag, name) => {
         for (const b of tag.matchAll(bound[name])) {
-          motionSpent += b.index;
-          if (motionSpent > SCAN_BUDGET) return null;
+          motionBudget.spent += b.index;
+          if (motionBudget.spent > SCAN_BUDGET) return null;
           if (isOwnTagAttribute(code, start + 1, start + b.index)) return b[1] ?? b[2];
         }
         return undefined;
       };
+      const hasAttrBefore = (start, end, name) => {
+        let i = end - 1;
+        while (i >= start && /\s/.test(code[i])) i--;
+        if (i < start || code[i] !== "=") return false;
+        i--;
+        while (i >= start && /\s/.test(code[i])) i--;
+        const nameStart = i - name.length + 1;
+        if (nameStart < start || code.slice(nameStart, i + 1) !== name) return false;
+        return nameStart === start || /\s/.test(code[nameStart - 1]);
+      };
       for (const m of matches(/<(?:motion|m)\.\w+\b/, code)) {
+        if (motionBudget.spent > SCAN_BUDGET) break;
         const expressions = [];
-        const end = tagEnd(code, m.index + m[0].length, (a, b) => expressions.push([a, b]));
-        const initial = expressions.find(([a]) => /(?:^|\s)initial\s*=\s*$/.test(code.slice(m.index, a - 1)));
+        const end = budgetedTagEnd(code, m.index + m[0].length, motionBudget, (a, b) => expressions.push([a, b]));
+        const initial = expressions.find(([a]) => hasAttrBefore(m.index, a - 1, "initial"));
         if (initial) {
-          if (!expressions.some(([a]) => /(?:^|\s)exit\s*=\s*$/.test(code.slice(m.index, a - 1))) && entranceObject(code.slice(initial[0], initial[1]))) add(m.index);
+          if (!expressions.some(([a]) => hasAttrBefore(m.index, a - 1, "exit")) && entranceObject(code.slice(initial[0], initial[1]))) add(m.index);
           continue;
         }
-        if (end === -1 || motionSpent > SCAN_BUDGET) continue;
+        if (end === -1) continue;
+        if (motionBudget.spent > SCAN_BUDGET) break;
         const tag = code.slice(m.index, end);
-        motionSpent += tag.length;
+        motionBudget.spent += tag.length;
         const object = boundAttribute(m.index, tag, "initial");
         if (typeof object === "string" && boundAttribute(m.index, tag, "exit") === undefined && entranceObject(object)) add(m.index);
       }

@@ -177,6 +177,8 @@ const hostile = [
   ["entrance-everywhere", "js", repeat("<a v-motion-slide-top ", 200000)],
   ["entrance-everywhere", "js", repeat("<a v-motion :initial=x ", 200000)],
   ["entrance-everywhere", "js", "<motion.div title='" + repeat(' :initial="x"', 500000) + "'>"],
+  ["entrance-everywhere", "js", repeat("<motion.div ", 300000)],
+  ["entrance-everywhere", "js", repeat("<motion.div a={", 200000) + ">"],
   ["reduced-motion", "css", repeat("a ", 300000)],
   ["decorative-blob", "css", repeat("a ", 300000)],
   ["decorative-pulse", "css", repeat("a ", 100000)],
