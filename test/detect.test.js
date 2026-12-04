@@ -7239,6 +7239,15 @@ test("invented-stat reads android:text in Android layout XML, not preview text o
   assert.deepStrictEqual(lines('<resources>\n    <string name="uptime">98%</string>\n</resources>\n', "res/values/strings.xml"), []);
 });
 
+test("invented-stat recognizes currency-prefixed figures without flagging prices", () => {
+  const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  assert.deepStrictEqual(lines('<p>$2.5M</p>\n<p>€10K+</p>\n', "Stats.tsx"), [1, 2]);
+  assert.deepStrictEqual(lines('const stats = [{ value: "$10K+" }];\n', "stats.ts"), [1]);
+  assert.deepStrictEqual(lines('Text("€1.2M")\n', "Stats.swift"), [1]);
+  assert.deepStrictEqual(lines("Text('\\$2.5M')\n", "Stats.dart"), [1]);
+  assert.deepStrictEqual(lines('<p>$49</p>\n<p>$9.99</p>\n<span>Save $10K</span>\n', "Prices.tsx"), []);
+});
+
 test("unvirtualized-list catches a list mapped inside KeyboardAwareScrollView (issue #620)", () => {
   const lines = (src) => scanSource(src, "List.tsx", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const rows = "{items.map((i) => <Row key={i.id} />)}";
