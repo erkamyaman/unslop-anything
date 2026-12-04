@@ -7614,3 +7614,51 @@ test("welcome-back skips a greeting in Kotlin println and Dart log() (issue #640
   assert.deepStrictEqual(lines('println("Welcome back, $name")\nText("Welcome back, $name")\n', "Home.kt"), [2]);
   assert.deepStrictEqual(lines("log('Welcome back, $name');\nText('Welcome back, $name');\n", "home.dart"), [2]);
 });
+
+test("sparkle-icon catches Phosphor Vue PhSparkle and web font ph-sparkle (issue #664)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+
+  // Vue SFC: component import, PascalCase tag, and global kebab-case tag
+  assert.deepStrictEqual(lines([
+    "<script setup>",
+    'import { PhSparkle } from "@phosphor-icons/vue";',
+    "</script>",
+    "<template>",
+    '  <PhSparkle :size="20" weight="fill" />',
+    '  <ph-sparkle :size="20" />',
+    "</template>",
+  ].join("\n"), "Hero.vue"), [2, 5, 6]);
+
+  // TypeScript file
+  assert.deepStrictEqual(lines([
+    'import { PhSparkle } from "@phosphor-icons/vue";',
+    "const tag = '<ph-sparkle />';",
+  ].join("\n"), "icons.ts"), [1, 2]);
+
+  // Web font class with every weight prefix
+  assert.deepStrictEqual(lines([
+    '<i class="ph ph-sparkle"></i>',
+    '<i class="ph-fill ph-sparkle"></i>',
+    '<i class="ph-bold ph-sparkle"></i>',
+    '<i class="ph-duotone ph-sparkle"></i>',
+    '<i class="ph-light ph-sparkle"></i>',
+    '<i class="ph-thin ph-sparkle"></i>',
+  ].join("\n"), "index.html"), [1, 2, 3, 4, 5, 6]);
+
+  // Near misses stay quiet
+  assert.deepStrictEqual(lines([
+    'import { PhStar, PhSparkleBanner } from "@phosphor-icons/vue";',
+    "<PhStar /><PhSparkleBanner />",
+    '<i class="ph ph-sparkle-banner"></i>',
+    '<i class="graph-sparkle"></i>',
+  ].join("\n"), "Quiet.vue"), []);
+
+  // Existing React Phosphor cases keep reporting
+  assert.deepStrictEqual(lines([
+    'import { Sparkle } from "@phosphor-icons/react";',
+    'import { PiSparkle } from "react-icons/pi";',
+    "<Sparkle size={20} />",
+    "<PiSparkle />",
+  ].join("\n"), "Hero.tsx"), [1, 2, 3, 4]);
+});
