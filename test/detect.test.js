@@ -6248,6 +6248,20 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   assert.deepStrictEqual(lines(lazy), []);
 });
 
+test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView (issue #555)", () => {
+  const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
+  assert.deepStrictEqual(lines(`ScrollView {\n  ${row}}\n`), [1]);
+  assert.deepStrictEqual(lines(`ScrollView(showsIndicators: false) {\n  ${row}}\n`), [1]);
+  // The VStack form still reports once.
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    ${row}  }\n}\n`), [1]);
+
+  // Near misses: lazy stacks, horizontal scrollers and List virtualize or stay short.
+  assert.deepStrictEqual(lines(`ScrollView {\n  LazyVStack {\n    ${row}  }\n}\n`), []);
+  assert.deepStrictEqual(lines(`ScrollView(.horizontal) {\n  ${row}}\n`), []);
+  assert.deepStrictEqual(lines(`List {\n  ${row}}\n`), []);
+});
+
 test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issue #497)", () => {
   const rules = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   const shadcn = 'function Skeleton({ className, ...props }) {\n  return <div data-slot="skeleton" className={cn("bg-accent animate-pulse rounded-md", className)} {...props} />\n}\n';
