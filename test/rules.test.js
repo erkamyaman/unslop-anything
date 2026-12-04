@@ -171,6 +171,11 @@ const hostile = [
   ["tracked-caps-label", "js", repeat('<thead><TableCell className="uppercase tracking-wide">a</TableCell>', 900000)],
   ["focus-removed", "css", repeat(".a:focus{outline:none}", 900000)],
   ["fixed-text-size", "xml", repeat('<item name="android:textSize" a="b"\n', 900000)],
+  ["welcome-back", "js", repeat("hi ${", 200000)],
+  ["welcome-back", "js", repeat("welcome, ${", 200000)],
+  ["entrance-everywhere", "js", repeat("<a v-motion ", 200000)],
+  ["entrance-everywhere", "js", repeat("<a v-motion-slide-top ", 200000)],
+  ["entrance-everywhere", "js", repeat("<a v-motion :initial=x ", 200000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
