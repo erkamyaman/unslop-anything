@@ -3638,22 +3638,6 @@ const rules = [
         const name = r.prelude.replace(/^@mixin\s+/, "").replace(/\s*\([\s\S]*$/, "").trim();
         if (!mixins.has(name)) mixins.set(name, r.body);
       }
-      // Each element a :focus-visible rule covers, with the conditions it needs.
-      const visibleFor = new Map();
-      for (const r of cssRules) {
-        for (const s of r.parts) {
-          if (!/(?<!:not\():focus-visible/.test(s)) continue;
-          // `:focus-visible`, `*:focus-visible`, `body :focus-visible` and
-          // `:where(:focus-visible)` style every element, `.nav :focus-visible`
-          // only the elements inside `.nav`, `body:focus-visible` only the body.
-          const target = focusTarget(s, true);
-          const key = /^(?:(?:html|body|\*:root) )?\*$/.test(target) ? "*" : target;
-          if (!visibleFor.has(key)) visibleFor.set(key, new Map());
-          visibleFor.get(key).set(r.conditions.join("\n"), r.conditions);
-        }
-      }
-      // A rule inside `@media print` does not cover a removal on screen.
-      const covers = (key, rule) => visibleFor.has(key) && [...visibleFor.get(key).values()].some((conditions) => conditions.every((c) => rule.conditions.includes(c)));
       // Innermost rules do not overlap and come in source order, so the rule
       // around a removal is found by binary search, keeping a long sheet linear.
       const ruleAt = (at) => {
@@ -3667,6 +3651,39 @@ const rules = [
         const r = cssRules[lo - 1];
         return r && at < r.end ? r : undefined;
       };
+      // An outline set again after the removal wins in every state, when it
+      // names a style: `outline: 2px` alone resets the style to none.
+      const restoresOutline = (at, end) => {
+        const later = /\boutline\s*:\s*([^;]*)/i.exec(code.slice(at + 1, end));
+        return Boolean(later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1]));
+      };
+      // A rule that only removes the outline does not provide a replacement
+      // :focus-visible style for itself or another rule (#618).
+      const unreplacedRemovalRules = new Set();
+      for (const at of removals) {
+        const rule = ruleAt(at);
+        if (!rule) continue;
+        if (rule.parts.every((s) => s.includes(":focus")) && drawsFocusIndicator(rule.body, mixins)) continue;
+        if (restoresOutline(at, rule.end)) continue;
+        unreplacedRemovalRules.add(rule);
+      }
+      // Each element a :focus-visible rule covers, with the conditions it needs.
+      const visibleFor = new Map();
+      for (const r of cssRules) {
+        if (unreplacedRemovalRules.has(r)) continue;
+        for (const s of r.parts) {
+          if (!/(?<!:not\():focus-visible/.test(s)) continue;
+          // `:focus-visible`, `*:focus-visible`, `body :focus-visible` and
+          // `:where(:focus-visible)` style every element, `.nav :focus-visible`
+          // only the elements inside `.nav`, `body:focus-visible` only the body.
+          const target = focusTarget(s, true);
+          const key = /^(?:(?:html|body|\*:root) )?\*$/.test(target) ? "*" : target;
+          if (!visibleFor.has(key)) visibleFor.set(key, new Map());
+          visibleFor.get(key).set(r.conditions.join("\n"), r.conditions);
+        }
+      }
+      // A rule inside `@media print` does not cover a removal on screen.
+      const covers = (key, rule) => visibleFor.has(key) && [...visibleFor.get(key).values()].some((conditions) => conditions.every((c) => rule.conditions.includes(c)));
       const fileHasFocusVisible = /focus-visible/.test(code);
       for (const at of removals) {
         const rule = ruleAt(at);
@@ -3678,12 +3695,9 @@ const rules = [
         // may a mixin it applies (`@include`, `@apply`, a Less `.ring()`). In a
         // rule for the resting state they are only the element's look.
         if (rule.parts.every((s) => s.includes(":focus")) && drawsFocusIndicator(rule.body, mixins)) continue;
-        // An outline set again after the removal wins in every state, when it
-        // names a style: `outline: 2px` alone resets the style to none.
-        const later = /\boutline\s*:\s*([^;]*)/i.exec(code.slice(at + 1, rule.end));
-        if (later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1])) continue;
-        // Each selector of a list needs its own replacement.
-        if (covers("*", rule) || rule.parts.every((s) => s.includes(":focus-visible") || covers(focusTarget(s), rule))) continue;
+        if (restoresOutline(at, rule.end)) continue;
+        // Each selector of a list needs its own replacement; only `:not(:focus-visible)` exempts itself (#618).
+        if (covers("*", rule) || rule.parts.every((s) => /:not\([^)]*:focus-visible\b[^)]*\)/.test(s) || covers(focusTarget(s), rule))) continue;
         hits.push(at);
       }
       return hits;
