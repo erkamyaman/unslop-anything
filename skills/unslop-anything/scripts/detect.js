@@ -2606,7 +2606,11 @@ const rules = [
       // Check the complete string literal so a quoted symbol is only flagged
       // when the literal is exactly that symbol; substrings and apostrophes
       // inside longer text stay quiet.
-      const symbol = /^(?:sparkles?(?:\.[a-z0-9._-]+)?|wand\.and\.(?:stars|sparkles)(?:\.[a-z0-9._-]+)?|[a-z0-9-]+:sparkles?|i-[a-z0-9-]+-sparkles?|wand-magic-sparkles)$/;
+      // An Iconify name may carry a style word before or after it, and a size: "ph:sparkle-fill",
+      // "heroicons:sparkles-20-solid", "ic:outline-auto-awesome" (#652).
+      const iconifyStyle = "(?:solid|outline|outlined|fill|filled|bold|duotone|light|thin|line|sharp|round|rounded|twotone)";
+      const iconifyName = `(?:${iconifyStyle}-)?(?:sparkles?|wand-sparkles|auto-awesome)(?:-\\d+)?(?:-${iconifyStyle})?`;
+      const symbol = new RegExp(`^(?:sparkles?(?:\\.[a-z0-9._-]+)?|wand\\.and\\.(?:stars|sparkles)(?:\\.[a-z0-9._-]+)?|[a-z0-9-]+:${iconifyName}|i-[a-z0-9-]+-${iconifyName}|wand-magic-sparkles)$`);
       // Fluent UI names its sparkle SparkleRegular, SparkleFilled, or sized like Sparkle24Regular (#324).
       // Material Design Icons (@mdi/font, @mdi/js, Vuetify, MaterialCommunityIcons) call it
       // creation (#357). That is an ordinary word, so only mdi-creation, mdiCreation and an

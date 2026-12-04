@@ -4076,6 +4076,38 @@ test("sparkle-icon flags Iconify and Nuxt sparkle icon names, not prose or unrel
   assert.deepStrictEqual(findings.map((f) => f.line), [2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
+test("sparkle-icon flags Iconify sparkle names with a style or size, not near misses (issue #652)", () => {
+  const sparkleLines = (src) => scanSource(src, "Hero.vue", { kind: "web" }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  const flagged = [
+    "lucide:sparkles",
+    "i-lucide-sparkles",
+    "heroicons:sparkles-solid",
+    "heroicons:sparkles-20-solid",
+    "ph:sparkle-fill",
+    "ph:sparkle-bold",
+    "tabler:sparkles-filled",
+    "lucide:wand-sparkles",
+    "material-symbols:auto-awesome",
+    "material-symbols:auto-awesome-outline",
+    "ic:outline-auto-awesome",
+    "i-heroicons-sparkles-20-solid",
+    "i-ph-sparkle-fill",
+    "i-material-symbols-auto-awesome",
+  ];
+  for (const name of flagged) {
+    assert.deepStrictEqual(sparkleLines(`<Icon name="${name}" />\n`), [1], name);
+  }
+  const quiet = [
+    "material-symbols:auto-awesome-mosaic",
+    "material-symbols:auto-awesome-motion",
+    "heroicons:sparkles-banner",
+  ];
+  for (const name of quiet) {
+    assert.deepStrictEqual(sparkleLines(`<Icon name="${name}" />\n`), [], name);
+  }
+  assert.deepStrictEqual(sparkleLines('<div class="sparkles-banner"></div>\n'), []);
+});
+
 test("sparkle-icon flags react-icons sparkle names, not unrelated icons", () => {
   const sparkleLines = (src) => scanSource(src, "Ai.tsx").filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   // Issue #197: the repro.
