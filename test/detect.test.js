@@ -98,6 +98,31 @@ test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => 
   assert.deepStrictEqual(scanSource("VStack { }.ignoresSafeArea(edges: .top)", "a.swift"), []);
 });
 
+test("safe-area-off flags .ignoresSafeArea(edges: .vertical) and [.top, .bottom] (issue #744)", () => {
+  const lines = (src) =>
+    scanSource(src, "Feed.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
+
+  for (const src of [
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: .vertical)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.container, edges: .vertical)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.container, edges: [.top, .bottom])\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.bottom, .top])\n',
+    'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea(.vertical)\n',
+    'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea([.top, .bottom])\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [2], src);
+  }
+
+  for (const src of [
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: .horizontal)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.top, .leading])\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.keyboard, edges: .vertical)\n',
+    "Color.black\n  .ignoresSafeArea(edges: .vertical)\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("safe-area-off skips multi-line background receivers without hiding container views", () => {
   const lines = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "safe-area-off").map((f) => f.line);
   const quiet = [
@@ -702,6 +727,27 @@ test("the slop hue band", () => {
   assert.ok(!isSlopHue("1B6E5A")); // green
   assert.ok(!isSlopHue("0A7EA4")); // teal blue
   assert.ok(!isSlopHue("777777")); // gray
+});
+
+test("slop-gradient catches the #667eea to #764ba2 purple gradient (issue #755)", () => {
+  assert.ok(isSlopHue("764BA2"));
+  assert.ok(!isSlopHue("64748B")); // Tailwind slate
+  assert.ok(!isSlopHue("3B82F6")); // Tailwind blue
+  assert.ok(!isSlopHue("6B6B80")); // gray-purple
+
+  const rules = (src, file) =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "slop-gradient").map((f) => f.line);
+
+  assert.deepStrictEqual(rules(".hero { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }\n", "site.css"), [1]);
+  assert.deepStrictEqual(rules('<div className="bg-gradient-to-r from-[#667eea] to-[#764ba2]" />\n', "Hero.tsx"), [1]);
+  assert.deepStrictEqual(
+    scanSource("val hero = Brush.linearGradient(listOf(Color(0xFF667EEA), Color(0xFF764BA2)))\n", "Hero.kt", { kind: "mobile" })
+      .filter((f) => f.rule === "slop-gradient")
+      .map((f) => f.line),
+    [1],
+  );
+  // Blue-to-cyan stays quiet.
+  assert.deepStrictEqual(rules(".hero { background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%); }\n", "site.css"), []);
 });
 
 test("exit codes and json shape", () => {
@@ -3724,6 +3770,39 @@ test("glow-shadow catches every chromatic Tailwind shadow color (issue #708)", (
   }
 });
 
+test("glow-shadow catches Android outlineSpotShadowColor and outlineAmbientShadowColor (issue #756)", () => {
+  const xml = [
+    '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">',
+    "    <com.google.android.material.card.MaterialCardView",
+    '        android:elevation="16dp"',
+    '        android:outlineSpotShadowColor="#7C3AED"',
+    '        android:outlineAmbientShadowColor="#7C3AED" />',
+    "</LinearLayout>",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(xml, "res/layout/card_pro.xml", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [4, 5],
+  );
+  assert.deepStrictEqual(
+    scanSource('card.outlineSpotShadowColor = Color.parseColor("#7C3AED")\n', "ProCard.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
+  assert.deepStrictEqual(
+    scanSource("card.outlineAmbientShadowColor = Color.rgb(124, 58, 237)\n", "ProCard.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
+
+  // Neutral / black / unresolved resource values stay quiet.
+  for (const [src, file] of [
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineSpotShadowColor="#33000000" /></LinearLayout>\n', "res/layout/a.xml"],
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineSpotShadowColor="@android:color/black" /></LinearLayout>\n', "res/layout/a.xml"],
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineAmbientShadowColor="@color/brand" /></LinearLayout>\n', "res/layout/a.xml"],
+    ["card.outlineSpotShadowColor = Color.BLACK\n", "ProCard.kt"],
+  ]) {
+    assert.deepStrictEqual(scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "glow-shadow"), [], src);
+  }
+});
+
 test("glow-shadow skips inset accent bars with no blur (#111)", () => {
   const bars = [
     ".line.highlighted {",
@@ -4380,6 +4459,16 @@ test("sparkle-icon flags Flutter's rounded, outlined and sharp sparkle icons (is
   assert.deepStrictEqual(sparkleLines("const prefs = { auto_fix_high_rounded: 1 };\n"), []);
 });
 
+test("sparkle-icon flags Flutter's CupertinoIcons.sparkles (issue #759)", () => {
+  const sparkleLines = (src) => scanSource(src, "lib/note_page.dart", { kind: "mobile" }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  assert.deepStrictEqual(sparkleLines("CupertinoButton(onPressed: summarize, child: const Icon(CupertinoIcons.sparkles))\n"), [1]);
+  assert.deepStrictEqual(sparkleLines("final icon = CupertinoIcons.sparkles;\n"), [1]);
+  // Other Cupertino icons, and a variable named sparkles, stay quiet.
+  for (const src of ["const Icon(CupertinoIcons.star)\n", "const Icon(CupertinoIcons.star_fill)\n", "final sparkles = 3;\n"]) {
+    assert.deepStrictEqual(sparkleLines(src), [], src);
+  }
+});
+
 test("sparkle-icon flags react-icons sparkle names, not unrelated icons", () => {
   const sparkleLines = (src) => scanSource(src, "Ai.tsx").filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   // Issue #197: the repro.
@@ -4726,6 +4815,53 @@ test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
   assert.deepStrictEqual(scanSource(two, "Blur.swift"), []);
   const three = [two, blur("systemUltraThinMaterial")].join("\n");
   assert.deepStrictEqual(scanSource(three, "Blur.swift").map((f) => f.rule), ["glass-everywhere"]);
+});
+
+test("glass-everywhere counts SwiftUI Material static members (issue #746)", () => {
+  const glass = (src) =>
+    scanSource(src, "Dashboard.swift", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
+
+  const three = [
+    "header.background(Material.ultraThin)",
+    "card.background(Material.thin, in: RoundedRectangle(cornerRadius: 16))",
+    "footer.background(Material.regular)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(three), [1]);
+
+  const thickAndUltra = [
+    "a.background(Material.thick)",
+    "b.background(Material.ultraThick)",
+    "c.background(Material.thin)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(thickAndUltra), [1]);
+
+  // Two surfaces stay quiet; Material.bar does not count.
+  const withBar = [
+    "a.background(Material.ultraThin)",
+    "b.background(Material.thin)",
+    "c.background(Material.bar)",
+    "d.background(Material.bar)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(withBar), []);
+
+  // Swift string literals containing Material.* names stay quiet.
+  const inStrings = [
+    'Text("Material.ultraThin")',
+    'Text("Material.thin")',
+    'Text("Material.regular")',
+  ].join("\n");
+  assert.deepStrictEqual(glass(inStrings), []);
+
+  // Non-Swift files referencing an unrelated Material.thin property stay quiet.
+  const inJs = [
+    "const a = Material.ultraThin;",
+    "const b = Material.thin;",
+    "const c = Material.regular;",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(inJs, "shader.js").filter((f) => f.rule === "glass-everywhere").map((f) => f.line),
+    [],
+  );
 });
 
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
@@ -6057,6 +6193,34 @@ test("drawer-nav catches Flutter CupertinoIcons.bars and line_horizontal_3 (issu
     "CupertinoIcons.line_horizontal_3_decrease_circle",
   ]) {
     assert.deepStrictEqual(drawerLines(`Icon(${quiet})\n`), [], quiet);
+  }
+});
+
+test("drawer-nav catches Flutter Symbols.menu and Icons.menu_open (issue #757)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "lib/home_page.dart", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  for (const icon of [
+    "Symbols.menu",
+    "Symbols.menu_rounded",
+    "Symbols.menu_outlined",
+    "Symbols.menu_sharp",
+    "Symbols.menu_open",
+    "Icons.menu_open",
+    "Icons.menu_open_rounded",
+    "Icons.menu_open_outlined",
+    "Icons.menu_open_sharp",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${icon}), onPressed: openDrawer)\n`, "mobile"), [1], icon);
+    assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${icon}), onPressed: openDrawer)\n`, "universal"), [1], `${icon} universal`);
+  }
+
+  for (const quiet of [
+    "Icons.menu_book",
+    "Symbols.menu_book",
+    "Icons.restaurant_menu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${quiet}), onPressed: open)\n`), [], quiet);
   }
 });
 
@@ -7611,6 +7775,19 @@ test("unvirtualized-list catches List.generate in a Flutter scroll view (issue #
   assert.deepStrictEqual(lines("ListView(scrollDirection: Axis.horizontal, children: List.generate(chips.length, (i) => Chip(chips[i])))"), []);
 });
 
+test("unvirtualized-list catches mapped children in a Flutter GridView (issue #758)", () => {
+  const lines = (src) => scanSource(src, "shop_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  assert.deepStrictEqual(lines("GridView.count(\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), [1]);
+  assert.deepStrictEqual(lines("GridView.extent(\n  maxCrossAxisExtent: 200,\n  children: [for (final p in products) ProductCard(p)],\n)\n"), [1]);
+  assert.deepStrictEqual(lines("GridView(\n  gridDelegate: delegate,\n  children: List.generate(items.length, (i) => ItemTile(items[i])),\n)\n"), [1]);
+
+  // Quiet cases: lazy builders, a fixed literal list, and a horizontal grid.
+  assert.deepStrictEqual(lines("GridView.builder(\n  gridDelegate: delegate,\n  itemCount: products.length,\n  itemBuilder: (c, i) => ProductCard(products[i]),\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.custom(\n  gridDelegate: delegate,\n  childrenDelegate: SliverChildListDelegate(products.map((p) => ProductCard(p)).toList()),\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.count(\n  crossAxisCount: 2,\n  children: const [A(), B(), C()],\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.count(\n  scrollDirection: Axis.horizontal,\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), []);
+});
+
 test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #469)", () => {
   const lines = (src) => scanSource(src, "List.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const column = (loop) => `@Composable\nfun A(items: List<Item>) {\n    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {\n        ${loop}\n    }\n}\n`;
@@ -7795,6 +7972,23 @@ test("fixed-text-size catches Flutter MediaQuery.withNoTextScaling and withClamp
     "MediaQuery.withClampedTextScaling(maxScaleFactor: 1.5, child: child);\n",
     "MediaQuery.withClampedTextScaling(minScaleFactor: 1.0, child: child);\n",
     "// MediaQuery.withNoTextScaling(child: child);\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
+test("fixed-text-size catches Flutter TextScaler.clamp with maxScaleFactor at 1.0 (issue #749)", () => {
+  const lines = (src) => scanSource(src, "lib/main.dart", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  for (const src of [
+    "MediaQuery(\n  data: MediaQuery.of(context).copyWith(\n    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.0),\n  ),\n  child: child!,\n)\n",
+  ]) assert.deepStrictEqual(lines(src), [3], src);
+  for (const src of [
+    'Text("Total", textScaler: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1, maxScaleFactor: 1))\n',
+    "final s = scaler?.clamp(maxScaleFactor: 1.0);\n",
+  ]) assert.deepStrictEqual(lines(src), [1], src);
+  for (const src of [
+    "MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);\n",
+    "MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1.0);\n",
+    "final x = value.clamp(0, 1);\n",
+    'const doc = ".clamp(maxScaleFactor: 1.0)";\n',
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
@@ -8260,6 +8454,21 @@ test("back-gesture reports Ionic's swipeBackEnabled: false and swipeGesture fals
   ].join("\n"), "App.vue"), [2, 3]);
   assert.deepStrictEqual(lines('<template>\n  <div :gesture-enabled="false">Home</div>\n</template>\n', "Home.vue"), []);
   assert.deepStrictEqual(lines('<ion-nav swipe-gesture="false"></ion-nav>\n', "index.html"), [1]);
+});
+
+test("back-gesture reports React Navigation headerBackVisible: false (issue #742)", () => {
+  const lines = (src, file) =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: false }} />\n', "app/_layout.tsx"), [1]);
+  assert.deepStrictEqual(lines('const options = { headerBackVisible : false, title: "Order" };\n', "OrderScreen.ts"), [1]);
+  assert.deepStrictEqual(lines('export const screenOptions = { headerBackVisible:false };\n', "OrderScreen.js"), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen options={{ headerBackVisible: false }} />\n', "Layout.jsx"), [1]);
+  assert.deepStrictEqual(lines('const options = { "headerBackVisible": false };\n', "OrderScreen.ts"), [1]);
+  assert.deepStrictEqual(lines("const options = { 'headerBackVisible': false };\n", "OrderScreen.js"), [1]);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: true }} />\n', "app/_layout.tsx"), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: canGoBack }} />\n', "app/_layout.tsx"), []);
 });
 
 test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in inline Angular templates (issue #639)", () => {
