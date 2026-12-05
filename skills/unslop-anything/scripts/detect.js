@@ -620,6 +620,23 @@ function tagEnd(text, from, onExpression) {
   return end === -1 ? text.indexOf(">", from) : end;
 }
 
+// True when index is inside the opening tag of a plain lowercase HTML element.
+function insideHtmlTag(code, index) {
+  const open = code.lastIndexOf("<", index);
+  if(open === -1) {
+    return false;
+  }
+
+  const name = /^<([a-z][a-z0-9]*)(?=[\s/>])/.exec(code.slice(open, index));
+  if(!name) {
+    return false;
+  }
+
+  const end = tagEnd(code, open + name[0].length);
+
+  return end === -1 || end > index;
+}
+
 // An element whose class string makes it a card: Bootstrap's "card", or Tailwind's
 // rounded + border (or ring-1) + shadow (or bg-card). Variants such as hover: are ignored.
 function isClassCard(name, attributes) {
@@ -4819,6 +4836,11 @@ const rules = [
           const before = code.slice(Math.max(0, m.index - 80), m.index);
           const receiver = /(\w+)\s*[?!]*\s*\.\s*$/.exec(before);
           if (receiver) return /(?:button|btn)$/i.test(receiver[1]);
+          // title on an HTML element is a tooltip, not the label (issue #779)
+          if(/^title\s*=/i.test(m[0]) && insideHtmlTag(code, m.index)) {
+            return false;
+          }
+
           return !/\b(?:Text|Label)\s*\(\s*$/.test(before);
         })
         .map((m) => m.index);

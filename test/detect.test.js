@@ -1203,6 +1203,24 @@ test("vague-button reports a submit input with no value at all (issue #709)", ()
   assert.deepStrictEqual(lines('<input type="submit" [attr.value]="label" />\n', "form.component.html"), []);
 });
 
+test("vague-button leaves a title tooltip on an HTML element alone (issue #779)", () => {
+  const lines = (src, file = "AddressForm.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "vague-button").map((f) => f.line);
+  // In HTML, title is a tooltip, so the label is the text or value
+  assert.deepStrictEqual(lines('<form>\n  <input type="submit" value="Save address" title="Submit" />\n</form>\n'), []);
+  assert.deepStrictEqual(lines('<form>\n  <button type="submit" title="Submit">Save address</button>\n</form>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/pricing" title="Click here">Read the pricing guide</a>\n'), []);
+  assert.deepStrictEqual(lines('<button\n  onClick={() => save()}\n  title="Submit"\n>\n  Save address\n</button>\n'), []);
+  // title is still the label on a component, in an options object and on a button property
+  assert.deepStrictEqual(lines('<Button title="Submit" onPress={save} />\n'), [1]);
+  assert.deepStrictEqual(lines('navigation.setOptions({ title: "Submit" });\n'), [1]);
+  assert.deepStrictEqual(lines('saveButton.title = "Submit";\n'), [1]);
+  assert.deepStrictEqual(lines('<button>Submit</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<input type="submit" value="Submit">\n'), [1]);
+  assert.deepStrictEqual(lines('<button aria-label="Submit"><SendIcon /></button>\n'), [1]);
+  // a vague text label still reports when the tooltip says the same
+  assert.deepStrictEqual(lines('<button title="Submit">Submit</button>\n'), [1]);
+});
+
 test("vague-button flags repeated vague link labels, counted per family (issue #407)", () => {
   const lines = (src, file = "Features.tsx") => scanSource(src, file).filter((f) => f.rule === "vague-button").map((f) => f.line);
   // The issue's repro: two "Learn more" plus one "Read more" are the same
