@@ -7289,6 +7289,21 @@ test("default-font counts Inter Variable and InterVariable as Inter (issue #575)
   assert.deepStrictEqual(linesFor('body { font-family: "Inter Variable", sans-serif; }\nh1 { font-family: "Fraunces", serif; }\n', "a.css"), []);
 });
 
+test("default-font reads Inter loaded from Bunny Fonts (issue #786)", () => {
+  const linesFor = (src, file = "resources/views/layouts/app.blade.php") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-font").map((f) => f.line);
+  // Only Inter: reported in a <link> and in a CSS @import.
+  assert.deepStrictEqual(linesFor('<link href="https://fonts.bunny.net/css?family=inter:400,500,600&display=swap" rel="stylesheet" />\n'), [1]);
+  assert.deepStrictEqual(linesFor('<link href="https://fonts.bunny.net/css?family=inter:400,500,600&amp;display=swap" rel="stylesheet" />\n'), [1]);
+  assert.deepStrictEqual(linesFor('@import url("https://fonts.bunny.net/css?family=inter:400,600");\n', "resources/css/app.css"), [1]);
+  // A second family is a pairing, and a hyphenated name is one family.
+  assert.deepStrictEqual(linesFor('<link href="https://fonts.bunny.net/css?family=inter:400|instrument-serif:400" rel="stylesheet" />\n'), []);
+  assert.deepStrictEqual(linesFor('<link href="https://fonts.bunny.net/css?family=inter:400%7Cinstrument-serif:400" rel="stylesheet" />\n'), []);
+  // No Inter, or a family that only starts with inter.
+  assert.deepStrictEqual(linesFor('<link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />\n'), []);
+  assert.deepStrictEqual(linesFor('<link href="https://fonts.bunny.net/css?family=inter-tight:400" rel="stylesheet" />\n'), []);
+});
+
 test("default-font reads the families in a Tailwind v3 fontFamily object (issue #564)", () => {
   const linesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "default-font").map((f) => f.line);
   // The families sit on line 7 of this config.

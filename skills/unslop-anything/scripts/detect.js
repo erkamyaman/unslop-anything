@@ -2529,8 +2529,9 @@ const rules = [
       }
       for (const m of matches(/["']next\/font\/local["']/, code)) others.add("next/font/local");
       for (const m of matches(/["']@fontsource(?:-variable)?\/([\w-]+)(?:\/[^"'\n]*)?["']/, code)) add(m[1].replace(/-/g, " "), m.index);
-      // Google Fonts: css2 repeats family=, the old css API joins families with |.
-      for (const m of matches(/fonts\.googleapis\.com\/css2?\?[^"')\s]*/, code)) {
+      // Google Fonts: css2 repeats family=, the old css API joins families with |. Bunny Fonts
+      // copies the old API with lowercase, hyphenated names: family=inter:400|instrument-serif:400 (#786).
+      for (const m of matches(/fonts\.(?:googleapis\.com|bunny\.net)\/css2?\?[^"')\s]*/, code)) {
         for (const f of m[0].matchAll(/(?:[?&]|&amp;)family=([^&]*)/g)) {
           for (const name of f[1].split(/\||%7C/i)) add(name.split(":")[0].replace(/\+|%20/g, " "), m.index);
         }
