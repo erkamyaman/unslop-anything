@@ -6031,6 +6031,34 @@ test("drawer-nav catches Flutter CupertinoIcons.bars and line_horizontal_3 (issu
   }
 });
 
+test("drawer-nav catches Flutter Symbols.menu and Icons.menu_open (issue #757)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "lib/home_page.dart", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  for (const icon of [
+    "Symbols.menu",
+    "Symbols.menu_rounded",
+    "Symbols.menu_outlined",
+    "Symbols.menu_sharp",
+    "Symbols.menu_open",
+    "Icons.menu_open",
+    "Icons.menu_open_rounded",
+    "Icons.menu_open_outlined",
+    "Icons.menu_open_sharp",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${icon}), onPressed: openDrawer)\n`, "mobile"), [1], icon);
+    assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${icon}), onPressed: openDrawer)\n`, "universal"), [1], `${icon} universal`);
+  }
+
+  for (const quiet of [
+    "Icons.menu_book",
+    "Symbols.menu_book",
+    "Icons.restaurant_menu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${quiet}), onPressed: open)\n`), [], quiet);
+  }
+});
+
 test("img-no-alt catches Vant van-image and VanImage without alt (issue #340)", () => {
   const imgLines = (src, file = "Avatar.vue") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
