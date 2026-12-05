@@ -217,6 +217,7 @@ const hostile = [
   ["placeholder-label", "js", repeat("<FormItem>", 200000)],
   ["fixed-text-size", "swift", repeat(".dynamicTypeSize((", 200000)],
   ["fixed-text-size", "swift", repeat("#Preview {", 200000)],
+  ["fixed-text-size", "dart", repeat(".clamp(", 200000)],
   ["hover-scale", "css", repeat(":hover, a", 200000)],
   ["hover-scale", "css", repeat(":hover:a", 200000)],
   ["hover-scale", "css", repeat(":hover:not(a", 200000)],

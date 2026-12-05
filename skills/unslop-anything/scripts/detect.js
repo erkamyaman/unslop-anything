@@ -3275,8 +3275,13 @@ const rules = [
         // Issue #516: withClampedTextScaling only turns scaling off when maxScaleFactor is 1.
         // Issue #749: TextScaler.clamp(maxScaleFactor: 1.0) caps scaling the same way.
         const dartSource = blankLiterals(code, stack);
+        let spent = 0;
         for (const m of matches(/(?:MediaQuery\.withClampedTextScaling|\.clamp)\s*\(/, dartSource)) {
-          const args = dartSource.slice(m.index + m[0].length, closeOf(dartSource, m.index + m[0].length - 1));
+          if (spent > SCAN_BUDGET) break;
+          const open = m.index + m[0].length - 1;
+          const close = closeOf(dartSource, open);
+          spent += close - open;
+          const args = dartSource.slice(open + 1, close);
           if (/\bmaxScaleFactor\s*:\s*1(?:\.0+)?(?![\d.])/.test(args)) hits.push(m.index);
         }
       }
