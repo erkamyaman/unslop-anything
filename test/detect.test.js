@@ -8030,6 +8030,7 @@ test("unvirtualized-list skips a .map joined into one string (issue #729)", () =
   assert.strictEqual(count('<ScrollView>{items.map((i) => <Row key={i.id} item={i} />)}</ScrollView>\n', "List.tsx"), 1);
   assert.strictEqual(count('SingleChildScrollView(child: Column(children: items.map((i) => ItemRow(i)).toList()))\n', "list.dart"), 1);
   assert.strictEqual(count('<ScrollView>\n  <Text>{tags.map((t) => t).join(" ")}</Text>\n  {items.map((i) => <Row key={i.id} />)}\n</ScrollView>\n', "Mix.tsx"), 1);
+  assert.strictEqual(count('<ScrollView>{items.map((i) => <Row key={i.id} label={i.tags.filter((t) => !/\\)/.test(t)).join(", ")} />)}</ScrollView>\n', "Regex.tsx"), 1);
 });
 
 test("focus-removed flags outline: none inside a :focus-visible rule (issue #618)", () => {

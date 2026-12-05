@@ -2265,10 +2265,10 @@ function budgetedTagEnd(code, from, budget, onExpression) {
 }
 
 // A .map( builds a list unless .join( follows it: that is one string (issue #729).
-function mapsToList(text) {
+function mapsToList(text, regexes = false) {
   const call = /\.map\(/g;
   while (call.exec(text)) {
-    const end = closeIndex(text, call.lastIndex - 1);
+    const end = closeIndex(text, call.lastIndex - 1, regexes);
     if (end === -1 || !/^\s*\.join\s*\(/.test(text.slice(end, end + 200))) return true;
     call.lastIndex = end;
   }
@@ -2291,7 +2291,7 @@ function ownScrollViewMaps(code, from, budget) {
         ownFrom = m.index + m[0].length;
       } else if (depth === 1) {
         budget.spent += m.index - from;
-        return mapped || mapsToList(code.slice(ownFrom, m.index));
+        return mapped || mapsToList(code.slice(ownFrom, m.index), true);
       }
       depth--;
       continue;
@@ -2301,7 +2301,7 @@ function ownScrollViewMaps(code, from, budget) {
     if (/\/\s*$/.test(code.slice(m.index + m[0].length, end))) continue;
     depth++;
     if (skipDepth === 0 && /\bhorizontal\b(?!\s*=\s*\{\s*false\s*\})/.test(code.slice(m.index, end + 1))) {
-      if (mapsToList(code.slice(ownFrom, m.index))) mapped = true;
+      if (mapsToList(code.slice(ownFrom, m.index), true)) mapped = true;
       skipDepth = depth;
     }
   }
