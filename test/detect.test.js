@@ -4725,6 +4725,25 @@ test("glass-everywhere counts SwiftUI Material static members (issue #746)", () 
     "d.background(Material.bar)",
   ].join("\n");
   assert.deepStrictEqual(glass(withBar), []);
+
+  // Swift string literals containing Material.* names stay quiet.
+  const inStrings = [
+    'Text("Material.ultraThin")',
+    'Text("Material.thin")',
+    'Text("Material.regular")',
+  ].join("\n");
+  assert.deepStrictEqual(glass(inStrings), []);
+
+  // Non-Swift files referencing an unrelated Material.thin property stay quiet.
+  const inJs = [
+    "const a = Material.ultraThin;",
+    "const b = Material.thin;",
+    "const c = Material.regular;",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(inJs, "shader.js").filter((f) => f.rule === "glass-everywhere").map((f) => f.line),
+    [],
+  );
 });
 
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
