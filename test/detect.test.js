@@ -161,6 +161,17 @@ test("fixed-text-size catches UIFont italic and monospaced system fonts at a fix
   assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlabel.adjustsFontForContentSizeCategory = true\n"), []);
 });
 
+test("fixed-text-size catches UIKit system fonts written with a leading dot, without UIFont (issue #792)", () => {
+  const linesOf = (src) => scanSource(src, "ProfileHeader.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  const fixed = "import UIKit\ntitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)\nbutton.titleLabel?.font = .boldSystemFont(ofSize: 15)\nlabel.font = .italicSystemFont(ofSize: 15)\nlabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular)\nlabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)\n";
+  assert.deepStrictEqual(linesOf(fixed), [2, 3, 4, 5, 6]);
+  // Quiet: a scaled font, a file that already uses UIFontMetrics, or a macOS-only file.
+  assert.deepStrictEqual(linesOf("import UIKit\nlabel.font = .preferredFont(forTextStyle: .headline)\n"), []);
+  assert.deepStrictEqual(linesOf("import UIKit\ntitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)\nlet m = UIFontMetrics(forTextStyle: .body)\n"), []);
+  assert.deepStrictEqual(linesOf("import UIKit\ntitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)\nlabel.adjustsFontForContentSizeCategory = true\n"), []);
+  assert.deepStrictEqual(linesOf("import AppKit\nlabel.font = .systemFont(ofSize: 13)\n"), []);
+});
+
 test("fixed-text-size skips Swift files that build for macOS only", () => {
   const rulesOf = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   const text = 'Text("Hi").font(.system(size: 13))\n';
@@ -472,6 +483,23 @@ test("oops-error flags 'Oh no', 'Uh-oh' and 'An unexpected error occurred' (issu
 });
 
 
+test("oops-error skips messages that give a cause or a next step (issue #536)", () => {
+  const oops = (src, file) => scanSource(src, file).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  assert.deepStrictEqual(oops("<p>Something went wrong. Check your connection and try again.</p>\n", "page.html"), []);
+  assert.deepStrictEqual(
+    oops("<p>Something went wrong on the server, so this save may not have landed. Your changes are still on this page.</p>\n", "page.blade.php"),
+    [],
+  );
+  assert.deepStrictEqual(oops("<p>\n  Something went wrong.\n  Contact support if it keeps happening.\n</p>\n", "page.html"), []);
+  assert.deepStrictEqual(oops("{{ __('Oops, we couldn't reach the server. Reload the page.') }}\n", "page.blade.php"), []);
+  assert.deepStrictEqual(oops('Text("Something went wrong. Check your connection and try again.")\n', "ErrorView.swift"), []);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong. Please try again.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops('Text("Something went wrong")\n', "ErrorView.swift"), [1]);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong.</p>\n<p>Check out our new plans.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops('const title = "Oops!"; const hint = "Check your connection.";\n', "a.ts"), [1]);
+});
+
 test("oops-error flags visible copy after a log call on the same line", () => {
   // CodeRabbit on #131: the old guard skipped every match after a log call
   // earlier on the line, so visible copy after the call went unflagged.
@@ -590,6 +618,22 @@ test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)",
   assert.deepStrictEqual(buzz("<p>Your all in one platform</p>\n", "Hero.tsx"), [1]);
   assert.deepStrictEqual(buzz("<p>One app. All-in-one.</p>\n", "Hero.tsx"), [1]);
   assert.deepStrictEqual(buzz("<p>Notes, tasks and chat, all-in-one. Free.</p>\n", "Hero.tsx"), [1]);
+});
+
+test("buzzword-copy skips all-in-one naming a category of products (issue #536)", () => {
+  const buzz = (src, file) => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  assert.deepStrictEqual(buzz([
+    "<p>Unlike all-in-one apps, it only does invoices.</p>",
+    "<p>Most all in one tools hide export behind a plan.</p>",
+    "<td>All-in-one suites</td>",
+    "<p>Compared with all-in-one platforms</p>",
+  ].join("\n") + "\n", "compare.blade.php"), []);
+  assert.deepStrictEqual(buzz([
+    "<p>The all-in-one app for your team</p>",
+    "<p>Your all-in-one platform</p>",
+    "<p>All-in-one. Apps, notes and chat.</p>",
+    "<p>All-in-one solutions for growing teams</p>",
+  ].join("\n") + "\n", "Hero.tsx"), [1, 2, 3, 4]);
 });
 
 test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue #656)", () => {
@@ -4570,6 +4614,19 @@ test("sparkle-icon flags react-icons sparkle names, not unrelated icons", () => 
   }
 });
 
+test("sparkle-icon flags react-icons FaWandMagicSparkles and GiSparkles (issue #780)", () => {
+  const sparkleLines = (src) => scanSource(src, "Toolbar.tsx", { kind: "web" }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  // Reported in the import and in the JSX tag, like HiSparkles.
+  assert.deepStrictEqual(sparkleLines('import { FaWandMagicSparkles } from "react-icons/fa6";\n\nexport const Rewrite = () => <button><FaWandMagicSparkles /> Rewrite</button>;\n'), [1, 3]);
+  assert.deepStrictEqual(sparkleLines('import { GiSparkles } from "react-icons/gi";\n\nexport const Ask = () => <button><GiSparkles /> Ask</button>;\n'), [1, 3]);
+  // The Font Awesome object name keeps working.
+  assert.deepStrictEqual(sparkleLines('import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";\n'), [1]);
+  // Other Font Awesome and Game Icons names stay quiet.
+  for (const name of ["FaWandMagic", "FaStar", "GiStarsStack"]) {
+    assert.deepStrictEqual(sparkleLines(`<${name} />\n`), [], name);
+  }
+});
+
 test("sparkle-icon flags MUI AutoAwesomeIcon and styled variants (issue #227)", () => {
   const sparkleLines = (src, file = "AiBadge.tsx") => scanSource(src, file).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   // Issue #227 repro:
@@ -7937,6 +7994,22 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   assert.deepStrictEqual(lines(lazy), []);
 });
 
+test("unvirtualized-list leaves a loop inside a Compose callback alone (issue #721)", () => {
+  const lines = (src) => scanSource(src, "DownloadsScreen.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const column = (body) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    Text("Downloads")\n${body}}\n`;
+  // loops in an argument list draw nothing
+  assert.deepStrictEqual(lines(column('    Button(onClick = { downloads.forEach { it.cancel() } }) { Text("Cancel all") }\n')), []);
+  assert.deepStrictEqual(lines(column("    TextField(value = q, onValueChange = { q = it; for (d in downloads) d.filter(it) })\n")), []);
+  assert.deepStrictEqual(lines(column("    Switch(checked = on, onCheckedChange = { c -> downloads.forEachIndexed { i, d -> d.pause(c) } })\n")), []);
+  // a loop in the body or in a child's trailing lambda still builds a row per item
+  assert.deepStrictEqual(lines(column("    downloads.forEach { DownloadRow(it) }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    Card { downloads.forEach { DownloadRow(it) } }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    for (d in downloads) {\n        DownloadRow(d)\n    }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    for(d in downloads) DownloadRow(d)\n")), [1]);
+  assert.deepStrictEqual(lines(column('    val hint = "search for items"\n    Text(hint)\n')), []);
+  assert.deepStrictEqual(lines(column('    val hint = "("\n    downloads.forEach { DownloadRow(it) }\n')), [1]);
+});
+
 test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView (issue #555)", () => {
   const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
@@ -8692,6 +8765,25 @@ test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in 
   ].join("\n"), "Home.vue"), [3, 4]);
 });
 
+test("back-gesture reports a React Native hardwareBackPress handler that always returns true (issue #743)", () => {
+  const lines = (src) =>
+    scanSource(src, "PaymentScreen.tsx", { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+
+  // The handler swallows Back every time.
+  assert.deepStrictEqual(lines('const sub = BackHandler.addEventListener("hardwareBackPress", () => true);\n'), [1]);
+  assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => true)\n"), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return true; });\n'), [1]);
+  assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => { return true })\n"), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener(\n  "hardwareBackPress",\n  () => true,\n);\n'), [1]);
+
+  // A real guard, a handler passed by name and a handler that lets Back through stay quiet.
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { if (open) { close(); return true; } return false; });\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", onBack);\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => false);\n'), []);
+    // A line break after return returns undefined, not true (automatic semicolon insertion).
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return\n  true; });\n'), []);
+});
+
 test("oops-error skips println, Swift fatalError and its kin, Kotlin error() and Dart log() (issue #640)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind })
     .filter((f) => f.rule === "oops-error").map((f) => f.line);
@@ -8915,4 +9007,126 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots(spinner), 0);
   assert.strictEqual(dots(arbitrary), 0);
   assert.strictEqual(dots(dot), 1);
+});
+
+test("entrance-everywhere reads Reanimated's entering= prop (issue #754)", () => {
+  const entrances = (sections, file = "Screen.tsx") =>
+    scanSource(`${sections.join("\n")}\n`, file, { kind: "web" })
+      .filter((f) => f.rule === "entrance-everywhere")
+      .map((f) => f.line);
+  const three = (s) => [s, s, s];
+
+  // Fade, slide and zoom entrances count, with or without modifiers; three report once, at the first.
+  for (const s of [
+    "<Animated.View entering={FadeIn} style={s.card} />",
+    "<Animated.View entering={FadeInDown.delay(100)} style={s.card} />",
+    "<Animated.View entering={FadeInUp.duration(300).springify()} style={s.card} />",
+    "<Animated.View entering={FadeInLeft} style={s.card} />",
+    "<Animated.View entering={ FadeInRight.delay(50) } style={s.card} />",
+    "<Animated.View entering={SlideInRight.springify()} style={s.card} />",
+    "<Animated.View entering={ZoomIn.duration(200)} style={s.card} />",
+    "<Animated.View entering={ZoomInEasyDown} style={s.card} />",
+    "<Animated.View entering={Reanimated.FadeInDown} style={s.card} />",
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [1], s);
+  }
+  // Fewer than three do not report.
+  assert.deepStrictEqual(entrances(["<Animated.View entering={FadeIn} />", "<Animated.View entering={FadeIn} />"]), []);
+  // exiting= alone, a layout transition, and look-alike names do not count.
+  for (const s of [
+    "<Animated.View exiting={FadeOut} style={s.card} />",
+    "<Animated.View layout={LinearTransition} style={s.card} />",
+    "<Animated.View entering={FadeInSomething} style={s.card} />",
+    "<Animated.View entering={BounceIn} style={s.card} />",
+    "<Animated.View entering={ZoomInfo} style={s.card} />",
+    "<Animated.View entering={SlideInfo} style={s.card} />",
+  ]) {
+    assert.deepStrictEqual(entrances(three(s)), [], s);
+  }
+  // The same text inside another attribute's value or in page text is not an attribute.
+  assert.deepStrictEqual(entrances(three('<View title="entering={FadeIn}" />')), []);
+  assert.deepStrictEqual(entrances(three("<Text>entering={FadeIn}</Text>")), []);
+  // Inside AnimatePresence-style scopes nothing changes: mixed forms still add up to three.
+  assert.deepStrictEqual(
+    entrances([
+      "<Animated.View entering={FadeIn} />",
+      "<motion.div initial={{ opacity: 0, y: 20 }} />",
+      "<Animated.View entering={ZoomIn} />",
+    ]),
+    [1],
+  );
+});
+
+test("back-gesture catches an empty Compose BackHandler or OnBackPressedCallback (issue #791)", () => {
+  const lines = (src) => scanSource(src, "CheckoutScreen.kt", { kind: "mobile" })
+    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  assert.deepStrictEqual(lines("@Composable\nfun CheckoutScreen() {\n    BackHandler {}\n    Column { Text(\"Pay\") }\n}\n"), [3]);
+  assert.deepStrictEqual(lines("BackHandler(enabled = true) { }\n"), [1]);
+  assert.deepStrictEqual(lines("BackHandler { // swallow\n    /* nothing */\n}\n"), [1]);
+  assert.deepStrictEqual(lines("onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {\n    override fun handleOnBackPressed() {}\n})\n"), [2]);
+  assert.deepStrictEqual(lines("onBackPressedDispatcher.addCallback(this) { }\n"), [1]);
+  assert.deepStrictEqual(lines("BackHandler(enabled = hasChanges) { showDiscardDialog = true }\n"), []);
+  assert.deepStrictEqual(lines("BackHandler(enabled = false) {}\n"), []);
+  assert.deepStrictEqual(lines("object : OnBackPressedCallback(true) {\n    override fun handleOnBackPressed() { viewModel.onBack() }\n}\n"), []);
+  assert.deepStrictEqual(lines("onBackPressedDispatcher.addCallback(this) { viewModel.onBack() }\n"), []);
+  assert.deepStrictEqual(lines("override fun onBackPressed() {\n    super.onBackPressed()\n}\n"), [1]);
+});
+
+test("an .xml file that declares the android namespace is scanned whatever its root (issue #752)", () => {
+  const ns = 'xmlns:android="http://schemas.android.com/apk/res/android"';
+  const body = [
+    "",
+    "    <ImageButton",
+    '        android:src="@drawable/ic_menu_24"',
+    '        android:contentDescription="@string/open_menu" />',
+    "    <Button",
+    '        android:text="Submit" />',
+    "",
+  ].join("\n");
+  const found = (root) =>
+    scanSource(`<${root} ${ns}>${body}</${root}>\n`, "res/layout/part_actions.xml", { kind: "mobile" }).map((f) => `${f.rule}:${f.line}`);
+
+  const expected = found("LinearLayout");
+  assert.deepStrictEqual(expected, ["drawer-nav:3", "vague-button:6"]);
+  for (const root of ["merge", "ScrollView", "GridLayout", "TableLayout"]) {
+    assert.deepStrictEqual(found(root), expected, root);
+  }
+
+  // Files the tag list already lets through are still read without the namespace.
+  assert.deepStrictEqual(scanSource('<resources><item android:textSize="12dp"/></resources>\n', "a.xml").map((f) => f.rule), ["fixed-text-size"]);
+  // XML with neither the namespace nor an Android tag is still skipped.
+  assert.deepStrictEqual(scanSource('<project><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
+  assert.deepStrictEqual(scanSource('<svg><item android:textSize="12dp"/></svg>\n', "a.xml"), []);
+    // A namespace that only appears inside a comment does not count.
+  assert.deepStrictEqual(scanSource('<project><!-- xmlns:android="http://schemas.android.com/apk/res/android" --><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
+});
+
+test("entrance-everywhere reads Animate.css entrance classes (issue #790)", () => {
+  const entrances = (src, file = "index.html") => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  const sections = (...classes) => classes.map((c, i) => `<section class="${c}">${i}</section>`).join("\n");
+
+  // The example from the issue: Animate.css 4, reported once at the first.
+  assert.deepStrictEqual(entrances(sections(
+    "features animate__animated animate__fadeInUp",
+    "pricing animate__animated animate__fadeInUp",
+    "faq animate__animated animate__fadeInUp",
+  )), [1]);
+  assert.deepStrictEqual(entrances(sections(
+    "animate__animated animate__fadeInDown",
+    "animate__animated animate__fadeInLeft",
+    "animate__animated animate__slideInRight",
+  )), [1]);
+  assert.deepStrictEqual(entrances(Array(3).fill('<section className={"animate__animated animate__fadeInUp"}>a</section>').join("\n"), "Page.tsx"), [1]);
+
+  // Animate.css 3 class names, also with WOW.js's wow class.
+  assert.deepStrictEqual(entrances(sections("animated fadeInUp", "animated fadeInDown", "animated slideInLeft")), [1]);
+  assert.deepStrictEqual(entrances(sections("wow animated fadeInUp", "wow animated fadeInUp", "wow animated fadeInUp")), [1]);
+  assert.deepStrictEqual(entrances(sections("wow fadeInUp", "wow fadeInUp", "wow slideInLeft")), [1]);
+
+  // Effects that do not move the block stay quiet.
+  assert.deepStrictEqual(entrances(sections("animate__animated animate__pulse", "animate__animated animate__zoomIn", "animate__animated animate__fadeIn")), []);
+  assert.deepStrictEqual(entrances(sections("animated fadeIn", "animated zoomIn", "wow pulse")), []);
+
+  // One or two such elements stay quiet.
+  assert.deepStrictEqual(entrances(sections("animate__animated animate__fadeInUp", "animate__animated animate__fadeInUp")), []);
 });
