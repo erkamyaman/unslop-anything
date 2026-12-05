@@ -9023,6 +9023,8 @@ test("tracked-caps-label catches MUI Typography variant overline (issue #789)", 
   assert.strictEqual(flagged('<Typography variant={"overline"}>New feature</Typography>'), 1);
   assert.strictEqual(flagged('<Typography variant="overline" sx={{ textTransform: "none" }}>New feature</Typography>'), 0);
   assert.strictEqual(flagged('<Typography variant="overline" sx={{ letterSpacing: 0 }}>New feature</Typography>'), 0);
+  assert.strictEqual(flagged('<Typography data-variant="overline">New feature</Typography>'), 0);
+  assert.strictEqual(flagged('<Typography\n  color="text.secondary"\n  variant="overline"\n>\n  New feature\n</Typography>'), 1);
   assert.strictEqual(
     flagged("<TableHead>\n  <TableRow>\n    <TableCell><Typography variant=\"overline\">Name</Typography></TableCell>\n  </TableRow>\n</TableHead>"),
     0,

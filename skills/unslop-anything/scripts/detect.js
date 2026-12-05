@@ -3505,16 +3505,17 @@ const rules = [
         }
         // MUI's Typography variant="overline" is the built-in tracked-caps eyebrow (#789). The
         // same tag may turn the style off with sx textTransform none or letterSpacing 0.
-        for (const m of matches(/\bvariant\s*=\s*(?:"overline"|'overline'|\{\s*(["'])overline\1\s*\})/, code)) {
-          const start = code.lastIndexOf("<Typography", m.index);
-          if (start === -1 || !/^<Typography(?![\w.:-])/.test(code.slice(start, start + 12))) continue;
-          const end = tagEnd(code, start + 1);
-          if (end < m.index) continue;
-          const tag = code.slice(start, end + 1);
+        const budget = { spent: 0 };
+        for (const m of matches(/<Typography(?![\w.:-])/, code)) {
+          if (budget.spent > SCAN_BUDGET) break;
+          const end = budgetedTagEnd(code, m.index + 1, budget);
+          const tag = code.slice(m.index, end === -1 ? undefined : end + 1);
+          const variant = /(?<![\w-])variant\s*=\s*(?:"overline"|'overline'|\{\s*(["'])overline\1\s*\})/.exec(tag);
+          if (!variant) continue;
           if (/\btextTransform:\s*["']none["']|\bletterSpacing:\s*0(?![\d.])/.test(tag)) continue;
           insideMuiTableHead ??= tableHeaderLookup(code, "TableHead(?:er)?");
           if (insideMuiTableHead(m.index)) continue;
-          hits.push(m.index);
+          hits.push(m.index + variant.index);
         }
       }
       if (stack === "css" || stack === "web") {
