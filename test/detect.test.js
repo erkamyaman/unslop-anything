@@ -5827,6 +5827,20 @@ test("template-theme catches Nuxt and SvelteKit starter leftovers (issue #397)",
   assert.deepStrictEqual(rulesFor("<template>\n  <nuxt-welcome-banner />\n</template>\n", "app.vue"), []);
 });
 
+test("template-theme catches Expo tabs template #2f95dc tint (issue #787)", () => {
+  const hits = (src, file = "constants/Colors.ts") =>
+    scanSource(src, file, { kind: "mobile" })
+      .filter((f) => f.rule === "template-theme")
+      .map((f) => f.line);
+
+  assert.deepStrictEqual(hits('const tintColorLight = "#2f95dc";\nconst tintColorDark = "#fff";\n', "constants/Colors.ts"), [1]);
+  assert.deepStrictEqual(hits("const tintColorLight = '#2F95DC';\n", "constants/Colors.js"), [1]);
+  // Still one finding per file when multiple template tints appear.
+  assert.deepStrictEqual(hits('const a = "#2f95dc";\nconst b = "#0a7ea4";\n', "constants/Colors.ts"), [1]);
+  // Near miss: longer hex starting with #2f95dc stays quiet.
+  assert.deepStrictEqual(hits('const tintColorLight = "#2f95dc1";\n', "constants/Colors.ts"), []);
+});
+
 test("slop-gradient reads rgb() and hsl() stops", () => {
   const rulesFor = (src) => scanSource(src, "a.css").map((f) => f.rule).filter((r) => r === "slop-gradient");
   const flagged = [
