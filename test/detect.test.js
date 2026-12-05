@@ -7939,6 +7939,27 @@ test("unvirtualized-list catches eager Flutter slivers in CustomScrollView (issu
   assert.deepStrictEqual(lines(box("Column", mapped)), []);
 });
 
+test("unvirtualized-list ignores Flutter sliver delegate options outside the child list (issue #793)", () => {
+  const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const scroll = (children, offset) => `CustomScrollView(slivers: [SliverList(
+    delegate: SliverChildListDelegate(${children}, semanticIndexOffset: ${offset}),
+  )])`;
+
+  assert.deepStrictEqual(lines(scroll("[Header(), Summary()]", "sections.map((s) => s.length).fold(0, (a, b) => a + b)")), []);
+  assert.deepStrictEqual(lines(scroll("items.map((i) => ItemRow(i)).toList()", "0")), [1]);
+});
+
+test("unvirtualized-list ignores nested horizontal children in Flutter slivers (issue #793)", () => {
+  const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const scroll = (children) => `CustomScrollView(slivers: [SliverToBoxAdapter(
+    child: Column(children: [${children}]),
+  )])`;
+  const horizontal = "SizedBox(height: 80, child: ListView(scrollDirection: Axis.horizontal, children: chips.map((c) => Chip(c)).toList()))";
+
+  assert.deepStrictEqual(lines(scroll(horizontal)), []);
+  assert.deepStrictEqual(lines(scroll(`${horizontal}, ...items.map((i) => ItemRow(i))`)), [1]);
+});
+
 test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #469)", () => {
   const lines = (src) => scanSource(src, "List.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const column = (loop) => `@Composable\nfun A(items: List<Item>) {\n    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {\n        ${loop}\n    }\n}\n`;

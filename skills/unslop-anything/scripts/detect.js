@@ -1773,14 +1773,17 @@ function closeOf(text, open) {
   return end < 0 ? text.length : end;
 }
 
-// Read one argument by name and skip commas inside nested expressions.
-function namedCallArgument(code, from, to, name) {
+// Read the first argument or one by name, skipping commas inside nested expressions.
+function callArgument(code, from, to, name) {
   let argumentStart = from;
   let valueStart = -1;
   for (let i = from; i < to; i++) {
     if (i === argumentStart) {
-      name.lastIndex = i;
-      if (name.test(code)) valueStart = name.lastIndex;
+      if (!name) valueStart = i;
+      else {
+        name.lastIndex = i;
+        if (name.test(code)) valueStart = name.lastIndex;
+      }
     }
     if (code[i] === ",") {
       if (valueStart !== -1) return code.slice(valueStart, i);
@@ -2328,7 +2331,7 @@ function eagerDartChildren(children) {
 }
 
 function eagerCustomScrollSliver(body) {
-  const slivers = namedCallArgument(body, 1, body.length - 1, /\s*slivers\s*:\s*/y);
+  const slivers = callArgument(body, 1, body.length - 1, /\s*slivers\s*:\s*/y);
   const calls = /\b([A-Za-z_]\w*(?:\.\w+)?)\s*\(/g;
   for (let call; (call = calls.exec(slivers)); ) {
     const open = calls.lastIndex - 1;
@@ -2336,18 +2339,21 @@ function eagerCustomScrollSliver(body) {
     calls.lastIndex = close;
     let children = "";
     if (call[1] === "SliverToBoxAdapter") {
-      const child = namedCallArgument(slivers, open + 1, close - 1, /\s*child\s*:\s*/y).trim();
+      const child = callArgument(slivers, open + 1, close - 1, /\s*child\s*:\s*/y).trim();
       const widget = /^(?:const\s+)?(?:Column|Wrap)\s*\(/.exec(child);
       if (widget) {
         const start = widget[0].length;
-        children = namedCallArgument(child, start, closeOf(child, start - 1) - 1, /\s*children\s*:\s*/y);
+        children = callArgument(child, start, closeOf(child, start - 1) - 1, /\s*children\s*:\s*/y);
       }
     } else if (call[1] === "SliverList.list") {
-      children = namedCallArgument(slivers, open + 1, close - 1, /\s*children\s*:\s*/y);
+      children = callArgument(slivers, open + 1, close - 1, /\s*children\s*:\s*/y);
     } else if (call[1] === "SliverList") {
-      const delegate = namedCallArgument(slivers, open + 1, close - 1, /\s*delegate\s*:\s*/y).trim();
+      const delegate = callArgument(slivers, open + 1, close - 1, /\s*delegate\s*:\s*/y).trim();
       const list = /^(?:const\s+)?SliverChildListDelegate(?:\.fixed)?\s*\(/.exec(delegate);
-      if (list) children = delegate.slice(list[0].length, -1);
+      if (list) {
+        const start = list[0].length;
+        children = callArgument(delegate, start, closeOf(delegate, start - 1) - 1);
+      }
     }
     if (eagerDartChildren(children)) return true;
   }
@@ -2810,9 +2816,9 @@ const rules = [
             const close = closeIndex(dart, open);
             spent += (close >= 0 ? close : dart.length) - open;
             if (close < 0) continue;
-            const r = namedCallArgument(dart, open + 1, close - 1, radiusArg).trim();
+            const r = callArgument(dart, open + 1, close - 1, radiusArg).trim();
             if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(r) || !small(+r * 2)) continue;
-            if (namedCallArgument(dart, open + 1, close - 1, avatarContent).trim()) continue;
+            if (callArgument(dart, open + 1, close - 1, avatarContent).trim()) continue;
             hits.push(m.index);
           }
         }
@@ -3215,12 +3221,7 @@ const rules = [
           spent += close - open;
           let body = code.slice(open, close);
           if (hasHorizontalArg(body)) continue;
-          // CustomScrollView builds row lists in eager slivers, not in its own children (issue #793).
-          if (m[0].startsWith("CustomScrollView")) {
-            if (eagerCustomScrollSliver(body)) hits.push(m.index);
-            continue;
-          }
-          for (const inner of [...matches(scroller, body)].reverse()) {
+          for (const inner of [...matches(dartScrollers, body)].reverse()) {
             const innerOpen = inner.index + inner[0].length - 1;
             const innerEnd = closeOf(body, innerOpen);
             spent += innerEnd - inner.index;
@@ -3228,6 +3229,11 @@ const rules = [
             if (hasHorizontalArg(body.slice(innerOpen, innerEnd))) {
               body = body.slice(0, inner.index) + body.slice(inner.index, innerEnd).replace(/[^\n]/g, " ") + body.slice(innerEnd);
             }
+          }
+          // CustomScrollView builds row lists in eager slivers, not in its own children (issue #793).
+          if (m[0].startsWith("CustomScrollView")) {
+            if (eagerCustomScrollSliver(body)) hits.push(m.index);
+            continue;
           }
           if (/children:/.test(body) && eagerDartChildren(body)) hits.push(m.index);
         }
@@ -4974,8 +4980,8 @@ const rules = [
         budget.spent += end - m.index;
         if (m[1]) {
           const label = m[1] === "FloatingActionButton.extended"
-            ? namedCallArgument(code, open + 1, argsEnd - 1, flutterLabel)
-            : namedCallArgument(code, open + 1, argsEnd - 1, composeText) || code.slice(argsEnd, end);
+            ? callArgument(code, open + 1, argsEnd - 1, flutterLabel)
+            : callArgument(code, open + 1, argsEnd - 1, composeText) || code.slice(argsEnd, end);
           if (hasVagueLabel(label)) hits.push(m.index);
           continue;
         }
