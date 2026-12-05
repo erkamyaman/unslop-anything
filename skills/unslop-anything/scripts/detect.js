@@ -1798,7 +1798,7 @@ function* expressionItems(code, from, to, separator = /,/y) {
 }
 
 // Read a named argument, or the first positional one even if named options precede it.
-function callArgument(code, from, to, name) {
+function namedCallArgument(code, from, to, name) {
   for (const item of expressionItems(code, from, to)) {
     if (name) {
       name.lastIndex = 0;
@@ -2423,7 +2423,7 @@ function eagerDartSliverChildren(children, depth = 0) {
     const of = /\s*\.\s*of\s*\(/y;
     of.lastIndex = end;
     if (end !== -1 && of.test(text) && closeIndex(text, of.lastIndex - 1) === text.length) {
-      return eagerDartSliverChildren(callArgument(text, of.lastIndex, text.length - 1), depth + 1);
+      return eagerDartSliverChildren(namedCallArgument(text, of.lastIndex, text.length - 1), depth + 1);
     }
   }
   const outer = dartCollectionSyntax(text);
@@ -2431,7 +2431,7 @@ function eagerDartSliverChildren(children, depth = 0) {
 }
 
 function eagerCustomScrollSliver(body) {
-  const slivers = callArgument(body, 1, body.length - 1, /\s*slivers\s*:\s*/y);
+  const slivers = namedCallArgument(body, 1, body.length - 1, /\s*slivers\s*:\s*/y);
   const calls = /\b([A-Za-z_]\w*(?:\.\w+)?)\s*\(/g;
   for (let call; (call = calls.exec(slivers)); ) {
     const open = calls.lastIndex - 1;
@@ -2439,20 +2439,20 @@ function eagerCustomScrollSliver(body) {
     calls.lastIndex = close;
     let children = "";
     if (call[1] === "SliverToBoxAdapter") {
-      const child = callArgument(slivers, open + 1, close - 1, /\s*child\s*:\s*/y).trim();
+      const child = namedCallArgument(slivers, open + 1, close - 1, /\s*child\s*:\s*/y).trim();
       const widget = /^(?:const\s+)?(?:Column|Wrap)\s*\(/.exec(child);
       if (widget) {
         const start = widget[0].length;
-        children = callArgument(child, start, closeOf(child, start - 1) - 1, /\s*children\s*:\s*/y);
+        children = namedCallArgument(child, start, closeOf(child, start - 1) - 1, /\s*children\s*:\s*/y);
       }
     } else if (call[1] === "SliverList.list") {
-      children = callArgument(slivers, open + 1, close - 1, /\s*children\s*:\s*/y);
+      children = namedCallArgument(slivers, open + 1, close - 1, /\s*children\s*:\s*/y);
     } else if (call[1] === "SliverList") {
-      const delegate = callArgument(slivers, open + 1, close - 1, /\s*delegate\s*:\s*/y).trim();
+      const delegate = namedCallArgument(slivers, open + 1, close - 1, /\s*delegate\s*:\s*/y).trim();
       const list = /^(?:const\s+)?SliverChildListDelegate(?:\.fixed)?\s*\(/.exec(delegate);
       if (list) {
         const start = list[0].length;
-        children = callArgument(delegate, start, closeOf(delegate, start - 1) - 1);
+        children = namedCallArgument(delegate, start, closeOf(delegate, start - 1) - 1);
       }
     }
     if (eagerDartSliverChildren(children)) return true;
@@ -2825,6 +2825,23 @@ const rules = [
           if (!p || p.unit === "%") return NaN;
           return px(p.n, p.unit);
         };
+        const scope = (css, index, seen) => {
+          const open = css.lastIndexOf("{", index);
+          if (open === -1 || css.lastIndexOf("}", index) > open) {
+            const a = css.lastIndexOf("style=", index);
+            if (a === -1) return null;
+            const q = css[a + 6];
+            if (q !== '"' && q !== "'") return null;
+            const to = css.indexOf(q, a + 7);
+            if (to === -1 || to < index) return null;
+            return { text: css.slice(a + 7, to), key: "s" + a };
+          }
+          const key = "b" + open;
+          if (seen.has(key)) return { key };
+          let stop = open + 1;
+          while (stop < css.length && css[stop] !== "{" && css[stop] !== "}") stop++;
+          return { text: css.slice(open + 1, stop), key };
+        };
         const round = (d, w) => {
           if (!d) return false;
           const groups = d.raw.split("/").map((g) => g.trim().split(/\s+/).filter(Boolean));
@@ -2843,41 +2860,15 @@ const rules = [
         };
         const widthRx = new RegExp(`(?:^|[;{"'])\\s*(?<![-\\w])width\\s*:\\s*[^;}]+`, "gi");
         const scanCss = (css, offset) => {
-          const braces = matches(/[{}]/, css);
-          const styles = matches(/style=/, css);
-          let nextBrace = braces.next().value;
-          let nextStyle = styles.next().value;
-          let open = -1;
-          let style = -1;
           const seen = new Set();
           for (const m of matches(widthRx, css)) {
-            // Width matches are ordered. Advance the scope markers once instead of searching backwards for each width.
-            while (nextBrace && nextBrace.index <= m.index) {
-              open = nextBrace[0] === "{" ? nextBrace.index : -1;
-              nextBrace = braces.next().value;
-            }
-            let text;
-            if (open !== -1) {
-              if (seen.has(open)) continue;
-              seen.add(open);
-              text = css.slice(open + 1, nextBrace?.index);
-            } else {
-              while (nextStyle && nextStyle.index <= m.index) {
-                style = nextStyle.index;
-                nextStyle = styles.next().value;
-              }
-              if (style === -1 || seen.has(style)) continue;
-              seen.add(style);
-              const quote = css[style + 6];
-              if (quote !== '"' && quote !== "'") continue;
-              const end = css.indexOf(quote, style + 7);
-              if (end < m.index) continue;
-              text = css.slice(style + 7, end);
-            }
-            const w = measure(effective(text, "width"));
+            const r = scope(css, m.index, seen);
+            if (!r || seen.has(r.key)) continue;
+            seen.add(r.key);
+            const w = measure(effective(r.text, "width"));
             if (!small(w)) continue;
-            if (measure(effective(text, "height")) !== w) continue;
-            if (round(effective(text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width/i));
+            if (measure(effective(r.text, "height")) !== w) continue;
+            if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width/i));
           }
         };
         if (stack === "css" || stack === "web") {
@@ -2958,9 +2949,9 @@ const rules = [
             const close = closeIndex(dart, open);
             spent += (close >= 0 ? close : dart.length) - open;
             if (close < 0) continue;
-            const r = callArgument(dart, open + 1, close - 1, radiusArg).trim();
+            const r = namedCallArgument(dart, open + 1, close - 1, radiusArg).trim();
             if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(r) || !small(+r * 2)) continue;
-            if (callArgument(dart, open + 1, close - 1, avatarContent).trim()) continue;
+            if (namedCallArgument(dart, open + 1, close - 1, avatarContent).trim()) continue;
             hits.push(m.index);
           }
         }
@@ -5192,8 +5183,8 @@ const rules = [
         budget.spent += end - m.index;
         if (m[1]) {
           const label = m[1] === "FloatingActionButton.extended"
-            ? callArgument(code, open + 1, argsEnd - 1, flutterLabel)
-            : callArgument(code, open + 1, argsEnd - 1, composeText) || code.slice(argsEnd, end);
+            ? namedCallArgument(code, open + 1, argsEnd - 1, flutterLabel)
+            : namedCallArgument(code, open + 1, argsEnd - 1, composeText) || code.slice(argsEnd, end);
           if (hasVagueLabel(label)) hits.push(m.index);
           continue;
         }
