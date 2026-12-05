@@ -3466,6 +3466,9 @@ test("unverified-claim flags speed and quality claims written as a percent (issu
     "<p>100% free and open source</p>\n",
     "<p>Battery at 40%</p>\n",
     "<p>0% faster</p>\n",
+    "<p>-40% faster</p>\n",
+    "<p>-0.5% faster</p>\n",
+    "<p>Up to -40% cheaper</p>\n",
   ]) {
     assert.deepStrictEqual(lines(src), [], src);
   }
