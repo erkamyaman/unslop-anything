@@ -4570,6 +4570,19 @@ test("sparkle-icon flags react-icons sparkle names, not unrelated icons", () => 
   }
 });
 
+test("sparkle-icon flags react-icons FaWandMagicSparkles and GiSparkles (issue #780)", () => {
+  const sparkleLines = (src) => scanSource(src, "Toolbar.tsx", { kind: "web" }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  // Reported in the import and in the JSX tag, like HiSparkles.
+  assert.deepStrictEqual(sparkleLines('import { FaWandMagicSparkles } from "react-icons/fa6";\n\nexport const Rewrite = () => <button><FaWandMagicSparkles /> Rewrite</button>;\n'), [1, 3]);
+  assert.deepStrictEqual(sparkleLines('import { GiSparkles } from "react-icons/gi";\n\nexport const Ask = () => <button><GiSparkles /> Ask</button>;\n'), [1, 3]);
+  // The Font Awesome object name keeps working.
+  assert.deepStrictEqual(sparkleLines('import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";\n'), [1]);
+  // Other Font Awesome and Game Icons names stay quiet.
+  for (const name of ["FaWandMagic", "FaStar", "GiStarsStack"]) {
+    assert.deepStrictEqual(sparkleLines(`<${name} />\n`), [], name);
+  }
+});
+
 test("sparkle-icon flags MUI AutoAwesomeIcon and styled variants (issue #227)", () => {
   const sparkleLines = (src, file = "AiBadge.tsx") => scanSource(src, file).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   // Issue #227 repro:
