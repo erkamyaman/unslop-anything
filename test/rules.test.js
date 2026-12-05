@@ -154,6 +154,7 @@ const hostile = [
   ["back-gesture", "js", repeat("<IonNav swipeGesture={false} ", 300000)],
   ["back-gesture", "web", repeat('<ion-nav swipe-gesture="false"></ion-nav> ', 300000)],
   ["safe-area-off", "swift", repeat(".ignoresSafeArea()", 100000)],
+  ["glass-everywhere", "swift", repeat('"a"', 600000) + repeat("Material.thin ", 140000)],
   ["reduced-motion", "js", repeat("'a\\", 150000)],
   ["reduced-motion", "js", repeat("cn(\n", 200000) + '"animate-bounce"'],
   ["reduced-motion", "js", "cn(" + repeat('"animate-bounce", ', 900000) + '"motion-reduce:animate-none")'],

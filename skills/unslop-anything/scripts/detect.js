@@ -2869,8 +2869,8 @@ const rules = [
       const base = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|\bUIBlurEffect\(|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
       let all = base;
       if (stack === "swift") {
-        const lits = stringLiterals(code, stack);
-        const inString = (idx) => lits.some((l) => idx >= l.from && idx < l.from + l.contents.length);
+        const blanked = blankLiterals(code, stack);
+        const inString = (idx) => blanked[idx] !== code[idx];
         const swiftMaterials = [...matches(/\bMaterial\.(?:ultraThin|thin|regular|thick|ultraThick)\b/, code)]
           .filter((m) => !inString(m.index));
         all = [...base.filter((m) => !(m[0].endsWith("Material") && inString(m.index))), ...swiftMaterials]
