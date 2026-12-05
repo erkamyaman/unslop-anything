@@ -1639,23 +1639,29 @@ function hasDecorativeLoop(selector, body) {
   ));
 }
 
-// True when the `brush =` at `index` sits inside a TextStyle(...) or
-// SpanStyle(...) call: walk backwards matching parens until the innermost
-// still-open `(` is found and check the callee name in front of it.
-function isTextBrush(code, index) {
-  let depth = 0;
-  for (let i = index - 1; i >= 0; i--) {
-    const c = code[i];
-    if (c === ")") depth++;
-    else if (c === "(") {
-      if (depth > 0) depth--;
-      else {
-        const name = /(?:(?:^|[^\w.])(?:TextStyle|SpanStyle)|\.copy)\s*$/.exec(code.slice(0, i));
-        return Boolean(name);
-      }
+// Returns isTextBrush(index): true when the `brush =` at `index` sits inside a TextStyle(...),
+// SpanStyle(...) or .copy(...) call, judged by the callee name in front of the innermost
+// still-open `(`. Indexes must come in increasing order: one forward pass keeps the stack of
+// open parens, and only the few characters before that `(` are read, so a file full of brushes
+// is read once instead of once per brush (issue #612).
+function textBrushes(code) {
+  const open = [];
+  const answers = new Map();
+  let pos = 0;
+  return (index) => {
+    for (; pos < index; pos++) {
+      if (code[pos] === "(") open.push(pos);
+      else if (code[pos] === ")") open.pop();
     }
-  }
-  return false;
+    if (!open.length) return false;
+    const paren = open[open.length - 1];
+    if (!answers.has(paren)) {
+      let end = paren;
+      while (end > 0 && /\s/.test(code[end - 1])) end--;
+      answers.set(paren, /(?:(?:^|[^\w.])(?:TextStyle|SpanStyle)|\.copy)$/.test(code.slice(Math.max(0, end - 10), end)));
+    }
+    return answers.get(paren);
+  };
 }
 
 function hasGradientBindingAt(code, variable, index) {
@@ -2354,14 +2360,16 @@ const rules = [
       // Compose: only a brush passed to TextStyle/SpanStyle is gradient text.
       // Modifier.background(brush = ...) and Modifier.border(..., brush = ...)
       // are plain gradient surfaces, not text, so they stay with slop-gradient.
+      const isTextBrush = textBrushes(code);
       for (const m of matches(/brush\s*=\s*Brush\.\w+Gradient/, code)) {
-        if (isTextBrush(code, m.index)) hits.push(m.index);
+        if (isTextBrush(m.index)) hits.push(m.index);
       }
       // Issue #577: a gradient brush kept in a val (often inside remember { }) and passed by name.
       const gradientVals = [...matches(/\bval\s+(\w+)(?:\s*:\s*[^=\n]{1,100})?\s*=\s*(?:remember\s*\{\s*)?Brush\.\w+Gradient\b/, code)];
       const declared = new Map();
       let next = 0;
       let spent = 0;
+      const isNamedTextBrush = textBrushes(code);
       for (const m of matches(/brush\s*=\s*(\w+)(?![\w.(])/, code)) {
         for (; next < gradientVals.length && gradientVals[next].index < m.index; next++) {
           const name = gradientVals[next][1];
@@ -2372,7 +2380,7 @@ const rules = [
         spent += count * code.length;
         if (spent > SCAN_BUDGET) break;
         const variableAt = m.index + m[0].lastIndexOf(m[1]);
-        if (isTextBrush(code, m.index) && hasGradientBindingAt(code, m[1], variableAt)) hits.push(m.index);
+        if (isNamedTextBrush(m.index) && hasGradientBindingAt(code, m[1], variableAt)) hits.push(m.index);
       }
       return hits;
     },

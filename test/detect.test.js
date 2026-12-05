@@ -1583,6 +1583,22 @@ test("gradient-text flags text brushes only, not gradient backgrounds (issue #66
   assert.deepStrictEqual(scanSource(copied, "a.kt").map((f) => f.rule), ["gradient-text"]);
 });
 
+test("gradient-text reads many Compose brushes in one file the same as one at a time (issue #612)", () => {
+  const src = [
+    "Text(\"a\", style = TextStyle(brush = Brush.linearGradient(c)))",
+    "Box(Modifier.background(brush = Brush.verticalGradient(c)))",
+    "Text(\"b\", style = TextStyle (color = pick(x), brush = Brush.linearGradient(c)))",
+    "Box(Modifier.border(1.dp, brush = Brush.linearGradient(c)))",
+    "Text(\"c\", style = headline.copy(fontSize = sp(2), brush = Brush.linearGradient(c)))",
+    "MyTextStyle(brush = Brush.linearGradient(c))",
+    "withStyle(SpanStyle(\n  brush = Brush.linearGradient(c))) { append(\"d\") }",
+    "brush = Brush.linearGradient(c)",
+  ].join("\n") + "\n";
+  const lines = scanSource(src, "a.kt").filter((f) => f.rule === "gradient-text").map((f) => f.line);
+  // The SpanStyle brush is on line 8; the bare brush on line 9 is in no call.
+  assert.deepStrictEqual(lines, [1, 3, 5, 8]);
+});
+
 test("gradient-text flags a text brush kept in a val (issue #577)", () => {
   const declared = "val gradient = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF0891B2)))\n";
   const byName = "Text(\"Hello\", style = TextStyle(brush = gradient))\n";
