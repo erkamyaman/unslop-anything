@@ -2572,7 +2572,7 @@ const rules = [
       const hits = [];
       // text-shadow is layered like box-shadow (#200); textShadowColor is React
       // Native's text glow (#201); a filter drop-shadow() is one shadow (#199).
-      for (const m of matches(/\.shadow\(\s*color:\s*((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+)|(?:shadowColor|textShadowColor)\s*[:=]\s*["']?((?:[^"',;\n}()]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:ambientColor|spotColor)\s*=\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|\b(?:BoxShadow|Shadow)\(\s*color:\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:box|text)-shadow:\s*((?:[^;\n]|(?<=,[ \t\r]*)\n)+)|\bshadow-((?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b|\bshadow-\[([^\]\n]+)\]|\bdrop-shadow\(((?:[^()\n]|\([^()\n]*\))*)\)|\b(?:box|text)Shadow\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`)/, code)) {
+      for (const m of matches(/\.shadow\(\s*color:\s*((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+)|(?:shadowColor|textShadowColor|outlineSpotShadowColor|outlineAmbientShadowColor)\s*[:=]\s*["']?((?:[^"',;\n}()]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:ambientColor|spotColor)\s*=\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|\b(?:BoxShadow|Shadow)\(\s*color:\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:box|text)-shadow:\s*((?:[^;\n]|(?<=,[ \t\r]*)\n)+)|\bshadow-((?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b|\bshadow-\[([^\]\n]+)\]|\bdrop-shadow\(((?:[^()\n]|\([^()\n]*\))*)\)|\b(?:box|text)Shadow\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`)/, code)) {
         // Every chromatic Tailwind palette is a colored shadow; the grays never match (#708).
         if (m[6]) { hits.push(m.index); continue; }
         const raw = m.slice(1).find(Boolean) || "";
@@ -2859,14 +2859,23 @@ const rules = [
     stacks: null,
     message: "Blur and glass used on several surfaces in one file.",
     fix: "Keep system materials behind bars and sheets. Make content surfaces opaque.",
-    find({ code }) {
+    find({ code, stack }) {
       // Tailwind: backdrop-blur, backdrop-blur-<size> and backdrop-blur-[...]
       // count as blur surfaces. backdrop-blur-none removes the blur, so it
       // does not count. backdropFilter in a JS style object counts the same
       // way, except backdropFilter: "none". CSS `backdrop-filter: none` (and the
       // -webkit- form) removes the blur as well.
       // UIKit's UIBlurEffect( counts as one surface (#466).
-      const all = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|\bUIBlurEffect\(|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
+      const base = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|\bUIBlurEffect\(|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
+      let all = base;
+      if (stack === "swift") {
+        const blanked = blankLiterals(code, stack);
+        const inString = (idx) => blanked[idx] !== code[idx];
+        const swiftMaterials = [...matches(/\bMaterial\.(?:ultraThin|thin|regular|thick|ultraThick)\b/, code)]
+          .filter((m) => !inString(m.index));
+        all = [...base.filter((m) => !(m[0].endsWith("Material") && inString(m.index))), ...swiftMaterials]
+          .sort((a, b) => a.index - b.index);
+      }
       // A `-webkit-backdrop-filter` written next to the standard property is
       // the same blur surface, not a second one (#298): the `backdrop-filter`
       // inside `-webkit-backdrop-filter` already matches, so a standard
@@ -3161,7 +3170,8 @@ const rules = [
         }
       }
       if (stack === "dart") {
-        const scroller = /\bSingleChildScrollView\s*\(|\bListView\s*\(/g;
+        // GridView.count and GridView.extent take a children list too; .builder and .custom are lazy (issue #758).
+        const scroller = /\bSingleChildScrollView\s*\(|\bListView\s*\(|\bGridView(?:\.(?:count|extent))?\s*\(/g;
         for (const m of matches(scroller, code)) {
           if (spent > SCAN_BUDGET) break;
           const open = m.index + m[0].length - 1;
@@ -3418,7 +3428,9 @@ const rules = [
     fix: "Ignore the safe area for backgrounds only, e.g. .background(Color.surface.ignoresSafeArea()).",
     find({ code }) {
       const hits = [];
-      for (const m of matches(/\.ignoresSafeArea\(\s*(?:\.(?:all|container)\s*)?(?:,?\s*edges:\s*\.all\s*)?\)|\.edgesIgnoringSafeArea\(\s*\.all\s*\)/, code)) {
+      const fullEdges = "(?:\\.(?:all|vertical)\\b|\\[(?:[^\\]]{0,200}\\.top\\b[^\\]]{0,200}\\.bottom\\b|[^\\]]{0,200}\\.bottom\\b[^\\]]{0,200}\\.top\\b)[^\\]]{0,200}\\])";
+      const safeAreaRe = new RegExp(`\\.ignoresSafeArea\\(\\s*(?:\\.(?:all|container)\\s*)?(?:,?\\s*edges:\\s*${fullEdges}\\s*)?\\)|\\.edgesIgnoringSafeArea\\(\\s*${fullEdges}\\s*\\)`);
+      for (const m of matches(safeAreaRe, code)) {
         if (isBackgroundSafeArea(code, m.index)) continue;
         hits.push(m.index);
       }

@@ -98,6 +98,31 @@ test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => 
   assert.deepStrictEqual(scanSource("VStack { }.ignoresSafeArea(edges: .top)", "a.swift"), []);
 });
 
+test("safe-area-off flags .ignoresSafeArea(edges: .vertical) and [.top, .bottom] (issue #744)", () => {
+  const lines = (src) =>
+    scanSource(src, "Feed.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
+
+  for (const src of [
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: .vertical)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.container, edges: .vertical)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.container, edges: [.top, .bottom])\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.bottom, .top])\n',
+    'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea(.vertical)\n',
+    'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea([.top, .bottom])\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [2], src);
+  }
+
+  for (const src of [
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: .horizontal)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.top, .leading])\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.keyboard, edges: .vertical)\n',
+    "Color.black\n  .ignoresSafeArea(edges: .vertical)\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("safe-area-off skips multi-line background receivers without hiding container views", () => {
   const lines = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "safe-area-off").map((f) => f.line);
   const quiet = [
@@ -3695,6 +3720,39 @@ test("glow-shadow catches every chromatic Tailwind shadow color (issue #708)", (
   }
 });
 
+test("glow-shadow catches Android outlineSpotShadowColor and outlineAmbientShadowColor (issue #756)", () => {
+  const xml = [
+    '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">',
+    "    <com.google.android.material.card.MaterialCardView",
+    '        android:elevation="16dp"',
+    '        android:outlineSpotShadowColor="#7C3AED"',
+    '        android:outlineAmbientShadowColor="#7C3AED" />',
+    "</LinearLayout>",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(xml, "res/layout/card_pro.xml", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [4, 5],
+  );
+  assert.deepStrictEqual(
+    scanSource('card.outlineSpotShadowColor = Color.parseColor("#7C3AED")\n', "ProCard.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
+  assert.deepStrictEqual(
+    scanSource("card.outlineAmbientShadowColor = Color.rgb(124, 58, 237)\n", "ProCard.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
+
+  // Neutral / black / unresolved resource values stay quiet.
+  for (const [src, file] of [
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineSpotShadowColor="#33000000" /></LinearLayout>\n', "res/layout/a.xml"],
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineSpotShadowColor="@android:color/black" /></LinearLayout>\n', "res/layout/a.xml"],
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineAmbientShadowColor="@color/brand" /></LinearLayout>\n', "res/layout/a.xml"],
+    ["card.outlineSpotShadowColor = Color.BLACK\n", "ProCard.kt"],
+  ]) {
+    assert.deepStrictEqual(scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "glow-shadow"), [], src);
+  }
+});
+
 test("glow-shadow skips inset accent bars with no blur (#111)", () => {
   const bars = [
     ".line.highlighted {",
@@ -4697,6 +4755,53 @@ test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
   assert.deepStrictEqual(scanSource(two, "Blur.swift"), []);
   const three = [two, blur("systemUltraThinMaterial")].join("\n");
   assert.deepStrictEqual(scanSource(three, "Blur.swift").map((f) => f.rule), ["glass-everywhere"]);
+});
+
+test("glass-everywhere counts SwiftUI Material static members (issue #746)", () => {
+  const glass = (src) =>
+    scanSource(src, "Dashboard.swift", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
+
+  const three = [
+    "header.background(Material.ultraThin)",
+    "card.background(Material.thin, in: RoundedRectangle(cornerRadius: 16))",
+    "footer.background(Material.regular)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(three), [1]);
+
+  const thickAndUltra = [
+    "a.background(Material.thick)",
+    "b.background(Material.ultraThick)",
+    "c.background(Material.thin)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(thickAndUltra), [1]);
+
+  // Two surfaces stay quiet; Material.bar does not count.
+  const withBar = [
+    "a.background(Material.ultraThin)",
+    "b.background(Material.thin)",
+    "c.background(Material.bar)",
+    "d.background(Material.bar)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(withBar), []);
+
+  // Swift string literals containing Material.* names stay quiet.
+  const inStrings = [
+    'Text("Material.ultraThin")',
+    'Text("Material.thin")',
+    'Text("Material.regular")',
+  ].join("\n");
+  assert.deepStrictEqual(glass(inStrings), []);
+
+  // Non-Swift files referencing an unrelated Material.thin property stay quiet.
+  const inJs = [
+    "const a = Material.ultraThin;",
+    "const b = Material.thin;",
+    "const c = Material.regular;",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(inJs, "shader.js").filter((f) => f.rule === "glass-everywhere").map((f) => f.line),
+    [],
+  );
 });
 
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
@@ -7580,6 +7685,19 @@ test("unvirtualized-list catches List.generate in a Flutter scroll view (issue #
   // A horizontal scroller stays quiet, like the .map( form.
   assert.deepStrictEqual(lines("SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: List.generate(chips.length, (i) => Chip(chips[i]))))"), []);
   assert.deepStrictEqual(lines("ListView(scrollDirection: Axis.horizontal, children: List.generate(chips.length, (i) => Chip(chips[i])))"), []);
+});
+
+test("unvirtualized-list catches mapped children in a Flutter GridView (issue #758)", () => {
+  const lines = (src) => scanSource(src, "shop_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  assert.deepStrictEqual(lines("GridView.count(\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), [1]);
+  assert.deepStrictEqual(lines("GridView.extent(\n  maxCrossAxisExtent: 200,\n  children: [for (final p in products) ProductCard(p)],\n)\n"), [1]);
+  assert.deepStrictEqual(lines("GridView(\n  gridDelegate: delegate,\n  children: List.generate(items.length, (i) => ItemTile(items[i])),\n)\n"), [1]);
+
+  // Quiet cases: lazy builders, a fixed literal list, and a horizontal grid.
+  assert.deepStrictEqual(lines("GridView.builder(\n  gridDelegate: delegate,\n  itemCount: products.length,\n  itemBuilder: (c, i) => ProductCard(products[i]),\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.custom(\n  gridDelegate: delegate,\n  childrenDelegate: SliverChildListDelegate(products.map((p) => ProductCard(p)).toList()),\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.count(\n  crossAxisCount: 2,\n  children: const [A(), B(), C()],\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.count(\n  scrollDirection: Axis.horizontal,\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), []);
 });
 
 test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #469)", () => {
