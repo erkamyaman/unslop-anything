@@ -3569,7 +3569,17 @@ const rules = [
         xml: /android:enableOnBackInvokedCallback="false"/,
         web: /\bswipeBackEnabled\s*:\s*false\b/,
       }[stack];
-      const hits = [...matches(re, code)].map((m) => m.index);
+      const ignoredHeaderLeft = new Set();
+      if (stack === "js") {
+        const literals = stringLiterals(code, stack);
+        const headerLeft = /(?:(['"])headerLeft\1|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b/g;
+        for (const m of matches(headerLeft, code)) {
+          const inStringValue = literals.some((literal) => m.index >= literal.from && m.index < literal.from + literal.contents.length);
+          const completeNullValue = /^\s*(?:[,;})\]]|$)/.test(code.slice(m.index + m[0].length));
+          if (inStringValue || !completeNullValue) ignoredHeaderLeft.add(m.index);
+        }
+      }
+      const hits = [...matches(re, code)].filter((m) => !ignoredHeaderLeft.has(m.index)).map((m) => m.index);
       // Issue #720: catching KEYCODE_BACK in onKeyDown/onKeyUp is the same deprecated Back takeover.
       if (stack === "kotlin") {
         const keyHandler = /\boverride\s+fun\s+onKey(?:Down|Up)\s*\([^(){}]*\)\s*:\s*Boolean\s*(?:=[^{}=;\n]*)?\{/g;

@@ -9156,6 +9156,11 @@ test("back-gesture reports headerLeft: () => null (issue #839)", () => {
   assert.deepStrictEqual(lines("navigation.setOptions({ headerLeft : ()=>null });\n", "pay.tsx"), [1]);
   assert.deepStrictEqual(lines('const options = { "headerLeft": () => null };\n', "PayScreen.js"), [1]);
 
+  assert.deepStrictEqual(lines('const example = "headerLeft: () => null";\n', "Example.ts"), []);
+  assert.deepStrictEqual(lines(`const example = '"headerLeft": () => null';\n`, "Example.ts"), []);
+  assert.deepStrictEqual(lines('const options = { headerLeft: () => null || <CloseButton /> };\n', "PayScreen.ts"), []);
+  assert.deepStrictEqual(lines('const options = { headerLeft: () => null ?? fallback };\n', "PayScreen.ts"), []);
+
   assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: () => <CloseButton /> }} />\n', "app/(checkout)/_layout.tsx"), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: (props) => <HeaderBackButton {...props} /> }} />\n', "app/(checkout)/_layout.tsx"), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: renderLeft }} />\n', "app/(checkout)/_layout.tsx"), []);
