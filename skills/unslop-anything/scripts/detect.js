@@ -2662,23 +2662,6 @@ const rules = [
           if (!p || p.unit === "%") return NaN;
           return px(p.n, p.unit);
         };
-        const scope = (css, index, seen) => {
-          const open = css.lastIndexOf("{", index);
-          if (open === -1 || css.lastIndexOf("}", index) > open) {
-            const a = css.lastIndexOf("style=", index);
-            if (a === -1) return null;
-            const q = css[a + 6];
-            if (q !== '"' && q !== "'") return null;
-            const to = css.indexOf(q, a + 7);
-            if (to === -1 || to < index) return null;
-            return { text: css.slice(a + 7, to), key: "s" + a };
-          }
-          const key = "b" + open;
-          if (seen.has(key)) return { key };
-          let stop = open + 1;
-          while (stop < css.length && css[stop] !== "{" && css[stop] !== "}") stop++;
-          return { text: css.slice(open + 1, stop), key };
-        };
         const round = (d, w) => {
           if (!d) return false;
           const groups = d.raw.split("/").map((g) => g.trim().split(/\s+/).filter(Boolean));
@@ -2697,15 +2680,41 @@ const rules = [
         };
         const widthRx = new RegExp(`(?:^|[;{"'])\\s*(?<![-\\w])width\\s*:\\s*[^;}]+`, "gi");
         const scanCss = (css, offset) => {
+          const braces = matches(/[{}]/, css);
+          const styles = matches(/style=/, css);
+          let nextBrace = braces.next().value;
+          let nextStyle = styles.next().value;
+          let open = -1;
+          let style = -1;
           const seen = new Set();
           for (const m of matches(widthRx, css)) {
-            const r = scope(css, m.index, seen);
-            if (!r || seen.has(r.key)) continue;
-            seen.add(r.key);
-            const w = measure(effective(r.text, "width"));
+            // Width matches are ordered. Advance the scope markers once instead of searching backwards for each width.
+            while (nextBrace && nextBrace.index <= m.index) {
+              open = nextBrace[0] === "{" ? nextBrace.index : -1;
+              nextBrace = braces.next().value;
+            }
+            let text;
+            if (open !== -1) {
+              if (seen.has(open)) continue;
+              seen.add(open);
+              text = css.slice(open + 1, nextBrace?.index);
+            } else {
+              while (nextStyle && nextStyle.index <= m.index) {
+                style = nextStyle.index;
+                nextStyle = styles.next().value;
+              }
+              if (style === -1 || seen.has(style)) continue;
+              seen.add(style);
+              const quote = css[style + 6];
+              if (quote !== '"' && quote !== "'") continue;
+              const end = css.indexOf(quote, style + 7);
+              if (end < m.index) continue;
+              text = css.slice(style + 7, end);
+            }
+            const w = measure(effective(text, "width"));
             if (!small(w)) continue;
-            if (measure(effective(r.text, "height")) !== w) continue;
-            if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width/i));
+            if (measure(effective(text, "height")) !== w) continue;
+            if (round(effective(text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width/i));
           }
         };
         if (stack === "css" || stack === "web") {
