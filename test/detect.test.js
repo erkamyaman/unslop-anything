@@ -8928,4 +8928,6 @@ test("an .xml file that declares the android namespace is scanned whatever its r
   // XML with neither the namespace nor an Android tag is still skipped.
   assert.deepStrictEqual(scanSource('<project><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
   assert.deepStrictEqual(scanSource('<svg><item android:textSize="12dp"/></svg>\n', "a.xml"), []);
+    // A namespace that only appears inside a comment does not count.
+  assert.deepStrictEqual(scanSource('<project><!-- xmlns:android="http://schemas.android.com/apk/res/android" --><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
 });
