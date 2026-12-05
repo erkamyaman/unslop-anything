@@ -467,7 +467,7 @@ function stringLiterals(code, stack) {
   const isTriple = (i) =>
     TRIPLE_QUOTE_STACKS.has(stack) && (code[i] === '"' || (code[i] === "'" && stack === "dart")) && code.startsWith(code[i].repeat(3), i);
 
-  const openLiteral = (i) => {
+  const openLiteral = (i, xmlAttributeValue) => {
     const quote = code[i];
     const hashes = rawHashes(i);
     const triple = isTriple(i);
@@ -476,20 +476,42 @@ function stringLiterals(code, stack) {
       start: i,
       from: i + delimiter.length,
       closer: delimiter + "#".repeat(hashes),
-      escapes: hashes === 0 && !(triple && stack === "kotlin") && !(stack === "dart" && dartRawQuote(code, i)),
+      escapes: stack !== "xml" && hashes === 0 && !(triple && stack === "kotlin") && !(stack === "dart" && dartRawQuote(code, i)),
       interpolates: stack === "swift" && quote === '"' && hashes === 0,
-      lineBound: !triple && hashes === 0 && quote !== "`",
+      lineBound: !triple && hashes === 0 && quote !== "`" && !xmlAttributeValue,
     };
   };
 
   const frames = [];
+  // Keep XML attribute detection in this pass so large files stay linear.
+  let xmlInTag = false;
+  let xmlAwaitingAttributeValue = false;
   let i = 0;
   while (i < code.length) {
     const top = frames[frames.length - 1];
     const c = code[i];
     if (!top) {
+      if (stack === "xml" && c === "<") {
+        xmlInTag = true;
+        xmlAwaitingAttributeValue = false;
+      } else if (stack === "xml" && xmlInTag && c === ">") {
+        xmlInTag = false;
+        xmlAwaitingAttributeValue = false;
+      } else if (stack === "xml" && xmlInTag && c === "=") {
+        xmlAwaitingAttributeValue = true;
+      } else if (
+        stack === "xml"
+        && xmlAwaitingAttributeValue
+        && !/\s/.test(c)
+        && c !== '"'
+        && c !== "'"
+      ) {
+        xmlAwaitingAttributeValue = false;
+      }
       if (quoteStart(i)) {
-        frames.push(openLiteral(i));
+        const xmlAttributeValue = stack === "xml" && xmlInTag && xmlAwaitingAttributeValue;
+        frames.push(openLiteral(i, xmlAttributeValue));
+        if (xmlAttributeValue) xmlAwaitingAttributeValue = false;
         i = frames[frames.length - 1].from;
       } else {
         i++;
@@ -826,7 +848,8 @@ function jsxElementEnd(text, at) {
 }
 
 function exactIoniconSparkleValue(value, isAngularBinding = false) {
-  const variants = /^(?:sparkles(?:-outline|-sharp)?|sparkles(?:Outline|Sharp))$/;
+  // Material's sparkle in React Native's MaterialIcons set is name="auto-awesome" (#728).
+  const variants = /^(?:sparkles(?:-outline|-sharp)?|sparkles(?:Outline|Sharp)|auto-awesome|auto-fix-(?:high|normal|off))$/;
   let candidate = value.trim();
   if (candidate.startsWith("{") && candidate.endsWith("}")) {
     candidate = candidate.slice(1, -1).trim();
@@ -1639,23 +1662,29 @@ function hasDecorativeLoop(selector, body) {
   ));
 }
 
-// True when the `brush =` at `index` sits inside a TextStyle(...) or
-// SpanStyle(...) call: walk backwards matching parens until the innermost
-// still-open `(` is found and check the callee name in front of it.
-function isTextBrush(code, index) {
-  let depth = 0;
-  for (let i = index - 1; i >= 0; i--) {
-    const c = code[i];
-    if (c === ")") depth++;
-    else if (c === "(") {
-      if (depth > 0) depth--;
-      else {
-        const name = /(?:(?:^|[^\w.])(?:TextStyle|SpanStyle)|\.copy)\s*$/.exec(code.slice(0, i));
-        return Boolean(name);
-      }
+// Returns isTextBrush(index): true when the `brush =` at `index` sits inside a TextStyle(...),
+// SpanStyle(...) or .copy(...) call, judged by the callee name in front of the innermost
+// still-open `(`. Indexes must come in increasing order: one forward pass keeps the stack of
+// open parens, and only the few characters before that `(` are read, so a file full of brushes
+// is read once instead of once per brush (issue #612).
+function textBrushes(code) {
+  const open = [];
+  const answers = new Map();
+  let pos = 0;
+  return (index) => {
+    for (; pos < index; pos++) {
+      if (code[pos] === "(") open.push(pos);
+      else if (code[pos] === ")") open.pop();
     }
-  }
-  return false;
+    if (!open.length) return false;
+    const paren = open[open.length - 1];
+    if (!answers.has(paren)) {
+      let end = paren;
+      while (end > 0 && /\s/.test(code[end - 1])) end--;
+      answers.set(paren, /(?:(?:^|[^\w.])(?:TextStyle|SpanStyle)|\.copy)$/.test(code.slice(Math.max(0, end - 10), end)));
+    }
+    return answers.get(paren);
+  };
 }
 
 function hasGradientBindingAt(code, variable, index) {
@@ -1792,6 +1821,29 @@ function callEnd(text, open, from = open, budget) {
   if (end >= 0) return end;
   const eol = text.indexOf("\n", from);
   return eol < 0 ? text.length : eol;
+}
+
+/**
+ * The `cn(...)` / `clsx(...)` calls of a file as `[open, end]` pairs, outermost only: a Tailwind class string can
+ * carry its gradient stops, its focus style or its motion variant in another string of the same call. One pass
+ * per rule, so a file of such strings no longer pays for the prefix before every match (#616, #615).
+ */
+function tailwindCallScopes(code) {
+  const calls = [];
+  const budget = { spent: 0 };
+  for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code)) {
+    if (calls.length && c.index < calls[calls.length - 1][1]) continue;
+    if (budget.spent > SCAN_BUDGET) break;
+    const open = c.index + c[0].length - 1;
+    calls.push([open, callEnd(code, open, open, budget)]);
+  }
+  return calls;
+}
+
+/** The call in `scopes` that holds `index`, or null. `state.next` walks forward as the matches ascend. */
+function callHolding(scopes, index, state) {
+  while (state.next < scopes.length && scopes[state.next][1] <= index) state.next++;
+  return state.next < scopes.length && scopes[state.next][0] < index ? scopes[state.next] : null;
 }
 
 // The part of `rest` (the text after a gradient's constructor) during which
@@ -2313,8 +2365,9 @@ const rules = [
       if (/^(?:icons?|logos?|brands?)$/i.test(lastWord || "")) return [];
       const hits = [];
       let spent = 0;
+      // .angularGradient and .conicGradient are the SwiftUI shape style forms (#718).
       // CAGradientLayer is UIKit's gradient; its colors come from layer.colors (issue #468).
-      for (const m of matches(/(?<!<\/)(?:LinearGradient|linearGradient|RadialGradient|radialGradient|SweepGradient|AngularGradient|ConicGradient|EllipticalGradient|ellipticalGradient|MeshGradient|Brush\.(?:linear|radial|horizontal|vertical|sweep)Gradient|linear-gradient|radial-gradient|conic-gradient|GradientDrawable|CAGradientLayer|<gradient\b)/, code)) {
+      for (const m of matches(/(?<!<\/)(?:LinearGradient|linearGradient|RadialGradient|radialGradient|SweepGradient|AngularGradient|angularGradient|ConicGradient|conicGradient|EllipticalGradient|ellipticalGradient|MeshGradient|Brush\.(?:linear|radial|horizontal|vertical|sweep)Gradient|linear-gradient|radial-gradient|conic-gradient|GradientDrawable|CAGradientLayer|<gradient\b)/, code)) {
         const lineStart = code.lastIndexOf("\n", m.index) + 1;
         if (/^\s*(?:import|export\s+\{|from)\b/.test(code.slice(lineStart, m.index))) continue;
         // Only the gradient's own stops count, not whatever follows it.
@@ -2331,19 +2384,15 @@ const rules = [
         for (const m of matches(/(?<![\w.])(?:Color)?\.(?:purple|indigo|violet|pink|magenta|fuchsia)\.gradient\b/, code)) hits.push(m.index);
       }
       // Tailwind: bg-gradient-to-r from-violet-600 to-fuchsia-500, and v4's bare bg-radial / bg-conic.
+      // The stops may sit in another string of the same cn(...) / clsx(...) call, so the calls are found once
+      // for the whole file and the outermost one that holds the string is taken (#616).
+      let twCalls = null;
+      const twState = { next: 0 };
       for (const m of matches(/["'`][^"'`\n]*\bbg-(?:(?:gradient|linear)-|(?:radial|conic)(?=[-/!\s"'`]))[^"'`\n]*["'`]/, code)) {
-        // The stops may sit in another string of the same cn(...) / clsx(...) call.
         let scope = m[0];
-        const from = Math.max(0, m.index - 400);
-        for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code.slice(0, m.index))) {
-          const open = c.index + c[0].length - 1;
-          const close = callEnd(code, open, m.index + m[0].length);
-          // The outermost call that holds the string: a nested clsx(...) keeps the outer stops.
-          if (close > m.index) {
-            scope = code.slice(open, close);
-            break;
-          }
-        }
+        twCalls ??= tailwindCallScopes(code);
+        const call = callHolding(twCalls, m.index, twState);
+        if (call) scope = code.slice(call[0], call[1]);
         // Arbitrary stops carry the color itself: from-[#7c3aed], from-[rgb(...)], from-[hsl(...)].
         const arbitrary = [...scope.matchAll(/\b(?:from|via|to)-\[([^\]]+)\]/g)].map((s) => s[1].replace(/_/g, " ")).join(" ");
         if (/\b(?:from|via|to)-(?:purple|violet|indigo|fuchsia|pink)-\d{2,3}\b/.test(scope) || [...hexColors(arbitrary, stack), ...cssFunctionColors(arbitrary)].some(isSlopHue)) hits.push(m.index);
@@ -2358,21 +2407,64 @@ const rules = [
     stacks: null,
     message: "Gradient-filled text.",
     fix: "Emphasize with weight or size from the type scale, in a solid theme color.",
-    find({ code }) {
+    find({ code, stack }) {
       const hits = [];
       const re = /<MaskedView|\bShaderMask\s*\(|\.foregroundStyle\(\s*(?:LinearGradient|\.linearGradient)|\.foregroundStyle\([^)]*Gradient|background-clip:\s*text|-webkit-background-clip:\s*text|(?<![\w$-])["']?(?:WebkitBackgroundClip|backgroundClip|-webkit-background-clip)["']?\s*:\s*["'`]text["'`]|\bbg-clip-text\b|\bforeground\s*:\s*\(?\s*Paint\(\s*\)(?:\s*\.\.(?!shader\b)\w+\s*=(?:[ \t]*\r?\n\s*(?=\S))?(?:[^;\n(),.\s]|[ \t]+(?!\s|\.\.)|\.(?!\.))*?(?:\((?:[^()]|\([^()]*\))*\)(?:[^;\n(),.\s]|[ \t]+(?!\s|\.\.)|\.(?!\.))*?)*?)*?\s*\.\.shader\s*=\s*\(?\s*(?:const\s+)?(?:\w+\.)?(?:(?:Linear|Radial|Sweep)Gradient\b|Gradient\.(?:linear|radial|sweep)\b)/;
       for (const m of matches(re, code)) hits.push(m.index);
+      // Issue #558: a gradient masked by text fills the text with the gradient.
+      const maskBudget = { spent: 0 };
+      for (const m of matches(/\b(?:LinearGradient|RadialGradient|AngularGradient|EllipticalGradient)\s*\(/, code)) {
+        if (maskBudget.spent > SCAN_BUDGET) break;
+        const open = m.index + m[0].length - 1;
+        const close = callEnd(code, open, open, maskBudget);
+        if (close <= open || code[close - 1] !== ")") continue;
+        let i = close;
+        while (/\s/.test(code[i])) i++;
+        if (code.slice(i, i + 5) !== ".mask") continue;
+        i += 5;
+        while (/\s/.test(code[i])) i++;
+        if (code[i] === "{") {
+          let j = i + 1;
+          while (/\s/.test(code[j])) j++;
+          if (code.slice(j, j + 5) === "Text(") hits.push(m.index);
+          continue;
+        }
+        if (code[i] !== "(") continue;
+        const maskClose = callEnd(code, i, i, maskBudget);
+        if (maskClose <= i || code[maskClose - 1] !== ")") continue;
+        let j = i + 1;
+        while (/\s/.test(code[j])) j++;
+        if (code.slice(j, j + 5) === "Text(") {
+          hits.push(m.index);
+          continue;
+        }
+        // Trailing closure with arguments: .mask(alignment: .center) { Text(...) }.
+        let k = maskClose;
+        while (/\s/.test(code[k])) k++;
+        if (code[k] !== "{") continue;
+        k++;
+        while (/\s/.test(code[k])) k++;
+        if (code.slice(k, k + 5) === "Text(") hits.push(m.index);
+      }
       // Compose: only a brush passed to TextStyle/SpanStyle is gradient text.
       // Modifier.background(brush = ...) and Modifier.border(..., brush = ...)
       // are plain gradient surfaces, not text, so they stay with slop-gradient.
+      const isTextBrush = textBrushes(code);
       for (const m of matches(/brush\s*=\s*Brush\.\w+Gradient/, code)) {
-        if (isTextBrush(code, m.index)) hits.push(m.index);
+        if (isTextBrush(m.index)) hits.push(m.index);
+      }
+      // Android Views (#623): a gradient shader set on a TextView's paint,
+      // titleView.paint.shader = LinearGradient(...). A custom View's own
+      // paint.shader (no receiver, or this.) draws a surface, not text.
+      if (stack === "kotlin") {
+        for (const m of matches(/(?<![\w$@]|\.\s*)(?:\w+(?:\?|!!)?\s*\.\s*)*?(?!this\b)\w+(?:\?|!!)?\s*\.\s*paint\s*\.\s*shader\s*=\s*(?:\w+\.)*(?:Linear|Radial|Sweep)Gradient\s*\(/, code)) hits.push(m.index);
       }
       // Issue #577: a gradient brush kept in a val (often inside remember { }) and passed by name.
       const gradientVals = [...matches(/\bval\s+(\w+)(?:\s*:\s*[^=\n]{1,100})?\s*=\s*(?:remember\s*\{\s*)?Brush\.\w+Gradient\b/, code)];
       const declared = new Map();
       let next = 0;
       let spent = 0;
+      const isNamedTextBrush = textBrushes(code);
       for (const m of matches(/brush\s*=\s*(\w+)(?![\w.(])/, code)) {
         for (; next < gradientVals.length && gradientVals[next].index < m.index; next++) {
           const name = gradientVals[next][1];
@@ -2383,7 +2475,7 @@ const rules = [
         spent += count * code.length;
         if (spent > SCAN_BUDGET) break;
         const variableAt = m.index + m[0].lastIndexOf(m[1]);
-        if (isTextBrush(code, m.index) && hasGradientBindingAt(code, m[1], variableAt)) hits.push(m.index);
+        if (isNamedTextBrush(m.index) && hasGradientBindingAt(code, m[1], variableAt)) hits.push(m.index);
       }
       return hits;
     },
@@ -2480,7 +2572,9 @@ const rules = [
       const hits = [];
       // text-shadow is layered like box-shadow (#200); textShadowColor is React
       // Native's text glow (#201); a filter drop-shadow() is one shadow (#199).
-      for (const m of matches(/\.shadow\(\s*color:\s*((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+)|(?:shadowColor|textShadowColor)\s*[:=]\s*["']?((?:[^"',;\n}()]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:ambientColor|spotColor)\s*=\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|\b(?:BoxShadow|Shadow)\(\s*color:\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:box|text)-shadow:\s*((?:[^;\n]|(?<=,[ \t\r]*)\n)+)|\bshadow-((?:purple|violet|indigo|pink|fuchsia|blue|cyan|teal|sky)-\d{2,3})\b|\bshadow-\[([^\]\n]+)\]|\bdrop-shadow\(((?:[^()\n]|\([^()\n]*\))*)\)|\b(?:box|text)Shadow\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`)/, code)) {
+      for (const m of matches(/\.shadow\(\s*color:\s*((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+)|(?:shadowColor|textShadowColor)\s*[:=]\s*["']?((?:[^"',;\n}()]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:ambientColor|spotColor)\s*=\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|\b(?:BoxShadow|Shadow)\(\s*color:\s*((?:[^,()\n]|\((?:[^()\n]|\([^()\n]*\))*\))+)|(?:box|text)-shadow:\s*((?:[^;\n]|(?<=,[ \t\r]*)\n)+)|\bshadow-((?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b|\bshadow-\[([^\]\n]+)\]|\bdrop-shadow\(((?:[^()\n]|\([^()\n]*\))*)\)|\b(?:box|text)Shadow\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`)/, code)) {
+        // Every chromatic Tailwind palette is a colored shadow; the grays never match (#708).
+        if (m[6]) { hits.push(m.index); continue; }
         const raw = m.slice(1).find(Boolean) || "";
         const layers = m[5] || m[7] || m[9] || m[10] || m[11] ? glowLayers(raw.replace(/_/g, " "), stack) : raw ? [raw] : [];
         if (layers.some((value) => isGlowValue(value, stack))) hits.push(m.index);
@@ -2672,6 +2766,24 @@ const rules = [
           const w = /width:\s*(\d+(?:\.\d+)?)/.exec(around);
           if (w && small(+w[1])) hits.push(m.index);
         }
+        if (code.includes("CircleAvatar")) {
+          // Small CircleAvatar with no image or child draws the same status dot (issue #560).
+          const dart = maskStrings(code, "dart");
+          const radiusArg = /\s*radius\s*:\s*/y;
+          const avatarContent = /\s*(?:backgroundImage|foregroundImage|child)\s*:\s*/y;
+          let spent = 0;
+          for (const m of matches(/\bCircleAvatar\s*\(/, dart)) {
+            if (spent > SCAN_BUDGET) break;
+            const open = m.index + m[0].length - 1;
+            const close = closeIndex(dart, open);
+            spent += (close >= 0 ? close : dart.length) - open;
+            if (close < 0) continue;
+            const r = namedCallArgument(dart, open + 1, close - 1, radiusArg).trim();
+            if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(r) || !small(+r * 2)) continue;
+            if (namedCallArgument(dart, open + 1, close - 1, avatarContent).trim()) continue;
+            hits.push(m.index);
+          }
+        }
       }
       return hits;
     },
@@ -2680,7 +2792,7 @@ const rules = [
     id: "nested-cards",
     family: "looks-generated",
     severity: "noticeable",
-    stacks: ["js", "kotlin", "dart", "web"],
+    stacks: ["js", "kotlin", "dart", "web", "xml"],
     message: "A card inside a card.",
     fix: "Keep one container level. Group inner content with spacing, a divider, or a list section instead.",
     find({ code: source, stack }) {
@@ -2713,6 +2825,16 @@ const rules = [
           const attributes = code.slice(m.index + m[0].length, end);
           if (/\/\s*$/.test(attributes) || !isClassCard(m[1], attributes)) continue;
           if (containsNestedTag(code, end + 1, m[1], isClassCard)) hits.push(m.index);
+        }
+      } else if (stack === "xml") {
+        // Android View cards: MaterialCardView and CardView, bare or fully qualified (#561).
+        const isViewCard = (name) => /(?:^|\.)(?:MaterialCardView|CardView)$/.test(name);
+        for (const m of matches(/<((?:[A-Za-z]\w*\.)*(?:MaterialCardView|CardView))(?=[\s/>])/, code)) {
+          if (budget.spent > SCAN_BUDGET) break;
+          const end = budgetedTagEnd(code, m.index + m[0].length, budget);
+          if (end === -1) continue;
+          if (/\/\s*$/.test(code.slice(m.index + m[0].length, end))) continue;
+          if (containsNestedTag(code, end + 1, m[1], isViewCard)) hits.push(m.index);
         }
       } else {
         // Flutter's Material 3 named constructors Card.filled( and Card.outlined( are cards too (#356).
@@ -2805,7 +2927,8 @@ const rules = [
       // as with mdi. A React import from "ionicons/icons" names the camelCase variants.
       const ionicons = /(?<![\w:-])(\[(?:name|icon)\]|(?:name|icon))(?![\w:-])\s*=\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\{[^{}]*\})/;
       const ioniconsImport = /\bimport\s*\{([^}]*)\}\s*from\s*["']ionicons\/icons["']/;
-      const re = /\bauto_awesome\b|\bAutoAwesome(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bSparkles\b|\bSparklesIcon\b|\bSparkle\b|\bSparkleIcon\b|\bSparkles?FillIcon\b|\bSparks(?:Solid)?\b|\bIconSparkles\b|\bWandSparkles\b|\bWandSparklesIcon\b|✨|\b(?:Hi(?:Outline|Mini)?|Lu|Tb|Pi|Ph|Bs|Io|Ri)Sparkles?(?:Fill|Line|Outline|Sharp|Bold|Duotone|Light|Thin)?\b|\bRiSparkling(?:2)?(?:Fill|Line)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoAwesome\b|\bfa(?:WandMagic)?Sparkles\b|(?<![\w-])fa-(?:wand-magic-)?sparkles(?![\w-])|(?<![\w-])ph-sparkle(?![\w-])|(?<![\w-])ri-sparkling(?:-2)?-(?:line|fill)(?![\w-])|\bBsStars\b|(?<![\w-])bi-stars(?![\w-])|\bSparkle(?:\d{2})?(?:Regular|Filled)\b|\bWand2(?:Icon)?\b|\bStarsIcon\b|\bLucideStars\b|\bAutoFix(?:High|Normal|Off)(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoFix(?:High|Normal|Off)\b|(?<!\b(?:const|let|var|final)\s+)\bauto_fix_(?:high|normal|off)\b(?!\??\s*(?::|=(?!=)))/;
+      const re = /\bauto_awesome(?:_(?:rounded|outlined|sharp))?\b|\bAutoAwesome(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bSparkles\b|\bSparklesIcon\b|\bSparkle\b|\bSparkleIcon\b|\bSparkles?FillIcon\b|\bSparks(?:Solid)?\b|\bIconSparkles\b|\bWandSparkles\b|\bWandSparklesIcon\b|✨|\b(?:Hi(?:Outline|Mini)?|Lu|Tb|Pi|Ph|Bs|Io|Ri)Sparkles?(?:Fill|Line|Outline|Sharp|Bold|Duotone|Light|Thin)?\b|\bRiSparkling(?:2)?(?:Fill|Line)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoAwesome\b|\bfa(?:WandMagic)?Sparkles\b|(?<![\w-])fa-(?:wand-magic-)?sparkles(?![\w-])|(?<![\w-])ph-sparkle(?![\w-])|(?<![\w-])ri-sparkling(?:-2)?-(?:line|fill)(?![\w-])|\bBsStars\b|(?<![\w-])bi-stars(?![\w-])|\bSparkle(?:\d{2})?(?:Regular|Filled)\b|\bWand2(?:Icon)?\b|\bStarsIcon\b|\bLucideStars\b|\bAutoFix(?:High|Normal|Off)(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoFix(?:High|Normal|Off)\b|(?<!\b(?:const|let|var|final)\s+)\bauto_fix_(?:high|normal|off)(?:_(?:rounded|outlined|sharp))?\b(?!\??\s*(?::|=(?!=)))/;
+      // Flutter's Icons has each one in _rounded, _outlined and _sharp too (#727).
       const hits = [...matches(re, code)].map((m) => m.index);
       // Android Studio names the drawable ic_auto_awesome_24 or baseline_auto_awesome_24, where \b
       // does not match, so these names count only as a drawable reference (#572).
@@ -2999,13 +3122,27 @@ const rules = [
       let spent = 0;
       if (stack === "swift") {
         // A ForEach straight inside ScrollView lays out in an implicit stack (issue #555).
-        for (const m of matches(/\bScrollView\b[^{\n]*\{\s*(VStack|ForEach)\b/, code)) {
+        // A head runs to the first `{` or newline, and every `ScrollView` before that stop gets the same
+        // answer, so the search resumes at the stop instead of rereading the line from each one (#611).
+        const head = /\bScrollView\b/g;
+        const stop = /[{\n]/g;
+        const body = /\{\s*(VStack|ForEach)\b/y;
+        for (let h; (h = head.exec(code)); ) {
           if (spent > SCAN_BUDGET) break;
-          if (m[1] === "ForEach" && /\.horizontal\b/.test(m[0])) continue;
-          const open = code.indexOf("{", m.index);
+          stop.lastIndex = head.lastIndex;
+          const s = stop.exec(code);
+          if (!s) break;
+          head.lastIndex = s.index;
+          if (s[0] !== "{") continue;
+          body.lastIndex = s.index;
+          const b = body.exec(code);
+          if (!b) continue;
+          head.lastIndex = body.lastIndex;
+          if (b[1] === "ForEach" && /\.horizontal\b/.test(code.slice(h.index, body.lastIndex))) continue;
+          const open = s.index;
           const close = closeOf(code, open);
           spent += close - open;
-          if (/\bForEach\b/.test(code.slice(open, close))) hits.push(m.index);
+          if (/\bForEach\b/.test(code.slice(open, close))) hits.push(h.index);
         }
       }
       if (stack === "kotlin") {
@@ -3171,6 +3308,10 @@ const rules = [
         if (/^(?:name|icon)=/.test(m[0]) && formField.test(ownerTagName(code, m.index) ?? "")) continue;
         return [m.index];
       }
+      // A View-based toolbar takes Material's menu icon as a drawable: ic_menu_24,
+      // baseline_menu_24, ic_baseline_menu_24 (#724), as sparkle-icon reads them (#572).
+      const drawable = /(?<=@drawable\/|\bR\.drawable\.)(?:ic_)?(?:(?:baseline|outline|round|sharp|twotone)_)?menu(?:_\d+)?\b/.exec(code);
+      if (drawable) return [drawable.index];
       // Compose Material 2 passes the drawer as a Scaffold argument (issue #462).
       let spent = 0;
       for (const m of matches(/\bScaffold\s*\(/g, code)) {
@@ -3407,8 +3548,11 @@ const rules = [
         }
       }
       if (stack === "kotlin") {
-        for (const m of matches(/letterSpacing\s*=\s*(\d+(?:\.\d+)?)\.sp\b/, code)) {
-          if (+m[1] >= 1 && capsText(m)) hits.push(m.index);
+        // Compose tracking is written in sp or em, and em is relative to the font
+        // size, so it needs its own threshold, the 0.05 the CSS and Android XML
+        // branches use (#552). sp keeps its threshold of 1.
+        for (const m of matches(/letterSpacing\s*=\s*(\d+(?:\.\d+)?)\.(sp|em)\b/, code)) {
+          if ((m[2] === "em" ? +m[1] >= 0.05 : +m[1] >= 1) && capsText(m)) hits.push(m.index);
         }
       }
       if (stack === "xml") {
@@ -3593,7 +3737,9 @@ const rules = [
         const arbitrary = /(?<![\w-])blur-\[(\d+)px\](?![\w-])/.exec(c);
         const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || (arbitrary && +arbitrary[1] >= 40);
         if (!largeBlur) continue;
-        if (!/(?<![\w-])bg-(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}(?:\/\d+)?(?![\w-])/.test(c)) continue;
+        // shadcn/ui colors a blob with a theme token, bg-primary/20 (#712). The surface tokens
+        // (background, muted, card, secondary...) are neutral and stay quiet.
+        if (!/(?<![\w-])bg-(?:(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}|primary|destructive)(?:\/\d+)?(?![\w-])/.test(c)) continue;
         hits.push(m.index);
       }
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
@@ -3717,18 +3863,10 @@ const rules = [
       // skeleton pulses are loading states, like decorative-pulse.
       // The variant may sit in another string of the same cn(...) call, the
       // outermost one (#655). The calls are found once for all strings.
-      const calls = [];
-      const budget = { spent: 0 };
-      for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code)) {
-        if (calls.length && c.index < calls[calls.length - 1][1]) continue;
-        if (budget.spent > SCAN_BUDGET) break;
-        const open = c.index + c[0].length - 1;
-        calls.push([open, callEnd(code, open, open, budget)]);
-      }
-      let next = 0;
+      const calls = tailwindCallScopes(code);
+      const callState = { next: 0 };
       for (const m of matches(/["'`][^"'`\n]*\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s"'`\]]+\])[^"'`\n]*["'`]/, code)) {
-        while (next < calls.length && calls[next][1] <= m.index) next++;
-        const call = next < calls.length && calls[next][0] < m.index ? calls[next] : null;
+        const call = callHolding(calls, m.index, callState);
         if (call && call[2] === undefined) call[2] = /\bmotion-(?:safe|reduce):/.test(code.slice(call[0], call[1]));
         if (call ? call[2] : /\bmotion-(?:safe|reduce):/.test(m[0])) continue;
         if (isSkeletonPulse(code, m, file)) continue;
@@ -4130,24 +4268,18 @@ const rules = [
     fix: "Keep a visible :focus-visible style in the palette: a 2px outline or ring with an offset.",
     find({ code, stack }) {
       const hits = [];
+      const calls = tailwindCallScopes(code);
+      const callState = { next: 0 };
       // Tailwind's `outline-0` sets `outline-width: 0px`, which hides the ring
       // like `outline-none` does (#283).
       for (const m of matches(/["'`][^"'`\n]*\b(?:focus:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
         // Focus styles often sit in another string of the same cn(...) call,
         // but a replacement on a different element is not one (#398).
         let around = m[0];
-        // No distance cap: a long cn(...) call may start far before the
-        // matched string. A call closed before the match is a separate call,
-        // so the close check below still keeps its classes out.
-        for (const c of matches(/\b(?:cn|cx|clsx|classnames|classNames|twMerge|twJoin)\s*\(/, code.slice(0, m.index))) {
-          const open = c.index + c[0].length - 1;
-          const close = callEnd(code, open);
-          // The outermost call that holds the string: a nested clsx(...) keeps the outer scope.
-          if (close > m.index) {
-            around = code.slice(open, close);
-            break;
-          }
-        }
+        // No distance cap: a long cn(...) call may start far before the matched string. A call closed before
+        // the match is a separate call, so the end check keeps its classes out (#615).
+        const call = callHolding(calls, m.index, callState);
+        if (call) around = code.slice(call[0], call[1]);
         if (around === m[0]) {
           const lt = code.lastIndexOf("<", m.index);
           const name = lt === -1 ? null : /^<[A-Za-z][\w:.-]*/.exec(code.slice(lt, lt + 80));
@@ -4457,7 +4589,9 @@ const rules = [
     message: "Marketing filler in the interface.",
     fix: "Say what the screen does in plain words, or delete the line.",
     find({ code }) {
-      const re = /unlock (?:your|the) (?:full )?potential|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevate your\b|\bgame[- ]?changer\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\bunleash\b|\bempower(?:s|ing)? you|\bstreamline your\b|\bcutting[- ]edge\b|\bharness the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost your productivity\b|\btransform the way you\b/i;
+      // game-changing and game-changers are as common as game-changer (#717). The plural needs
+      // the hyphen or space, so the one-word "Gamechangers" stays a name.
+      const re = /unlock (?:your|the) (?:full )?potential|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevate your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\bunleash\b|\bempower(?:s|ing)? you|\bstreamline your\b|\bcutting[- ]edge\b|\bharness the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost your productivity\b|\btransform the way you\b/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // The line up to the match, at most 300 characters back.
@@ -5119,7 +5253,7 @@ function clipSnippet(text) {
 function scanSource(text, file, options = {}) {
   const stack = options.stack || stackForFile(file);
   if (!stack) return [];
-  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|manifest|application|shape|gradient|resources|androidx\.|android\.support\.)/.test(text)) return [];
+  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|MaterialCardView|CardView|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text)) return [];
   const code = blankComments(blankTemplateComments(text, file), stack);
   const starts = lineStarts(text);
   const lines = text.split("\n");
