@@ -158,6 +158,7 @@ const hostile = [
   ["back-gesture", "kotlin", repeat("override fun onKeyDown(): Boolean {", 900000)],
   ["back-gesture", "kotlin", repeat("override fun onKeyDown(): Boolean = ", 900000)],
   ["safe-area-off", "swift", repeat(".ignoresSafeArea()", 100000)],
+  ["glass-everywhere", "swift", repeat('"a"', 600000) + repeat("Material.thin ", 140000)],
   ["reduced-motion", "js", repeat("'a\\", 150000)],
   ["reduced-motion", "js", repeat("cn(\n", 200000) + '"animate-bounce"'],
   ["reduced-motion", "js", "cn(" + repeat('"animate-bounce", ', 900000) + '"motion-reduce:animate-none")'],
@@ -220,6 +221,7 @@ const hostile = [
   ["placeholder-label", "js", repeat("<FormItem>", 200000)],
   ["fixed-text-size", "swift", repeat(".dynamicTypeSize((", 200000)],
   ["fixed-text-size", "swift", repeat("#Preview {", 200000)],
+  ["fixed-text-size", "dart", repeat(".clamp(", 200000)],
   ["hover-scale", "css", repeat(":hover, a", 200000)],
   ["hover-scale", "css", repeat(":hover:a", 200000)],
   ["hover-scale", "css", repeat(":hover:not(a", 200000)],
@@ -244,6 +246,8 @@ const hostile = [
   ["unverified-claim", "js", repeat("<div></x>★★★★★ ", 600000)],
   ["unverified-claim", "js", repeat('"★★★★★".slice(0 ', 600000)],
   ["unverified-claim", "js", repeat('S="★★★★★";S.slice(0,', 1000000)],
+  ["unverified-claim", "js", " ." + repeat("1", 300000)],
+  ["unverified-claim", "js", "up to 0." + repeat("1", 300000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
