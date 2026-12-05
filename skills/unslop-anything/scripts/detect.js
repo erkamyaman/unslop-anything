@@ -4633,8 +4633,8 @@ const rules = [
         });
         if (quoteStart !== -1) quoted.push([quoteStart, end === -1 ? code.length : end]);
         // onClick/onclick (React, HTML), onClick$ (Qwik), @click/v-on:click (Vue, Alpine),
-        // x-on:click (Alpine), on:click (Svelte) and (click) (Angular).
-        const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];
+        // x-on:click (Alpine), on:click (Svelte), wire:click (Livewire) and (click) (Angular).
+        const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click|wire:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];
         if (handlers.length === 0) continue;
         // Alpine's `.outside` (`.away` in Alpine 2) runs the handler on a click anywhere else,
         // to close a menu or modal: the element itself is not a click target (#637).
@@ -4642,7 +4642,9 @@ const rules = [
           (name === "@click" || name === "x-on:click") && /\.(?:outside|away)(?![\w-])/.test(modifiers);
         if (handlers.every(clickedElsewhere)) continue;
         // Angular's routerLink / [routerLink] sets href on the anchor when it renders (#464).
-        if (/^<a\b/.test(tag) && /(?:^|[\s{:[])(?:href|routerLink)\]?\s*=/.test(tag)) continue;
+        // The attribute names come from `top`, so an `href=` written inside another attribute's
+        // quoted text (`title="Use href=/plans"`) does not exempt the anchor.
+        if (/^<a\b/.test(tag) && /(?:^|[\s{:[])(?:href|routerLink)\]?\s*=/.test(top)) continue;
         // A non-semantic clickable element (or href-less anchor) is only
         // keyboard- and screen-reader-accessible when it has both an
         // interactive ARIA role and a tabIndex.

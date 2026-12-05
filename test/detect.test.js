@@ -9319,6 +9319,23 @@ test("invented-stat skips percentages in <option> and <button> (issue #667)", ()
   assert.deepStrictEqual(lines('<div className="stat">98%</div>\n<span>10k+</span>\n<p>$2.5M</p>\n<dd>99.9%</dd>\n<button-stat>98%</button-stat>\n<Button.Stat>98%</Button.Stat>\n', "Stats.tsx"), [1, 2, 3, 4, 5, 6]);
 });
 
+test("clickable-div reads Livewire's wire:click on a div (issue #781)", () => {
+  const rulesFor = (src, file = "resources/views/livewire/plans.blade.php") => scanSource(src, file).map((f) => `${f.rule}:${f.line}`);
+  // The issue's repro: the handler on a card and on a row, with a modifier.
+  assert.deepStrictEqual(rulesFor('<div class="plan" wire:click="select({{ $plan->id }})">\n  {{ $plan->name }}\n</div>\n'), ["clickable-div:1"]);
+  assert.deepStrictEqual(rulesFor('<li wire:click.prevent="open">Open</li>\n'), ["clickable-div:1"]);
+  assert.deepStrictEqual(rulesFor('<span wire:click.stop="close">x</span>\n'), ["clickable-div:1"]);
+  // A button and an anchor with an href are interactive already.
+  assert.deepStrictEqual(rulesFor('<button wire:click="save">Save</button>\n'), []);
+  assert.deepStrictEqual(rulesFor('<a href="/plans" wire:click="load">Plans</a>\n'), []);
+  // A role and a tab stop make the element reachable, as for the other handlers.
+  assert.deepStrictEqual(rulesFor('<div role="button" tabindex="0" wire:click="open">x</div>\n'), []);
+  // Other Livewire attributes are not click handlers.
+  assert.deepStrictEqual(rulesFor('<div wire:model="name" wire:key="plan-1" wire:loading>x</div>\n'), []);
+  // An `href=` written inside another attribute's text does not exempt the anchor.
+  assert.deepStrictEqual(rulesFor('<a wire:click="open" title="Use href=/plans">x</a>\n'), ["clickable-div:1"]);
+});
+
 test("clickable-div ignores handler names inside quoted attribute values (issue #666)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "web" })
     .filter((f) => f.rule === "clickable-div").map((f) => f.line);
