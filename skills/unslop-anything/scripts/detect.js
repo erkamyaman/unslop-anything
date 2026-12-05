@@ -4690,9 +4690,10 @@ const rules = [
         // MUI `component` and Chakra `as` pick the element rendered: a button, or an anchor with href, is a real control (#713).
         if (
           /^<(?:Box|Stack|Flex|Grid|Typography)\b/.test(tag) &&
-          (/(?<![\w-])(?:component|as)\s*=\s*["'{`]*\s*button\b/.test(tag) ||
-            /(?<![\w-])(?:component|as)\s*=\s*\{\s*\w*Button\b/.test(tag) ||
-            (/(?<![\w-])(?:component|as)\s*=\s*["'{`]*\s*a\b/.test(tag) && /(?<![\w-])href\s*=/.test(tag)))
+          /\s(?:component|as)\s*=/.test(top) &&
+          (/\s(?:component|as)\s*=\s*(?:\{\s*)?["'`]button["'`]/.test(tag) ||
+            /\s(?:component|as)\s*=\s*\{\s*(?:\w*(?:Button|ButtonBase|Link)|CardActionArea|\w+\.button)\s*\}/.test(tag) ||
+            (/\s(?:component|as)\s*=\s*(?:\{\s*)?["'`]a["'`]/.test(tag) && /\shref\s*=/.test(top)))
         ) {
           continue;
         }

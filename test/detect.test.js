@@ -5996,6 +5996,22 @@ test("clickable-div flags onClick on MUI and Chakra layout components like Box a
   assert.deepStrictEqual(linesFor('<Box as="a" href="/plan" onClick={open}>Plan</Box>\n'), []);
   assert.deepStrictEqual(linesFor("<Box as={Button} onClick={open}>Open</Box>\n"), []);
   assert.deepStrictEqual(linesFor("<Stack component={IconButton} onClick={open} />\n"), []);
+  for (const src of [
+    '<Box component={Link} to="/plan" onClick={track}>Plan</Box>\n',
+    '<Typography component={RouterLink} to="/plan" onClick={track}>Plan</Typography>\n',
+    '<Box as={NextLink} href="/plan" onClick={close}>Plan</Box>\n',
+    "<Box component={ButtonBase} onClick={open}>Open</Box>\n",
+    "<Box component={CardActionArea} onClick={open}>Open</Box>\n",
+    "<Box as={motion.button} onClick={open}>Open</Box>\n",
+    '<Box component={ "button" } onClick={open}>Open</Box>\n',
+  ]) {
+    assert.deepStrictEqual(linesFor(src), [], src);
+  }
+  // Only the element's own, complete component or as value counts.
+  assert.deepStrictEqual(linesFor('<Box component={isButton ? Button : "div"} onClick={open}>Open</Box>\n'), [1]);
+  assert.deepStrictEqual(linesFor('<Box onClick={open} icon={<Icon as="button" />}>Open</Box>\n'), [1]);
+  assert.deepStrictEqual(linesFor('<Box onClick={open} title="as=button">Open</Box>\n'), [1]);
+  assert.deepStrictEqual(linesFor('<Box as="a" onClick={open}>Plan</Box>\n'), [1]);
   // An interactive role with a tabIndex keeps it quiet, like a div.
   assert.deepStrictEqual(linesFor('<Box role="button" tabIndex={0} onClick={open}>Open</Box>\n'), []);
 
