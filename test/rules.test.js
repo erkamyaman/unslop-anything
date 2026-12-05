@@ -177,6 +177,7 @@ const hostile = [
   ["unvirtualized-list", "js", repeat("<ScrollView><ScrollView horizontal>", 200000)],
   ["unvirtualized-list", "dart", repeat("ListView(", 200000)],
   ["unvirtualized-list", "swift", repeat("ScrollView { VStack {", 200000)],
+  ["unvirtualized-list", "swift", repeat("ScrollView ", 400000)],
   ["unvirtualized-list", "kotlin", repeat("Column(Modifier.verticalScroll(s)) {", 200000)],
   ["placeholder-label", "js", repeat("<input placeholder=", 200000)],
   ["nested-cards", "js", repeat("<Card ", 200000)],

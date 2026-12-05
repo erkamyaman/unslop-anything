@@ -2988,7 +2988,8 @@ const rules = [
       let spent = 0;
       if (stack === "swift") {
         // A ForEach straight inside ScrollView lays out in an implicit stack (issue #555).
-        for (const m of matches(/\bScrollView\b[^{\n]*\{\s*(VStack|ForEach)\b/, code)) {
+        // The head stops at the next ScrollView, so a long line of them is read once (issue #611).
+        for (const m of matches(/\bScrollView\b(?:(?!\bScrollView\b)[^{\n])*\{\s*(VStack|ForEach)\b/, code)) {
           if (spent > SCAN_BUDGET) break;
           if (m[1] === "ForEach" && /\.horizontal\b/.test(m[0])) continue;
           const open = code.indexOf("{", m.index);
