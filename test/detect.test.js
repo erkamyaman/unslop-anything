@@ -6573,6 +6573,30 @@ test("drawer-nav catches React Native's DrawerLayoutAndroid (issue #463)", () =>
   assert.deepStrictEqual(drawerLines("// <DrawerLayoutAndroid drawerWidth={300} />\n"), []);
 });
 
+test("drawer-nav catches the Drawer from react-native-drawer-layout (issue #745)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "App.tsx", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  // Reported once, at the import: named, aliased, namespace, and on universal too.
+  const named = [
+    'import { Drawer } from "react-native-drawer-layout";',
+    "export const App = () => (",
+    "  <Drawer open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} renderDrawerContent={() => <SideMenu />}>",
+    "    <Home />",
+    "  </Drawer>",
+    ");",
+  ].join("\n");
+  assert.deepStrictEqual(drawerLines(named), [1]);
+  assert.deepStrictEqual(drawerLines(named, "universal"), [1]);
+  assert.deepStrictEqual(drawerLines('import { Drawer as SideDrawer } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines("import * as DrawerLayout from 'react-native-drawer-layout';\n"), [1]);
+
+  // Other Drawers are bottom sheets or side panels on the web, and stay quiet.
+  assert.deepStrictEqual(drawerLines('import { Drawer } from "vaul";\n<Drawer.Root><Drawer.Content /></Drawer.Root>\n'), []);
+  assert.deepStrictEqual(drawerLines('import Drawer from "@mui/material/Drawer";\n<Drawer open={open} onClose={close} />\n'), []);
+  assert.deepStrictEqual(drawerLines('import { Drawer } from "react-native-drawer-layout-extra";\n'), []);
+});
+
 test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not spinners (issue #383)", () => {
   const pulse = (src, file) => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").map((f) => f.rule);
   // Tailwind bounce is reported like ping, guarded or not.
