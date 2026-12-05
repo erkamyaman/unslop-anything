@@ -242,6 +242,8 @@ const hostile = [
   ["unverified-claim", "js", repeat("<div></x>★★★★★ ", 600000)],
   ["unverified-claim", "js", repeat('"★★★★★".slice(0 ', 600000)],
   ["unverified-claim", "js", repeat('S="★★★★★";S.slice(0,', 1000000)],
+  ["unverified-claim", "js", " ." + repeat("1", 300000)],
+  ["unverified-claim", "js", "up to 0." + repeat("1", 300000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
