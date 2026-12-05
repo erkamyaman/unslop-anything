@@ -4207,6 +4207,13 @@ test("glow-shadow flags a React Native boxShadow array of objects with a glow co
   assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ offsetX: 0, offsetY: 4, blurRadius: 12, color: "rgba(0, 0, 0, 0.15)" }] };\n`, "a.ts"), []);
   assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ offsetX: 0, offsetY: 0, color: "#7C3AED" }] };\n`, "a.ts"), []);
   assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: 0, color: "#7C3AED" }] };\n`, "a.ts"), []);
+  // Only direct, complete values on each array entry count; nested objects are not shadows.
+  assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ style: { blurRadius: 24, color: "#7C3AED" } }] };\n`, "a.ts"), []);
+  // Expressions are not complete numeric or color literals.
+  assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ color: "#7C3AED", blurRadius: 24 * 0 }] };\n`, "a.ts"), []);
+  assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ color: "#7C3AED" || "black", blurRadius: 24 }] };\n`, "a.ts"), []);
+  // Later own properties override nested spread values.
+  assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ ...{ color: "#7C3AED", blurRadius: 24 }, color: "black", blurRadius: 0 }] };\n`, "a.ts"), []);
 });
 
 test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () => {
