@@ -1492,6 +1492,20 @@ test("reduced-motion reads an animation written with the animation-name longhand
   assert.deepStrictEqual(reduced(`${longhand}.other {\n  animation-name: bob;\n  animation-duration: 2s;\n}\n`, "hero.css"), [2]);
 });
 
+test("reduced-motion longhands match exact properties and paired list items (issue #820)", () => {
+  const reduced = (src, file = "a.css") => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  assert.deepStrictEqual(reduced(".hero { --animation-name: float; --animation-duration: 1s; }"), []);
+  assert.deepStrictEqual(reduced(".hero { animation-name: float; --animation-duration: 1s; }"), []);
+  assert.deepStrictEqual(reduced(".hero { --animation-name: float; animation-duration: 1s; }"), []);
+  assert.deepStrictEqual(reduced(".hero { animation-name: none, float; animation-duration: 1s; }"), [1]);
+  assert.deepStrictEqual(reduced(".hero { animation-name: none-float; animation-duration: 1s; }"), [1]);
+  // Extra duration items are ignored after the last animation name.
+  assert.deepStrictEqual(reduced(".hero { animation-name: float; animation-duration: 0s, 1s; }"), []);
+  // The shorter duration list repeats to pair with the remaining names.
+  assert.deepStrictEqual(reduced(".hero { animation-name: float, bob; animation-duration: 1s; }"), [1]);
+  assert.deepStrictEqual(reduced(".hero { animation-name: float; animation-duration: .0s; }"), []);
+});
+
 test("reduced-motion reads a motion variant in another string of the same cn() call (issue #655)", () => {
   const motionLines = (src) => scanSource(src, "Hint.tsx", { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce", "motion-reduce:animate-none")}>Scroll</div>\n'), []);

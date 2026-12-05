@@ -1631,9 +1631,28 @@ function longhandAnimationPlays(code, at) {
   }
   let own = code.slice(open + 1, close);
   while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, ";");
-  const duration = /\banimation-duration\s*:\s*([^;]*)/i.exec(own);
-  return Boolean(duration) &&
-    splitCssValue(duration[1], ",").some((item) => Number(/^\s*(\d*\.?\d+)m?s\b/i.exec(item)?.[1]) > 0);
+  let names;
+  let durations;
+  for (const declaration of splitCssValue(blankComments(own, "css"), ";")) {
+    const property = /^\s*([\w-]+)\s*:\s*([\s\S]*?)\s*$/.exec(declaration);
+    if (!property) continue;
+    const value = property[2].replace(/!\s*important\s*$/i, "").trim();
+    if (property[1].toLowerCase() === "animation-name") names = value;
+    else if (property[1].toLowerCase() === "animation-duration") durations = value;
+  }
+  if (names === undefined || durations === undefined) return false;
+  const nameList = splitCssValue(names, ",").map((name) =>
+    name.trim().replace(/^(?:"([\s\S]*)"|'([\s\S]*)')$/, "$1$2").trim());
+  const durationList = splitCssValue(durations, ",").map((item) => {
+    const match = /^((?:\d+(?:\.\d*)?|\.\d+))(ms|s)?$/i.exec(item.trim());
+    if (!match) return null;
+    const value = Number(match[1]);
+    const unit = (match[2] || "").toLowerCase();
+    if (!unit && value !== 0) return null;
+    return unit === "ms" ? value / 1000 : value;
+  });
+  return nameList.some((name, index) => !/^none$/i.test(name) &&
+    durationList[index % durationList.length] !== null && durationList[index % durationList.length] > 0);
 }
 
 function hasDecorativeLoop(selector, body) {
@@ -4222,7 +4241,7 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:(?!\s*none\b)\s*[^\s;{}]/, code)) {
+      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*[^;{}]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
