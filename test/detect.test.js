@@ -4421,6 +4421,37 @@ test("hover-scale flags Motion whileHover translateY and quoted negative lengths
   }
 });
 
+test("hover-scale reads Chakra UI and Panda CSS _hover transforms (issue #782)", () => {
+  const lines = (src) =>
+    scanSource(src, "PlanCard.tsx", { kind: "web" }).filter((f) => f.rule === "hover-scale").map((f) => f.line);
+
+  // Repro: PlanCard.tsx, the transform beside another key in the same object.
+  const repro = [
+    "export function PlanCard({ children }) {",
+    "  return (",
+    '    <Box p={6} transition="transform 0.2s" _hover={{ transform: "scale(1.05)", shadow: "lg" }}>',
+    "      {children}",
+    "    </Box>",
+    "  );",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(repro), [3]);
+  assert.deepStrictEqual(lines('<Card _hover={{ transform: "translateY(-4px)" }} />\n'), [1]);
+  // Panda's css({ ... }) writes the same key as a plain object key.
+  assert.deepStrictEqual(lines('const card = css({ _hover: { transform: "scale(1.05)" } });\n'), [1]);
+  assert.deepStrictEqual(lines('const lift = { _hover: { transform: "translateY(-0.25rem)" } };\n'), [1]);
+  // Quoted keys, and a qualifying function after another one in the value.
+  assert.deepStrictEqual(lines('const card = css({ "_hover": { "transform": "scale(1.05)" } });\n'), [1]);
+  assert.deepStrictEqual(lines('<Box _hover={{ transform: "rotate(3deg) scale(1.05)" }} />\n'), [1]);
+
+  // A colour-only _hover, a scale under the limit, and a press-down stay quiet.
+  assert.deepStrictEqual(lines('<Box _hover={{ bg: "gray.100" }} />\n'), []);
+  assert.deepStrictEqual(lines('<Card _hover={{ transform: "scale(1.01)" }} />\n'), []);
+  assert.deepStrictEqual(lines('<Card _hover={{ transform: "translateY(-0px)" }} />\n'), []);
+  assert.deepStrictEqual(lines('<Button _active={{ transform: "scale(0.96)" }} />\n'), []);
+});
+
 test("glow-shadow catches Android shadowColor on one line or with alpha", () => {
   const oneLine = '<TextView android:shadowColor="#7C3AED" android:shadowRadius="20" />';
   const multiLine = '<TextView\n    android:shadowColor="#807C3AED"\n    android:shadowRadius="20" />';
