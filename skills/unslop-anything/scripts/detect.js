@@ -273,7 +273,7 @@ function composeColors(snippet) {
 // The purple, indigo, violet and hot-pink band that default AI palettes live in.
 function isSlopHue(hex) {
   const { h, s, l } = hexToHsl(hex);
-  return s >= 0.4 && l >= 0.2 && l <= 0.85 && h >= 235 && h <= 340;
+  return s >= 0.35 && l >= 0.2 && l <= 0.85 && h >= 235 && h <= 340;
 }
 
 function isSaturated(hex) {

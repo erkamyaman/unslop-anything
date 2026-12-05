@@ -704,6 +704,27 @@ test("the slop hue band", () => {
   assert.ok(!isSlopHue("777777")); // gray
 });
 
+test("slop-gradient catches the #667eea to #764ba2 purple gradient (issue #755)", () => {
+  assert.ok(isSlopHue("764BA2"));
+  assert.ok(!isSlopHue("64748B")); // Tailwind slate
+  assert.ok(!isSlopHue("3B82F6")); // Tailwind blue
+  assert.ok(!isSlopHue("6B6B80")); // gray-purple
+
+  const rules = (src, file) =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "slop-gradient").map((f) => f.line);
+
+  assert.deepStrictEqual(rules(".hero { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }\n", "site.css"), [1]);
+  assert.deepStrictEqual(rules('<div className="bg-gradient-to-r from-[#667eea] to-[#764ba2]" />\n', "Hero.tsx"), [1]);
+  assert.deepStrictEqual(
+    scanSource("val hero = Brush.linearGradient(listOf(Color(0xFF667EEA), Color(0xFF764BA2)))\n", "Hero.kt", { kind: "mobile" })
+      .filter((f) => f.rule === "slop-gradient")
+      .map((f) => f.line),
+    [1],
+  );
+  // Blue-to-cyan stays quiet.
+  assert.deepStrictEqual(rules(".hero { background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%); }\n", "site.css"), []);
+});
+
 test("exit codes and json shape", () => {
   const log = console.log;
   let out = "";
