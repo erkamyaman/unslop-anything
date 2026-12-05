@@ -572,6 +572,26 @@ test("buzzword-copy flags game-changing and game-changers (issue #717)", () => {
   ].join("\n") + "\n", "Hero.tsx"), []);
 });
 
+test("buzzword-copy flags every form of unleash and elevate your (issue #785)", () => {
+  const buzz = (src, file = "Hero.tsx") => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const hero = [
+    "<h1>Unleashing creativity</h1>",
+    "<p>Your ideas, unleashed.</p>",
+    "<p>It unleashes your team.</p>",
+    "<p>Elevating your morning routine</p>",
+    "<p>It elevates your brand.</p>",
+    "<p>We elevated your game.</p>",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(hero), [1, 2, 3, 4, 5, 6]);
+  // The base forms keep working.
+  assert.deepStrictEqual(buzz("<h1>Unleash your creativity</h1>\n<p>Elevate your workflow</p>\n"), [1, 2]);
+  // Words that only share the prefix stay quiet.
+  assert.deepStrictEqual(buzz("<p>Take the elevator to floor 3.</p>\n<p>Elevation: 300 m</p>\n"), []);
+  // The new forms used as code stay quiet, like unleash does.
+  assert.deepStrictEqual(buzz("const unleashed = true;\nlet unleashing = false;\n", "flags.ts"), []);
+  assert.deepStrictEqual(buzz("const { unleashed } = state;\nconst cfg = { unleashing: true };\n", "flags.ts"), []);
+});
+
 test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)", () => {
   // Issue #475: all-in-one in a URL slug, a class name, an i18n key or a CSS
   // selector is an identifier, never copy shown to a user.
