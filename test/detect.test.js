@@ -7972,6 +7972,34 @@ test("unvirtualized-list ignores maps inside fixed Flutter sliver children (issu
   assert.deepStrictEqual(lines(scroll("SliverList.list(children: items.map((i) => ItemRow(i)).toList())")), [1]);
 });
 
+test("unvirtualized-list sees parenthesized conditional spreads in Flutter slivers (issue #793)", () => {
+  const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const mapped = "items.map((i) => ItemRow(i)).toList()";
+  const fixed = "Text(items.map((i) => i.name).toList().toString())";
+  for (const sliver of [
+    (children) => `SliverToBoxAdapter(child: Column(children: ${children}))`,
+    (children) => `SliverList.list(children: ${children})`,
+    (children) => `SliverList(delegate: SliverChildListDelegate(${children}))`,
+  ]) {
+    const scroll = (children) => `CustomScrollView(slivers: [${sliver(children)}])`;
+    assert.deepStrictEqual(lines(scroll(`[if (show) ...(${mapped})]`)), [1]);
+    assert.deepStrictEqual(lines(scroll(`[if (show) ${fixed} else if (other) ...?(${mapped})]`)), [1]);
+    assert.deepStrictEqual(lines(scroll(`[if (show) ${fixed} else ...([${fixed}])]`)), []);
+  }
+});
+
+test("unvirtualized-list checks the Flutter sliver List.of operand (issue #793)", () => {
+  const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const scroll = (children) => `CustomScrollView(slivers: [SliverList.list(children: ${children})])`;
+  const mapped = "items.map((i) => ItemRow(i)).toList()";
+  const fixed = "Text(items.map((i) => i.name).toList().toString())";
+  assert.deepStrictEqual(lines(scroll(`List.of(${mapped})`)), [1]);
+  assert.deepStrictEqual(lines(scroll(`List<Widget>.of(${mapped}, growable: false)`)), [1]);
+  assert.deepStrictEqual(lines(scroll(`[if (show) ...List.of(${mapped})]`)), [1]);
+  assert.deepStrictEqual(lines(scroll(`List.of([${fixed}], growable: false)`)), []);
+  assert.deepStrictEqual(lines(scroll(`[Text(List.of(${mapped}).toString())]`)), []);
+});
+
 test("unvirtualized-list ignores nested horizontal children in Flutter slivers (issue #793)", () => {
   const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const scroll = (children) => `CustomScrollView(slivers: [SliverToBoxAdapter(

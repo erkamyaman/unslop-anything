@@ -1773,13 +1773,15 @@ function closeOf(text, open) {
   return end < 0 ? text.length : end;
 }
 
-// Split comma-separated expressions without reading commas in nested groups or literals.
-function* expressionItems(code, from, to) {
+// Split expressions at top-level separators, skipping nested groups and literals.
+function* expressionItems(code, from, to, separator = /,/y) {
   let start = from;
   for (let i = from; i < to; i++) {
-    if (code[i] === ",") {
+    separator.lastIndex = i;
+    if (separator.test(code)) {
       yield code.slice(start, i);
-      start = i + 1;
+      start = separator.lastIndex;
+      i = start - 1;
       continue;
     }
     const literalEnd = skipExpressionLiteral(code, i, to);
@@ -2355,6 +2357,24 @@ function dartCollectionSyntax(text) {
   return outer;
 }
 
+function eagerDartSliverItem(item, depth) {
+  if (depth > 16) return false;
+  const child = item.trim();
+  if (/^for\s*\(/.test(child)) return true;
+  const spread = /^\.\.\.\??\s*/.exec(child);
+  if (spread) return eagerDartSliverChildren(child.slice(spread[0].length), depth + 1);
+
+  // Keep the original arms so parentheses and list constructors in a spread are visible.
+  const condition = /^if\s*\(/.exec(child);
+  if (!condition) return false;
+  const end = closeIndex(child, condition[0].length - 1);
+  if (end === -1) return false;
+  for (const arm of expressionItems(child, end, child.length, /(?<![\w$.])else(?![\w$])/y)) {
+    if (eagerDartSliverItem(arm, depth + 1)) return true;
+  }
+  return false;
+}
+
 // A fixed widget may map data internally. Inspect the sliver's child collection and spreads (#793).
 function eagerDartSliverChildren(children, depth = 0) {
   if (depth > 16) return false;
@@ -2367,20 +2387,20 @@ function eagerDartSliverChildren(children, depth = 0) {
   }
   if (collection[0] === "[" && closeIndex(collection, 0) === collection.length) {
     for (const item of expressionItems(collection, 1, collection.length - 1)) {
-      const child = item.trim();
-      if (/^for\s*\(/.test(child)) return true;
-      const spread = /^\.\.\.\??\s*/.exec(child);
-      if (spread && eagerDartSliverChildren(child.slice(spread[0].length), depth + 1)) return true;
-      if (/^if\s*\(/.test(child)) {
-        const arms = dartCollectionSyntax(child).split(/\belse\b/);
-        for (const arm of arms) {
-          const body = arm.trim().replace(/^(?:if\s*\(\)\s*)+/, "");
-          if (/^for\s*\(/.test(body)) return true;
-          if (/^\.\.\.\??/.test(body) && (mapsToList(body) || /\bList\.generate\(/.test(body))) return true;
-        }
-      }
+      if (eagerDartSliverItem(item, depth)) return true;
     }
     return false;
+  }
+
+  // List.of copies its first positional argument; named options do not build rows.
+  const list = /^List\s*(?=[<.])/.exec(text);
+  if (list) {
+    const end = skipTypeArguments(text, list[0].length);
+    const of = /\s*\.\s*of\s*\(/y;
+    of.lastIndex = end;
+    if (end !== -1 && of.test(text) && closeIndex(text, of.lastIndex - 1) === text.length) {
+      return eagerDartSliverChildren(callArgument(text, of.lastIndex, text.length - 1), depth + 1);
+    }
   }
   const outer = dartCollectionSyntax(text);
   return mapsToList(outer) || /\bList\.generate\(/.test(outer);
