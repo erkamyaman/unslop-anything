@@ -7072,6 +7072,74 @@ Image(systemName: "bolt.fill")
   );
 });
 
+test("icon-tile catches Compose container colors and stays quiet on CircleShape (issue #570)", () => {
+  const hits = (src) =>
+    scanSource(src, "Row.kt", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+
+  assert.deepStrictEqual(
+    hits(`Box(modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))) { Icon(Icons.Default.Bolt, null) }\n`),
+    [1],
+  );
+  assert.deepStrictEqual(
+    hits(`Box(modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp))) { Icon(Icons.Default.Bolt, null) }\n`),
+    [1],
+  );
+  assert.deepStrictEqual(
+    hits(`Box(modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(12.dp))) { Icon(Icons.Default.Bolt, null) }\n`),
+    [1],
+  );
+
+  // Near misses: CircleShape instead of RoundedCornerShape
+  assert.deepStrictEqual(
+    hits(`Box(modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape)) { Icon(Icons.Default.Bolt, null) }\n`),
+    [],
+  );
+});
+
+test("icon-tile catches SwiftUI .tertiary/.quaternary, in: shapes, and .cornerRadius (issue #570)", () => {
+  const hits = (src) =>
+    scanSource(src, "Row.swift", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+
+  assert.deepStrictEqual(
+    hits(`Image(systemName: "bolt.fill")
+    .frame(width: 40, height: 40)
+    .background(.tertiary, in: RoundedRectangle(cornerRadius: 10))
+`),
+    [1],
+  );
+  assert.deepStrictEqual(
+    hits(`Image(systemName: "bolt.fill")
+    .frame(width: 40, height: 40)
+    .background(.quaternary, in: .rect(cornerRadius: 10))
+`),
+    [1],
+  );
+  assert.deepStrictEqual(
+    hits(`Image(systemName: "bolt.fill")
+    .frame(width: 40, height: 40)
+    .background(Color.blue.opacity(0.15))
+    .cornerRadius(10)
+`),
+    [1],
+  );
+
+  // Near misses: Circle shapes and .primary background
+  assert.deepStrictEqual(
+    hits(`Image(systemName: "bolt.fill")
+    .frame(width: 40, height: 40)
+    .background(.tertiary, in: Circle())
+Image(systemName: "bolt.fill")
+    .frame(width: 40, height: 40)
+    .background(Color.blue.opacity(0.15))
+    .clipShape(Circle())
+Image(systemName: "bolt.fill")
+    .frame(width: 40, height: 40)
+    .background(.primary, in: RoundedRectangle(cornerRadius: 10))
+`),
+    [],
+  );
+});
+
 test("the detector reads .mts, .cts, .cjs, .htm, .pcss and .postcss files (issue #416)", () => {
   const jsx = 'export const A = () => <div className="bg-gradient-to-r from-purple-500 to-pink-500" />;\n';
   const html = '<div class="bg-gradient-to-r from-purple-500 to-pink-500">x</div>\n';
