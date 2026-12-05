@@ -1271,7 +1271,7 @@ function* matches(re, text) {
 function stylesheets(code, stack) {
   if (stack === "css") return [{ text: code, offset: 0 }];
   if (stack !== "web") return [];
-  return [...matches(/<style\b[^>]*>([\s\S]*?)<\/style>/i, code)].map((m) => ({
+  return [...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/i, code)].map((m) => ({
     text: m[1],
     offset: m.index + m[0].indexOf(">") + 1,
   }));
@@ -1529,10 +1529,11 @@ function ownerTag(code, index) {
 // or <TableHeader> tag before it is an opening one. A generic cell component (TableCell) is a
 // column header only in this context (#500). The tags are listed once, then looked up by binary
 // search, so a file full of cells stays linear.
-function tableHeaderLookup(code) {
+function tableHeaderLookup(code, headerTag = "TableHeader") {
   let marks = null;
+  const tagPattern = new RegExp(`<(\\/?)(?:thead|${headerTag})(?![\\w.:-])`, "g");
   return (index) => {
-    if (!marks) marks = [...code.matchAll(/<(\/?)(?:thead|TableHeader)(?![\w.:-])/g)].map((m) => [m.index, !m[1]]);
+    if (!marks) marks = [...code.matchAll(tagPattern)].map((m) => [m.index, !m[1]]);
     let lo = 0;
     let hi = marks.length;
     while (lo < hi) {
@@ -1773,18 +1774,15 @@ function closeOf(text, open) {
   return end < 0 ? text.length : end;
 }
 
-// Read one argument by name and skip commas inside nested expressions.
-function namedCallArgument(code, from, to, name) {
-  let argumentStart = from;
-  let valueStart = -1;
+// Split expressions at top-level separators, skipping nested groups and literals.
+function* expressionItems(code, from, to, separator = /,/y) {
+  let start = from;
   for (let i = from; i < to; i++) {
-    if (i === argumentStart) {
-      name.lastIndex = i;
-      if (name.test(code)) valueStart = name.lastIndex;
-    }
-    if (code[i] === ",") {
-      if (valueStart !== -1) return code.slice(valueStart, i);
-      argumentStart = i + 1;
+    separator.lastIndex = i;
+    if (separator.test(code)) {
+      yield code.slice(start, i);
+      start = separator.lastIndex;
+      i = start - 1;
       continue;
     }
     const literalEnd = skipExpressionLiteral(code, i, to);
@@ -1792,20 +1790,56 @@ function namedCallArgument(code, from, to, name) {
       i = literalEnd - 1;
     } else if ("([{".includes(code[i])) {
       const end = closeIndex(code, i);
-      if (end === -1 || end > to) return "";
+      if (end === -1 || end > to) return;
       i = end - 1;
     }
   }
-  return valueStart === -1 ? "" : code.slice(valueStart, to);
+  if (start < to) yield code.slice(start, to);
+}
+
+// Read a named argument, or the first positional one even if named options precede it.
+function namedCallArgument(code, from, to, name) {
+  for (const item of expressionItems(code, from, to)) {
+    if (name) {
+      name.lastIndex = 0;
+      if (name.test(item)) return item.slice(name.lastIndex);
+    } else if (item.trim() && !/^\s*[A-Za-z_$][\w$]*\s*:/.test(item)) {
+      return item;
+    }
+  }
+  return "";
+}
+
+// The width: of the nearest call around index that sets one, like the Container
+// holding a BoxDecoration. null when it is missing or not a plain number.
+function enclosingDartWidth(dart, index, budget) {
+  const from = Math.max(0, index - 600);
+  const calls = [...dart.slice(from, index).matchAll(/\b[A-Z]\w*\s*\(/g)];
+  for (let idx = calls.length - 1; idx >= 0; idx--) {
+    const open = from + calls[idx].index + calls[idx][0].length - 1;
+    const close = closeIndex(dart, open);
+    budget.spent += (close >= 0 ? close : dart.length) - open;
+    if(close !== -1 && close <= index) {
+      continue;
+    }
+
+    const end = close === -1 ? dart.length : close - 1;
+    const width = namedCallArgument(dart, open + 1, end, /\s*width\s*:\s*/y).trim();
+    if(width) {
+      return /^\d+(?:\.\d+)?$/.test(width) ? +width : null;
+    }
+  }
+
+  return null;
 }
 
 // `text` with every nested { ... } blanked (newlines kept), so a scan of an
-// object body sees only its top-level keys.
-function topLevelOnly(text) {
+// object body sees only its top-level keys. Pass "(" to blank argument lists instead.
+function topLevelOnly(text, opener = "{") {
   const parts = [];
   let from = 0;
   for (let i = 0; i < text.length; i++) {
-    if (text[i] !== "{") continue;
+    if (text[i] !== opener) continue;
     const end = closeOf(text, i);
     parts.push(text.slice(from, i), text.slice(i, end).replace(/[^\n]/g, " "));
     from = end;
@@ -2322,6 +2356,110 @@ function hasHorizontalArg(call) {
   return false;
 }
 
+// List.generate and collection-for eagerly build rows just like .map (issue #470).
+function eagerDartChildren(children) {
+  return mapsToList(children) || /\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(children);
+}
+
+// Keep the expression's outer syntax while skipping the arguments of each call.
+function dartCollectionSyntax(text) {
+  let outer = "";
+  for (let i = 0; i < text.length; i++) {
+    const literalEnd = skipExpressionLiteral(text, i, text.length);
+    if (literalEnd !== i) {
+      outer += " ";
+      i = literalEnd - 1;
+    } else if ("([{".includes(text[i])) {
+      const end = closeIndex(text, i);
+      if (end === -1) return "";
+      outer += text[i] + text[end - 1];
+      i = end - 1;
+    } else {
+      outer += text[i];
+    }
+  }
+  return outer;
+}
+
+function eagerDartSliverItem(item, depth) {
+  if (depth > 16) return false;
+  const child = item.trim();
+  if (/^for\s*\(/.test(child)) return true;
+  const spread = /^\.\.\.\??\s*/.exec(child);
+  if (spread) return eagerDartSliverChildren(child.slice(spread[0].length), depth + 1);
+
+  // Keep the original arms so parentheses and list constructors in a spread are visible.
+  const condition = /^if\s*\(/.exec(child);
+  if (!condition) return false;
+  const end = closeIndex(child, condition[0].length - 1);
+  if (end === -1) return false;
+  for (const arm of expressionItems(child, end, child.length, /(?<![\w$.])else(?![\w$])/y)) {
+    if (eagerDartSliverItem(arm, depth + 1)) return true;
+  }
+  return false;
+}
+
+// A fixed widget may map data internally. Inspect the sliver's child collection and spreads (#793).
+function eagerDartSliverChildren(children, depth = 0) {
+  if (depth > 16) return false;
+  const text = children.trim().replace(/^const\s+/, "");
+  const typeEnd = skipTypeArguments(text, 0);
+  if (typeEnd === -1) return false;
+  const collection = text.slice(typeEnd).trimStart();
+  if (collection[0] === "(" && closeIndex(collection, 0) === collection.length) {
+    return eagerDartSliverChildren(collection.slice(1, -1), depth + 1);
+  }
+  if (collection[0] === "[" && closeIndex(collection, 0) === collection.length) {
+    for (const item of expressionItems(collection, 1, collection.length - 1)) {
+      if (eagerDartSliverItem(item, depth)) return true;
+    }
+    return false;
+  }
+
+  // List.of copies its first positional argument; named options do not build rows.
+  const list = /^List\s*(?=[<.])/.exec(text);
+  if (list) {
+    const end = skipTypeArguments(text, list[0].length);
+    const of = /\s*\.\s*of\s*\(/y;
+    of.lastIndex = end;
+    if (end !== -1 && of.test(text) && closeIndex(text, of.lastIndex - 1) === text.length) {
+      return eagerDartSliverChildren(namedCallArgument(text, of.lastIndex, text.length - 1), depth + 1);
+    }
+  }
+  const outer = dartCollectionSyntax(text);
+  return mapsToList(outer) || /\bList\.generate\(/.test(outer);
+}
+
+function eagerCustomScrollSliver(body) {
+  const slivers = namedCallArgument(body, 1, body.length - 1, /\s*slivers\s*:\s*/y);
+  const calls = /\b([A-Za-z_]\w*(?:\.\w+)?)\s*\(/g;
+  for (let call; (call = calls.exec(slivers)); ) {
+    const open = calls.lastIndex - 1;
+    const close = closeOf(slivers, open);
+    calls.lastIndex = close;
+    let children = "";
+    if (call[1] === "SliverToBoxAdapter") {
+      const child = namedCallArgument(slivers, open + 1, close - 1, /\s*child\s*:\s*/y).trim();
+      const widget = /^(?:const\s+)?(?:Column|Wrap)\s*\(/.exec(child);
+      if (widget) {
+        const start = widget[0].length;
+        children = namedCallArgument(child, start, closeOf(child, start - 1) - 1, /\s*children\s*:\s*/y);
+      }
+    } else if (call[1] === "SliverList.list") {
+      children = namedCallArgument(slivers, open + 1, close - 1, /\s*children\s*:\s*/y);
+    } else if (call[1] === "SliverList") {
+      const delegate = namedCallArgument(slivers, open + 1, close - 1, /\s*delegate\s*:\s*/y).trim();
+      const list = /^(?:const\s+)?SliverChildListDelegate(?:\.fixed)?\s*\(/.exec(delegate);
+      if (list) {
+        const start = list[0].length;
+        children = namedCallArgument(delegate, start, closeOf(delegate, start - 1) - 1);
+      }
+    }
+    if (eagerDartSliverChildren(children)) return true;
+  }
+  return false;
+}
+
 function projectRelative(file) {
   const absolute = path.resolve(file);
   for (let dir = path.dirname(absolute); ; dir = path.dirname(dir)) {
@@ -2344,6 +2482,13 @@ function blankLiterals(code, stack, closedOnly = false) {
     for (let i = literal.from; i < literal.from + literal.contents.length; i++) if (masked[i] !== "\n") masked[i] = " ";
   }
   return masked.join("");
+}
+
+function tailwindSlopStops(scope, stack) {
+  if (/\b(?:from|via|to)-(?:purple|violet|indigo|fuchsia|pink)-\d{2,3}\b/.test(scope)) return true;
+  // Arbitrary stops carry the color itself: from-[#7c3aed], from-[rgb(...)], from-[hsl(...)].
+  const arbitrary = [...scope.matchAll(/\b(?:from|via|to)-\[([^\]]+)\]/g)].map((s) => s[1].replace(/_/g, " ")).join(" ");
+  return [...hexColors(arbitrary, stack), ...cssFunctionColors(arbitrary)].some(isSlopHue);
 }
 
 function ownerTagName(code, index) {
@@ -2389,13 +2534,19 @@ const rules = [
       let twCalls = null;
       const twState = { next: 0 };
       for (const m of matches(/["'`][^"'`\n]*\bbg-(?:(?:gradient|linear)-|(?:radial|conic)(?=[-/!\s"'`]))[^"'`\n]*["'`]/, code)) {
-        let scope = m[0];
         twCalls ??= tailwindCallScopes(code);
         const call = callHolding(twCalls, m.index, twState);
-        if (call) scope = code.slice(call[0], call[1]);
-        // Arbitrary stops carry the color itself: from-[#7c3aed], from-[rgb(...)], from-[hsl(...)].
-        const arbitrary = [...scope.matchAll(/\b(?:from|via|to)-\[([^\]]+)\]/g)].map((s) => s[1].replace(/_/g, " ")).join(" ");
-        if (/\b(?:from|via|to)-(?:purple|violet|indigo|fuchsia|pink)-\d{2,3}\b/.test(scope) || [...hexColors(arbitrary, stack), ...cssFunctionColors(arbitrary)].some(isSlopHue)) hits.push(m.index);
+        // Every string in one call has the same stops, so the call is read once
+        // and its answer kept on it, as reduced-motion does (#739).
+        if (call && call[2] === undefined) call[2] = tailwindSlopStops(code.slice(call[0], call[1]), stack);
+        if (call ? call[2] : tailwindSlopStops(m[0], stack)) hits.push(m.index);
+      }
+      // The same classes in a stylesheet's @apply, or in a <style> block (issue #707).
+      // Only CSS is read (markup text and attributes are not), and only one declaration: up to ; or } or the line end.
+      for (const sheet of stylesheets(code, stack)) {
+        for (const m of matches(/@apply\b[^;}\n]*/, sheet.text)) {
+          if (/\bbg-(?:(?:gradient|linear)-|(?:radial|conic)(?=[-/!\s]|$))/.test(m[0]) && tailwindSlopStops(m[0], stack)) hits.push(sheet.offset + m.index);
+        }
       }
       return hits;
     },
@@ -2491,7 +2642,7 @@ const rules = [
     find({ code, stack, file }) {
       const re = stack === "xml"
         ? /#(?:[fF]{2})?(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b/
-        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|646[cC][fF]{2}|535[bB][fF]2|[aA][aA]3[bB][fF]{2})\b|<HelloWave\b|<ParallaxScrollView\b|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload|Edit\s*<code>\s*src\/[^<]+\s*<\/code>\s*and save to test\s*<code>\s*HMR\s*<\/code>/;
+        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|2[fF]95[dD][cC]|646[cC][fF]{2}|535[bB][fF]2|[aA][aA]3[bB][fF]{2})\b|<HelloWave\b|<ParallaxScrollView\b|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload|Edit\s*<code>\s*src\/[^<]+\s*<\/code>\s*and save to test\s*<code>\s*HMR\s*<\/code>/;
       // <NuxtWelcome> is Nuxt's starter screen and --color-theme-1: #ff3e00 is
       // SvelteKit's demo theme (#397); #ff3e00 alone is Svelte's brand orange.
       // #646cff / #535bf2 were create-vite's starter link and hover colors, and
@@ -2530,8 +2681,9 @@ const rules = [
       }
       for (const m of matches(/["']next\/font\/local["']/, code)) others.add("next/font/local");
       for (const m of matches(/["']@fontsource(?:-variable)?\/([\w-]+)(?:\/[^"'\n]*)?["']/, code)) add(m[1].replace(/-/g, " "), m.index);
-      // Google Fonts: css2 repeats family=, the old css API joins families with |.
-      for (const m of matches(/fonts\.googleapis\.com\/css2?\?[^"')\s]*/, code)) {
+      // Google Fonts: css2 repeats family=, the old css API joins families with |. Bunny Fonts
+      // copies the old API with lowercase, hyphenated names: family=inter:400|instrument-serif:400 (#786).
+      for (const m of matches(/fonts\.(?:googleapis\.com|bunny\.net)\/css2?\?[^"')\s]*/, code)) {
         for (const f of m[0].matchAll(/(?:[?&]|&amp;)family=([^&]*)/g)) {
           for (const name of f[1].split(/\||%7C/i)) add(name.split(":")[0].replace(/\+|%20/g, " "), m.index);
         }
@@ -2542,6 +2694,30 @@ const rules = [
       // name can span lines (Inter\n Tight is Inter Tight), so its whitespace
       // is collapsed. --font-family is a custom property, not a declaration.
       for (const m of matches(/(?<![\w-])font-family\s*:\s*("[^"\n]*"|'[^'\n]*'|[^,;{}"'<>]*)/, code)) add(m[1].replace(/!\s*important\s*$/i, "").replace(/\s+/g, " "), m.index);
+      // The `font` shorthand carries the family after the size and the optional
+      // line-height: `font: italic 600 1rem/1.4 "Inter Variable", sans-serif` (#715).
+      // Without a size (`font: inherit`, `font: var(--font-body)`) it names no family.
+      // font-family, font-size and --font are not this declaration.
+      const sizeToken = "(?:[\\d.]+(?:px|pt|pc|em|rem|ex|ch|vw|vh|vmin|vmax|%|cm|mm|in|q)|xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|smaller|larger)";
+      // The line-height may be a function: font: 16px/calc(1 + .2) Inter.
+      const shorthandFamily = new RegExp(`(?:^|\\s)${sizeToken}(?:\\s*\\/\\s*(?:[^\\s,(]+(?:\\([^)]*\\))?))?\\s+([^\\n]+)`, "i");
+      for (const m of matches(/(?<![\w-])font\s*:\s*((?:[^;{}<>"']|"[^"\n]*"|'[^'\n]*')*)/, code)) {
+        const value = m[1].replace(/!\s*important\s*$/i, "").trim();
+        if (/^var\(/i.test(value)) continue;
+        const size = shorthandFamily.exec(value);
+        if (!size) continue;
+        // The first family only: a quoted name ends at its own quote, and an unquoted one
+        // at a comma or at the quote that closes an inline style. Runs of spaces collapse,
+        // so `Inter   Variable` is the same family as `Inter Variable`.
+        const rest = size[1].trim();
+        const quote = rest[0] === '"' || rest[0] === "'" ? rest[0] : "";
+        const close = quote ? rest.indexOf(quote, 1) : -1;
+        // A quoted name keeps its own spacing: "Inter   Variable" is not "Inter Variable".
+        const family = (quote && close !== -1
+          ? rest.slice(0, close + 1)
+          : (quote ? rest : rest.split(",")[0].split('"')[0].split("'")[0]).replace(/\s+/g, " ")).trim();
+        if (family) add(family, m.index);
+      }
       // A --font-* custom property (--font-display: "Fraunces") names a family the
       // page uses through var(). --font-family is excluded, as above, and so are
       // size, weight and similar tokens (--font-size-base: 16px) (#477).
@@ -2579,6 +2755,23 @@ const rules = [
         const raw = m.slice(1).find(Boolean) || "";
         const layers = m[5] || m[7] || m[9] || m[10] || m[11] ? glowLayers(raw.replace(/_/g, " "), stack) : raw ? [raw] : [];
         if (layers.some((value) => isGlowValue(value, stack))) hits.push(m.index);
+      }
+      // Dart arguments are named, so color: may follow blurRadius or offset. Only the call's own
+      // top-level color: counts; a first-argument color: is read by the pattern above (#725).
+      if (stack === "dart") {
+        const dart = maskStrings(code, "dart");
+        const colorArg = /\s*color\s*:\s*/y;
+        const colorFirst = /\(\s*color:/y;
+        let spent = 0;
+        for (const m of matches(/\b(?:BoxShadow|Shadow)\(/, dart)) {
+          if (spent > SCAN_BUDGET) break;
+          const open = m.index + m[0].length - 1;
+          const close = closeIndex(dart, open);
+          spent += (close >= 0 ? close : dart.length) - open;
+          colorFirst.lastIndex = open;
+          if (close < 0 || colorFirst.test(dart)) continue;
+          if (isGlowValue(namedCallArgument(dart, open + 1, close - 1, colorArg).trim(), stack)) hits.push(m.index);
+        }
       }
       return hits;
     },
@@ -2762,14 +2955,22 @@ const rules = [
         }
       }
       if (stack === "dart") {
+        const dart = maskStrings(code, "dart");
+        const budget = { spent: 0 };
         for (const m of matches(/BoxShape\.circle/, code)) {
-          const around = code.slice(Math.max(0, m.index - 220), m.index + 120);
-          const w = /width:\s*(\d+(?:\.\d+)?)/.exec(around);
-          if (w && small(+w[1])) hits.push(m.index);
+          if(budget.spent > SCAN_BUDGET) {
+            break;
+          }
+
+          // the size comes from the widget holding the decoration, not a spacer next to it (issue #726)
+          const w = enclosingDartWidth(dart, m.index, budget);
+          if(w !== null && small(w)) {
+            hits.push(m.index);
+          }
         }
+
         if (code.includes("CircleAvatar")) {
           // Small CircleAvatar with no image or child draws the same status dot (issue #560).
-          const dart = maskStrings(code, "dart");
           const radiusArg = /\s*radius\s*:\s*/y;
           const avatarContent = /\s*(?:backgroundImage|foregroundImage|child)\s*:\s*/y;
           let spent = 0;
@@ -2939,9 +3140,10 @@ const rules = [
       // as with mdi. A React import from "ionicons/icons" names the camelCase variants.
       const ionicons = /(?<![\w:-])(\[(?:name|icon)\]|(?:name|icon))(?![\w:-])\s*=\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\{[^{}]*\})/;
       const ioniconsImport = /\bimport\s*\{([^}]*)\}\s*from\s*["']ionicons\/icons["']/;
-      const re = /\bauto_awesome(?:_(?:rounded|outlined|sharp))?\b|\bAutoAwesome(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bSparkles\b|\bCupertinoIcons\.sparkles\b|\bSparklesIcon\b|\bSparkle\b|\bSparkleIcon\b|\bSparkles?FillIcon\b|\bSparks(?:Solid)?\b|\bIconSparkles\b|\bWandSparkles\b|\bWandSparklesIcon\b|✨|\b(?:Hi(?:Outline|Mini)?|Lu|Tb|Pi|Ph|Bs|Io|Ri)Sparkles?(?:Fill|Line|Outline|Sharp|Bold|Duotone|Light|Thin)?\b|\bRiSparkling(?:2)?(?:Fill|Line)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoAwesome\b|\bfa(?:WandMagic)?Sparkles\b|(?<![\w-])fa-(?:wand-magic-)?sparkles(?![\w-])|(?<![\w-])ph-sparkle(?![\w-])|(?<![\w-])ri-sparkling(?:-2)?-(?:line|fill)(?![\w-])|\bBsStars\b|(?<![\w-])bi-stars(?![\w-])|\bSparkle(?:\d{2})?(?:Regular|Filled)\b|\bWand2(?:Icon)?\b|\bStarsIcon\b|\bLucideStars\b|\bAutoFix(?:High|Normal|Off)(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoFix(?:High|Normal|Off)\b|(?<!\b(?:const|let|var|final)\s+)\bauto_fix_(?:high|normal|off)(?:_(?:rounded|outlined|sharp))?\b(?!\??\s*(?::|=(?!=)))/;
+      const re = /\bauto_awesome(?:_(?:rounded|outlined|sharp))?\b|\bAutoAwesome(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bSparkles\b|\bCupertinoIcons\.sparkles\b|\bSparklesIcon\b|\bSparkle\b|\bSparkleIcon\b|\bSparkles?FillIcon\b|\bSparks(?:Solid)?\b|\bIconSparkles\b|\bWandSparkles\b|\bWandSparklesIcon\b|✨|\b(?:Hi(?:Outline|Mini)?|Lu|Tb|Pi|Ph|Bs|Io|Ri|Gi)Sparkles?(?:Fill|Line|Outline|Sharp|Bold|Duotone|Light|Thin)?\b|\bRiSparkling(?:2)?(?:Fill|Line)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoAwesome\b|\b[Ff]a(?:WandMagic)?Sparkles\b|(?<![\w-])fa-(?:wand-magic-)?sparkles(?![\w-])|(?<![\w-])ph-sparkle(?![\w-])|(?<![\w-])ri-sparkling(?:-2)?-(?:line|fill)(?![\w-])|\bBsStars\b|(?<![\w-])bi-stars(?![\w-])|\bSparkle(?:\d{2})?(?:Regular|Filled)\b|\bWand2(?:Icon)?\b|\bStarsIcon\b|\bLucideStars\b|\bAutoFix(?:High|Normal|Off)(?:Outlined|Rounded|Sharp|TwoTone)?(?:Icon)?\b|\bMd(?:Outline|Round|Sharp|TwoTone)?AutoFix(?:High|Normal|Off)\b|(?<!\b(?:const|let|var|final)\s+)\bauto_fix_(?:high|normal|off)(?:_(?:rounded|outlined|sharp))?\b(?!\??\s*(?::|=(?!=)))/;
       // Flutter's Icons has each one in _rounded, _outlined and _sharp too (#727).
       // Flutter's Cupertino set has the SF Symbol as CupertinoIcons.sparkles (#759).
+      // react-icons spells Font Awesome's wand FaWandMagicSparkles, and Game Icons has GiSparkles (#780).
       const hits = [...matches(re, code)].map((m) => m.index);
       // Android Studio names the drawable ic_auto_awesome_24 or baseline_auto_awesome_24, where \b
       // does not match, so these names count only as a drawable reference (#572).
@@ -3169,21 +3371,24 @@ const rules = [
           if (bodyOpen === -1 || bodyOpen - (m.index + head.length) > 5) continue;
           const bodyEnd = closeOf(code, bodyOpen);
           spent += bodyEnd - bodyOpen;
+          // a loop in an argument list, like onClick = { ... }, draws no rows (issue #721)
+          const rows = topLevelOnly(blankLiterals(code.slice(bodyOpen, bodyEnd), stack), "(");
           // forEachIndexed is the same loop with an index (issue #469).
-          if (/\.forEach(?:Indexed)?\b|\bfor\s*\(/.test(code.slice(bodyOpen, bodyEnd))) hits.push(m.index);
+          if (/\.forEach(?:Indexed)?\b|\bfor\s/.test(rows)) hits.push(m.index);
         }
       }
       if (stack === "dart") {
         // GridView.count and GridView.extent take a children list too; .builder and .custom are lazy (issue #758).
         const scroller = /\bSingleChildScrollView\s*\(|\bListView\s*\(|\bGridView(?:\.(?:count|extent))?\s*\(/g;
-        for (const m of matches(scroller, code)) {
+        const dartScrollers = new RegExp(`\\bCustomScrollView\\s*\\(|${scroller.source}`, "g");
+        for (const m of matches(dartScrollers, code)) {
           if (spent > SCAN_BUDGET) break;
           const open = m.index + m[0].length - 1;
           const close = closeOf(code, open);
           spent += close - open;
           let body = code.slice(open, close);
           if (hasHorizontalArg(body)) continue;
-          for (const inner of [...matches(scroller, body)].reverse()) {
+          for (const inner of [...matches(dartScrollers, body)].reverse()) {
             const innerOpen = inner.index + inner[0].length - 1;
             const innerEnd = closeOf(body, innerOpen);
             spent += innerEnd - inner.index;
@@ -3192,8 +3397,12 @@ const rules = [
               body = body.slice(0, inner.index) + body.slice(inner.index, innerEnd).replace(/[^\n]/g, " ") + body.slice(innerEnd);
             }
           }
-          // List.generate( builds every row up front just like .map( (issue #470).
-          if (/children:/.test(body) && (mapsToList(body) || /\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(body))) hits.push(m.index);
+          // CustomScrollView builds row lists in eager slivers, not in its own children (issue #793).
+          if (m[0].startsWith("CustomScrollView")) {
+            if (eagerCustomScrollSliver(body)) hits.push(m.index);
+            continue;
+          }
+          if (/children:/.test(body) && eagerDartChildren(body)) hits.push(m.index);
         }
       }
       return hits;
@@ -3212,7 +3421,8 @@ const rules = [
         const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*"[^"]*"\s*,\s*(?:size:\s*[\d.]+\s*\)|fixedSize:)/, code)].map((m) => m.index);
         if (!/UIFontMetrics|adjustsFontForContentSizeCategory/.test(code)) {
           // Issue #459: italic and monospaced system fonts take a fixed size too.
-          for (const m of matches(/UIFont\.(?:systemFont|boldSystemFont|italicSystemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
+          // Issue #792: `UIFont` may be dropped when the type is known (`.systemFont(ofSize:`), but not after NSFont.
+          for (const m of matches(/(?:UIFont|(?<![\w)\]]))\.(?:systemFont|boldSystemFont|italicSystemFont|monospacedSystemFont|monospacedDigitSystemFont)\(\s*ofSize:|UIFont\(\s*name:/, code)) hits.push(m.index);
         }
         // Issue #579: SwiftUI pin/cap of Dynamic Type at the default size or below.
         // `.dynamicTypeSize(.large)` pins; `...DynamicTypeSize.large` caps like maxScaleFactor: 1.0.
@@ -3306,7 +3516,8 @@ const rules = [
         // Issue #569: fullScreenGestureEnabled defaults to false; only gestureEnabled: false turns swipe back off.
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
         // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
-        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b/,
+        // Issue #743: a React Native BackHandler listener that always returns true swallows Back.
+        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\2\s*,\s*\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
@@ -3321,6 +3532,12 @@ const rules = [
           const end = closeOf(code, m.index + m[0].length - 1);
           if (/\bKEYCODE_BACK\b/.test(code.slice(m.index, end))) hits.push(m.index);
           keyHandler.lastIndex = Math.max(keyHandler.lastIndex, end);
+        }
+        // Issue #791: an empty Compose BackHandler or OnBackPressedCallback body also blocks Back (comments are already blanked).
+        const empty = /\bBackHandler\s*(\([^(){}]*\))?\s*\{|\bfun\s+handleOnBackPressed\s*\(\s*\)\s*(?::\s*Unit\s*)?\{|\baddCallback\s*\([^(){}]*\)\s*\{|\baddCallback\s*\{/g;
+        while ((m = empty.exec(code))) {
+          const open = m.index + m[0].length - 1;
+          if (/^\s*$/.test(code.slice(open + 1, closeOf(code, open) - 1)) && !/\benabled\s*=\s*false\b/.test(m[1] ?? "")) hits.push(m.index);
         }
         hits.sort((a, b) => a - b);
       }
@@ -3468,6 +3685,7 @@ const rules = [
     find({ code, stack }) {
       const hits = [];
       const insideTableHeader = tableHeaderLookup(code);
+      let insideMuiTableHead = null;
       for (const m of matches(/["'`][^"'`\n]*\buppercase\b[^"'`\n]*["'`]/, code)) {
         if (/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) {
           // Small tracked capitals are the standard style for table column
@@ -3490,6 +3708,20 @@ const rules = [
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           const ls = /letterSpacing:\s*(\d+(?:\.\d+)?)/.exec(around);
           if (ls && +ls[1] >= 0.8) hits.push(m.index);
+        }
+        // MUI's Typography variant="overline" is the built-in tracked-caps eyebrow (#789). The
+        // same tag may turn the style off with sx textTransform none or letterSpacing 0.
+        const budget = { spent: 0 };
+        for (const m of matches(/<Typography(?![\w.:-])/, code)) {
+          if (budget.spent > SCAN_BUDGET) break;
+          const end = budgetedTagEnd(code, m.index + 1, budget);
+          const tag = code.slice(m.index, end === -1 ? undefined : end + 1);
+          const variant = /(?<![\w-])variant\s*=\s*(?:"overline"|'overline'|\{\s*(["'])overline\1\s*\})/.exec(tag);
+          if (!variant) continue;
+          if (/\btextTransform:\s*["']none["']|\bletterSpacing:\s*0(?![\d.])/.test(tag)) continue;
+          insideMuiTableHead ??= tableHeaderLookup(code, "TableHead(?:er)?");
+          if (insideMuiTableHead(m.index)) continue;
+          hits.push(m.index + variant.index);
         }
       }
       if (stack === "css" || stack === "web") {
@@ -4189,6 +4421,25 @@ const rules = [
         }
         if (ownAttribute(m.index)) add(m.index);
       }
+      // React Native Reanimated (#754): entering={FadeInDown.delay(100)} and the
+      // other fade, slide and zoom entrances, with or without modifiers. exiting=
+      // and layout= do not count, and only a real attribute of its tag does.
+      const reanimated = /(?<![\w-])entering\s*=\s*\{\s*(?:[A-Za-z_$][\w$]*\.)?(?:FadeIn(?:Up|Down|Left|Right)?|SlideIn(?:Up|Down|Left|Right)|ZoomIn(?:Up|Down|Left|Right|Rotate|EasyUp|EasyDown)?)\b/;
+      let reanimatedTag = -1;
+      let reanimatedOwn;
+      let reanimatedSpent = 0;
+      for (const m of matches(reanimated, code)) {
+        // element() reads the tag list, so the cost of each hit is counted.
+        reanimatedSpent += tags.length;
+        if (reanimatedSpent > SCAN_BUDGET) break;
+        const start = element(m.index);
+        if (start === m.index) continue;
+        if (start !== reanimatedTag) {
+          reanimatedTag = start;
+          reanimatedOwn = ownTagAttributeScanner(code, start + 1);
+        }
+        if (reanimatedOwn(m.index) && !inPresence(m.index)) hits.add(start);
+      }
       // tailwindcss-animate / tw-animate-css: animate-in with fade-in and
       // slide-in-from-* in one class string. Only unprefixed classes count,
       // so data-[state=open]:animate-in on dialog and menu parts stays quiet.
@@ -4238,6 +4489,21 @@ const rules = [
         if (animateSpent > SCAN_BUDGET) break;
         if (fadeInRe.test(str) && slideInRe.test(str)) add(start + 1);
       }
+
+      // Animate.css: detect repeated directional entrance animations.
+      const animateCssClass = /\bclass(?:Name)?\s*=\s*\{?\s*(["'`])([^"'`]*?)\1/g;
+      for (const m of matches(animateCssClass, code)) {
+        const classes = m[2];
+        // Animate.css v4
+        const v4 =
+          /(?:^|\s)animate__animated(?:\s|$)/.test(classes) &&
+          /(?:^|\s)animate__(?:fadeIn|slideIn)(?:Up|Down|Left|Right)(?:\s|$)/.test(classes);
+        // Animate.css v3, including WOW.js
+        const v3 =
+          /(?:^|\s)(?:animated|wow)(?:\s|$)/.test(classes) &&
+          /(?:^|\s)(?:fadeIn|slideIn)(?:Up|Down|Left|Right)(?:\s|$)/.test(classes);
+        if (v4 || v3) add(m.index);
+      }
       return hits.size >= 3 ? [Math.min(...hits)] : [];
     },
   },
@@ -4252,6 +4518,8 @@ const rules = [
       // A star may carry an emoji variation selector (U+FE0F), so a run of
       // five "⭐️" counts as five stars. The numeric forms take an integer
       // numerator and any number of decimal digits.
+      // A hyphen range like "5-40% faster" counts too (#778); "-40% faster" stays
+      // quiet, also on a new line after a number, so the range stays on one line.
       // Social proof without a number is just as unverifiable (#402): "Trusted
       // by the world's best teams", "Join thousands of happy customers", "Used
       // by teams at Google, Meta and Stripe", "Loved by developers everywhere".
@@ -4266,7 +4534,7 @@ const rules = [
       // waitlist" and "Join our Discord" stay quiet. "world's" accepts a plain,
       // curly or backslash-escaped apostrophe, and every audience word needs a
       // word boundary after it, so "userspace" stays quiet.
-      const re = /\b(?:trusted|loved|used) by (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s*(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers)\b|\bjoin (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|others|creators|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers)\b|\b(?:trusted|loved|used) by (?:the world(?:\\?['\u2019])s (?:best|leading|top)\s+(?:teams|companies|developers|users|customers|people|businesses|creators)\b|(?:thousands|millions) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|teams\s+at\b|developers everywhere\b)|\bjoin (?:thousands|millions|hundreds) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|\b\d+\s?[x×] (?:faster|better|more productive|cheaper)\b|(?:\bup\s+to\s+|(?<![\w.-]))(?:0*[1-9]\d*(?:\.\d+)?|0*\.0*[1-9]\d*)\s*%\s+(?:faster|better|more\s+productive|cheaper)\b|\brated\s+\d+(?:\.\d+)?\s*\/\s*5\b|\b\d\.\d+\s+out of 5\b|\b[1-5]\s+out of 5 stars\b|(?<![★⭐]\uFE0F?)(?:[★⭐]\uFE0F?){4,5}(?![★⭐])/i;
+      const re = /\b(?:trusted|loved|used) by (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s*(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers)\b|\bjoin (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|others|creators|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers)\b|\b(?:trusted|loved|used) by (?:the world(?:\\?['\u2019])s (?:best|leading|top)\s+(?:teams|companies|developers|users|customers|people|businesses|creators)\b|(?:thousands|millions) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|teams\s+at\b|developers everywhere\b)|\bjoin (?:thousands|millions|hundreds) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|\b\d+\s?[x×] (?:faster|better|more productive|cheaper)\b|(?:\bup\s+to\s+|(?<![\w.-])(?:(?:\d+(?:\.\d+)?|\.\d+)[ \t]*-[ \t]*)?)(?:0*[1-9]\d*(?:\.\d+)?|0*\.0*[1-9]\d*)\s*%\s+(?:faster|better|more\s+productive|cheaper)\b|\brated\s+\d+(?:\.\d+)?\s*\/\s*5\b|\b\d\.\d+\s+out of 5\b|\b[1-5]\s+out of 5 stars\b|(?<![★⭐]\uFE0F?)(?:[★⭐]\uFE0F?){4,5}(?![★⭐])/i;
       const hits = [];
       // Built on the first star run and carried forward to the next ones,
       // so many runs do not each read the file from the start (#617).
@@ -4393,24 +4661,9 @@ const rules = [
       const hits = [];
       const calls = tailwindCallScopes(code);
       const callState = { next: 0 };
-      // Tailwind's `outline-0` sets `outline-width: 0px`, which hides the ring
-      // like `outline-none` does (#283).
-      for (const m of matches(/["'`][^"'`\n]*\b(?:focus:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
-        // Focus styles often sit in another string of the same cn(...) call,
-        // but a replacement on a different element is not one (#398).
-        let around = m[0];
-        // No distance cap: a long cn(...) call may start far before the matched string. A call closed before
-        // the match is a separate call, so the end check keeps its classes out (#615).
-        const call = callHolding(calls, m.index, callState);
-        if (call) around = code.slice(call[0], call[1]);
-        if (around === m[0]) {
-          const lt = code.lastIndexOf("<", m.index);
-          const name = lt === -1 ? null : /^<[A-Za-z][\w:.-]*/.exec(code.slice(lt, lt + 80));
-          const close = name ? tagEnd(code, lt + name[0].length) : -1;
-          around = close > m.index
-            ? code.slice(lt, close + 1)
-            : code.slice(Math.max(0, m.index - 400), m.index + m[0].length + 400);
-        }
+      // Whether `around` (the text a removal is judged by) still has a focus style once every removal token in it
+      // is stripped. It does not depend on which string of `around` matched, so it is kept per call and per tag.
+      const keepsFocusStyle = (around) => {
         // The removal token itself, with any variants (`focus:outline-none`,
         // Tailwind v4's `focus-visible:outline-hidden`), must not count as the
         // replacement focus style it is missing.
@@ -4420,8 +4673,42 @@ const rules = [
         // replacement focus style either (#398). Variants may stack before
         // the focus variant (`sm:focus:ring-0`), so those are stripped too.
         const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0)|outline-0)\b/g, "");
-        if (/\b(?:focus|focus-visible|focus-within|group-focus-visible|peer-focus-visible):|data-\[(?:highlighted|selected|focus|focused)|aria-selected:|data-\[state=/.test(withoutRemovals)) continue;
-        hits.push(m.index);
+        return /\b(?:focus|focus-visible|focus-within|group-focus-visible|peer-focus-visible):|data-\[(?:highlighted|selected|focus|focused)|aria-selected:|data-\[state=/.test(withoutRemovals);
+      };
+      // The last `<` before the match, walked forward as the matches ascend, and the tag it opens. A long call
+      // or tag holding many matched strings is read once, not once per string (#738).
+      let lt = -1;
+      let nextLt = code.indexOf("<");
+      let tag = null;
+      // Tailwind's `outline-0` sets `outline-width: 0px`, which hides the ring
+      // like `outline-none` does (#283).
+      for (const m of matches(/["'`][^"'`\n]*\b(?:focus:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
+        // Focus styles often sit in another string of the same cn(...) call,
+        // but a replacement on a different element is not one (#398).
+        // No distance cap: a long cn(...) call may start far before the matched string. A call closed before
+        // the match is a separate call, so the end check keeps its classes out (#615).
+        const call = callHolding(calls, m.index, callState);
+        let kept;
+        if (call) {
+          if (call[2] === undefined) call[2] = keepsFocusStyle(code.slice(call[0], call[1]));
+          kept = call[2];
+        } else {
+          while (nextLt !== -1 && nextLt < m.index) {
+            lt = nextLt;
+            nextLt = code.indexOf("<", lt + 1);
+          }
+          if (!tag || tag.at !== lt) {
+            const name = lt === -1 ? null : /^<[A-Za-z][\w:.-]*/.exec(code.slice(lt, lt + 80));
+            tag = { at: lt, close: name ? tagEnd(code, lt + name[0].length) : -1, kept: undefined };
+          }
+          if (tag.close > m.index) {
+            if (tag.kept === undefined) tag.kept = keepsFocusStyle(code.slice(lt, tag.close + 1));
+            kept = tag.kept;
+          } else {
+            kept = keepsFocusStyle(code.slice(Math.max(0, m.index - 400), m.index + m[0].length + 400));
+          }
+        }
+        if (!kept) hits.push(m.index);
       }
       const removals = [];
       // `0\b` alone also matches the 0 of a decimal width (`outline: 0.125rem solid`,
@@ -4551,14 +4838,16 @@ const rules = [
       // <img> too. shadcn/ui and Radix <AvatarImage> / <AvatarPrimitive.Image> / <Avatar.Image> (#400)
       // render a plain <img> too.
       // MUI's <CardMedia component="img"> renders a plain <img> too (#714).
+      // <input type="image"> is an image submit button and needs alt the same way (#784).
       const budget = { spent: 0 };
-      for (const m of matches(/<(?:img|enhanced:img|Image|Picture|NuxtImg|NuxtPicture|nuxt-img|nuxt-picture|v-img|VImg|ion-img|IonImg|q-img|QImg|el-image|ElImage|StaticImage|GatsbyImage|p-image|n-image|NImage|a-image|AImage|t-image|TImage|van-image|VanImage|AvatarImage|AvatarPrimitive\.Image|Avatar\.Image|CardMedia)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(?:img|enhanced:img|Image|Picture|NuxtImg|NuxtPicture|nuxt-img|nuxt-picture|v-img|VImg|ion-img|IonImg|q-img|QImg|el-image|ElImage|StaticImage|GatsbyImage|p-image|n-image|NImage|a-image|AImage|t-image|TImage|van-image|VanImage|AvatarImage|AvatarPrimitive\.Image|Avatar\.Image|CardMedia|input)(?=[\s/>])/, code)) {
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
         if ((tag.startsWith("<Image") || tag.startsWith("<Picture")) && !/\ssrc\s*=/.test(tag)) continue;
         if (tag.startsWith("<Avatar.Image") && /\ssource\s*=/.test(tag) && !/\ssrc\s*=/.test(tag)) continue;
         if (tag.startsWith("<CardMedia") && !/\scomponent\s*=\s*(?:"img"|'img'|\{\s*["'`]img["'`]\s*\})/.test(tag)) continue;
+        if (tag.startsWith("<input") && !/\stype\s*=\s*(?:"image"|'image'|image(?![\w-]))/i.test(tag)) continue;
         const stripped = tag.replace(/=\s*(?:"[^"]*"|'[^']*')/g, '=""');
         let hasAltShorthand = false;
         let hasSpread = false;
@@ -4723,7 +5012,8 @@ const rules = [
     find({ code }) {
       // game-changing and game-changers are as common as game-changer (#717). The plural needs
       // the hyphen or space, so the one-word "Gamechangers" stays a name.
-      const re = /unlock (?:your|the) (?:full )?potential|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevate your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\bunleash\b|\bempower(?:s|ing)? you|\bstreamline your\b|\bcutting[- ]edge\b|\bharness the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost your productivity\b|\btransform the way you\b/i;
+      // unleash and elevate your are read in every form: unleashed, unleashing, elevating your (#785).
+      const re = /unlock (?:your|the) (?:full )?potential|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamline your\b|\bcutting[- ]edge\b|\bharness the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost your productivity\b|\btransform the way you\b/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // The line up to the match, at most 300 characters back.
@@ -4741,10 +5031,10 @@ const rules = [
         if (/(?:^|[\n;])\s*(?:import|export)\s+(?:type\s+)?(?:\w+\s*,\s*)?\{[^};`]*$/.test(code.slice(Math.max(0, m.index - 2000), m.index))) continue;
         // Nor is unleash used as code: `const unleash = ...`, `new Unleash(...)`,
         // `unleash.isEnabled(...)`, `{ unleash }`, `{ unleash: cfg }`.
-        if (/^unleash$/i.test(m[0]) && /\b(?:const|let|var|new)\s+$/.test(before)) continue;
+        if (/^unleash(?:es|ed|ing)?$/i.test(m[0]) && /\b(?:const|let|var|new)\s+$/.test(before)) continue;
         if (/^all[- ]in[- ]one$/i.test(m[0]) && /^\s+(?:apps|tools|suites|platforms)\b/i.test(code.slice(m.index + m[0].length, m.index + m[0].length + 12))) continue;
         // An object key or destructured name needs a brace or a key colon, so `Dream, unleash, create.` is copy.
-        if (m[0] === "unleash" && (/^\.[A-Za-z_$]/.test(after) || (/\{[^{}]*$/.test(before) && /[{,]\s*$/.test(before) && /^\s*[:,}]/.test(after)))) continue;
+        if (/^unleash(?:es|ed|ing)?$/.test(m[0]) && (/^\.[A-Za-z_$]/.test(after) || (/\{[^{}]*$/.test(before) && /[{,]\s*$/.test(before) && /^\s*[:,}]/.test(after)))) continue;
         // A phrase without a space that sits inside a URL slug, a file path, a class
         // name, an i18n key or a CSS selector (`/images/seamless-bg.png`,
         // `.cutting-edge {`, `cutting-edge-banner`) is an identifier, not copy (#475,
@@ -4828,6 +5118,8 @@ const rules = [
           const before = code.slice(Math.max(0, m.index - 80), m.index);
           const receiver = /(\w+)\s*[?!]*\s*\.\s*$/.exec(before);
           if (receiver) return /(?:button|btn)$/i.test(receiver[1]);
+          // title on an HTML element is a tooltip, not the label (issue #779)
+          if (/^title\s*=/i.test(m[0]) && /\s$/.test(before) && /^<[a-z][a-z\d]*(?![\w.:-])/.test(ownerTag(code, m.index) ?? "")) return false;
           return !/\b(?:Text|Label)\s*\(\s*$/.test(before);
         })
         .map((m) => m.index);
@@ -5404,8 +5696,9 @@ function clipSnippet(text) {
 function scanSource(text, file, options = {}) {
   const stack = options.stack || stackForFile(file);
   if (!stack) return [];
-  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|MaterialCardView|CardView|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text)) return [];
   const code = blankComments(blankTemplateComments(text, file), stack);
+  // Issue #752: a file that declares the android namespace is Android whatever its root tag, read with comments blanked.
+  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|MaterialCardView|CardView|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text) && !/xmlns:android\s*=\s*["']http:\/\/schemas\.android\.com\/apk\/res\/android["']/.test(code)) return [];
   const starts = lineStarts(text);
   const lines = text.split("\n");
   const ignoreRules = new Set(options.ignoreRules || []);
