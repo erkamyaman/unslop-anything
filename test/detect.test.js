@@ -7657,6 +7657,17 @@ test("unvirtualized-list catches a list mapped inside KeyboardAwareScrollView (i
   assert.deepStrictEqual(lines(`<KeyboardAwareFlatList data={items} renderItem={({ item }) => <Row item={item} />} />\n`), []);
 });
 
+test("unvirtualized-list skips a .map joined into one string (issue #729)", () => {
+  const count = (src, file) => scanSource(src, file).filter((f) => f.rule === "unvirtualized-list").length;
+
+  assert.strictEqual(count('<ScrollView>\n  <Text>{post.tags.map((t) => "#" + t).join(" ")}</Text>\n</ScrollView>\n', "Post.tsx"), 0);
+  assert.strictEqual(count('SingleChildScrollView(child: Column(children: [Text(post.tags.map((t) => "#$t").join(" "))]))\n', "post.dart"), 0);
+
+  assert.strictEqual(count('<ScrollView>{items.map((i) => <Row key={i.id} item={i} />)}</ScrollView>\n', "List.tsx"), 1);
+  assert.strictEqual(count('SingleChildScrollView(child: Column(children: items.map((i) => ItemRow(i)).toList()))\n', "list.dart"), 1);
+  assert.strictEqual(count('<ScrollView>\n  <Text>{tags.map((t) => t).join(" ")}</Text>\n  {items.map((i) => <Row key={i.id} />)}\n</ScrollView>\n', "Mix.tsx"), 1);
+});
+
 test("focus-removed flags outline: none inside a :focus-visible rule (issue #618)", () => {
   const lines = (src, file = "a.css") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "focus-removed").map((f) => f.line);

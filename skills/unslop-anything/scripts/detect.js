@@ -2212,6 +2212,17 @@ function budgetedTagEnd(code, from, budget, onExpression) {
   return end === -1 ? code.indexOf(">", from) : end;
 }
 
+// A .map( builds a list unless .join( follows it: that is one string (issue #729).
+function mapsToList(text) {
+  const call = /\.map\(/g;
+  while (call.exec(text)) {
+    const end = closeIndex(text, call.lastIndex - 1);
+    if (end === -1 || !/^\s*\.join\s*\(/.test(text.slice(end, end + 200))) return true;
+    call.lastIndex = end;
+  }
+  return false;
+}
+
 function ownScrollViewMaps(code, from, budget) {
   // KeyboardAwareScrollView is a plain ScrollView underneath (issue #620).
   const tag = /(?<![\w.])<(?:Animated\.)?(?:KeyboardAware)?ScrollView\b|<\/(?:Animated\.)?(?:KeyboardAware)?ScrollView>/g;
@@ -2228,7 +2239,7 @@ function ownScrollViewMaps(code, from, budget) {
         ownFrom = m.index + m[0].length;
       } else if (depth === 1) {
         budget.spent += m.index - from;
-        return mapped || /\.map\(/.test(code.slice(ownFrom, m.index));
+        return mapped || mapsToList(code.slice(ownFrom, m.index));
       }
       depth--;
       continue;
@@ -2238,7 +2249,7 @@ function ownScrollViewMaps(code, from, budget) {
     if (/\/\s*$/.test(code.slice(m.index + m[0].length, end))) continue;
     depth++;
     if (skipDepth === 0 && /\bhorizontal\b(?!\s*=\s*\{\s*false\s*\})/.test(code.slice(m.index, end + 1))) {
-      if (/\.map\(/.test(code.slice(ownFrom, m.index))) mapped = true;
+      if (mapsToList(code.slice(ownFrom, m.index))) mapped = true;
       skipDepth = depth;
     }
   }
@@ -3031,7 +3042,7 @@ const rules = [
             }
           }
           // List.generate( builds every row up front just like .map( (issue #470).
-          if (/children:/.test(body) && /\.map\(|\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(body)) hits.push(m.index);
+          if (/children:/.test(body) && (mapsToList(body) || /\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(body))) hits.push(m.index);
         }
       }
       return hits;
