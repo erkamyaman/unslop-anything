@@ -7240,6 +7240,9 @@ test("unvirtualized-list reads a SwiftUI ScrollView that follows another on the 
   const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
   assert.deepStrictEqual(lines(`let a = ScrollView(); ScrollView {\n  ${row}}\n`), [1]);
   assert.deepStrictEqual(lines(`let a = ScrollView(); ScrollView(.horizontal) {\n  ${row}}\n`), []);
+  // A member reference in the head is part of that head, not a new ScrollView.
+  assert.deepStrictEqual(lines(`ScrollView(.horizontal, showsIndicators: settings.ScrollView) {\n  ${row}}\n`), []);
+  assert.deepStrictEqual(lines(`ScrollView(showsIndicators: settings.ScrollView) {\n  ${row}}\n`), [1]);
 });
 
 test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issue #497)", () => {
