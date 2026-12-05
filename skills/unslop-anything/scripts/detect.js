@@ -1773,21 +1773,13 @@ function closeOf(text, open) {
   return end < 0 ? text.length : end;
 }
 
-// Read the first argument or one by name, skipping commas inside nested expressions.
-function callArgument(code, from, to, name) {
-  let argumentStart = from;
-  let valueStart = -1;
+// Split comma-separated expressions without reading commas in nested groups or literals.
+function* expressionItems(code, from, to) {
+  let start = from;
   for (let i = from; i < to; i++) {
-    if (i === argumentStart) {
-      if (!name) valueStart = i;
-      else {
-        name.lastIndex = i;
-        if (name.test(code)) valueStart = name.lastIndex;
-      }
-    }
     if (code[i] === ",") {
-      if (valueStart !== -1) return code.slice(valueStart, i);
-      argumentStart = i + 1;
+      yield code.slice(start, i);
+      start = i + 1;
       continue;
     }
     const literalEnd = skipExpressionLiteral(code, i, to);
@@ -1795,11 +1787,24 @@ function callArgument(code, from, to, name) {
       i = literalEnd - 1;
     } else if ("([{".includes(code[i])) {
       const end = closeIndex(code, i);
-      if (end === -1 || end > to) return "";
+      if (end === -1 || end > to) return;
       i = end - 1;
     }
   }
-  return valueStart === -1 ? "" : code.slice(valueStart, to);
+  if (start < to) yield code.slice(start, to);
+}
+
+// Read a named argument, or the first positional one even if named options precede it.
+function callArgument(code, from, to, name) {
+  for (const item of expressionItems(code, from, to)) {
+    if (name) {
+      name.lastIndex = 0;
+      if (name.test(item)) return item.slice(name.lastIndex);
+    } else if (item.trim() && !/^\s*[A-Za-z_$][\w$]*\s*:/.test(item)) {
+      return item;
+    }
+  }
+  return "";
 }
 
 // `text` with every nested { ... } blanked (newlines kept), so a scan of an
@@ -2330,6 +2335,57 @@ function eagerDartChildren(children) {
   return mapsToList(children) || /\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(children);
 }
 
+// Keep the expression's outer syntax while skipping the arguments of each call.
+function dartCollectionSyntax(text) {
+  let outer = "";
+  for (let i = 0; i < text.length; i++) {
+    const literalEnd = skipExpressionLiteral(text, i, text.length);
+    if (literalEnd !== i) {
+      outer += " ";
+      i = literalEnd - 1;
+    } else if ("([{".includes(text[i])) {
+      const end = closeIndex(text, i);
+      if (end === -1) return "";
+      outer += text[i] + text[end - 1];
+      i = end - 1;
+    } else {
+      outer += text[i];
+    }
+  }
+  return outer;
+}
+
+// A fixed widget may map data internally. Inspect the sliver's child collection and spreads (#793).
+function eagerDartSliverChildren(children, depth = 0) {
+  if (depth > 16) return false;
+  const text = children.trim().replace(/^const\s+/, "");
+  const typeEnd = skipTypeArguments(text, 0);
+  if (typeEnd === -1) return false;
+  const collection = text.slice(typeEnd).trimStart();
+  if (collection[0] === "(" && closeIndex(collection, 0) === collection.length) {
+    return eagerDartSliverChildren(collection.slice(1, -1), depth + 1);
+  }
+  if (collection[0] === "[" && closeIndex(collection, 0) === collection.length) {
+    for (const item of expressionItems(collection, 1, collection.length - 1)) {
+      const child = item.trim();
+      if (/^for\s*\(/.test(child)) return true;
+      const spread = /^\.\.\.\??\s*/.exec(child);
+      if (spread && eagerDartSliverChildren(child.slice(spread[0].length), depth + 1)) return true;
+      if (/^if\s*\(/.test(child)) {
+        const arms = dartCollectionSyntax(child).split(/\belse\b/);
+        for (const arm of arms) {
+          const body = arm.trim().replace(/^(?:if\s*\(\)\s*)+/, "");
+          if (/^for\s*\(/.test(body)) return true;
+          if (/^\.\.\.\??/.test(body) && (mapsToList(body) || /\bList\.generate\(/.test(body))) return true;
+        }
+      }
+    }
+    return false;
+  }
+  const outer = dartCollectionSyntax(text);
+  return mapsToList(outer) || /\bList\.generate\(/.test(outer);
+}
+
 function eagerCustomScrollSliver(body) {
   const slivers = callArgument(body, 1, body.length - 1, /\s*slivers\s*:\s*/y);
   const calls = /\b([A-Za-z_]\w*(?:\.\w+)?)\s*\(/g;
@@ -2355,7 +2411,7 @@ function eagerCustomScrollSliver(body) {
         children = callArgument(delegate, start, closeOf(delegate, start - 1) - 1);
       }
     }
-    if (eagerDartChildren(children)) return true;
+    if (eagerDartSliverChildren(children)) return true;
   }
   return false;
 }

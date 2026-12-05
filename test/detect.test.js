@@ -7949,6 +7949,29 @@ test("unvirtualized-list ignores Flutter sliver delegate options outside the chi
   assert.deepStrictEqual(lines(scroll("items.map((i) => ItemRow(i)).toList()", "0")), [1]);
 });
 
+test("unvirtualized-list finds Flutter sliver delegate children after named options (issue #793)", () => {
+  const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const scroll = (args) => `CustomScrollView(slivers: [SliverList(delegate: SliverChildListDelegate(${args}))])`;
+  const mapped = "items.map((i) => ItemRow(i)).toList()";
+  assert.deepStrictEqual(lines(scroll(`semanticIndexOffset: 0, ${mapped}, addSemanticIndexes: false`)), [1]);
+  assert.deepStrictEqual(lines(scroll(`semanticIndexOffset: offsets.map((i) => i.value).first, [Header(), Summary()]`)), []);
+  assert.deepStrictEqual(lines(scroll(`${mapped}, semanticIndexOffset: 0`)), [1]);
+});
+
+test("unvirtualized-list ignores maps inside fixed Flutter sliver children (issue #793)", () => {
+  const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const scroll = (sliver) => `CustomScrollView(slivers: [${sliver}])`;
+  const fixed = "Text(items.map((i) => i.name).toList().toString())";
+  assert.deepStrictEqual(lines(scroll(`SliverList.list(children: [${fixed}])`)), []);
+  assert.deepStrictEqual(lines(scroll(`SliverToBoxAdapter(child: Wrap(children: [${fixed}]))`)), []);
+  assert.deepStrictEqual(lines(scroll(`SliverList(delegate: SliverChildListDelegate([${fixed}]))`)), []);
+  assert.deepStrictEqual(lines(scroll(`SliverList.list(children: [${fixed}, ...items.map((i) => ItemRow(i))])`)), [1]);
+  assert.deepStrictEqual(lines(scroll(`SliverList.list(children: <Widget>[if (show) ${fixed}])`)), []);
+  assert.deepStrictEqual(lines(scroll(`SliverList.list(children: <Widget>[if (show) ${fixed} else ...items.map((i) => ItemRow(i))])`)), [1]);
+  assert.deepStrictEqual(lines(scroll("SliverList.list(children: [...(items.map((i) => ItemRow(i)).toList())])")), [1]);
+  assert.deepStrictEqual(lines(scroll("SliverList.list(children: items.map((i) => ItemRow(i)).toList())")), [1]);
+});
+
 test("unvirtualized-list ignores nested horizontal children in Flutter slivers (issue #793)", () => {
   const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const scroll = (children) => `CustomScrollView(slivers: [SliverToBoxAdapter(
