@@ -1618,6 +1618,24 @@ function loadingCssMotion(code, stack) {
   return { keyframes, animations };
 }
 
+function longhandAnimationPlays(code, at) {
+  let open = at;
+  for (let depth = 0; --open >= 0; ) {
+    if (code[open] === "}") depth++;
+    else if (code[open] === "{" && depth-- === 0) break;
+  }
+  let close = at;
+  for (let depth = 0; close < code.length; close++) {
+    if (code[close] === "{") depth++;
+    else if (code[close] === "}" && depth-- === 0) break;
+  }
+  let own = code.slice(open + 1, close);
+  while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, ";");
+  const duration = /\banimation-duration\s*:\s*([^;]*)/i.exec(own);
+  return Boolean(duration) &&
+    splitCssValue(duration[1], ",").some((item) => Number(/^\s*(\d*\.?\d+)m?s\b/i.exec(item)?.[1]) > 0);
+}
+
 function hasDecorativeLoop(selector, body) {
   if (isLoadingCssSelector(selector)) return false;
 
@@ -4204,16 +4222,13 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:(?!\s*none\b)[^;}\n]+/, code)) {
+      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:(?!\s*none\b)\s*[^\s;{}]/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
         } else if (/^animation-name/.test(m[0])) {
           if (loading.animations.has(m.index)) continue;
-          const open = code.lastIndexOf("{", m.index);
-          const close = code.indexOf("}", m.index);
-          const rule = code.slice(open + 1, close < 0 ? code.length : close);
-          if (!/\banimation-duration\s*:\s*(?!0+(?:\.0+)?m?s\b)\d*\.?\d+m?s\b/i.test(rule)) continue;
+          if (!longhandAnimationPlays(code, m.index)) continue;
         } else if (loading.animations.has(m.index)) {
           continue;
         }

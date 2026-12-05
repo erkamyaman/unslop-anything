@@ -1483,6 +1483,10 @@ test("reduced-motion reads an animation written with the animation-name longhand
   assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float;\n}\n", "a.css"), []);
   assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float;\n  animation-duration: 0s;\n}\n", "a.css"), []);
   assert.deepStrictEqual(reduced(".spinner {\n  animation-name: spin;\n  animation-duration: 1s;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".card {\n  animation-name: float;\n  .child { animation-duration: 3s; }\n}\n", "a.scss"), []);
+  assert.deepStrictEqual(reduced(".card {\n  .child { color: red; }\n  animation-duration: 3s;\n  animation-name: float;\n}\n", "a.scss"), [4]);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float, bob;\n  animation-duration: 0s, 1s;\n}\n", "a.css"), [2]);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name:\n    float;\n  animation-duration: 3s;\n}\n", "a.css"), [2]);
   // A prefers-reduced-motion fallback anywhere in the file silences it, and only one finding is reported.
   assert.deepStrictEqual(reduced(`@media (prefers-reduced-motion: reduce) { .hero-badge { animation: none; } }\n${longhand}`, "hero.css"), []);
   assert.deepStrictEqual(reduced(`${longhand}.other {\n  animation-name: bob;\n  animation-duration: 2s;\n}\n`, "hero.css"), [2]);
