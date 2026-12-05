@@ -472,6 +472,23 @@ test("oops-error flags 'Oh no', 'Uh-oh' and 'An unexpected error occurred' (issu
 });
 
 
+test("oops-error skips messages that give a cause or a next step (issue #536)", () => {
+  const oops = (src, file) => scanSource(src, file).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  assert.deepStrictEqual(oops("<p>Something went wrong. Check your connection and try again.</p>\n", "page.html"), []);
+  assert.deepStrictEqual(
+    oops("<p>Something went wrong on the server, so this save may not have landed. Your changes are still on this page.</p>\n", "page.blade.php"),
+    [],
+  );
+  assert.deepStrictEqual(oops("<p>\n  Something went wrong.\n  Contact support if it keeps happening.\n</p>\n", "page.html"), []);
+  assert.deepStrictEqual(oops("{{ __('Oops, we couldn't reach the server. Reload the page.') }}\n", "page.blade.php"), []);
+  assert.deepStrictEqual(oops('Text("Something went wrong. Check your connection and try again.")\n', "ErrorView.swift"), []);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong. Please try again.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops('Text("Something went wrong")\n', "ErrorView.swift"), [1]);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong.</p>\n<p>Check out our new plans.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops('const title = "Oops!"; const hint = "Check your connection.";\n', "a.ts"), [1]);
+});
+
 test("oops-error flags visible copy after a log call on the same line", () => {
   // CodeRabbit on #131: the old guard skipped every match after a log call
   // earlier on the line, so visible copy after the call went unflagged.
@@ -590,6 +607,22 @@ test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)",
   assert.deepStrictEqual(buzz("<p>Your all in one platform</p>\n", "Hero.tsx"), [1]);
   assert.deepStrictEqual(buzz("<p>One app. All-in-one.</p>\n", "Hero.tsx"), [1]);
   assert.deepStrictEqual(buzz("<p>Notes, tasks and chat, all-in-one. Free.</p>\n", "Hero.tsx"), [1]);
+});
+
+test("buzzword-copy skips all-in-one naming a category of products (issue #536)", () => {
+  const buzz = (src, file) => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  assert.deepStrictEqual(buzz([
+    "<p>Unlike all-in-one apps, it only does invoices.</p>",
+    "<p>Most all in one tools hide export behind a plan.</p>",
+    "<td>All-in-one suites</td>",
+    "<p>Compared with all-in-one platforms</p>",
+  ].join("\n") + "\n", "compare.blade.php"), []);
+  assert.deepStrictEqual(buzz([
+    "<p>The all-in-one app for your team</p>",
+    "<p>Your all-in-one platform</p>",
+    "<p>All-in-one. Apps, notes and chat.</p>",
+    "<p>All-in-one solutions for growing teams</p>",
+  ].join("\n") + "\n", "Hero.tsx"), [1, 2, 3, 4]);
 });
 
 test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue #656)", () => {
