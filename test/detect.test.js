@@ -8494,3 +8494,20 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots(arbitrary), 0);
   assert.strictEqual(dots(dot), 1);
 });
+
+test("back-gesture catches Kotlin onKeyDown and onKeyUp that swallow KEYCODE_BACK (issue #720)", () => {
+  const lines = (src, file = "MainActivity.kt") => scanSource(src, file, { kind: "mobile" })
+    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  const keyDown = [
+    "class MainActivity : ComponentActivity() {",
+    "    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {",
+    "        if (keyCode == KeyEvent.KEYCODE_BACK) return true",
+    "        return super.onKeyDown(keyCode, event)",
+    "    }",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(lines(keyDown), [2]);
+  assert.deepStrictEqual(lines(keyDown.replace("onKeyDown", "onKeyUp")), [2]);
+  assert.deepStrictEqual(lines(keyDown.replace("KeyEvent.KEYCODE_BACK", "KEYCODE_HOME")), []);
+  assert.deepStrictEqual(lines(keyDown.replace("override fun onKeyDown", "fun onKeyDown")), []);
+});

@@ -3286,7 +3286,8 @@ const rules = [
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
         // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
         js: /\bgestureEnabled\s*[:=]\s*\{?\s*false|\bswipeBackEnabled\s*:\s*false\b/,
-        kotlin: /override\s+fun\s+onBackPressed\s*\(/,
+        // Issue #720: catching KEYCODE_BACK in onKeyDown/onKeyUp is the same deprecated Back takeover.
+        kotlin: /override\s+fun\s+onBackPressed\s*\(|override\s+fun\s+onKey(?:Down|Up)\s*\([^)]*\)[^{]*\{[^}]*\b(?:KeyEvent\.)?KEYCODE_BACK\b/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
         web: /\bswipeBackEnabled\s*:\s*false\b/,
