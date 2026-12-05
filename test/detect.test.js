@@ -526,6 +526,27 @@ test("buzzword-copy flags common filler from issue #405", () => {
   assert.deepStrictEqual(buzz("const allInOne = true;\n", "a.ts"), []);
 });
 
+test("buzzword-copy flags game-changing and game-changers (issue #717)", () => {
+  const buzz = (src, file) => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const hero = [
+    "<p>A game-changing way to plan your week.</p>",
+    "<p>A Game Changing app for teams.</p>",
+    "<p>Gamechanging sync.</p>",
+    "<p>Built by game-changers.</p>",
+    "<p>Made for game changers.</p>",
+    "<p>A game changer for small teams.</p>",
+    "<p>A game-changer.</p>",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(hero, "Hero.tsx"), [1, 2, 3, 4, 5, 6, 7]);
+  // Identifiers stay quiet, as in #656.
+  assert.deepStrictEqual(buzz([
+    '<a href="/blog/game-changing-ideas">Read the post</a>',
+    '<div className="game-changing-banner">New</div>',
+    "const gameChangingFeature = true;",
+    "<p>Gamechangers</p>",
+  ].join("\n") + "\n", "Hero.tsx"), []);
+});
+
 test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)", () => {
   // Issue #475: all-in-one in a URL slug, a class name, an i18n key or a CSS
   // selector is an identifier, never copy shown to a user.
@@ -1581,6 +1602,22 @@ test("gradient-text flags text brushes only, not gradient backgrounds (issue #66
   assert.deepStrictEqual(scanSource(spanStyle, "a.kt").map((f) => f.rule), ["gradient-text"]);
   const copied = "Text(\"Hi\", style = MaterialTheme.typography.headlineLarge.copy(brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))))\n";
   assert.deepStrictEqual(scanSource(copied, "a.kt").map((f) => f.rule), ["gradient-text"]);
+});
+
+test("gradient-text reads many Compose brushes in one file the same as one at a time (issue #612)", () => {
+  const src = [
+    "Text(\"a\", style = TextStyle(brush = Brush.linearGradient(c)))",
+    "Box(Modifier.background(brush = Brush.verticalGradient(c)))",
+    "Text(\"b\", style = TextStyle (color = pick(x), brush = Brush.linearGradient(c)))",
+    "Box(Modifier.border(1.dp, brush = Brush.linearGradient(c)))",
+    "Text(\"c\", style = headline.copy(fontSize = sp(2), brush = Brush.linearGradient(c)))",
+    "MyTextStyle(brush = Brush.linearGradient(c))",
+    "withStyle(SpanStyle(\n  brush = Brush.linearGradient(c))) { append(\"d\") }",
+    "brush = Brush.linearGradient(c)",
+  ].join("\n") + "\n";
+  const lines = scanSource(src, "a.kt").filter((f) => f.rule === "gradient-text").map((f) => f.line);
+  // The SpanStyle brush is on line 8; the bare brush on line 9 is in no call.
+  assert.deepStrictEqual(lines, [1, 3, 5, 8]);
 });
 
 test("gradient-text flags a text brush kept in a val (issue #577)", () => {
@@ -4235,6 +4272,22 @@ test("sparkle-icon flags Android sparkle drawables, not settings keys (issue #57
   assert.deepStrictEqual(sparkleLines(layout('<ImageButton android:src="@drawable/ic_awesome_24" />'), "toolbar.xml"), []);
 });
 
+test("sparkle-icon flags Flutter's rounded, outlined and sharp sparkle icons (issue #727)", () => {
+  const sparkleLines = (src) => scanSource(src, "ai_button.dart", { kind: "mobile" }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  for (const base of ["auto_awesome", "auto_fix_high", "auto_fix_normal", "auto_fix_off"]) {
+    for (const style of ["_rounded", "_outlined", "_sharp"]) {
+      assert.deepStrictEqual(sparkleLines(`const Icon(Icons.${base}${style})\n`), [1], base + style);
+    }
+  }
+  // Different icons, in any style, stay quiet.
+  for (const icon of ["auto_awesome_mosaic", "auto_awesome_motion", "auto_awesome_mosaic_rounded", "auto_awesome_motion_sharp"]) {
+    assert.deepStrictEqual(sparkleLines(`const Icon(Icons.${icon})\n`), [], icon);
+  }
+  // A key or a variable named like the icon is not an icon (#476).
+  assert.deepStrictEqual(sparkleLines("final auto_fix_high_rounded = true;\n"), []);
+  assert.deepStrictEqual(sparkleLines("const prefs = { auto_fix_high_rounded: 1 };\n"), []);
+});
+
 test("sparkle-icon flags react-icons sparkle names, not unrelated icons", () => {
   const sparkleLines = (src) => scanSource(src, "Ai.tsx").filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   // Issue #197: the repro.
@@ -4641,6 +4694,28 @@ Text("FAQ")`,
     ).filter((f) => f.rule === "tracked-caps-label"),
     [],
   );
+});
+
+test("tracked-caps-label reads Compose letter spacing written in em (issue #552)", () => {
+  const flagged = (source) => scanSource(source, "Header.kt").map((f) => f.rule);
+
+  assert.deepStrictEqual(flagged('Text("OVERVIEW", letterSpacing = 0.1.em)\n'), ["tracked-caps-label"]);
+  assert.deepStrictEqual(
+    flagged('Text("Recent activity".uppercase(), letterSpacing = 0.1.em)\n'),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    flagged('Text("OVERVIEW", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.em))\n'),
+    ["tracked-caps-label"],
+  );
+  // The sp form keeps its threshold of 1.
+  assert.deepStrictEqual(flagged('Text("OVERVIEW", letterSpacing = 2.sp)\n'), ["tracked-caps-label"]);
+
+  // Near misses stay quiet: tracking under 0.05em, a label that is not in
+  // capitals, and sp under 1.
+  assert.deepStrictEqual(flagged('Text("OVERVIEW", letterSpacing = 0.02.em)\n'), []);
+  assert.deepStrictEqual(flagged('Text("Overview", letterSpacing = 0.1.em)\n'), []);
+  assert.deepStrictEqual(flagged('Text("OVERVIEW", letterSpacing = 0.5.sp)\n'), []);
 });
 
 test("tracked-caps-label pairs Android style items within the same style (issue #553)", () => {
@@ -6336,6 +6411,24 @@ test("drawer-nav catches Android XML's DrawerLayout, androidx and support librar
   assert.deepStrictEqual(drawerLines("<FrameLayout>\n  <!-- <androidx.drawerlayout.widget.DrawerLayout /> -->\n</FrameLayout>\n"), []);
 });
 
+test("drawer-nav catches the Android menu drawable on a View toolbar (issue #724)", () => {
+  const drawerLines = (src, file) =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+  const toolbar = (icon) => `<androidx.appcompat.widget.Toolbar\n  android:id="@+id/toolbar"\n  app:navigationIcon="${icon}" />\n`;
+  for (const name of ["ic_menu_24", "ic_menu", "menu", "baseline_menu_24", "ic_baseline_menu_24", "outline_menu_24", "twotone_menu_20"]) {
+    assert.deepStrictEqual(drawerLines(toolbar(`@drawable/${name}`), "activity_main.xml"), [3], name);
+  }
+  assert.deepStrictEqual(drawerLines("binding.toolbar.setNavigationIcon(R.drawable.ic_baseline_menu_24)\n", "MainActivity.kt"), [1]);
+  assert.deepStrictEqual(drawerLines("toolbar.setNavigationIcon(R.drawable.ic_menu_24)\n", "MainActivity.kt"), [1]);
+
+  // Other drawables and menu resources stay quiet.
+  for (const ref of ["@drawable/ic_menu_book_24", "@drawable/ic_more_vert_24", "@drawable/menu_background", "@menu/main_menu"]) {
+    assert.deepStrictEqual(drawerLines(toolbar(ref), "activity_main.xml"), [], ref);
+  }
+  assert.deepStrictEqual(drawerLines("toolbar.inflateMenu(R.menu.main_menu)\n", "MainActivity.kt"), []);
+  assert.deepStrictEqual(drawerLines("toolbar.setNavigationIcon(R.drawable.ic_menu_open_24)\n", "MainActivity.kt"), []);
+});
+
 test("drawer-nav catches React Native's DrawerLayoutAndroid (issue #463)", () => {
   const drawerLines = (src, file = "Drawer.tsx") =>
     scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
@@ -6541,6 +6634,49 @@ test("status-dot reads effective declarations within one CSS rule", () => {
   assert.strictEqual(dots('<span style="width:8px;height:8px;border-radius:50%"></span>', "a.html"), 1);
   assert.strictEqual(dots("<span style='color:red; width:6px; height:6px; border-radius:50%'></span>", "a.html"), 1);
   assert.strictEqual(dots(`<div style="color:red; width:8px;"></div>\n<span style='color:red; width:8px; height:8px;'></span>\n<span style='color:red; border-radius:50%;'></span>`, "a.html"), 0);
+});
+
+test("status-dot flags small Flutter CircleAvatar dots without image or child (issue #560)", () => {
+  const lines = (src) => scanSource(src, "status.dart").filter((f) => f.rule === "status-dot").map((f) => f.line);
+
+  // Exact issue repro and boundary radii (1.5 to 6, matching small 3..12 diameter).
+  assert.deepStrictEqual(lines([
+    "Row(children: [",
+    "  CircleAvatar(radius: 4, backgroundColor: Colors.green),",
+    '  Text("Online"),',
+    "])",
+  ].join("\n")), [2]);
+  assert.deepStrictEqual(lines([
+    "const CircleAvatar(radius: 1.5, backgroundColor: Colors.red),",
+    "CircleAvatar(",
+    "  backgroundColor: Colors.green,",
+    "  radius: 6.0,",
+    "),",
+    "CircleAvatar(radius: 4, key: const ValueKey('child: ignored'), backgroundColor: Colors.green),",
+  ].join("\n")), [1, 2, 6]);
+  // Outer avatar is large with a child; only the nested small dot counts, on its own line.
+  assert.deepStrictEqual(lines([
+    "CircleAvatar(",
+    "  radius: 20,",
+    "  child: CircleAvatar(radius: 4, backgroundColor: Colors.green),",
+    ")",
+  ].join("\n")), [3]);
+
+  // Near misses stay quiet: out-of-range radius, image/child content, default radius, nested args, strings/comments.
+  assert.deepStrictEqual(lines([
+    "CircleAvatar(radius: 20, backgroundColor: Colors.green),",
+    "CircleAvatar(radius: 1.4, backgroundColor: Colors.green),",
+    "CircleAvatar(radius: 6.1, backgroundColor: Colors.green),",
+    "CircleAvatar(radius: 5, backgroundImage: NetworkImage(url)),",
+    "CircleAvatar(radius: 5, foregroundImage: AssetImage('badge.png')),",
+    "CircleAvatar(radius: 5, child: Text('A')),",
+    "CircleAvatar(backgroundColor: Colors.green),",
+    "CircleAvatar(minRadius: 4, maxRadius: 4, backgroundColor: Colors.green),",
+    "CircleAvatar(backgroundColor: colorFor(radius: 4)),",
+    "CircleAvatar(radius: 4 + 16, backgroundColor: Colors.green),",
+    'final example = "CircleAvatar(radius: 4, backgroundColor: Colors.green)";',
+    "// CircleAvatar(radius: 4, backgroundColor: Colors.green)",
+  ].join("\n")), []);
 });
 
 test("default-lucide flags three stock feature icons once, on the import line", () => {
@@ -7393,6 +7529,20 @@ test("slop-gradient catches Flutter SweepGradient and SwiftUI EllipticalGradient
     lines("// final a = BoxDecoration(gradient: SweepGradient(colors: [Colors.purple, Colors.pink]));\n", "sweep.dart"),
     [],
   );
+});
+
+test("slop-gradient catches SwiftUI .angularGradient and .conicGradient shape styles (issue #718)", () => {
+  const lines = (src, file) => scanSource(src, file).filter((f) => f.rule === "slop-gradient").map((f) => f.line);
+  const angular = (stops) => `Circle()\n  .fill(.angularGradient(colors: [${stops}], center: .center, startAngle: .zero, endAngle: .degrees(360)))\n`;
+  const conic = (stops) => `Circle()\n  .strokeBorder(.conicGradient(colors: [${stops}], center: .center), lineWidth: 4)\n`;
+  assert.deepStrictEqual(lines(angular(".purple, .pink, .purple"), "Ring.swift"), [2]);
+  assert.deepStrictEqual(lines(conic(".indigo, .pink"), "Ring.swift"), [2]);
+  // Stops outside the palette stay quiet.
+  assert.deepStrictEqual(lines(angular(".blue, .teal"), "Ring.swift"), []);
+  assert.deepStrictEqual(lines(conic(".orange, .yellow"), "Ring.swift"), []);
+  // So does a file named for an icon, logo or brand.
+  assert.deepStrictEqual(lines(angular(".purple, .pink"), "AppIcon.swift"), []);
+  assert.deepStrictEqual(lines(conic(".indigo, .pink"), "BrandLogo.swift"), []);
 });
 
 test("drawer-nav flags Lucide's Menu only when it is imported from Lucide (issue #518)", () => {
