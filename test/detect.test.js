@@ -1504,6 +1504,9 @@ test("reduced-motion longhands match exact properties and paired list items (iss
   // The shorter duration list repeats to pair with the remaining names.
   assert.deepStrictEqual(reduced(".hero { animation-name: float, bob; animation-duration: 1s; }"), [1]);
   assert.deepStrictEqual(reduced(".hero { animation-name: float; animation-duration: .0s; }"), []);
+  assert.deepStrictEqual(reduced('<div style="animation-name: float; animation-duration: 1s">x</div>\n', "a.html"), [1]);
+  assert.deepStrictEqual(reduced("<div style='animation-name: float; animation-duration: 0s'>x</div>\n", "a.html"), []);
+  assert.deepStrictEqual(reduced('<div style="animation-name: float">x</div>\n<p style="animation-duration: 1s">y</p>\n', "a.html"), []);
 });
 
 test("reduced-motion reads a motion variant in another string of the same cn() call (issue #655)", () => {

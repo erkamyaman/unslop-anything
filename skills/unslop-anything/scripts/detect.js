@@ -1630,6 +1630,13 @@ function longhandAnimationPlays(code, at) {
     else if (code[close] === "}" && depth-- === 0) break;
   }
   let own = code.slice(open + 1, close);
+  const from = Math.max(0, at - 1000);
+  const attribute = /\bstyle\s*=\s*(["'])[^"'<>{}]*$/i.exec(code.slice(from, at));
+  if (attribute) {
+    const start = from + attribute.index + attribute[0].indexOf(attribute[1]) + 1;
+    const end = code.indexOf(attribute[1], at);
+    own = code.slice(start, end < 0 ? code.length : end);
+  }
   while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, ";");
   let names;
   let durations;
