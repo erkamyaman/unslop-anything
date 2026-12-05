@@ -2207,6 +2207,12 @@ test("welcome-back catches a plain Welcome with a name and greetings without a c
     ["<h1>{`Hey ${name}`}</h1>\n", "Home.tsx"],
     ['Text("Hello \\(user.name)")\n', "HomeView.swift"],
     ["<h1>Welcome {user.firstName}</h1>\n", "Home.tsx"],
+    ["<h1>Welcome back {user.firstName}</h1>\n", "Home.tsx"],
+    ["<h1>Good morning {user.firstName}</h1>\n", "Home.tsx"],
+    ["<h1>{`Good evening ${name}`}</h1>\n", "Home.tsx"],
+    ["<h1>{`Good ${timeOfDay} ${name}`}</h1>\n", "Home.tsx"],
+    ['Text("Good morning \\(user.name)")\n', "HomeView.swift"],
+    ['Text("Welcome back $name")\n', "Home.kt"],
     ['Text("Hi $name 👋🏽")\n', "Home.kt"],
     ["Text('Hey $name!')\n", "home.dart"],
   ]) {
@@ -2221,6 +2227,9 @@ test("welcome-back catches a plain Welcome with a name and greetings without a c
     "<h1>Hi there</h1>\n",
     "<p>Hello world</p>\n",
     "<p>Hi Sarah</p>\n",
+    "<h1>Welcome back to Acme</h1>\n",
+    "<h1>Good morning team</h1>\n",
+    "<h1>Good morning</h1>\n",
     'console.log(`Welcome, ${user.name}`);\n',
     'console.log(`Hi ${user.name}`);\n',
   ]) {
