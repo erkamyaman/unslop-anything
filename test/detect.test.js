@@ -8678,6 +8678,23 @@ test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in 
   ].join("\n"), "Home.vue"), [3, 4]);
 });
 
+test("back-gesture reports a React Native hardwareBackPress handler that always returns true (issue #743)", () => {
+  const lines = (src) =>
+    scanSource(src, "PaymentScreen.tsx", { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+
+  // The handler swallows Back every time.
+  assert.deepStrictEqual(lines('const sub = BackHandler.addEventListener("hardwareBackPress", () => true);\n'), [1]);
+  assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => true)\n"), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return true; });\n'), [1]);
+  assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => { return true })\n"), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener(\n  "hardwareBackPress",\n  () => true,\n);\n'), [1]);
+
+  // A real guard, a handler passed by name and a handler that lets Back through stay quiet.
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { if (open) { close(); return true; } return false; });\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", onBack);\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => false);\n'), []);
+});
+
 test("oops-error skips println, Swift fatalError and its kin, Kotlin error() and Dart log() (issue #640)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind })
     .filter((f) => f.rule === "oops-error").map((f) => f.line);
