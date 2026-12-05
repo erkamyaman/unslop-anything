@@ -1611,10 +1611,55 @@ function loadingCssMotion(code, stack) {
       for (const a of matches(/\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, body)) {
         animations.add(bodyAt + a.index);
       }
+      for (const a of matches(/\banimation-name\s*:/, body)) animations.add(bodyAt + a.index);
       for (const name of cssAnimationNames(body)) keyframes.add(name);
     }
   }
   return { keyframes, animations };
+}
+
+function longhandAnimationPlays(code, at) {
+  let open = at;
+  for (let depth = 0; --open >= 0; ) {
+    if (code[open] === "}") depth++;
+    else if (code[open] === "{" && depth-- === 0) break;
+  }
+  let close = at;
+  for (let depth = 0; close < code.length; close++) {
+    if (code[close] === "{") depth++;
+    else if (code[close] === "}" && depth-- === 0) break;
+  }
+  let own = code.slice(open + 1, close);
+  const from = Math.max(0, at - 1000);
+  const attribute = /\bstyle\s*=\s*(["'])[^"'<>{}]*$/i.exec(code.slice(from, at));
+  if (attribute) {
+    const start = from + attribute.index + attribute[0].indexOf(attribute[1]) + 1;
+    const end = code.indexOf(attribute[1], at);
+    own = code.slice(start, end < 0 ? code.length : end);
+  }
+  while (/\{[^{}]*\}/.test(own)) own = own.replace(/\{[^{}]*\}/g, ";");
+  let names;
+  let durations;
+  for (const declaration of splitCssValue(blankComments(own, "css"), ";")) {
+    const property = /^\s*([\w-]+)\s*:\s*([\s\S]*?)\s*$/.exec(declaration);
+    if (!property) continue;
+    const value = property[2].replace(/!\s*important\s*$/i, "").trim();
+    if (property[1].toLowerCase() === "animation-name") names = value;
+    else if (property[1].toLowerCase() === "animation-duration") durations = value;
+  }
+  if (names === undefined || durations === undefined) return false;
+  const nameList = splitCssValue(names, ",").map((name) =>
+    name.trim().replace(/^(?:"([\s\S]*)"|'([\s\S]*)')$/, "$1$2").trim());
+  const durationList = splitCssValue(durations, ",").map((item) => {
+    const match = /^((?:\d+(?:\.\d*)?|\.\d+))(ms|s)?$/i.exec(item.trim());
+    if (!match) return null;
+    const value = Number(match[1]);
+    const unit = (match[2] || "").toLowerCase();
+    if (!unit && value !== 0) return null;
+    return unit === "ms" ? value / 1000 : value;
+  });
+  return nameList.some((name, index) => !/^none$/i.test(name) &&
+    durationList[index % durationList.length] !== null && durationList[index % durationList.length] > 0);
 }
 
 function hasDecorativeLoop(selector, body) {
@@ -4202,10 +4247,14 @@ const rules = [
       // Loading spinners are skipped like Tailwind animate-spin (#580): a rule
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
-      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, code)) {
+      // The animation-name longhand counts when its rule sets a non-zero duration (#783).
+      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*[^;{}]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
+        } else if (/^animation-name/.test(m[0])) {
+          if (loading.animations.has(m.index)) continue;
+          if (!longhandAnimationPlays(code, m.index)) continue;
         } else if (loading.animations.has(m.index)) {
           continue;
         }
@@ -4626,8 +4675,8 @@ const rules = [
         });
         if (quoteStart !== -1) quoted.push([quoteStart, end === -1 ? code.length : end]);
         // onClick/onclick (React, HTML), onClick$ (Qwik), @click/v-on:click (Vue, Alpine),
-        // x-on:click (Alpine), on:click (Svelte) and (click) (Angular).
-        const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];
+        // x-on:click (Alpine), on:click (Svelte), wire:click (Livewire) and (click) (Angular).
+        const handlers = [...top.matchAll(/\s(?:(on[cC]lick\$?|@click|v-on:click|x-on:click|on:click|wire:click)((?:\.[\w-]+|\|\w+)*)|\(click\))\s*=/g)];
         if (handlers.length === 0) continue;
         // Alpine's `.outside` (`.away` in Alpine 2) runs the handler on a click anywhere else,
         // to close a menu or modal: the element itself is not a click target (#637).
@@ -4635,7 +4684,9 @@ const rules = [
           (name === "@click" || name === "x-on:click") && /\.(?:outside|away)(?![\w-])/.test(modifiers);
         if (handlers.every(clickedElsewhere)) continue;
         // Angular's routerLink / [routerLink] sets href on the anchor when it renders (#464).
-        if (/^<a\b/.test(tag) && /(?:^|[\s{:[])(?:href|routerLink)\]?\s*=/.test(tag)) continue;
+        // The attribute names come from `top`, so an `href=` written inside another attribute's
+        // quoted text (`title="Use href=/plans"`) does not exempt the anchor.
+        if (/^<a\b/.test(tag) && /(?:^|[\s{:[])(?:href|routerLink)\]?\s*=/.test(top)) continue;
         // MUI `component` and Chakra `as` pick the element rendered: a button, or an anchor with href, is a real control (#713).
         if (
           /^<(?:Box|Stack|Flex|Grid|Typography)\b/.test(tag) &&

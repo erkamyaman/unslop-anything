@@ -1472,6 +1472,43 @@ test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #5
   assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
 });
 
+test("reduced-motion reads an animation written with the animation-name longhand (issue #783)", () => {
+  const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // Issue repro: the longhands set a looping animation and stay quiet.
+  const longhand = ".hero-badge {\n  animation-name: float;\n  animation-duration: 3s;\n  animation-iteration-count: infinite;\n}\n";
+  assert.deepStrictEqual(reduced(longhand, "hero.css"), [2]);
+  assert.deepStrictEqual(reduced(`<style>\n${longhand}</style>\n`, "hero.html"), [3]);
+  // Quiet: no name, no duration, a zero duration, and a spinner name.
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: none;\n  animation-duration: 3s;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float;\n  animation-duration: 0s;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".spinner {\n  animation-name: spin;\n  animation-duration: 1s;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".card {\n  animation-name: float;\n  .child { animation-duration: 3s; }\n}\n", "a.scss"), []);
+  assert.deepStrictEqual(reduced(".card {\n  .child { color: red; }\n  animation-duration: 3s;\n  animation-name: float;\n}\n", "a.scss"), [4]);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float, bob;\n  animation-duration: 0s, 1s;\n}\n", "a.css"), [2]);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name:\n    float;\n  animation-duration: 3s;\n}\n", "a.css"), [2]);
+  // A prefers-reduced-motion fallback anywhere in the file silences it, and only one finding is reported.
+  assert.deepStrictEqual(reduced(`@media (prefers-reduced-motion: reduce) { .hero-badge { animation: none; } }\n${longhand}`, "hero.css"), []);
+  assert.deepStrictEqual(reduced(`${longhand}.other {\n  animation-name: bob;\n  animation-duration: 2s;\n}\n`, "hero.css"), [2]);
+});
+
+test("reduced-motion longhands match exact properties and paired list items (issue #820)", () => {
+  const reduced = (src, file = "a.css") => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  assert.deepStrictEqual(reduced(".hero { --animation-name: float; --animation-duration: 1s; }"), []);
+  assert.deepStrictEqual(reduced(".hero { animation-name: float; --animation-duration: 1s; }"), []);
+  assert.deepStrictEqual(reduced(".hero { --animation-name: float; animation-duration: 1s; }"), []);
+  assert.deepStrictEqual(reduced(".hero { animation-name: none, float; animation-duration: 1s; }"), [1]);
+  assert.deepStrictEqual(reduced(".hero { animation-name: none-float; animation-duration: 1s; }"), [1]);
+  // Extra duration items are ignored after the last animation name.
+  assert.deepStrictEqual(reduced(".hero { animation-name: float; animation-duration: 0s, 1s; }"), []);
+  // The shorter duration list repeats to pair with the remaining names.
+  assert.deepStrictEqual(reduced(".hero { animation-name: float, bob; animation-duration: 1s; }"), [1]);
+  assert.deepStrictEqual(reduced(".hero { animation-name: float; animation-duration: .0s; }"), []);
+  assert.deepStrictEqual(reduced('<div style="animation-name: float; animation-duration: 1s">x</div>\n', "a.html"), [1]);
+  assert.deepStrictEqual(reduced("<div style='animation-name: float; animation-duration: 0s'>x</div>\n", "a.html"), []);
+  assert.deepStrictEqual(reduced('<div style="animation-name: float">x</div>\n<p style="animation-duration: 1s">y</p>\n', "a.html"), []);
+});
+
 test("reduced-motion reads a motion variant in another string of the same cn() call (issue #655)", () => {
   const motionLines = (src) => scanSource(src, "Hint.tsx", { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce", "motion-reduce:animate-none")}>Scroll</div>\n'), []);
@@ -9336,6 +9373,23 @@ test("invented-stat skips percentages in <option> and <button> (issue #667)", ()
   ), []);
   assert.deepStrictEqual(lines('<button onClick={() => setZoom(1)}>100%</button>\n<Button>50%</Button>\n<option>1k+</option>\n', "Toolbar.tsx"), []);
   assert.deepStrictEqual(lines('<div className="stat">98%</div>\n<span>10k+</span>\n<p>$2.5M</p>\n<dd>99.9%</dd>\n<button-stat>98%</button-stat>\n<Button.Stat>98%</Button.Stat>\n', "Stats.tsx"), [1, 2, 3, 4, 5, 6]);
+});
+
+test("clickable-div reads Livewire's wire:click on a div (issue #781)", () => {
+  const rulesFor = (src, file = "resources/views/livewire/plans.blade.php") => scanSource(src, file).map((f) => `${f.rule}:${f.line}`);
+  // The issue's repro: the handler on a card and on a row, with a modifier.
+  assert.deepStrictEqual(rulesFor('<div class="plan" wire:click="select({{ $plan->id }})">\n  {{ $plan->name }}\n</div>\n'), ["clickable-div:1"]);
+  assert.deepStrictEqual(rulesFor('<li wire:click.prevent="open">Open</li>\n'), ["clickable-div:1"]);
+  assert.deepStrictEqual(rulesFor('<span wire:click.stop="close">x</span>\n'), ["clickable-div:1"]);
+  // A button and an anchor with an href are interactive already.
+  assert.deepStrictEqual(rulesFor('<button wire:click="save">Save</button>\n'), []);
+  assert.deepStrictEqual(rulesFor('<a href="/plans" wire:click="load">Plans</a>\n'), []);
+  // A role and a tab stop make the element reachable, as for the other handlers.
+  assert.deepStrictEqual(rulesFor('<div role="button" tabindex="0" wire:click="open">x</div>\n'), []);
+  // Other Livewire attributes are not click handlers.
+  assert.deepStrictEqual(rulesFor('<div wire:model="name" wire:key="plan-1" wire:loading>x</div>\n'), []);
+  // An `href=` written inside another attribute's text does not exempt the anchor.
+  assert.deepStrictEqual(rulesFor('<a wire:click="open" title="Use href=/plans">x</a>\n'), ["clickable-div:1"]);
 });
 
 test("clickable-div ignores handler names inside quoted attribute values (issue #666)", () => {
