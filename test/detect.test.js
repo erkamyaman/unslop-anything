@@ -8902,3 +8902,18 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots(arbitrary), 0);
   assert.strictEqual(dots(dot), 1);
 });
+
+test("back-gesture catches an empty Compose BackHandler or OnBackPressedCallback (issue #791)", () => {
+  const lines = (src) => scanSource(src, "CheckoutScreen.kt", { kind: "mobile" })
+    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  assert.deepStrictEqual(lines("@Composable\nfun CheckoutScreen() {\n    BackHandler {}\n    Column { Text(\"Pay\") }\n}\n"), [3]);
+  assert.deepStrictEqual(lines("BackHandler(enabled = true) { }\n"), [1]);
+  assert.deepStrictEqual(lines("BackHandler { // swallow\n    /* nothing */\n}\n"), [1]);
+  assert.deepStrictEqual(lines("onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {\n    override fun handleOnBackPressed() {}\n})\n"), [2]);
+  assert.deepStrictEqual(lines("onBackPressedDispatcher.addCallback(this) { }\n"), [1]);
+  assert.deepStrictEqual(lines("BackHandler(enabled = hasChanges) { showDiscardDialog = true }\n"), []);
+  assert.deepStrictEqual(lines("BackHandler(enabled = false) {}\n"), []);
+  assert.deepStrictEqual(lines("object : OnBackPressedCallback(true) {\n    override fun handleOnBackPressed() { viewModel.onBack() }\n}\n"), []);
+  assert.deepStrictEqual(lines("onBackPressedDispatcher.addCallback(this) { viewModel.onBack() }\n"), []);
+  assert.deepStrictEqual(lines("override fun onBackPressed() {\n    super.onBackPressed()\n}\n"), [1]);
+});

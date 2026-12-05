@@ -3321,6 +3321,12 @@ const rules = [
           if (/\bKEYCODE_BACK\b/.test(code.slice(m.index, end))) hits.push(m.index);
           keyHandler.lastIndex = Math.max(keyHandler.lastIndex, end);
         }
+        // Issue #791: an empty Compose BackHandler or OnBackPressedCallback body also blocks Back (comments are already blanked).
+        const empty = /\bBackHandler\s*(\([^(){}]*\))?\s*\{|\bfun\s+handleOnBackPressed\s*\(\s*\)\s*(?::\s*Unit\s*)?\{|\baddCallback\s*\([^(){}]*\)\s*\{|\baddCallback\s*\{/g;
+        while ((m = empty.exec(code))) {
+          const open = m.index + m[0].length - 1;
+          if (/^\s*$/.test(code.slice(open + 1, closeOf(code, open) - 1)) && !/\benabled\s*=\s*false\b/.test(m[1] ?? "")) hits.push(m.index);
+        }
         hits.sort((a, b) => a - b);
       }
       // Issue #639: per outlet, swipeGesture false in JSX, Angular (also inline templates in .ts)
