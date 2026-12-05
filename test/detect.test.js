@@ -161,6 +161,17 @@ test("fixed-text-size catches UIFont italic and monospaced system fonts at a fix
   assert.deepStrictEqual(linesOf("import UIKit\nlet a = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlabel.adjustsFontForContentSizeCategory = true\n"), []);
 });
 
+test("fixed-text-size catches UIKit system fonts written with a leading dot, without UIFont (issue #792)", () => {
+  const linesOf = (src) => scanSource(src, "ProfileHeader.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  const fixed = "import UIKit\ntitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)\nbutton.titleLabel?.font = .boldSystemFont(ofSize: 15)\nlabel.font = .italicSystemFont(ofSize: 15)\nlabel.font = .monospacedSystemFont(ofSize: 13, weight: .regular)\nlabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)\n";
+  assert.deepStrictEqual(linesOf(fixed), [2, 3, 4, 5, 6]);
+  // Quiet: a scaled font, a file that already uses UIFontMetrics, or a macOS-only file.
+  assert.deepStrictEqual(linesOf("import UIKit\nlabel.font = .preferredFont(forTextStyle: .headline)\n"), []);
+  assert.deepStrictEqual(linesOf("import UIKit\ntitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)\nlet m = UIFontMetrics(forTextStyle: .body)\n"), []);
+  assert.deepStrictEqual(linesOf("import UIKit\ntitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)\nlabel.adjustsFontForContentSizeCategory = true\n"), []);
+  assert.deepStrictEqual(linesOf("import AppKit\nlabel.font = .systemFont(ofSize: 13)\n"), []);
+});
+
 test("fixed-text-size skips Swift files that build for macOS only", () => {
   const rulesOf = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   const text = 'Text("Hi").font(.system(size: 13))\n';
