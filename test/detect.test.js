@@ -1263,6 +1263,9 @@ test("vague-button leaves a title tooltip on an HTML element alone (issue #779)"
   assert.deepStrictEqual(lines('<button aria-label="Submit"><SendIcon /></button>\n'), [1]);
   // a vague text label still reports when the tooltip says the same
   assert.deepStrictEqual(lines('<button title="Submit">Submit</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<Button disabled={count <limit && ready} title="Submit" />\n'), [1]);
+  assert.deepStrictEqual(lines('<button disabled={count < 1} title="Submit">Save address</button>\n'), []);
+  assert.deepStrictEqual(lines('<div onClick={() => { buttons[0].title = "Submit"; }}>Save</div>\n'), [1]);
 });
 
 test("vague-button flags repeated vague link labels, counted per family (issue #407)", () => {

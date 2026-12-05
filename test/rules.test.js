@@ -196,6 +196,8 @@ const hostile = [
   ["fixed-text-size", "xml", repeat('<item name="android:textSize" a="b"\n', 900000)],
   ["tracked-caps-label", "js", repeat('<Typography variant="overline" ', 300000)],
   ["tracked-caps-label", "js", repeat('<Typography variant="overline" ', 300000) + ">"],
+  ["vague-button", "js", "<button " + repeat('title="Submit" ', 300000) + ">x</button>"],
+  ["vague-button", "js", repeat('<button title="Submit" ', 300000)],
   ["tracked-caps-label", "xml", repeat("<style>", 300000)],
   ["tracked-caps-label", "xml", repeat("<style ", 300000)],
   ["tracked-caps-label", "xml", "<style>" + repeat("<item ", 300000) + "</style>"],
