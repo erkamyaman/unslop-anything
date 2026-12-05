@@ -2404,6 +2404,26 @@ test("img-no-alt flags Next.js <Image> without alt, and ignores <ImageGallery>",
   assert.deepStrictEqual(rulesFor("<Image source={logo} accessibilityLabel=\"Logo\" />\n"), []);
 });
 
+test("img-no-alt flags MUI <CardMedia component=\"img\"> without alt (issue #714)", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  // Flagged: component="img" renders a plain <img>, on one line, across lines, or as {"img"}.
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" height="140" image="/paella.jpg" />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<CardMedia\n  component="img"\n  height="140"\n  image="/paella.jpg"\n/>\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<CardMedia component={"img"} image="/paella.jpg" />\n'), ["img-no-alt"]);
+  // Unflagged: alt present (even empty or an expression), a spread, or an ARIA opt-out.
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/paella.jpg" alt="Paella dish" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/paella.jpg" alt="" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/paella.jpg" alt={title} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" {...props} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/paella.jpg" role="presentation" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/paella.jpg" aria-label="Paella dish" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/paella.jpg" aria-hidden="true" />\n'), []);
+  // Unflagged: without component it renders a div with a background image; video and iframe are not images.
+  assert.deepStrictEqual(rulesFor('<CardMedia sx={{ height: 140 }} image="/paella.jpg" title="Paella" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="video" src="/clip.mp4" controls />\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="iframe" src="https://example.com" />\n'), []);
+});
+
 test("img-no-alt flags TDesign <t-image> and <TImage> without alt, and ignores <t-image-viewer>", () => {
   const rulesFor = (src) => scanSource(src, "Cover.vue").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<template>\n  <t-image src="/cover.png" fit="cover" />\n</template>\n'), ["img-no-alt"]);
