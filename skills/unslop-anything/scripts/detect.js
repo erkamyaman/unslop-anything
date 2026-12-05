@@ -1799,6 +1799,29 @@ function namedCallArgument(code, from, to, name) {
   return valueStart === -1 ? "" : code.slice(valueStart, to);
 }
 
+// The width: of the nearest call around index that sets one, like the Container
+// holding a BoxDecoration. null when it is missing or not a plain number.
+function enclosingDartWidth(dart, index, budget) {
+  const from = Math.max(0, index - 600);
+  const calls = [...dart.slice(from, index).matchAll(/\b[A-Z]\w*\s*\(/g)];
+  for (let idx = calls.length - 1; idx >= 0; idx--) {
+    const open = from + calls[idx].index + calls[idx][0].length - 1;
+    const close = closeIndex(dart, open);
+    budget.spent += (close >= 0 ? close : dart.length) - open;
+    if(close !== -1 && close <= index) {
+      continue;
+    }
+
+    const end = close === -1 ? dart.length : close - 1;
+    const width = namedCallArgument(dart, open + 1, end, /\s*width\s*:\s*/y).trim();
+    if(width) {
+      return /^\d+(?:\.\d+)?$/.test(width) ? +width : null;
+    }
+  }
+
+  return null;
+}
+
 // `text` with every nested { ... } blanked (newlines kept), so a scan of an
 // object body sees only its top-level keys.
 function topLevelOnly(text) {
@@ -2761,14 +2784,22 @@ const rules = [
         }
       }
       if (stack === "dart") {
+        const dart = maskStrings(code, "dart");
+        const budget = { spent: 0 };
         for (const m of matches(/BoxShape\.circle/, code)) {
-          const around = code.slice(Math.max(0, m.index - 220), m.index + 120);
-          const w = /width:\s*(\d+(?:\.\d+)?)/.exec(around);
-          if (w && small(+w[1])) hits.push(m.index);
+          if(budget.spent > SCAN_BUDGET) {
+            break;
+          }
+
+          // the size comes from the widget holding the decoration, not a spacer next to it (issue #726)
+          const w = enclosingDartWidth(dart, m.index, budget);
+          if(w !== null && small(w)) {
+            hits.push(m.index);
+          }
         }
+
         if (code.includes("CircleAvatar")) {
           // Small CircleAvatar with no image or child draws the same status dot (issue #560).
-          const dart = maskStrings(code, "dart");
           const radiusArg = /\s*radius\s*:\s*/y;
           const avatarContent = /\s*(?:backgroundImage|foregroundImage|child)\s*:\s*/y;
           let spent = 0;

@@ -7032,6 +7032,21 @@ test("status-dot stays quiet for larger round elements and non-round shapes", ()
   assert.strictEqual(dots('<span className="w-[40px] h-[40px] rounded-full" />', "a.tsx"), 0);
 });
 
+test("status-dot reads a Flutter circle's width from its own widget, not a spacer next to it (issue #726)", () => {
+  const lines = (src) => scanSource(src, "author_row.dart").filter((f) => f.rule === "status-dot").map((f) => f.line);
+  const avatar = "  Container(\n    width: 40,\n    height: 40,\n    decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.grey),\n  ),\n";
+  // a spacer before or after the 40px circle is not its size
+  assert.deepStrictEqual(lines(`Row(children: [\n  const SizedBox(width: 8),\n${avatar}])\n`), []);
+  assert.deepStrictEqual(lines(`Row(children: [\n${avatar}  const SizedBox(width: 8),\n])\n`), []);
+  // nor is the border width inside the decoration
+  assert.deepStrictEqual(lines("Container(\n  width: 40,\n  height: 40,\n  decoration: BoxDecoration(\n    border: Border.all(width: 3),\n    shape: BoxShape.circle,\n  ),\n)\n"), []);
+  // the real dot still reports, with the size before or after the decoration or on a wrapping SizedBox
+  assert.deepStrictEqual(lines("Container(\n  width: 8,\n  height: 8,\n  decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.green),\n)\n"), [4]);
+  assert.deepStrictEqual(lines("Container(\n  decoration: const BoxDecoration(shape: BoxShape.circle),\n  width: 8,\n  height: 8,\n)\n"), [2]);
+  assert.deepStrictEqual(lines("SizedBox(\n  width: 8,\n  height: 8,\n  child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle)),\n)\n"), [4]);
+  assert.deepStrictEqual(lines("Row(children: [\n  const SizedBox(width: 40),\n  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle)),\n])\n"), [3]);
+});
+
 test("status-dot reads effective declarations within one CSS rule", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
 

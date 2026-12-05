@@ -169,6 +169,8 @@ const hostile = [
   ["default-lucide", "js", repeat('<path d="M0 0" />\n', 2000000)],
   ["status-dot", "css", "a {" + repeat("width: 8px; ", 300000) + "}"],
   ["status-dot", "css", repeat("a { width: 8px; ", 300000)],
+  ["status-dot", "dart", repeat("Container(BoxShape.circle ", 300000)],
+  ["status-dot", "dart", repeat("A(", 200000) + repeat("BoxShape.circle ", 300000)],
   ["vague-button", "swift", repeat("Button(", 200000)],
   ["vague-button", "js", repeat("<button>Submit</button>", 200000)],
   ["vague-button", "js", repeat("<a>Learn more</a>", 400000)],
