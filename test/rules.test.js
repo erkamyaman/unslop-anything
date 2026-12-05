@@ -32,6 +32,16 @@ test("status-dot in CSS reports the width line and honours an ignore comment", (
   assert.deepStrictEqual(linesFor("status-dot", '<i style="color: red;\n width: 8px; height: 8px; border-radius: 50%"></i>', "a.html"), [2]);
 });
 
+test("status-dot keeps widths in their own CSS block or inline style", () => {
+  const html = [
+    "<style>.line { width: 8px; height: 2px; border-radius: 50% }",
+    ".dot { width: 4px; width: 8px; height: 8px; border-radius: 50% }</style>",
+    '<i style="width: 8px; height: 2px; border-radius: 50%"></i>',
+    '<i style="width: 4px; width: 8px; height: 8px; border-radius: 50%"></i>',
+  ].join("\n");
+  assert.deepStrictEqual(linesFor("status-dot", html, "a.html"), [2, 4]);
+});
+
 test("welcome-back sees interpolated names in Swift, Kotlin, Dart and Android strings", () => {
   const cases = [
     ['Text("Welcome back, \\(user.name)")', "a.swift"],
@@ -196,6 +206,10 @@ const hostile = [
   ["focus-removed", "css", repeat(".a:focus{outline:none}", 900000)],
   ["focus-removed", "js", repeat('cn("outline-none") ', 300000)],
   ["fixed-text-size", "xml", repeat('<item name="android:textSize" a="b"\n', 900000)],
+  ["tracked-caps-label", "js", repeat('<Typography variant="overline" ', 300000)],
+  ["tracked-caps-label", "js", repeat('<Typography variant="overline" ', 300000) + ">"],
+  ["vague-button", "js", "<button " + repeat('title="Submit" ', 300000) + ">x</button>"],
+  ["vague-button", "js", repeat('<button title="Submit" ', 300000)],
   ["tracked-caps-label", "xml", repeat("<style>", 300000)],
   ["tracked-caps-label", "xml", repeat("<style ", 300000)],
   ["tracked-caps-label", "xml", "<style>" + repeat("<item ", 300000) + "</style>"],
