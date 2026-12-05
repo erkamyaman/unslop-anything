@@ -5940,6 +5940,41 @@ test("clickable-div flags click handlers on header, footer and figure (issue #28
   assert.deepStrictEqual(linesFor("<figcaption onClick={open}>A</figcaption>\n"), []);
 });
 
+test("clickable-div flags onClick on MUI and Chakra layout components like Box and Stack (issue #713)", () => {
+  const linesFor = (src, file = "OrderRow.tsx") =>
+    scanSource(src, file)
+      .filter((f) => f.rule === "clickable-div")
+      .map((f) => f.line);
+
+  assert.deepStrictEqual(linesFor('<Box onClick={() => setOpen(true)} sx={{ p: 2 }}>Open details</Box>\n'), [1]);
+  assert.deepStrictEqual(linesFor('<Stack direction="row" onClick={select}>Plan</Stack>\n'), [1]);
+  assert.deepStrictEqual(linesFor("<Flex onClick={open}>Open</Flex>\n"), [1]);
+  assert.deepStrictEqual(linesFor("<Grid onClick={open}>Open</Grid>\n"), [1]);
+  assert.deepStrictEqual(linesFor("<Typography onClick={copy}>Copy link</Typography>\n"), [1]);
+
+  // Rendering a real control (MUI component, Chakra as) keeps it quiet.
+  assert.deepStrictEqual(linesFor('<Box component="button" onClick={open}>Open</Box>\n'), []);
+  assert.deepStrictEqual(linesFor('<Box component="a" href="/plan" onClick={open}>Plan</Box>\n'), []);
+  assert.deepStrictEqual(linesFor('<Box as="button" onClick={open}>Open</Box>\n'), []);
+  assert.deepStrictEqual(linesFor('<Box as="a" href="/plan" onClick={open}>Plan</Box>\n'), []);
+  assert.deepStrictEqual(linesFor("<Box as={Button} onClick={open}>Open</Box>\n"), []);
+  assert.deepStrictEqual(linesFor("<Stack component={IconButton} onClick={open} />\n"), []);
+  // An interactive role with a tabIndex keeps it quiet, like a div.
+  assert.deepStrictEqual(linesFor('<Box role="button" tabIndex={0} onClick={open}>Open</Box>\n'), []);
+
+  // Near misses: real controls and other names that only start the same way.
+  for (const src of [
+    "<Button onClick={go}>Go</Button>\n",
+    "<IconButton onClick={go} />\n",
+    "<ListItemButton onClick={go}>Go</ListItemButton>\n",
+    "<CardActionArea onClick={go}>Go</CardActionArea>\n",
+    "<BoxPlot onClick={go} />\n",
+    "<Boxed onClick={go} />\n",
+  ]) {
+    assert.deepStrictEqual(linesFor(src), [], src);
+  }
+});
+
 test("clickable-div does not read data-role and data-tabindex as a role and a tab stop (issue #323)", () => {
   const linesFor = (src, file = "Row.tsx") =>
     scanSource(src, file)

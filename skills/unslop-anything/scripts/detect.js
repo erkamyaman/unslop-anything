@@ -4603,7 +4603,8 @@ const rules = [
       const budget = { spent: 0 };
       const quoted = [];
       let quotedIdx = 0;
-      for (const m of matches(/<(?:div|span|li|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|i|svg)(?=[\s/>])/, code)) {
+      // MUI and Chakra layout components (Box, Stack, Flex, Grid, Typography) render a div, p or span (#713).
+      for (const m of matches(/<(?:div|span|li|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|i|svg|Box|Stack|Flex|Grid|Typography)(?=[\s/>])/, code)) {
         while (quotedIdx < quoted.length && quoted[quotedIdx][1] <= m.index) quotedIdx++;
         if (quotedIdx < quoted.length && m.index >= quoted[quotedIdx][0]) continue;
         if (budget.spent > SCAN_BUDGET) break;
@@ -4635,6 +4636,15 @@ const rules = [
         if (handlers.every(clickedElsewhere)) continue;
         // Angular's routerLink / [routerLink] sets href on the anchor when it renders (#464).
         if (/^<a\b/.test(tag) && /(?:^|[\s{:[])(?:href|routerLink)\]?\s*=/.test(tag)) continue;
+        // MUI `component` and Chakra `as` pick the element rendered: a button, or an anchor with href, is a real control (#713).
+        if (
+          /^<(?:Box|Stack|Flex|Grid|Typography)\b/.test(tag) &&
+          (/(?<![\w-])(?:component|as)\s*=\s*["'{`]*\s*button\b/.test(tag) ||
+            /(?<![\w-])(?:component|as)\s*=\s*\{\s*\w*Button\b/.test(tag) ||
+            (/(?<![\w-])(?:component|as)\s*=\s*["'{`]*\s*a\b/.test(tag) && /(?<![\w-])href\s*=/.test(tag)))
+        ) {
+          continue;
+        }
         // A non-semantic clickable element (or href-less anchor) is only
         // keyboard- and screen-reader-accessible when it has both an
         // interactive ARIA role and a tabIndex.
