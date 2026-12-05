@@ -98,6 +98,31 @@ test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => 
   assert.deepStrictEqual(scanSource("VStack { }.ignoresSafeArea(edges: .top)", "a.swift"), []);
 });
 
+test("safe-area-off flags .ignoresSafeArea(edges: .vertical) and [.top, .bottom] (issue #744)", () => {
+  const lines = (src) =>
+    scanSource(src, "Feed.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
+
+  for (const src of [
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: .vertical)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.container, edges: .vertical)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.container, edges: [.top, .bottom])\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.bottom, .top])\n',
+    'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea(.vertical)\n',
+    'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea([.top, .bottom])\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [2], src);
+  }
+
+  for (const src of [
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: .horizontal)\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.top, .leading])\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(.keyboard, edges: .vertical)\n',
+    "Color.black\n  .ignoresSafeArea(edges: .vertical)\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("safe-area-off skips multi-line background receivers without hiding container views", () => {
   const lines = (src) => scanSource(src, "a.swift").filter((f) => f.rule === "safe-area-off").map((f) => f.line);
   const quiet = [
