@@ -8233,6 +8233,19 @@ test("back-gesture reports Ionic's swipeBackEnabled: false and swipeGesture fals
   assert.deepStrictEqual(lines('<ion-nav swipe-gesture="false"></ion-nav>\n', "index.html"), [1]);
 });
 
+test("back-gesture reports React Navigation headerBackVisible: false (issue #742)", () => {
+  const lines = (src, file) =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: false }} />\n', "app/_layout.tsx"), [1]);
+  assert.deepStrictEqual(lines('const options = { headerBackVisible : false, title: "Order" };\n', "OrderScreen.ts"), [1]);
+  assert.deepStrictEqual(lines('export const screenOptions = { headerBackVisible:false };\n', "OrderScreen.js"), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen options={{ headerBackVisible: false }} />\n', "Layout.jsx"), [1]);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: true }} />\n', "app/_layout.tsx"), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: canGoBack }} />\n', "app/_layout.tsx"), []);
+});
+
 test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in inline Angular templates (issue #639)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "mobile" })
     .filter((f) => f.rule === "back-gesture").map((f) => f.line);
