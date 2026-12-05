@@ -2818,6 +2818,21 @@ const rules = [
           if (isGlowValue(namedCallArgument(dart, open + 1, close - 1, colorArg).trim(), stack)) hits.push(m.index);
         }
       }
+      // React Native's boxShadow array of objects (#837): one object with a glow color and a blur is a glow.
+      if (stack === "js" || stack === "web") {
+        for (const m of matches(/\bboxShadow\s*:\s*\[/, code)) {
+          const close = closeIndex(code, m.index + m[0].length - 1);
+          if (close < 0) continue;
+          for (const o of code.slice(m.index, close).matchAll(/\{([^{}]*)\}/g)) {
+            const color = /(?<![\w$])color\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/.exec(o[1]);
+            const blur = /(?<![\w$])blurRadius\s*:\s*(\d+(?:\.\d+)?)/.exec(o[1]);
+            if (color && blur && +blur[1] > 0 && isGlowValue(color[1] ?? color[2] ?? color[3], stack)) {
+              hits.push(m.index);
+              break;
+            }
+          }
+        }
+      }
       return hits;
     },
   },
