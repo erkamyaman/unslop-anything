@@ -2388,14 +2388,19 @@ const rules = [
       // for the whole file and the outermost one that holds the string is taken (#616).
       let twCalls = null;
       const twState = { next: 0 };
+      // Whether a scope holds a slop stop. Arbitrary stops carry the color itself:
+      // from-[#7c3aed], from-[rgb(...)], from-[hsl(...)].
+      const slopStops = (scope) => {
+        const arbitrary = [...scope.matchAll(/\b(?:from|via|to)-\[([^\]]+)\]/g)].map((s) => s[1].replace(/_/g, " ")).join(" ");
+        return /\b(?:from|via|to)-(?:purple|violet|indigo|fuchsia|pink)-\d{2,3}\b/.test(scope) || [...hexColors(arbitrary, stack), ...cssFunctionColors(arbitrary)].some(isSlopHue);
+      };
       for (const m of matches(/["'`][^"'`\n]*\bbg-(?:(?:gradient|linear)-|(?:radial|conic)(?=[-/!\s"'`]))[^"'`\n]*["'`]/, code)) {
-        let scope = m[0];
         twCalls ??= tailwindCallScopes(code);
         const call = callHolding(twCalls, m.index, twState);
-        if (call) scope = code.slice(call[0], call[1]);
-        // Arbitrary stops carry the color itself: from-[#7c3aed], from-[rgb(...)], from-[hsl(...)].
-        const arbitrary = [...scope.matchAll(/\b(?:from|via|to)-\[([^\]]+)\]/g)].map((s) => s[1].replace(/_/g, " ")).join(" ");
-        if (/\b(?:from|via|to)-(?:purple|violet|indigo|fuchsia|pink)-\d{2,3}\b/.test(scope) || [...hexColors(arbitrary, stack), ...cssFunctionColors(arbitrary)].some(isSlopHue)) hits.push(m.index);
+        // Every string in one call has the same stops, so the call is read once
+        // and its answer kept on it, as reduced-motion does (#739).
+        if (call && call[2] === undefined) call[2] = slopStops(code.slice(call[0], call[1]));
+        if (call ? call[2] : slopStops(m[0])) hits.push(m.index);
       }
       return hits;
     },

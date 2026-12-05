@@ -189,6 +189,7 @@ const hostile = [
   ["nested-cards", "kotlin", repeat("Card {", 200000)],
   ["slop-gradient", "js", repeat("linear-gradient(", 200000)],
   ["slop-gradient", "js", repeat('cn("bg-gradient-to-r") ', 300000)],
+  ["slop-gradient", "js", repeat('cn(cn("bg-gradient-to-r from-[#7c3aed]") ', 300000)],
   ["drawer-nav", "kotlin", repeat("Scaffold(", 200000)],
   ["tracked-caps-label", "js", repeat('<thead><TableCell className="uppercase tracking-wide">a</TableCell>', 900000)],
   ["focus-removed", "css", repeat(".a:focus{outline:none}", 900000)],
