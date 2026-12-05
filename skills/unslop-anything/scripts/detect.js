@@ -3399,6 +3399,10 @@ const rules = [
         for (const m of matches(/letterSpacing\s*=\s*(\d+(?:\.\d+)?)\.sp\b/, code)) {
           if (+m[1] >= 1 && capsText(m)) hits.push(m.index);
         }
+        // issue #552
+        for (const m of matches(/letterSpacing\s*=\s*(\d+(?:\.\d+)?)\.em\b/, code)) {
+          if (+m[1] >= 0.05 && capsText(m)) hits.push(m.index);
+        }
       }
       if (stack === "xml") {
         for (const m of matches(/android:textAllCaps\s*=\s*["']true["']/, code)) {

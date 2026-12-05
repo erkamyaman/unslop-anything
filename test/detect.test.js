@@ -4643,6 +4643,19 @@ Text("FAQ")`,
   );
 });
 
+test("tracked-caps-label reads Compose letterSpacing in em (issue #552)", () => {
+  const count = (src) =>
+    scanSource(src, "Header.kt").filter((f) => f.rule === "tracked-caps-label").length;
+
+  assert.strictEqual(count('Text("OVERVIEW", letterSpacing = 0.1.em)\n'), 1);
+  assert.strictEqual(count('Text("OVERVIEW", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.1.em))\n'), 1);
+  assert.strictEqual(count('Text(text = "Recent activity".uppercase(), letterSpacing = 0.1.em)\n'), 1);
+  assert.strictEqual(count('Text("OVERVIEW", letterSpacing = 0.05.em)\n'), 1);
+
+  assert.strictEqual(count('Text("OVERVIEW", letterSpacing = 0.02.em)\n'), 0);
+  assert.strictEqual(count('Text("Overview", letterSpacing = 0.1.em)\n'), 0);
+});
+
 test("tracked-caps-label pairs Android style items within the same style (issue #553)", () => {
   const xml = [
     "<resources>",
