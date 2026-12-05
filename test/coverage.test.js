@@ -579,11 +579,11 @@ test("buzzword-copy reads each filler phrase and leaves look-alike words alone",
     "Unlock your potential", "Unlock the potential", "Unlock your full potential", "Unlock the full potential", "A seamless flow", "Works seamlessly",
     "Effortless setup", "Set up effortlessly", "Supercharge your day", "Supercharged search", "Everything all in one place", "A next-level app",
     "A next level app", "Elevate your workflow", "A game-changer", "A gamechanger", "A game changer", "We revolutionize notes", "We revolutionise notes",
-    "Revolutionizing notes", "Unleash your creativity", "It empowers you", "It empowering you", "This will empower you",
+    "Revolutionizing notes", "Unleash your creativity", "Unleashing creativity", "Your ideas, unleashed", "Elevating your morning", "It empowers you", "It empowering you", "This will empower you",
   ];
   const yes = [...phrases.map((p) => `<p>${p}</p>`), ...phrases.map((p) => `<p>${p.toUpperCase()}</p>`)];
   const no = [
-    "<p>Seamlessness</p>", "<p>Unleashed</p>", "<p>Empowerment</p>", "<p>Effortlessness</p>", "<p>Revolution</p>", "<p>Gamechangers</p>",
+    "<p>Seamlessness</p>", "<p>Empowerment</p>", "<p>Effortlessness</p>", "<p>Revolution</p>", "<p>Gamechangers</p>",
     "<p>Elevate the room</p>", "<p>Unlock the door</p>", "<p>Nextlevel</p>", "<p>Power you</p>",
     'import { unleash } from "unleash-client";', 'import "unleash-client";', 'const { unleash } = require("unleash-client");',
     "const unleash = initialize();", "const client = new Unleash(config);", "unleash.isEnabled('x');",
