@@ -3695,6 +3695,31 @@ test("glow-shadow catches every chromatic Tailwind shadow color (issue #708)", (
   }
 });
 
+test("glow-shadow ignores custom classes that merely contain a Tailwind shadow color (issue #740)", () => {
+  const glow = (cls) =>
+    scanSource(`<div className="${cls}" />\n`, "Menu.tsx", { kind: "web" })
+      .filter((f) => f.rule === "glow-shadow")
+      .map((f) => f.line);
+
+  for (const cls of [
+    "shadow-red-500",
+    "shadow-lg shadow-purple-500/40",
+    "hover:shadow-rose-500/40",
+    "dark:md:shadow-violet-500",
+  ]) {
+    assert.deepStrictEqual(glow(cls), [1], cls);
+  }
+
+  for (const cls of [
+    "dropdown-shadow-red-500",
+    "card__inner-shadow-purple-500 p-4",
+    "btn-shadow-blue-500/30",
+    "shadow-red-500-token",
+  ]) {
+    assert.deepStrictEqual(glow(cls), [], cls);
+  }
+});
+
 test("glow-shadow skips inset accent bars with no blur (#111)", () => {
   const bars = [
     ".line.highlighted {",
