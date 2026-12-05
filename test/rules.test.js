@@ -194,6 +194,8 @@ const hostile = [
   ["focus-removed", "css", repeat(".a:focus{outline:none}", 900000)],
   ["focus-removed", "js", repeat('cn("outline-none") ', 300000)],
   ["fixed-text-size", "xml", repeat('<item name="android:textSize" a="b"\n', 900000)],
+  ["tracked-caps-label", "js", repeat('<Typography variant="overline" ', 300000)],
+  ["tracked-caps-label", "js", repeat('<Typography variant="overline" ', 300000) + ">"],
   ["tracked-caps-label", "xml", repeat("<style>", 300000)],
   ["tracked-caps-label", "xml", repeat("<style ", 300000)],
   ["tracked-caps-label", "xml", "<style>" + repeat("<item ", 300000) + "</style>"],
