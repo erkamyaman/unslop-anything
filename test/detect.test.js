@@ -7923,6 +7923,20 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   assert.deepStrictEqual(lines(lazy), []);
 });
 
+test("unvirtualized-list leaves a loop inside a Compose callback alone (issue #721)", () => {
+  const lines = (src) => scanSource(src, "DownloadsScreen.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const column = (body) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    Text("Downloads")\n${body}}\n`;
+  // loops in an argument list draw nothing
+  assert.deepStrictEqual(lines(column('    Button(onClick = { downloads.forEach { it.cancel() } }) { Text("Cancel all") }\n')), []);
+  assert.deepStrictEqual(lines(column("    TextField(value = q, onValueChange = { q = it; for (d in downloads) d.filter(it) })\n")), []);
+  assert.deepStrictEqual(lines(column("    Switch(checked = on, onCheckedChange = { c -> downloads.forEachIndexed { i, d -> d.pause(c) } })\n")), []);
+  // a loop in the body or in a child's trailing lambda still builds a row per item
+  assert.deepStrictEqual(lines(column("    downloads.forEach { DownloadRow(it) }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    Card { downloads.forEach { DownloadRow(it) } }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    for (d in downloads) {\n        DownloadRow(d)\n    }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    for(d in downloads) DownloadRow(d)\n")), [1]);
+});
+
 test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView (issue #555)", () => {
   const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";

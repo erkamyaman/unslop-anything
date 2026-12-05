@@ -1800,12 +1800,12 @@ function namedCallArgument(code, from, to, name) {
 }
 
 // `text` with every nested { ... } blanked (newlines kept), so a scan of an
-// object body sees only its top-level keys.
-function topLevelOnly(text) {
+// object body sees only its top-level keys. Pass "(" to blank argument lists instead.
+function topLevelOnly(text, opener = "{") {
   const parts = [];
   let from = 0;
   for (let i = 0; i < text.length; i++) {
-    if (text[i] !== "{") continue;
+    if (text[i] !== opener) continue;
     const end = closeOf(text, i);
     parts.push(text.slice(from, i), text.slice(i, end).replace(/[^\n]/g, " "));
     from = end;
@@ -3168,8 +3168,12 @@ const rules = [
           if (bodyOpen === -1 || bodyOpen - (m.index + head.length) > 5) continue;
           const bodyEnd = closeOf(code, bodyOpen);
           spent += bodyEnd - bodyOpen;
+          // a loop in an argument list, like onClick = { ... }, draws no rows (issue #721)
+          const rows = topLevelOnly(code.slice(bodyOpen, bodyEnd), "(");
           // forEachIndexed is the same loop with an index (issue #469).
-          if (/\.forEach(?:Indexed)?\b|\bfor\s*\(/.test(code.slice(bodyOpen, bodyEnd))) hits.push(m.index);
+          if(/\.forEach(?:Indexed)?\b|\bfor\s/.test(rows)) {
+            hits.push(m.index);
+          }
         }
       }
       if (stack === "dart") {
