@@ -2131,6 +2131,11 @@ test("welcome-back fires with or without '!'", () => {
   assert.deepStrictEqual(scanSource("const title = `Welcome back, ${name}`;\n", "a.ts").map((f) => f.rule), ["welcome-back"]);
   // A two-word name after the comma still counts.
   assert.deepStrictEqual(scanSource("<Text>Welcome back, Mary Jane</Text>\n", "a.tsx").map((f) => f.rule), ["welcome-back"]);
+  // A comma inside a name expression is not a comma-form greeting separator.
+  assert.deepStrictEqual(
+    scanSource("<h1>Welcome back ${formatName(first, world)}</h1>\n", "a.tsx").map((f) => f.rule),
+    ["welcome-back"],
+  );
 });
 
 test("welcome-back catches time-of-day and hello greetings (issue #406)", () => {
