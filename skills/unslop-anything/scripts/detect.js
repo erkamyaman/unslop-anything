@@ -467,6 +467,16 @@ function stringLiterals(code, stack) {
   const isTriple = (i) =>
     TRIPLE_QUOTE_STACKS.has(stack) && (code[i] === '"' || (code[i] === "'" && stack === "dart")) && code.startsWith(code[i].repeat(3), i);
 
+  const isXmlAttributeValue = (i) => {
+    if (stack !== "xml") return false;
+    const tagStart = code.lastIndexOf("<", i);
+    const tagEnd = code.lastIndexOf(">", i);
+    const commentStart = code.lastIndexOf("<!--", i);
+    const commentEnd = code.lastIndexOf("-->", i);
+    if (commentStart > commentEnd || tagStart <= tagEnd) return false;
+    return /(?:^|\s)[\w:.-]+\s*=\s*$/.test(code.slice(tagStart + 1, i));
+  };
+
   const openLiteral = (i) => {
     const quote = code[i];
     const hashes = rawHashes(i);
@@ -478,7 +488,7 @@ function stringLiterals(code, stack) {
       closer: delimiter + "#".repeat(hashes),
       escapes: hashes === 0 && !(triple && stack === "kotlin") && !(stack === "dart" && dartRawQuote(code, i)),
       interpolates: stack === "swift" && quote === '"' && hashes === 0,
-      lineBound: !triple && hashes === 0 && quote !== "`",
+      lineBound: !triple && hashes === 0 && quote !== "`" && !isXmlAttributeValue(i),
     };
   };
 
@@ -5118,7 +5128,7 @@ function clipSnippet(text) {
 function scanSource(text, file, options = {}) {
   const stack = options.stack || stackForFile(file);
   if (!stack) return [];
-  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text)) return [];
+  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|MaterialCardView|CardView|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text)) return [];
   const code = blankComments(blankTemplateComments(text, file), stack);
   const starts = lineStarts(text);
   const lines = text.split("\n");

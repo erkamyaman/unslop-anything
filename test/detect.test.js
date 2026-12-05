@@ -6154,6 +6154,31 @@ test("nested-cards reads Android XML MaterialCardView and CardView nesting (issu
   );
 });
 
+test("nested-cards scans bare Android card tags and multiline XML attributes (issue #561)", () => {
+  const cardLines = (src) =>
+    scanSource(src, "item_order.xml", { kind: "mobile" }).filter((f) => f.rule === "nested-cards").map((f) => f.line);
+
+  // Bare names must pass the XML stack gate without another recognized Android tag.
+  assert.deepStrictEqual(cardLines("<MaterialCardView>\n  <CardView><View />\n  </CardView>\n</MaterialCardView>\n"), [1]);
+  assert.deepStrictEqual(cardLines("<android.support.v7.widget.CardView>\n  <MaterialCardView><View />\n  </MaterialCardView>\n</android.support.v7.widget.CardView>\n"), [1]);
+
+  // XML attribute values may span lines; their closing quote must not hide nested tags.
+  assert.deepStrictEqual(
+    cardLines('<LinearLayout>\n  <MaterialCardView android:contentDescription="first\nsecond">\n    <CardView><TextView /></CardView>\n  </MaterialCardView>\n</LinearLayout>\n'),
+    [2],
+  );
+
+  // Quotes in XML text stay line-bounded, and comments remain contained separately.
+  assert.deepStrictEqual(
+    cardLines('<LinearLayout>\n"unclosed text\n  <MaterialCardView><CardView><TextView /></CardView></MaterialCardView>\n</LinearLayout>\n'),
+    [3],
+  );
+  assert.deepStrictEqual(
+    cardLines('<LinearLayout>\n  <!-- " comment\n    <MaterialCardView><CardView><TextView /></CardView></MaterialCardView>\n  -->\n</LinearLayout>\n'),
+    [],
+  );
+});
+
 test("glow-shadow skips box-shadow focus rings with no blur (issue #360)", () => {
   const glowLines = (src, file = "a.css") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
