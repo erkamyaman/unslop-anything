@@ -8902,3 +8902,30 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots(arbitrary), 0);
   assert.strictEqual(dots(dot), 1);
 });
+
+test("an .xml file that declares the android namespace is scanned whatever its root (issue #752)", () => {
+  const ns = 'xmlns:android="http://schemas.android.com/apk/res/android"';
+  const body = [
+    "",
+    "    <ImageButton",
+    '        android:src="@drawable/ic_menu_24"',
+    '        android:contentDescription="@string/open_menu" />',
+    "    <Button",
+    '        android:text="Submit" />',
+    "",
+  ].join("\n");
+  const found = (root) =>
+    scanSource(`<${root} ${ns}>${body}</${root}>\n`, "res/layout/part_actions.xml", { kind: "mobile" }).map((f) => `${f.rule}:${f.line}`);
+
+  const expected = found("LinearLayout");
+  assert.deepStrictEqual(expected, ["drawer-nav:3", "vague-button:6"]);
+  for (const root of ["merge", "ScrollView", "GridLayout", "TableLayout"]) {
+    assert.deepStrictEqual(found(root), expected, root);
+  }
+
+  // Files the tag list already lets through are still read without the namespace.
+  assert.deepStrictEqual(scanSource('<resources><item android:textSize="12dp"/></resources>\n', "a.xml").map((f) => f.rule), ["fixed-text-size"]);
+  // XML with neither the namespace nor an Android tag is still skipped.
+  assert.deepStrictEqual(scanSource('<project><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
+  assert.deepStrictEqual(scanSource('<svg><item android:textSize="12dp"/></svg>\n', "a.xml"), []);
+});
