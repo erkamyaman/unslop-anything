@@ -4699,6 +4699,34 @@ test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
   assert.deepStrictEqual(scanSource(three, "Blur.swift").map((f) => f.rule), ["glass-everywhere"]);
 });
 
+test("glass-everywhere counts SwiftUI Material static members (issue #746)", () => {
+  const glass = (src) =>
+    scanSource(src, "Dashboard.swift", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
+
+  const three = [
+    "header.background(Material.ultraThin)",
+    "card.background(Material.thin, in: RoundedRectangle(cornerRadius: 16))",
+    "footer.background(Material.regular)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(three), [1]);
+
+  const thickAndUltra = [
+    "a.background(Material.thick)",
+    "b.background(Material.ultraThick)",
+    "c.background(Material.thin)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(thickAndUltra), [1]);
+
+  // Two surfaces stay quiet; Material.bar does not count.
+  const withBar = [
+    "a.background(Material.ultraThin)",
+    "b.background(Material.thin)",
+    "c.background(Material.bar)",
+    "d.background(Material.bar)",
+  ].join("\n");
+  assert.deepStrictEqual(glass(withBar), []);
+});
+
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
   assert.deepStrictEqual(
     scanSource('<p className="uppercase tracking-[.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
