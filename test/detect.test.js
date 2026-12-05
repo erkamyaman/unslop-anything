@@ -7582,6 +7582,19 @@ test("unvirtualized-list catches List.generate in a Flutter scroll view (issue #
   assert.deepStrictEqual(lines("ListView(scrollDirection: Axis.horizontal, children: List.generate(chips.length, (i) => Chip(chips[i])))"), []);
 });
 
+test("unvirtualized-list catches mapped children in a Flutter GridView (issue #758)", () => {
+  const lines = (src) => scanSource(src, "shop_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  assert.deepStrictEqual(lines("GridView.count(\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), [1]);
+  assert.deepStrictEqual(lines("GridView.extent(\n  maxCrossAxisExtent: 200,\n  children: [for (final p in products) ProductCard(p)],\n)\n"), [1]);
+  assert.deepStrictEqual(lines("GridView(\n  gridDelegate: delegate,\n  children: List.generate(items.length, (i) => ItemTile(items[i])),\n)\n"), [1]);
+
+  // Quiet cases: lazy builders, a fixed literal list, and a horizontal grid.
+  assert.deepStrictEqual(lines("GridView.builder(\n  gridDelegate: delegate,\n  itemCount: products.length,\n  itemBuilder: (c, i) => ProductCard(products[i]),\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.custom(\n  gridDelegate: delegate,\n  childrenDelegate: SliverChildListDelegate(products.map((p) => ProductCard(p)).toList()),\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.count(\n  crossAxisCount: 2,\n  children: const [A(), B(), C()],\n)\n"), []);
+  assert.deepStrictEqual(lines("GridView.count(\n  scrollDirection: Axis.horizontal,\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), []);
+});
+
 test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #469)", () => {
   const lines = (src) => scanSource(src, "List.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const column = (loop) => `@Composable\nfun A(items: List<Item>) {\n    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {\n        ${loop}\n    }\n}\n`;

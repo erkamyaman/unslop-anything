@@ -3161,7 +3161,8 @@ const rules = [
         }
       }
       if (stack === "dart") {
-        const scroller = /\bSingleChildScrollView\s*\(|\bListView\s*\(/g;
+        // GridView.count and GridView.extent take a children list too; .builder and .custom are lazy (issue #758).
+        const scroller = /\bSingleChildScrollView\s*\(|\bListView\s*\(|\bGridView(?:\.(?:count|extent))?\s*\(/g;
         for (const m of matches(scroller, code)) {
           if (spent > SCAN_BUDGET) break;
           const open = m.index + m[0].length - 1;
