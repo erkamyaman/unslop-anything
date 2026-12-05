@@ -7912,6 +7912,33 @@ test("unvirtualized-list catches mapped children in a Flutter GridView (issue #7
   assert.deepStrictEqual(lines("GridView.count(\n  scrollDirection: Axis.horizontal,\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), []);
 });
 
+test("unvirtualized-list catches eager Flutter slivers in CustomScrollView (issue #793)", () => {
+  const lines = (src) => scanSource(src, "orders_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const scroll = (sliver) => `CustomScrollView(\n  slivers: [SliverAppBar(), ${sliver}],\n)\n`;
+  const mapped = "items.map((i) => ItemRow(i)).toList()";
+  const box = (widget, children) => `SliverToBoxAdapter(child: ${widget}(children: ${children}))`;
+
+  for (const sliver of [
+    box("Column", mapped),
+    box("Wrap", "[for (final i in items) ItemRow(i)]"),
+    box("Column", "List.generate(items.length, (i) => ItemRow(items[i]))"),
+    box("Wrap", "[...items.map((i) => ItemRow(i))]"),
+    `SliverList(delegate: SliverChildListDelegate(${mapped}))`,
+    `SliverList.list(children: ${mapped})`,
+  ]) assert.deepStrictEqual(lines(scroll(sliver)), [1], sliver);
+
+  for (const sliver of [
+    "SliverList.builder(itemBuilder: (c, i) => ItemRow(items[i]))",
+    "SliverList(delegate: SliverChildBuilderDelegate((c, i) => ItemRow(items[i])))",
+    "SliverGrid.builder(gridDelegate: grid, itemBuilder: (c, i) => ItemRow(items[i]))",
+    box("Column", "[Header(), Summary()]"),
+    box("Column", '[Text(items.map((i) => i.name).join(", "))]'),
+  ]) assert.deepStrictEqual(lines(scroll(sliver)), [], sliver);
+
+  assert.deepStrictEqual(lines(`CustomScrollView(scrollDirection: Axis.horizontal, slivers: [${box("Column", mapped)}])`), []);
+  assert.deepStrictEqual(lines(box("Column", mapped)), []);
+});
+
 test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #469)", () => {
   const lines = (src) => scanSource(src, "List.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const column = (loop) => `@Composable\nfun A(items: List<Item>) {\n    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {\n        ${loop}\n    }\n}\n`;

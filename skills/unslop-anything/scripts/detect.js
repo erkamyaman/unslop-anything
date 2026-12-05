@@ -2322,6 +2322,38 @@ function hasHorizontalArg(call) {
   return false;
 }
 
+// List.generate and collection-for eagerly build rows just like .map (issue #470).
+function eagerDartChildren(children) {
+  return mapsToList(children) || /\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(children);
+}
+
+function eagerCustomScrollSliver(body) {
+  const slivers = namedCallArgument(body, 1, body.length - 1, /\s*slivers\s*:\s*/y);
+  const calls = /\b([A-Za-z_]\w*(?:\.\w+)?)\s*\(/g;
+  for (let call; (call = calls.exec(slivers)); ) {
+    const open = calls.lastIndex - 1;
+    const close = closeOf(slivers, open);
+    calls.lastIndex = close;
+    let children = "";
+    if (call[1] === "SliverToBoxAdapter") {
+      const child = namedCallArgument(slivers, open + 1, close - 1, /\s*child\s*:\s*/y).trim();
+      const widget = /^(?:const\s+)?(?:Column|Wrap)\s*\(/.exec(child);
+      if (widget) {
+        const start = widget[0].length;
+        children = namedCallArgument(child, start, closeOf(child, start - 1) - 1, /\s*children\s*:\s*/y);
+      }
+    } else if (call[1] === "SliverList.list") {
+      children = namedCallArgument(slivers, open + 1, close - 1, /\s*children\s*:\s*/y);
+    } else if (call[1] === "SliverList") {
+      const delegate = namedCallArgument(slivers, open + 1, close - 1, /\s*delegate\s*:\s*/y).trim();
+      const list = /^(?:const\s+)?SliverChildListDelegate(?:\.fixed)?\s*\(/.exec(delegate);
+      if (list) children = delegate.slice(list[0].length, -1);
+    }
+    if (eagerDartChildren(children)) return true;
+  }
+  return false;
+}
+
 function projectRelative(file) {
   const absolute = path.resolve(file);
   for (let dir = path.dirname(absolute); ; dir = path.dirname(dir)) {
@@ -3175,13 +3207,19 @@ const rules = [
       if (stack === "dart") {
         // GridView.count and GridView.extent take a children list too; .builder and .custom are lazy (issue #758).
         const scroller = /\bSingleChildScrollView\s*\(|\bListView\s*\(|\bGridView(?:\.(?:count|extent))?\s*\(/g;
-        for (const m of matches(scroller, code)) {
+        const dartScrollers = new RegExp(`\\bCustomScrollView\\s*\\(|${scroller.source}`, "g");
+        for (const m of matches(dartScrollers, code)) {
           if (spent > SCAN_BUDGET) break;
           const open = m.index + m[0].length - 1;
           const close = closeOf(code, open);
           spent += close - open;
           let body = code.slice(open, close);
           if (hasHorizontalArg(body)) continue;
+          // CustomScrollView builds row lists in eager slivers, not in its own children (issue #793).
+          if (m[0].startsWith("CustomScrollView")) {
+            if (eagerCustomScrollSliver(body)) hits.push(m.index);
+            continue;
+          }
           for (const inner of [...matches(scroller, body)].reverse()) {
             const innerOpen = inner.index + inner[0].length - 1;
             const innerEnd = closeOf(body, innerOpen);
@@ -3191,8 +3229,7 @@ const rules = [
               body = body.slice(0, inner.index) + body.slice(inner.index, innerEnd).replace(/[^\n]/g, " ") + body.slice(innerEnd);
             }
           }
-          // List.generate( builds every row up front just like .map( (issue #470).
-          if (/children:/.test(body) && (mapsToList(body) || /\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(body))) hits.push(m.index);
+          if (/children:/.test(body) && eagerDartChildren(body)) hits.push(m.index);
         }
       }
       return hits;
