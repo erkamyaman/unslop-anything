@@ -103,7 +103,7 @@ Here's what the 2,072,794 reviews rated 3 stars or lower complained about instea
 
 About a quarter of complaints (26% on the App Store, 24% on Google Play) are things a design and front-end pass can fix. Crashes, lag, and bugs together are 41% on both.
 
-<sub>A random sample of 1,200 low-rated reviews, each read and labelled against written definitions; a review can name several problems. Rounded; 95% intervals are about ±3 to 4 points for the big themes. [The whole method, code, and limits.](research/README.md)</sub>
+<sub>A random sample of 1,200 low-rated reviews, each read and labelled once by Claude against written definitions, with no person checking; a review can name several problems. Rounded; 95% intervals are about ±3 to 4 points for the big themes, and here and below they cover sampling error, not labelling error. [The whole method, code, and limits.](research/README.md)</sub>
 
 And the 4-star reviews, from people who mostly like the app? 87% of them on the App Store and 61% on Google Play still name a problem. It's a different list:
 

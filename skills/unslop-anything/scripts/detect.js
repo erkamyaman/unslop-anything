@@ -3309,7 +3309,8 @@ const rules = [
         // Issue #569: fullScreenGestureEnabled defaults to false; only gestureEnabled: false turns swipe back off.
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
         // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
-        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b/,
+        // Issue #743: a React Native BackHandler listener that always returns true swallows Back.
+        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\2\s*,\s*\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
@@ -3324,6 +3325,12 @@ const rules = [
           const end = closeOf(code, m.index + m[0].length - 1);
           if (/\bKEYCODE_BACK\b/.test(code.slice(m.index, end))) hits.push(m.index);
           keyHandler.lastIndex = Math.max(keyHandler.lastIndex, end);
+        }
+        // Issue #791: an empty Compose BackHandler or OnBackPressedCallback body also blocks Back (comments are already blanked).
+        const empty = /\bBackHandler\s*(\([^(){}]*\))?\s*\{|\bfun\s+handleOnBackPressed\s*\(\s*\)\s*(?::\s*Unit\s*)?\{|\baddCallback\s*\([^(){}]*\)\s*\{|\baddCallback\s*\{/g;
+        while ((m = empty.exec(code))) {
+          const open = m.index + m[0].length - 1;
+          if (/^\s*$/.test(code.slice(open + 1, closeOf(code, open) - 1)) && !/\benabled\s*=\s*false\b/.test(m[1] ?? "")) hits.push(m.index);
         }
         hits.sort((a, b) => a - b);
       }
@@ -4192,6 +4199,25 @@ const rules = [
         }
         if (ownAttribute(m.index)) add(m.index);
       }
+      // React Native Reanimated (#754): entering={FadeInDown.delay(100)} and the
+      // other fade, slide and zoom entrances, with or without modifiers. exiting=
+      // and layout= do not count, and only a real attribute of its tag does.
+      const reanimated = /(?<![\w-])entering\s*=\s*\{\s*(?:[A-Za-z_$][\w$]*\.)?(?:FadeIn(?:Up|Down|Left|Right)?|SlideIn(?:Up|Down|Left|Right)|ZoomIn(?:Up|Down|Left|Right|Rotate|EasyUp|EasyDown)?)\b/;
+      let reanimatedTag = -1;
+      let reanimatedOwn;
+      let reanimatedSpent = 0;
+      for (const m of matches(reanimated, code)) {
+        // element() reads the tag list, so the cost of each hit is counted.
+        reanimatedSpent += tags.length;
+        if (reanimatedSpent > SCAN_BUDGET) break;
+        const start = element(m.index);
+        if (start === m.index) continue;
+        if (start !== reanimatedTag) {
+          reanimatedTag = start;
+          reanimatedOwn = ownTagAttributeScanner(code, start + 1);
+        }
+        if (reanimatedOwn(m.index) && !inPresence(m.index)) hits.add(start);
+      }
       // tailwindcss-animate / tw-animate-css: animate-in with fade-in and
       // slide-in-from-* in one class string. Only unprefixed classes count,
       // so data-[state=open]:animate-in on dialog and menu parts stays quiet.
@@ -4240,6 +4266,21 @@ const rules = [
         animateSpent += str.length;
         if (animateSpent > SCAN_BUDGET) break;
         if (fadeInRe.test(str) && slideInRe.test(str)) add(start + 1);
+      }
+
+      // Animate.css: detect repeated directional entrance animations.
+      const animateCssClass = /\bclass(?:Name)?\s*=\s*\{?\s*(["'`])([^"'`]*?)\1/g;
+      for (const m of matches(animateCssClass, code)) {
+        const classes = m[2];
+        // Animate.css v4
+        const v4 =
+          /(?:^|\s)animate__animated(?:\s|$)/.test(classes) &&
+          /(?:^|\s)animate__(?:fadeIn|slideIn)(?:Up|Down|Left|Right)(?:\s|$)/.test(classes);
+        // Animate.css v3, including WOW.js
+        const v3 =
+          /(?:^|\s)(?:animated|wow)(?:\s|$)/.test(classes) &&
+          /(?:^|\s)(?:fadeIn|slideIn)(?:Up|Down|Left|Right)(?:\s|$)/.test(classes);
+        if (v4 || v3) add(m.index);
       }
       return hits.size >= 3 ? [Math.min(...hits)] : [];
     },
@@ -4701,9 +4742,16 @@ const rules = [
     fix: "Say what failed in the product's words and what the user can do: retry, check the connection, contact support.",
     find({ code, stack }) {
       const hits = [];
+      const edge = (i) => /[<>"`{}]/.test(code[i]) || (code[i] === "'" && !proseApostrophe(code, i));
+      const answered = /\b(?:check(?:ing)?|contact|reach out|reload|refresh|restart|reconnect|(?:sign|log) (?:back in|in again)|go back|your (?:changes|work|data|draft|files?|progress) (?:is|are|was|were|has|have|will)|nothing (?:was|is|has been) lost|because|server|connection|offline|network|internet|timed out|expired|maintenance)\b/i;
       for (const m of matches(/\b(?:wh)?oops\b|something went wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b/i, code)) {
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
+        let start = m.index;
+        while (start > 0 && m.index - start < 300 && !edge(start - 1)) start--;
+        let end = m.index + m[0].length;
+        while (end < code.length && end - m.index < 300 && !edge(end)) end++;
+        if (answered.test(`${code.slice(start, m.index)} ${code.slice(m.index + m[0].length, end)}`)) continue;
         hits.push(m.index);
       }
       return hits;
@@ -4738,6 +4786,7 @@ const rules = [
         // Nor is unleash used as code: `const unleash = ...`, `new Unleash(...)`,
         // `unleash.isEnabled(...)`, `{ unleash }`, `{ unleash: cfg }`.
         if (/^unleash$/i.test(m[0]) && /\b(?:const|let|var|new)\s+$/.test(before)) continue;
+        if (/^all[- ]in[- ]one$/i.test(m[0]) && /^\s+(?:apps|tools|suites|platforms)\b/i.test(code.slice(m.index + m[0].length, m.index + m[0].length + 12))) continue;
         // An object key or destructured name needs a brace or a key colon, so `Dream, unleash, create.` is copy.
         if (m[0] === "unleash" && (/^\.[A-Za-z_$]/.test(after) || (/\{[^{}]*$/.test(before) && /[{,]\s*$/.test(before) && /^\s*[:,}]/.test(after)))) continue;
         // A phrase without a space that sits inside a URL slug, a file path, a class
@@ -5399,8 +5448,9 @@ function clipSnippet(text) {
 function scanSource(text, file, options = {}) {
   const stack = options.stack || stackForFile(file);
   if (!stack) return [];
-  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|MaterialCardView|CardView|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text)) return [];
   const code = blankComments(blankTemplateComments(text, file), stack);
+  // Issue #752: a file that declares the android namespace is Android whatever its root tag, read with comments blanked.
+  if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|MaterialCardView|CardView|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text) && !/xmlns:android\s*=\s*["']http:\/\/schemas\.android\.com\/apk\/res\/android["']/.test(code)) return [];
   const starts = lineStarts(text);
   const lines = text.split("\n");
   const ignoreRules = new Set(options.ignoreRules || []);
