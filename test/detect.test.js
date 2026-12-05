@@ -3695,6 +3695,39 @@ test("glow-shadow catches every chromatic Tailwind shadow color (issue #708)", (
   }
 });
 
+test("glow-shadow catches Android outlineSpotShadowColor and outlineAmbientShadowColor (issue #756)", () => {
+  const xml = [
+    '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">',
+    "    <com.google.android.material.card.MaterialCardView",
+    '        android:elevation="16dp"',
+    '        android:outlineSpotShadowColor="#7C3AED"',
+    '        android:outlineAmbientShadowColor="#7C3AED" />',
+    "</LinearLayout>",
+  ].join("\n");
+  assert.deepStrictEqual(
+    scanSource(xml, "res/layout/card_pro.xml", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [4, 5],
+  );
+  assert.deepStrictEqual(
+    scanSource('card.outlineSpotShadowColor = Color.parseColor("#7C3AED")\n', "ProCard.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
+  assert.deepStrictEqual(
+    scanSource("card.outlineAmbientShadowColor = Color.rgb(124, 58, 237)\n", "ProCard.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
+
+  // Neutral / black / unresolved resource values stay quiet.
+  for (const [src, file] of [
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineSpotShadowColor="#33000000" /></LinearLayout>\n', "res/layout/a.xml"],
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineSpotShadowColor="@android:color/black" /></LinearLayout>\n', "res/layout/a.xml"],
+    ['<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><View android:outlineAmbientShadowColor="@color/brand" /></LinearLayout>\n', "res/layout/a.xml"],
+    ["card.outlineSpotShadowColor = Color.BLACK\n", "ProCard.kt"],
+  ]) {
+    assert.deepStrictEqual(scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "glow-shadow"), [], src);
+  }
+});
+
 test("glow-shadow skips inset accent bars with no blur (#111)", () => {
   const bars = [
     ".line.highlighted {",
