@@ -1,0 +1,154 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1400px;background:#e9e7e3;font-family:-apple-system,"SF Pro Text",sans-serif;padding:44px 60px 52px;color:#1b1b1b}
+.lab{display:flex;align-items:baseline;gap:14px;margin:0 0 12px 2px}
+.lab b{font-size:22px;font-weight:700;letter-spacing:-.2px}
+.lab span{font-size:17px;color:#6b6760}
+.lab.after{margin-top:34px}
+.win{border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.06),0 12px 32px rgba(40,30,20,.12)}
+.bar{height:38px;background:#f3f2f0;border-bottom:1px solid #e2e0dc;display:flex;align-items:center;padding:0 14px;gap:7px}
+.bar i{width:11px;height:11px;border-radius:50%;background:#d6d3ce;display:block}
+.bar .url{margin-left:18px;flex:0 0 360px;height:24px;border-radius:6px;background:#e7e5e1;font-size:12.5px;color:#77736c;display:flex;align-items:center;padding-left:12px}
+.page{height:560px;overflow:hidden;position:relative}
+
+/* before: the calm default */
+.b{display:flex;height:100%;background:#f8f9fb;font-family:-apple-system,sans-serif}
+.b .side{width:220px;background:#fff;border-right:1px solid #eceef2;padding:22px 16px}
+.b .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:26px}
+.b .logo i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:block}
+.b .nav div{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:14.5px;color:#5b6170;margin-bottom:4px}
+.b .nav div i{width:14px;height:14px;border-radius:4px;background:#e5e7ee;display:block}
+.b .nav .on{background:#eef2ff;color:#4f46e5;font-weight:600}
+.b .nav .on i{background:#a5b4fc}
+.b .main{flex:1;padding:26px 30px}
+.b h1{font-size:23px;font-weight:700;letter-spacing:-.3px}
+.b .sub{font-size:14px;color:#7a8090;margin-top:4px}
+.b .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:20px}
+.b .k{background:#fff;border:1px solid #eceef2;border-radius:14px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.b .k p{font-size:13px;color:#7a8090}
+.b .k h2{font-size:26px;font-weight:700;margin-top:6px;letter-spacing:-.5px}
+.b .k em{font-style:normal;font-size:12px;color:#10b981;font-weight:600}
+.b .row{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-top:16px}
+.b .card{background:#fff;border:1px solid #eceef2;border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.b .card h3{font-size:15px;font-weight:600}
+.b .chart{height:130px;margin-top:12px;background:linear-gradient(180deg,rgba(99,102,241,.18),rgba(99,102,241,0));clip-path:polygon(0 80%,15% 70%,30% 72%,45% 50%,60% 56%,75% 38%,100% 20%,100% 100%,0 100%)}
+.b .ai{background:linear-gradient(135deg,#f5f3ff,#eef2ff);border-color:#e0dcfb}
+.b .ai h3{color:#6d28d9}
+.b .ai p{font-size:13px;color:#5b6170;margin-top:8px;line-height:1.5}
+.b .ai button{margin-top:14px;background:#5b4ee6;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600}
+.b table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}
+.b td{padding:10px 4px;border-top:1px solid #f0f1f4;color:#3b4050}
+.b .pill{display:inline-flex;align-items:center;gap:6px;background:#f3f4f6;border-radius:20px;padding:3px 10px;font-size:12px}
+.b .pill i{width:7px;height:7px;border-radius:50%;display:block}
+
+/* after: dense dispatch board */
+.a{height:100%;font-family:"Helvetica Neue",Helvetica,sans-serif;background:#fff}
+.a .top{height:46px;background:#14181d;color:#cfd3d8;display:flex;align-items:center;padding:0 18px;gap:22px;font-size:14px}
+.a .top b{color:#fff;font-size:15px;display:flex;align-items:center;gap:8px}
+.a .top b i{font-style:normal;background:#f2c200;color:#14181d;font-size:11px;font-weight:800;padding:2px 5px;border-radius:3px}
+.a .top .cur{color:#fff;font-weight:600}
+.a .top .f{margin-left:auto;width:300px;height:28px;border:1px solid #39414b;border-radius:5px;font-size:12.5px;color:#8b939c;display:flex;align-items:center;padding:0 10px}
+.a .day{display:flex;align-items:baseline;gap:14px;padding:16px 18px 10px}
+.a .day h1{font-size:20px;font-weight:700}
+.a .day span{font-size:14px;color:#5c636b}
+.a .day .late{color:#b42318;font-weight:700}
+.a .day .risk{color:#a15c00;font-weight:700}
+.a .tabs{display:flex;gap:24px;padding:0 18px;border-bottom:1px solid #e3e5e8;font-size:13.5px;color:#5c636b}
+.a .tabs div{padding:8px 0}
+.a .tabs .on{color:#14181d;font-weight:600;border-bottom:2px solid #14181d}
+.a table{width:100%;border-collapse:collapse;font-size:13px}
+.a th{text-align:left;font-weight:600;color:#5c636b;padding:8px 10px;background:#f6f7f8;border-bottom:1px solid #e3e5e8;font-size:12px}
+.a td{padding:8.5px 10px;border-bottom:1px solid #eef0f2;white-space:nowrap}
+.a td.m{font-family:Menlo,monospace;font-size:12.5px}
+.a tr.l td:first-child{box-shadow:inset 3px 0 #b42318}
+.a tr.r td:first-child{box-shadow:inset 3px 0 #e0a100}
+.a .L{color:#b42318;font-weight:700}
+.a .R{color:#a15c00;font-weight:700}
+.a .q{color:#8a9097}
+.a .why{color:#4a5058}
+.a .act{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+</style></head><body>
+
+<div class="lab"><b>Before</b><span>The calm default every model reaches for</span></div>
+<div class="win"><div class="bar"><i></i><i></i><i></i><div class="url">app.dockline.io/dashboard</div></div>
+<div class="page"><div class="b">
+ <div class="side"><div class="logo"><i></i>Dockline</div>
+  <div class="nav"><div class="on"><i></i>Dashboard</div><div><i></i>Shipments</div><div><i></i>Carriers</div><div><i></i>Analytics</div><div><i></i>Settings</div></div></div>
+ <div class="main">
+  <h1>Welcome back, Sarah 👋</h1><div class="sub">Here's what's happening with your fleet today.</div>
+  <div class="kpis">
+   <div class="k"><p>Active Shipments</p><h2>1,284</h2><em>↑ 12.5% vs last week</em></div>
+   <div class="k"><p>On-time Rate</p><h2>98.2%</h2><em>↑ 2.1%</em></div>
+   <div class="k"><p>Avg. Delivery</p><h2>2.4d</h2><em>↑ 8.3%</em></div>
+   <div class="k"><p>Fleet Score</p><h2>94/100</h2><em>Excellent</em></div>
+  </div>
+  <div class="row">
+   <div class="card"><h3>Shipment Volume</h3><div class="chart"></div></div>
+   <div class="card ai"><h3>✨ AI Insights</h3><p>Your fleet is performing great! Our AI detected opportunities to optimize routes and boost efficiency by up to 23%.</p><button>View insights</button></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Recent Shipments</h3>
+   <table><tr><td>#SH-2041</td><td>Dallas, TX</td><td><span class="pill"><i style="background:#10b981"></i>In Transit</span></td></tr>
+   <tr><td>#SH-2040</td><td>Denver, CO</td><td><span class="pill"><i style="background:#f59e0b"></i>Pending</span></td></tr></table></div>
+ </div></div></div></div>
+
+<style>
+.z{height:100%;background:#fbfaf8;color:#1c1f24;font-family:-apple-system,"SF Pro Text",sans-serif;font-feature-settings:"tnum"}
+.z .top{height:52px;display:flex;align-items:center;gap:28px;padding:0 32px;border-bottom:1px solid #ebe8e3;font-size:14px;color:#6a6f76}
+.z .top .wm{font-weight:700;color:#1c1f24;font-size:15.5px;letter-spacing:-.2px;margin-right:8px}
+.z .top .on{color:#1c1f24;font-weight:600}
+.z .top .s{margin-left:auto;width:260px;height:32px;border-radius:8px;background:#f0eee9;display:flex;align-items:center;padding:0 12px;font-size:13px;color:#8b8f95}
+.z .hd{padding:24px 32px 6px;display:flex;align-items:baseline;justify-content:space-between}
+.z .hd h1{font-size:26px;font-weight:650;letter-spacing:-.5px}
+.z .hd p{font-size:15px;color:#5d6269;margin-top:4px}
+.z .hd p b{color:#b3261e;font-weight:600}
+.z .hd p i{font-style:normal;color:#9a5b00;font-weight:600}
+.z .cols{display:grid;grid-template-columns:1fr 330px;gap:36px;padding:14px 32px 0}
+.z h2{font-size:12.5px;font-weight:600;color:#6a6f76;margin-bottom:6px}
+.z .ld{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 0;border-top:1px solid #ebe8e3}
+.z .ld .ln{font-size:16.5px;font-weight:600;letter-spacing:-.2px}
+.z .ld .ln span{color:#9aa0a6;font-weight:400;margin:0 6px}
+.z .ld .why{font-size:13.5px;color:#4b5057;margin-top:3px}
+.z .ld .meta{font-size:12.5px;color:#8b8f95;margin-top:3px}
+.z .ld .late{color:#b3261e;font-weight:600}
+.z .ld .risk{color:#9a5b00;font-weight:600}
+.z .btn{font-size:13px;font-weight:600;padding:8px 14px;border-radius:8px;border:1px solid #d9d5ce;background:#fff;white-space:nowrap}
+.z .btn.p{background:#1c1f24;color:#fff;border-color:#1c1f24}
+.z .sec2{margin-top:16px}
+.z .ot{font-size:13px}
+.z .ot div{display:flex;justify-content:space-between;padding:8.5px 0;border-top:1px solid #ebe8e3;color:#3d4248}
+.z .ot div span:last-child{color:#8b8f95}
+.z .more{font-size:13px;color:#6a6f76;padding-top:10px;border-top:1px solid #ebe8e3}
+</style>
+<div class="lab after"><b>After</b><span>Late loads first, the reason, and who to call</span></div>
+<div class="win"><div class="bar"><i></i><i></i><i></i><div class="url">app.dockline.io/today</div></div>
+<div class="page"><div class="z">
+ <div class="top"><span class="wm">Dockline</span><span class="on">Today</span><span>Loads</span><span>Carriers</span><span>Lanes</span><div class="s">Find a load, carrier or city</div></div>
+ <div class="hd"><div><h1>Tuesday, November 17</h1><p><b>3 loads are late</b> and <i>3 may miss their window.</i> The other 178 are on time.</p></div></div>
+ <div class="cols">
+  <div>
+   <h2>Late, call now</h2>
+   <div class="ld"><div><div class="ln">Chicago<span>→</span>Dallas</div><div class="why">Driver reported the I-44 closure. Arrives 16:42, <span class="late">42 min after the window</span>.</div><div class="meta">L-88213, Ridgeway Freight</div></div><span class="btn p">Call driver</span></div>
+   <div class="ld"><div><div class="ln">Memphis<span>→</span>Atlanta</div><div class="why">No GPS ping since 10:12. Arrives 13:55, <span class="late">55 min late</span>.</div><div class="meta">L-88190, Bluegate Logistics</div></div><span class="btn p">Call carrier</span></div>
+   <div class="ld"><div><div class="ln">Reno<span>→</span>Boise</div><div class="why">Reefer fault, stopped in Winnemucca. <span class="late">1 h 20 late</span>.</div><div class="meta">L-88177, High Desert Haul</div></div><span class="btn p">Call driver</span></div>
+   <h2 class="sec2">Might miss the window</h2>
+   <div class="ld"><div><div class="ln">Columbus<span>→</span>Nashville</div><div class="why">Driver's hours run out at 19:05, <span class="risk">12 min to spare</span>.</div></div><span class="btn">Plan a relay</span></div>
+   <div class="ld"><div><div class="ln">Laredo<span>→</span>Houston</div><div class="why">95 min wait at the border, <span class="risk">20 min to spare</span>.</div></div><span class="btn">Tell the receiver</span></div>
+  </div>
+  <div>
+   <h2>On time</h2>
+   <div class="ot">
+    <div><span>Kansas City → Omaha</span><span>13:48</span></div>
+    <div><span>St. Louis → Indianapolis</span><span>16:20</span></div>
+    <div><span>Phoenix → Tucson</span><span>Unloading</span></div>
+    <div><span>Portland → Seattle</span><span>12:30</span></div>
+    <div><span>Louisville → Cincinnati</span><span>15:10</span></div>
+    <div><span>Savannah → Charlotte</span><span>18:35</span></div>
+    <div><span>Fresno → Sacramento</span><span>11:15</span></div>
+    <div><span>Albuquerque → El Paso</span><span>14:50</span></div>
+    <div><span>Detroit → Toledo</span><span>Delivered</span></div>
+    <div class="more">and 169 more</div>
+   </div>
+  </div>
+ </div>
+</div></div></div>
+</body></html>
