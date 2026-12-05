@@ -3706,6 +3706,9 @@ test("glow-shadow ignores custom classes that merely contain a Tailwind shadow c
     "shadow-lg shadow-purple-500/40",
     "hover:shadow-rose-500/40",
     "dark:md:shadow-violet-500",
+    "drop-shadow-lg drop-shadow-purple-500/50",
+    "text-shadow-lg text-shadow-sky-300",
+    "inset-shadow-sm inset-shadow-indigo-500",
   ]) {
     assert.deepStrictEqual(glow(cls), [1], cls);
   }
@@ -3715,6 +3718,7 @@ test("glow-shadow ignores custom classes that merely contain a Tailwind shadow c
     "card__inner-shadow-purple-500 p-4",
     "btn-shadow-blue-500/30",
     "shadow-red-500-token",
+    "backdrop-shadow-red-500",
   ]) {
     assert.deepStrictEqual(glow(cls), [], cls);
   }
