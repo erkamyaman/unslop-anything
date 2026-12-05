@@ -8902,3 +8902,26 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots(arbitrary), 0);
   assert.strictEqual(dots(dot), 1);
 });
+
+test("tracked-caps-label still flags a class-based TableCell under TableHead (issue #500)", () => {
+  const flagged = (code) => scanSource(code, "Table.tsx").filter((f) => f.rule === "tracked-caps-label").length;
+  const cell = '<TableCell className="uppercase tracking-wide">Name</TableCell>';
+  assert.strictEqual(flagged(`<TableHead>\n  <TableRow>${cell}</TableRow>\n</TableHead>`), 1);
+  assert.strictEqual(flagged(`<TableHeader>\n  <TableRow>${cell}</TableRow>\n</TableHeader>`), 0);
+});
+
+test("tracked-caps-label catches MUI Typography variant overline (issue #789)", () => {
+  const flagged = (code) => scanSource(code, "Hero.tsx").filter((f) => f.rule === "tracked-caps-label").length;
+  assert.strictEqual(flagged('<Typography variant="overline" color="text.secondary">New feature</Typography>'), 1);
+  assert.strictEqual(flagged("<Typography variant='overline'>New feature</Typography>"), 1);
+  assert.strictEqual(flagged('<Typography variant={"overline"}>New feature</Typography>'), 1);
+  assert.strictEqual(flagged('<Typography variant="overline" sx={{ textTransform: "none" }}>New feature</Typography>'), 0);
+  assert.strictEqual(flagged('<Typography variant="overline" sx={{ letterSpacing: 0 }}>New feature</Typography>'), 0);
+  assert.strictEqual(
+    flagged("<TableHead>\n  <TableRow>\n    <TableCell><Typography variant=\"overline\">Name</Typography></TableCell>\n  </TableRow>\n</TableHead>"),
+    0,
+  );
+  for (const variant of ["caption", "subtitle2", "body2"]) {
+    assert.strictEqual(flagged(`<Typography variant="${variant}">New feature</Typography>`), 0);
+  }
+});

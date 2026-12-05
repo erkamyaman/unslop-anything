@@ -1529,10 +1529,11 @@ function ownerTag(code, index) {
 // or <TableHeader> tag before it is an opening one. A generic cell component (TableCell) is a
 // column header only in this context (#500). The tags are listed once, then looked up by binary
 // search, so a file full of cells stays linear.
-function tableHeaderLookup(code) {
+function tableHeaderLookup(code, headerTag = "TableHeader") {
   let marks = null;
+  const tagPattern = new RegExp(`<(\\/?)(?:thead|${headerTag})(?![\\w.:-])`, "g");
   return (index) => {
-    if (!marks) marks = [...code.matchAll(/<(\/?)(?:thead|TableHeader)(?![\w.:-])/g)].map((m) => [m.index, !m[1]]);
+    if (!marks) marks = [...code.matchAll(tagPattern)].map((m) => [m.index, !m[1]]);
     let lo = 0;
     let hi = marks.length;
     while (lo < hi) {
@@ -3467,6 +3468,7 @@ const rules = [
     find({ code, stack }) {
       const hits = [];
       const insideTableHeader = tableHeaderLookup(code);
+      let insideMuiTableHead = null;
       for (const m of matches(/["'`][^"'`\n]*\buppercase\b[^"'`\n]*["'`]/, code)) {
         if (/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) {
           // Small tracked capitals are the standard style for table column
@@ -3489,6 +3491,19 @@ const rules = [
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           const ls = /letterSpacing:\s*(\d+(?:\.\d+)?)/.exec(around);
           if (ls && +ls[1] >= 0.8) hits.push(m.index);
+        }
+        // MUI's Typography variant="overline" is the built-in tracked-caps eyebrow (#789). The
+        // same tag may turn the style off with sx textTransform none or letterSpacing 0.
+        for (const m of matches(/\bvariant\s*=\s*(?:"overline"|'overline'|\{\s*(["'])overline\1\s*\})/, code)) {
+          const start = code.lastIndexOf("<Typography", m.index);
+          if (start === -1 || !/^<Typography(?![\w.:-])/.test(code.slice(start, start + 12))) continue;
+          const end = tagEnd(code, start + 1);
+          if (end < m.index) continue;
+          const tag = code.slice(start, end + 1);
+          if (/\btextTransform:\s*["']none["']|\bletterSpacing:\s*0(?![\d.])/.test(tag)) continue;
+          insideMuiTableHead ??= tableHeaderLookup(code, "TableHead(?:er)?");
+          if (insideMuiTableHead(m.index)) continue;
+          hits.push(m.index);
         }
       }
       if (stack === "css" || stack === "web") {
