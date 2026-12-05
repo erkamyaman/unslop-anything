@@ -7968,6 +7968,52 @@ test("back-gesture catches UIKit navigation item back-button hiding (issue #517)
   assert.deepStrictEqual(hits("otherNavigationItem.hidesBackButton = true\n"), []);
 });
 
+test("back-gesture catches Kotlin onKeyDown and onKeyUp that swallow KEYCODE_BACK (issue #720)", () => {
+  const lines = (src, file = "MainActivity.kt") => scanSource(src, file, { kind: "mobile" })
+    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  const keyDown = [
+    "class MainActivity : ComponentActivity() {",
+    "    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {",
+    "        if (keyCode == KeyEvent.KEYCODE_BACK) return true",
+    "        return super.onKeyDown(keyCode, event)",
+    "    }",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(lines(keyDown), [2]);
+  assert.deepStrictEqual(lines(keyDown.replace("onKeyDown", "onKeyUp")), [2]);
+  const whenBranch = [
+    "override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {",
+    "    return when (keyCode) {",
+    "        KeyEvent.KEYCODE_VOLUME_DOWN -> { adjustVolume(); true }",
+    "        KeyEvent.KEYCODE_BACK -> true",
+    "        else -> super.onKeyDown(keyCode, event)",
+    "    }",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(lines(whenBranch), [1]);
+  assert.deepStrictEqual(lines("override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {\n    KEYCODE_BACK -> true\n    else -> false\n}\n"), [1]);
+  assert.deepStrictEqual(lines(keyDown.replace("KeyEvent.KEYCODE_BACK", "KeyEvent.KEYCODE_VOLUME_DOWN")), []);
+  assert.deepStrictEqual(lines(keyDown.replace("override fun onKeyDown", "fun onKeyDown")), []);
+  const preIme = [
+    "class SearchField(context: Context) : AppCompatEditText(context) {",
+    "    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean = super.onKeyDown(keyCode, event)",
+    "    override fun onKeyPreIme(keyCode: Int, event: KeyEvent?): Boolean {",
+    "        if (keyCode == KeyEvent.KEYCODE_BACK) clearFocus()",
+    "        return super.onKeyPreIme(keyCode, event)",
+    "    }",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(lines(preIme), []);
+  const volumeThenBack = [
+    "override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {",
+    "    if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return true",
+    "    return super.onKeyDown(keyCode, event)",
+    "}",
+    "fun onBack(keyCode: Int) = keyCode == KeyEvent.KEYCODE_BACK",
+  ].join("\n");
+  assert.deepStrictEqual(lines(volumeThenBack), []);
+});
+
 test("decorative-blob flags blurred colored blobs and stays quiet otherwise (issue #393)", () => {
   const blobLines = (src) =>
     scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
@@ -8493,21 +8539,4 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots(spinner), 0);
   assert.strictEqual(dots(arbitrary), 0);
   assert.strictEqual(dots(dot), 1);
-});
-
-test("back-gesture catches Kotlin onKeyDown and onKeyUp that swallow KEYCODE_BACK (issue #720)", () => {
-  const lines = (src, file = "MainActivity.kt") => scanSource(src, file, { kind: "mobile" })
-    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
-  const keyDown = [
-    "class MainActivity : ComponentActivity() {",
-    "    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {",
-    "        if (keyCode == KeyEvent.KEYCODE_BACK) return true",
-    "        return super.onKeyDown(keyCode, event)",
-    "    }",
-    "}",
-  ].join("\n");
-  assert.deepStrictEqual(lines(keyDown), [2]);
-  assert.deepStrictEqual(lines(keyDown.replace("onKeyDown", "onKeyUp")), [2]);
-  assert.deepStrictEqual(lines(keyDown.replace("KeyEvent.KEYCODE_BACK", "KEYCODE_HOME")), []);
-  assert.deepStrictEqual(lines(keyDown.replace("override fun onKeyDown", "fun onKeyDown")), []);
 });
