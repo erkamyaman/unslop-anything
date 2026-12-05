@@ -472,6 +472,23 @@ test("oops-error flags 'Oh no', 'Uh-oh' and 'An unexpected error occurred' (issu
 });
 
 
+test("oops-error skips messages that give a cause or a next step (issue #536)", () => {
+  const oops = (src, file) => scanSource(src, file).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  assert.deepStrictEqual(oops("<p>Something went wrong. Check your connection and try again.</p>\n", "page.html"), []);
+  assert.deepStrictEqual(
+    oops("<p>Something went wrong on the server, so this save may not have landed. Your changes are still on this page.</p>\n", "page.blade.php"),
+    [],
+  );
+  assert.deepStrictEqual(oops("<p>\n  Something went wrong.\n  Contact support if it keeps happening.\n</p>\n", "page.html"), []);
+  assert.deepStrictEqual(oops("{{ __('Oops, we couldn't reach the server. Reload the page.') }}\n", "page.blade.php"), []);
+  assert.deepStrictEqual(oops('Text("Something went wrong. Check your connection and try again.")\n', "ErrorView.swift"), []);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong. Please try again.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops('Text("Something went wrong")\n', "ErrorView.swift"), [1]);
+  assert.deepStrictEqual(oops("<p>Oops! Something went wrong.</p>\n<p>Check out our new plans.</p>\n", "page.html"), [1]);
+  assert.deepStrictEqual(oops('const title = "Oops!"; const hint = "Check your connection.";\n', "a.ts"), [1]);
+});
+
 test("oops-error flags visible copy after a log call on the same line", () => {
   // CodeRabbit on #131: the old guard skipped every match after a log call
   // earlier on the line, so visible copy after the call went unflagged.
@@ -590,6 +607,22 @@ test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)",
   assert.deepStrictEqual(buzz("<p>Your all in one platform</p>\n", "Hero.tsx"), [1]);
   assert.deepStrictEqual(buzz("<p>One app. All-in-one.</p>\n", "Hero.tsx"), [1]);
   assert.deepStrictEqual(buzz("<p>Notes, tasks and chat, all-in-one. Free.</p>\n", "Hero.tsx"), [1]);
+});
+
+test("buzzword-copy skips all-in-one naming a category of products (issue #536)", () => {
+  const buzz = (src, file) => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  assert.deepStrictEqual(buzz([
+    "<p>Unlike all-in-one apps, it only does invoices.</p>",
+    "<p>Most all in one tools hide export behind a plan.</p>",
+    "<td>All-in-one suites</td>",
+    "<p>Compared with all-in-one platforms</p>",
+  ].join("\n") + "\n", "compare.blade.php"), []);
+  assert.deepStrictEqual(buzz([
+    "<p>The all-in-one app for your team</p>",
+    "<p>Your all-in-one platform</p>",
+    "<p>All-in-one. Apps, notes and chat.</p>",
+    "<p>All-in-one solutions for growing teams</p>",
+  ].join("\n") + "\n", "Hero.tsx"), [1, 2, 3, 4]);
 });
 
 test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue #656)", () => {
@@ -8678,6 +8711,25 @@ test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in 
   ].join("\n"), "Home.vue"), [3, 4]);
 });
 
+test("back-gesture reports a React Native hardwareBackPress handler that always returns true (issue #743)", () => {
+  const lines = (src) =>
+    scanSource(src, "PaymentScreen.tsx", { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+
+  // The handler swallows Back every time.
+  assert.deepStrictEqual(lines('const sub = BackHandler.addEventListener("hardwareBackPress", () => true);\n'), [1]);
+  assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => true)\n"), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return true; });\n'), [1]);
+  assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => { return true })\n"), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener(\n  "hardwareBackPress",\n  () => true,\n);\n'), [1]);
+
+  // A real guard, a handler passed by name and a handler that lets Back through stay quiet.
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { if (open) { close(); return true; } return false; });\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", onBack);\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => false);\n'), []);
+    // A line break after return returns undefined, not true (automatic semicolon insertion).
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return\n  true; });\n'), []);
+});
+
 test("oops-error skips println, Swift fatalError and its kin, Kotlin error() and Dart log() (issue #640)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind })
     .filter((f) => f.rule === "oops-error").map((f) => f.line);
@@ -8916,4 +8968,33 @@ test("back-gesture catches an empty Compose BackHandler or OnBackPressedCallback
   assert.deepStrictEqual(lines("object : OnBackPressedCallback(true) {\n    override fun handleOnBackPressed() { viewModel.onBack() }\n}\n"), []);
   assert.deepStrictEqual(lines("onBackPressedDispatcher.addCallback(this) { viewModel.onBack() }\n"), []);
   assert.deepStrictEqual(lines("override fun onBackPressed() {\n    super.onBackPressed()\n}\n"), [1]);
+});
+
+test("an .xml file that declares the android namespace is scanned whatever its root (issue #752)", () => {
+  const ns = 'xmlns:android="http://schemas.android.com/apk/res/android"';
+  const body = [
+    "",
+    "    <ImageButton",
+    '        android:src="@drawable/ic_menu_24"',
+    '        android:contentDescription="@string/open_menu" />',
+    "    <Button",
+    '        android:text="Submit" />',
+    "",
+  ].join("\n");
+  const found = (root) =>
+    scanSource(`<${root} ${ns}>${body}</${root}>\n`, "res/layout/part_actions.xml", { kind: "mobile" }).map((f) => `${f.rule}:${f.line}`);
+
+  const expected = found("LinearLayout");
+  assert.deepStrictEqual(expected, ["drawer-nav:3", "vague-button:6"]);
+  for (const root of ["merge", "ScrollView", "GridLayout", "TableLayout"]) {
+    assert.deepStrictEqual(found(root), expected, root);
+  }
+
+  // Files the tag list already lets through are still read without the namespace.
+  assert.deepStrictEqual(scanSource('<resources><item android:textSize="12dp"/></resources>\n', "a.xml").map((f) => f.rule), ["fixed-text-size"]);
+  // XML with neither the namespace nor an Android tag is still skipped.
+  assert.deepStrictEqual(scanSource('<project><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
+  assert.deepStrictEqual(scanSource('<svg><item android:textSize="12dp"/></svg>\n', "a.xml"), []);
+    // A namespace that only appears inside a comment does not count.
+  assert.deepStrictEqual(scanSource('<project><!-- xmlns:android="http://schemas.android.com/apk/res/android" --><item android:textSize="12dp"/></project>\n', "pom.xml"), []);
 });
