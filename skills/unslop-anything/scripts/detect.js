@@ -3562,7 +3562,8 @@ const rules = [
         swift: /interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)/,
         // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
         // Issue #743: a React Native BackHandler listener that always returns true swallows Back.
-        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\2\s*,\s*\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)/,
+        // Issue #839: headerLeft: () => null removes the header's left slot, Back button included.
+        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\2\s*,\s*\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)|(?:(["'])headerLeft\3|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,

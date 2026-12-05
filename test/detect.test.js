@@ -9148,6 +9148,19 @@ test("back-gesture reports React Navigation headerBackVisible: false (issue #742
   assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: canGoBack }} />\n', "app/_layout.tsx"), []);
 });
 
+test("back-gesture reports headerLeft: () => null (issue #839)", () => {
+  const lines = (src, file) =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: () => null }} />\n', "app/(checkout)/_layout.tsx"), [1]);
+  assert.deepStrictEqual(lines("navigation.setOptions({ headerLeft : ()=>null });\n", "pay.tsx"), [1]);
+  assert.deepStrictEqual(lines('const options = { "headerLeft": () => null };\n', "PayScreen.js"), [1]);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: () => <CloseButton /> }} />\n', "app/(checkout)/_layout.tsx"), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: (props) => <HeaderBackButton {...props} /> }} />\n', "app/(checkout)/_layout.tsx"), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: renderLeft }} />\n', "app/(checkout)/_layout.tsx"), []);
+});
+
 test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in inline Angular templates (issue #639)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "mobile" })
     .filter((f) => f.rule === "back-gesture").map((f) => f.line);
