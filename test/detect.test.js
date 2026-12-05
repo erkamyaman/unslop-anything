@@ -884,7 +884,7 @@ test("--list-rules shows stacks and platforms, and --json includes them", () => 
     }
     assert.deepStrictEqual(byId.get("slop-gradient").stacks, "all");
     assert.deepStrictEqual(byId.get("slop-gradient").platforms, "all");
-    assert.deepStrictEqual(byId.get("nested-cards").stacks, ["js", "kotlin", "dart", "web"]);
+    assert.deepStrictEqual(byId.get("nested-cards").stacks, ["js", "kotlin", "dart", "web", "xml"]);
     assert.deepStrictEqual(byId.get("nested-cards").platforms, "all");
     assert.deepStrictEqual(byId.get("drawer-nav").stacks, "all");
     assert.deepStrictEqual(byId.get("drawer-nav").platforms, ["mobile", "universal"]);
@@ -6131,6 +6131,27 @@ test("nested-cards catches Flutter's Card.filled and Card.outlined (issue #356)"
   // A single named-constructor card with no card inside stays quiet.
   assert.deepStrictEqual(cardLines(tree("Card.outlined", "Padding")), []);
   assert.deepStrictEqual(cardLines(tree("Card.filled", "ListTile")), []);
+});
+
+test("nested-cards reads Android XML MaterialCardView and CardView nesting (issue #561)", () => {
+  const cardLines = (src) =>
+    scanSource(src, "item_order.xml", { kind: "mobile" }).filter((f) => f.rule === "nested-cards").map((f) => f.line);
+  const card = "com.google.android.material.card.MaterialCardView";
+  const layout = (outer, inner) =>
+    `<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">\n  <${outer} android:layout_width="match_parent">\n    ${inner}\n  </${outer}>\n</LinearLayout>\n`;
+
+  assert.deepStrictEqual(cardLines(layout(card, `<${card} android:layout_width="match_parent"><TextView android:text="Inner" /></${card}>`)), [2]);
+  assert.deepStrictEqual(cardLines(layout("androidx.cardview.widget.CardView", `<CardView><TextView android:text="Inner" /></CardView>`)), [2]);
+  // Quiet: a self-closing card, siblings, and a card holding a button or chips.
+  assert.deepStrictEqual(cardLines(`<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">\n  <${card} android:layout_width="match_parent" />\n</LinearLayout>\n`), []);
+  assert.deepStrictEqual(cardLines(`<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">\n  <${card}><TextView android:text="A" /></${card}>\n  <${card}><TextView android:text="B" /></${card}>\n</LinearLayout>\n`), []);
+  assert.deepStrictEqual(cardLines(layout(card, `<com.google.android.material.button.MaterialButton android:text="Go" />`)), []);
+  assert.deepStrictEqual(cardLines(layout(card, `<com.google.android.material.chip.ChipGroup android:id="@+id/tags" />`)), []);
+  // An item layout whose root is a MaterialCardView is scanned.
+  assert.deepStrictEqual(
+    cardLines(`<${card} xmlns:android="http://schemas.android.com/apk/res/android">\n  <${card}><TextView android:text="Inner" /></${card}>\n</${card}>\n`),
+    [1],
+  );
 });
 
 test("glow-shadow skips box-shadow focus rings with no blur (issue #360)", () => {
