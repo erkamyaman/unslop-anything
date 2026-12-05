@@ -3445,6 +3445,32 @@ test("unverified-claim flags more audience nouns and × in speed claims (issue #
   assert.deepStrictEqual(rulesFor("<p>Join 10 membership workshops</p>\n"), []);
 });
 
+test("unverified-claim flags speed and quality claims written as a percent (issue #753)", () => {
+  const lines = (src) =>
+    scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "unverified-claim").map((f) => f.line);
+
+  for (const src of [
+    "<p>Builds are 40% faster than before</p>\n",
+    "<p>Up to 70% cheaper than the big clouds</p>\n",
+    "<p>Teams are 50% more productive in their first month</p>\n",
+    "<p>12.5% better accuracy out of the box</p>\n",
+    "<p>Runs 40 % faster on cold start</p>\n",
+    "<p>Up to 0.5% faster response times</p>\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+
+  for (const src of [
+    "<p>Get 50% off this week</p>\n",
+    "<p>20% of users enabled dark mode</p>\n",
+    "<p>100% free and open source</p>\n",
+    "<p>Battery at 40%</p>\n",
+    "<p>0% faster</p>\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("the installer --help flag prints usage and installs nothing", () => {
   const fs = require("fs");
   const os = require("os");
