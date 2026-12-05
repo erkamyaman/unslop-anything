@@ -7769,6 +7769,23 @@ test("fixed-text-size catches Flutter MediaQuery.withNoTextScaling and withClamp
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size catches Flutter TextScaler.clamp with maxScaleFactor at 1.0 (issue #749)", () => {
+  const lines = (src) => scanSource(src, "lib/main.dart", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  for (const src of [
+    "MediaQuery(\n  data: MediaQuery.of(context).copyWith(\n    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.0),\n  ),\n  child: child!,\n)\n",
+  ]) assert.deepStrictEqual(lines(src), [3], src);
+  for (const src of [
+    'Text("Total", textScaler: MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1, maxScaleFactor: 1))\n',
+    "final s = scaler?.clamp(maxScaleFactor: 1.0);\n",
+  ]) assert.deepStrictEqual(lines(src), [1], src);
+  for (const src of [
+    "MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);\n",
+    "MediaQuery.textScalerOf(context).clamp(minScaleFactor: 1.0);\n",
+    "final x = value.clamp(0, 1);\n",
+    'const doc = ".clamp(maxScaleFactor: 1.0)";\n',
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("fixed-text-size catches Flutter textScaleFactor and TextScaler.linear at 1.0 (issue #456)", () => {
   const lines = (src) => scanSource(src, "scale.dart", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   for (const src of [
