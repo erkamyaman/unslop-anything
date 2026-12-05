@@ -467,17 +467,7 @@ function stringLiterals(code, stack) {
   const isTriple = (i) =>
     TRIPLE_QUOTE_STACKS.has(stack) && (code[i] === '"' || (code[i] === "'" && stack === "dart")) && code.startsWith(code[i].repeat(3), i);
 
-  const isXmlAttributeValue = (i) => {
-    if (stack !== "xml") return false;
-    const tagStart = code.lastIndexOf("<", i);
-    const tagEnd = code.lastIndexOf(">", i);
-    const commentStart = code.lastIndexOf("<!--", i);
-    const commentEnd = code.lastIndexOf("-->", i);
-    if (commentStart > commentEnd || tagStart <= tagEnd) return false;
-    return /(?:^|\s)[\w:.-]+\s*=\s*$/.test(code.slice(tagStart + 1, i));
-  };
-
-  const openLiteral = (i) => {
+  const openLiteral = (i, xmlAttributeValue) => {
     const quote = code[i];
     const hashes = rawHashes(i);
     const triple = isTriple(i);
@@ -486,20 +476,42 @@ function stringLiterals(code, stack) {
       start: i,
       from: i + delimiter.length,
       closer: delimiter + "#".repeat(hashes),
-      escapes: hashes === 0 && !(triple && stack === "kotlin") && !(stack === "dart" && dartRawQuote(code, i)),
+      escapes: stack !== "xml" && hashes === 0 && !(triple && stack === "kotlin") && !(stack === "dart" && dartRawQuote(code, i)),
       interpolates: stack === "swift" && quote === '"' && hashes === 0,
-      lineBound: !triple && hashes === 0 && quote !== "`" && !isXmlAttributeValue(i),
+      lineBound: !triple && hashes === 0 && quote !== "`" && !xmlAttributeValue,
     };
   };
 
   const frames = [];
+  // Keep XML attribute detection in this pass so large files stay linear.
+  let xmlInTag = false;
+  let xmlAwaitingAttributeValue = false;
   let i = 0;
   while (i < code.length) {
     const top = frames[frames.length - 1];
     const c = code[i];
     if (!top) {
+      if (stack === "xml" && c === "<") {
+        xmlInTag = true;
+        xmlAwaitingAttributeValue = false;
+      } else if (stack === "xml" && xmlInTag && c === ">") {
+        xmlInTag = false;
+        xmlAwaitingAttributeValue = false;
+      } else if (stack === "xml" && xmlInTag && c === "=") {
+        xmlAwaitingAttributeValue = true;
+      } else if (
+        stack === "xml"
+        && xmlAwaitingAttributeValue
+        && !/\s/.test(c)
+        && c !== '"'
+        && c !== "'"
+      ) {
+        xmlAwaitingAttributeValue = false;
+      }
       if (quoteStart(i)) {
-        frames.push(openLiteral(i));
+        const xmlAttributeValue = stack === "xml" && xmlInTag && xmlAwaitingAttributeValue;
+        frames.push(openLiteral(i, xmlAttributeValue));
+        if (xmlAttributeValue) xmlAwaitingAttributeValue = false;
         i = frames[frames.length - 1].from;
       } else {
         i++;

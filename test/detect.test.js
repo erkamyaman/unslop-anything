@@ -6177,6 +6177,18 @@ test("nested-cards scans bare Android card tags and multiline XML attributes (is
     cardLines('<LinearLayout>\n  <!-- " comment\n    <MaterialCardView><CardView><TextView /></CardView></MaterialCardView>\n  -->\n</LinearLayout>\n'),
     [],
   );
+
+  // A greater-than sign in one attribute must not end the tag before a later multiline value.
+  assert.deepStrictEqual(
+    cardLines('<LinearLayout>\n  <MaterialCardView hint="a > b" description="first\nsecond">\n    <CardView><TextView /></CardView>\n  </MaterialCardView>\n</LinearLayout>\n'),
+    [2],
+  );
+
+  // XML treats a backslash as data, so it cannot escape an attribute's closing quote.
+  assert.deepStrictEqual(
+    cardLines('<LinearLayout>\n  <MaterialCardView description="path\\">\n    <CardView><TextView /></CardView>\n  </MaterialCardView>\n</LinearLayout>\n'),
+    [2],
+  );
 });
 
 test("glow-shadow skips box-shadow focus rings with no blur (issue #360)", () => {
