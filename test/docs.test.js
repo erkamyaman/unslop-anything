@@ -181,3 +181,27 @@ test("the skipped folders named in the docs are skipped by the detector", () => 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the default-lucide examples in tells.md are icons the rule counts (issue #556)", () => {
+  const { scanSource } = require("../skills/unslop-anything/scripts/detect.js");
+  const line = read(path.join(reference, "tells.md"))
+    .split("\n")
+    .find((l) => l.includes("[`default-lucide`]"));
+  assert.ok(line, "tells.md has no default-lucide line");
+  const names = [...line.matchAll(/`([A-Z][A-Za-z]+)`/g)].map((m) => m[1]);
+  assert.ok(names.length >= 3, `default-lucide line names only ${names.length} icons`);
+  const found = (src) => scanSource(src, "Features.tsx").filter((f) => f.rule === "default-lucide");
+  // The documented set, imported together, is one grid of stock feature icons.
+  assert.strictEqual(found(`import { ${names.join(", ")} } from "lucide-react";\n`).length, 1);
+  // And every named icon counts on its own: two anchors from the rule's
+  // list plus the name under test must reach the three-icon grid, so a
+  // name the rule leaves out (Star was listed here before) fails loudly.
+  const anchors = ["Target", "Award", "Layers", "Cpu"].filter((a) => !names.includes(a));
+  for (const name of names) {
+    assert.strictEqual(
+      found(`import { ${[name, ...anchors.slice(0, 2)].join(", ")} } from "lucide-react";\n`).length,
+      1,
+      `${name} is named in tells.md but default-lucide does not count it`,
+    );
+  }
+});
