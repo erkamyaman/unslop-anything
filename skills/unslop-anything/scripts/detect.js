@@ -1611,6 +1611,7 @@ function loadingCssMotion(code, stack) {
       for (const a of matches(/\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, body)) {
         animations.add(bodyAt + a.index);
       }
+      for (const a of matches(/\banimation-name\s*:/, body)) animations.add(bodyAt + a.index);
       for (const name of cssAnimationNames(body)) keyframes.add(name);
     }
   }
@@ -4202,10 +4203,17 @@ const rules = [
       // Loading spinners are skipped like Tailwind animate-spin (#580): a rule
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
-      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, code)) {
+      // The animation-name longhand counts when its rule sets a non-zero duration (#783).
+      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:(?!\s*none\b)[^;}\n]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
+        } else if (/^animation-name/.test(m[0])) {
+          if (loading.animations.has(m.index)) continue;
+          const open = code.lastIndexOf("{", m.index);
+          const close = code.indexOf("}", m.index);
+          const rule = code.slice(open + 1, close < 0 ? code.length : close);
+          if (!/\banimation-duration\s*:\s*(?!0+(?:\.0+)?m?s\b)\d*\.?\d+m?s\b/i.test(rule)) continue;
         } else if (loading.animations.has(m.index)) {
           continue;
         }

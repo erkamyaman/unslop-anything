@@ -1472,6 +1472,22 @@ test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #5
   assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
 });
 
+test("reduced-motion reads an animation written with the animation-name longhand (issue #783)", () => {
+  const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // Issue repro: the longhands set a looping animation and stay quiet.
+  const longhand = ".hero-badge {\n  animation-name: float;\n  animation-duration: 3s;\n  animation-iteration-count: infinite;\n}\n";
+  assert.deepStrictEqual(reduced(longhand, "hero.css"), [2]);
+  assert.deepStrictEqual(reduced(`<style>\n${longhand}</style>\n`, "hero.html"), [3]);
+  // Quiet: no name, no duration, a zero duration, and a spinner name.
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: none;\n  animation-duration: 3s;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".hero-badge {\n  animation-name: float;\n  animation-duration: 0s;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(reduced(".spinner {\n  animation-name: spin;\n  animation-duration: 1s;\n}\n", "a.css"), []);
+  // A prefers-reduced-motion fallback anywhere in the file silences it, and only one finding is reported.
+  assert.deepStrictEqual(reduced(`@media (prefers-reduced-motion: reduce) { .hero-badge { animation: none; } }\n${longhand}`, "hero.css"), []);
+  assert.deepStrictEqual(reduced(`${longhand}.other {\n  animation-name: bob;\n  animation-duration: 2s;\n}\n`, "hero.css"), [2]);
+});
+
 test("reduced-motion reads a motion variant in another string of the same cn() call (issue #655)", () => {
   const motionLines = (src) => scanSource(src, "Hint.tsx", { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce", "motion-reduce:animate-none")}>Scroll</div>\n'), []);
