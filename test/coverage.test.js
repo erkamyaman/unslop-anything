@@ -603,10 +603,12 @@ test("vague-button reads each vague label in each button form", () => {
     yes.push(`<input type="submit" value="${l}" />`, `<input type="button" value="${l}" />`, `<input type='submit' value='${l}' />`, `<input type={"submit"} value={"${l}"} />`);
   }
   yes.push("<input type=submit value=Submit />", '<input value="Submit" type="submit" />', '<INPUT TYPE="SUBMIT" VALUE="SUBMIT" />');
+  // With no value at all the browser draws its own "Submit" (issue #709).
+  yes.push('<input type="submit" />');
   const no = [
     '<Button title="Submit order" />', '<Button title="Save" />', "<button>Submit your request</button>", "<button>Resubmit</button>",
     '<input type="text" value="Submit" />', '<input type="submit" value="Send invoice" />', '<input type="submit" title="type=submit" value="Send" />',
-    '<input type="submit" />', '<input value="Submit" />', '<Button title="Click here to continue" />',
+    '<input type="submit" value={label} />', '<input value="Submit" />', '<Button title="Click here to continue" />',
   ];
   expectRule("vague-button", "a.tsx", yes.filter((s) => !s.startsWith("<input type={")), no);
   expectRule("vague-button", "a.vue", ['<template><button>Submit</button></template>'], ["<template><button>Save</button></template>"]);
