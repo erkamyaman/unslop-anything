@@ -5175,11 +5175,21 @@ const rules = [
     find({ code }) {
       // headerLabel.text = "Submit" and Compose's Text(text = "Submit") are plain
       // text, so an assignment counts only on a button (issue #619).
+      // A UIKit label set through a UIButton.Configuration counts too: the button's
+      // `configuration?.title` and a variable declared from `UIButton.Configuration.<style>()`
+      // in the same file (issue #846).
+      const configVars = new Set([...code.matchAll(/\b(?:let|var)\s+(\w+)[^=\n]*=\s*UIButton\.Configuration\.\w+\s*\(/g)].map((c) => c[1]));
       const hits = [...matches(/(?:title|label|text)\s*[=:]\s*\{?\s*["'](?:Submit|Click here|Tap here)["']/i, code)]
         .filter((m) => {
           const before = code.slice(Math.max(0, m.index - 80), m.index);
           const receiver = /(\w+)\s*[?!]*\s*\.\s*$/.exec(before);
-          if (receiver) return /(?:button|btn)$/i.test(receiver[1]);
+          if (receiver) {
+            if (receiver[1] === "configuration") {
+              const owner = /(\w+)\s*[?!]*\s*\.\s*configuration\s*[?!]*\s*\.\s*$/.exec(before);
+              return !!owner && /(?:button|btn)$/i.test(owner[1]);
+            }
+            return /(?:button|btn)$/i.test(receiver[1]) || configVars.has(receiver[1]);
+          }
           // title on an HTML element is a tooltip, not the label (issue #779)
           if (/^title\s*=/i.test(m[0]) && /\s$/.test(before) && /^<[a-z][a-z\d]*(?![\w.:-])/.test(ownerTag(code, m.index) ?? "")) return false;
           return !/\b(?:Text|Label)\s*\(\s*$/.test(before);
