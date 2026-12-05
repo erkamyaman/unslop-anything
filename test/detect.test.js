@@ -8693,6 +8693,8 @@ test("back-gesture reports a React Native hardwareBackPress handler that always 
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { if (open) { close(); return true; } return false; });\n'), []);
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", onBack);\n'), []);
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => false);\n'), []);
+    // A line break after return returns undefined, not true (automatic semicolon insertion).
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return\n  true; });\n'), []);
 });
 
 test("oops-error skips println, Swift fatalError and its kin, Kotlin error() and Dart log() (issue #640)", () => {
