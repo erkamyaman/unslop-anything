@@ -3169,11 +3169,9 @@ const rules = [
           const bodyEnd = closeOf(code, bodyOpen);
           spent += bodyEnd - bodyOpen;
           // a loop in an argument list, like onClick = { ... }, draws no rows (issue #721)
-          const rows = topLevelOnly(code.slice(bodyOpen, bodyEnd), "(");
+          const rows = topLevelOnly(blankLiterals(code.slice(bodyOpen, bodyEnd), stack), "(");
           // forEachIndexed is the same loop with an index (issue #469).
-          if(/\.forEach(?:Indexed)?\b|\bfor\s/.test(rows)) {
-            hits.push(m.index);
-          }
+          if (/\.forEach(?:Indexed)?\b|\bfor\s/.test(rows)) hits.push(m.index);
         }
       }
       if (stack === "dart") {

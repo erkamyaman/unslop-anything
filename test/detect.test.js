@@ -7968,6 +7968,8 @@ test("unvirtualized-list leaves a loop inside a Compose callback alone (issue #7
   assert.deepStrictEqual(lines(column("    Card { downloads.forEach { DownloadRow(it) } }\n")), [1]);
   assert.deepStrictEqual(lines(column("    for (d in downloads) {\n        DownloadRow(d)\n    }\n")), [1]);
   assert.deepStrictEqual(lines(column("    for(d in downloads) DownloadRow(d)\n")), [1]);
+  assert.deepStrictEqual(lines(column('    val hint = "search for items"\n    Text(hint)\n')), []);
+  assert.deepStrictEqual(lines(column('    val hint = "("\n    downloads.forEach { DownloadRow(it) }\n')), [1]);
 });
 
 test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView (issue #555)", () => {
