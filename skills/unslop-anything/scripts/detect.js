@@ -2684,10 +2684,11 @@ const rules = [
     stacks: null,
     message: "The project template's default color is still the theme.",
     fix: "Pick the brand's own accent and define semantic roles (background, surface, text, accent, destructive). Ask first if that purple has become the brand.",
+    onePerFile: true,
     find({ code, stack, file }) {
       const re = stack === "xml"
         ? /#(?:[fF]{2})?(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b/
-        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|2[fF]95[dD][cC]|646[cC][fF]{2}|535[bB][fF]2|[aA][aA]3[bB][fF]{2})\b|<HelloWave\b|<ParallaxScrollView\b|<NewAppScreen\b|from\s*["'](?:@react-native\/new-app-screen|react-native\/Libraries\/NewAppScreen)["']|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload|Edit\s*<code>\s*src\/[^<]+\s*<\/code>\s*and save to test\s*<code>\s*HMR\s*<\/code>/;
+        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|2[fF]95[dD][cC]|646[cC][fF]{2}|535[bB][fF]2|[aA][aA]3[bB][fF]{2})\b|<HelloWave\b|<ParallaxScrollView\b|(?:from\s*|import\s*)["'](?:@react-native\/new-app-screen|react-native\/Libraries\/NewAppScreen)["']|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|Get started by editing|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.js\s*<\/code>\s*and save to reload|Edit\s*<code>\s*src\/[^<]+\s*<\/code>\s*and save to test\s*<code>\s*HMR\s*<\/code>/;
       // <NuxtWelcome> is Nuxt's starter screen and --color-theme-1: #ff3e00 is
       // SvelteKit's demo theme (#397); #ff3e00 alone is Svelte's brand orange.
       // #646cff / #535bf2 were create-vite's starter link and hover colors, and
@@ -2697,8 +2698,27 @@ const rules = [
       // One finding per file, like drawer-nav: the default tint and the
       // starter-screen components are the same leftover.
       const cra = stack === "css" && !/icon|logo|brand/i.test(path.basename(file || "")) ? /#61[dD][aA][fF][bB]\b/ : null;
-      const hits = [matches(re, code).next(), cra && matches(cra, code).next()].filter((h) => h && !h.done).map((h) => h.value.index);
-      return hits.length ? [Math.min(...hits)] : [];
+      const hits = [...matches(re, code)].map((m) => m.index);
+      // Match valid JSX uses without reading string examples or TypeScript type parameters.
+      const jsx = blankLiterals(code, stack, true);
+      for (const m of matches(/<NewAppScreen\b(?=[\s/>])/, jsx)) {
+        const end = tagEnd(code, m.index + m[0].length);
+        if (end < 0) continue;
+        const attributes = code.slice(m.index + m[0].length, end);
+        if (/\bextends\b|,\s*$/.test(attributes)) continue;
+        const selfClosing = /\/\s*$/.test(attributes);
+        if (!selfClosing && code.indexOf("</NewAppScreen", end + 1) === -1) continue;
+        hits.push(m.index);
+      }
+      if (cra) hits.push(...[...matches(cra, code)].map((m) => m.index));
+      return hits.sort((a, b) => a - b);
+    },
+    fixFor(index, code) {
+      const match = code.slice(index, index + 100);
+      if (/^(?:<NewAppScreen\b|from\s*["'](?:@react-native\/new-app-screen|react-native\/Libraries\/NewAppScreen)["']|import\s*["'](?:@react-native\/new-app-screen|react-native\/Libraries\/NewAppScreen)["'])/.test(match)) {
+        return "Replace React Native's NewAppScreen starter with your own screen; changing its accent color alone leaves the template in place.";
+      }
+      return this.fix;
     },
   },
   {
@@ -5801,8 +5821,9 @@ function scanSource(text, file, options = {}) {
         line,
         snippet: clipSnippet(lines[line - 1].trim()),
         message: rule.message,
-        fix: rule.fix,
+        fix: rule.fixFor ? rule.fixFor(index, code) : rule.fix,
       });
+      if (rule.onePerFile) break;
     }
   }
   return findings;

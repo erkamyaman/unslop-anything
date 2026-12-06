@@ -1072,13 +1072,26 @@ test("template-theme catches Expo starter leftovers", () => {
 test("template-theme catches React Native NewAppScreen starter (issue #843)", () => {
   // The current RN template renders NewAppScreen from @react-native/new-app-screen.
   const used = 'import { NewAppScreen } from "@react-native/new-app-screen";\nexport default function App() {\n  return <NewAppScreen templateFileName="App.tsx" />;\n}\n';
-  assert.deepStrictEqual(scanSource(used, "App.tsx", { kind: "mobile" }).map((f) => f.rule + ":" + f.line), ["template-theme:1"]);
+  const importedFinding = scanSource(used, "App.tsx", { kind: "mobile" });
+  assert.deepStrictEqual(importedFinding.map((f) => f.rule + ":" + f.line), ["template-theme:1"]);
+  assert.match(importedFinding[0].fix, /Replace React Native.*starter with your own screen/i);
+  assert.deepStrictEqual(scanSource("export default () => <NewAppScreen />;\n", "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
   // Older templates imported from the react-native package itself.
   const older = 'import { Colors, Header, LearnMoreLinks } from "react-native/Libraries/NewAppScreen";\nexport default function App() {\n  return <Header />;\n}\n';
   assert.deepStrictEqual(scanSource(older, "App.tsx", { kind: "mobile" }).map((f) => f.rule + ":" + f.line), ["template-theme:1"]);
   // A component whose name only starts the same stays quiet.
   const appointment = 'import { NewAppointmentScreen } from "@/screens/NewAppointmentScreen";\nexport default function Booking() {\n  return <NewAppointmentScreen />;\n}\n';
   assert.deepStrictEqual(scanSource(appointment, "Booking.tsx", { kind: "mobile" }), []);
+  const sideEffect = 'import "@react-native/new-app-screen";\n';
+  assert.deepStrictEqual(scanSource(sideEffect, "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
+  const legacySideEffect = 'import "react-native/Libraries/NewAppScreen";\n';
+  assert.deepStrictEqual(scanSource(legacySideEffect, "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
+  const textExample = 'const example = "<NewAppScreen />";\n';
+  assert.deepStrictEqual(scanSource(textExample, "App.tsx", { kind: "mobile" }), []);
+  const generic = "const identity = <NewAppScreen extends object>(screen: NewAppScreen) => screen;\n";
+  assert.deepStrictEqual(scanSource(generic, "App.tsx", { kind: "mobile" }), []);
+  const laterMatch = 'import { NewAppScreen } from "@react-native/new-app-screen"; // unslop-anything-ignore template-theme\nconst primary = "#6200EE";\n';
+  assert.deepStrictEqual(scanSource(laterMatch, "App.tsx", { kind: "mobile" }).map((f) => f.line), [2]);
 });
 
 test("transition-all flags `all` anywhere in a transition list", () => {
