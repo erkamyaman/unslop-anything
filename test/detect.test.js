@@ -6402,6 +6402,11 @@ test("glow-shadow catches Flutter accent colors and lightBlue swatches (issue #8
     "BoxShadow(color: Colors.redAccent, blurRadius: 24)\n",
     "BoxShadow(color: Colors.black26, blurRadius: 8)\n",
   ]) assert.deepStrictEqual(glowLines(src), [], src);
+  // Preserve systemAccent CSS var detection.
+  assert.deepStrictEqual(
+    scanSource(".card { box-shadow: 0 0 20px var(--systemAccent); }\n", "card.css").filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
 });
 
 test("glow-shadow reads a Flutter BoxShadow or Shadow color: after other arguments (issue #725)", () => {
