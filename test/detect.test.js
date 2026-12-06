@@ -7770,6 +7770,10 @@ test("default-font does not treat monospace or code fonts as a pairing for Inter
     rulesFor('body { font-family: Inter, sans-serif; }\nh1 { font-family: "Écode Sans", sans-serif; }\n', "globals.css"),
     [],
   );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: Inter, sans-serif; }\nh1 { font-family: "E\u0301code Sans", sans-serif; }\n', "globals.css"),
+    [],
+  );
 });
 
 test("entrance-everywhere flags the same entrance on three or more blocks", () => {
