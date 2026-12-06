@@ -6392,12 +6392,21 @@ test("glow-shadow flags Flutter accent swatches and lightBlue, not greenAccent o
   assert.deepStrictEqual(glowLines("BoxShadow(blurRadius: 24, color: Colors.tealAccent.withAlpha(90))\n"), [1]);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.lightBlue.withOpacity(0.4), blurRadius: 24)\n"), [1]);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.lightBlueAccent, blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withOpacity(shadowOpacity), blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withValues(alpha: shadowAlpha), blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withAlpha(shadowAlpha), blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Theme.of(context).shadowColor.withOpacity(shadowOpacity), blurRadius: 24)\n"), []);
 
   // Accents whose base color does not count stay quiet, like the base colors.
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.greenAccent, blurRadius: 24)\n"), []);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.amberAccent, blurRadius: 24)\n"), []);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.redAccent, blurRadius: 24)\n"), []);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.black26, blurRadius: 24)\n"), []);
+  assert.deepStrictEqual(
+    scanSource(".card { box-shadow: 1px var(--lightblue-offset) 4px 0 var(--pink); }\n", "a.css", { kind: "web" })
+      .filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
 });
 
 test("glow-shadow reads a Flutter BoxShadow or Shadow color: after other arguments (issue #725)", () => {

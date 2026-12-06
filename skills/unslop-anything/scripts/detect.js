@@ -2302,7 +2302,9 @@ function glowLayers(list, stack) {
     const hasNonVarColor = tokens.some((t) => !isFixedLength(t) && !CSS_SHADOW_KW.test(t) && !/^var\(/i.test(t));
     let colorVarIdx = -1;
     if (!hasNonVarColor) {
-      colorVarIdx = tokens.findIndex((t) => /^var\(/i.test(t) && isGlowValue(t, stack));
+      for (let i = tokens.length - 1; i >= 0; i--) {
+        if (/^var\(/i.test(tokens[i]) && isGlowValue(tokens[i], stack)) { colorVarIdx = i; break; }
+      }
       if (colorVarIdx === -1) {
         for (let i = tokens.length - 1; i >= 0; i--) {
           if (/^var\(/i.test(tokens[i])) { colorVarIdx = i; break; }
@@ -2314,8 +2316,25 @@ function glowLayers(list, stack) {
   });
 }
 
+function withoutDartOpacityArgs(value, stack) {
+  if (stack !== "dart") return value;
+  const opacityCall = /\.(?:withOpacity|withValues|withAlpha)\s*\(/g;
+  let result = "";
+  let last = 0;
+  for (let m; (m = opacityCall.exec(value)); ) {
+    const open = value.indexOf("(", m.index);
+    const close = closeIndex(value, open);
+    if (close === -1) continue;
+    result += value.slice(last, m.index);
+    last = close + 1;
+    opacityCall.lastIndex = last;
+  }
+  return result ? result + value.slice(last) : value;
+}
+
 function isGlowValue(value, stack) {
   if (!value) return false;
+  value = withoutDartOpacityArgs(value, stack);
   if (/black|gray|grey|shadow|\.primary\b|label|0x[0-9a-f]{2}000000|#000(?:000)?(?:[0-9a-f]{2})?\b|#000[0-9a-f]\b|rgba?\([\s_]*0(?:[\s_]*,[\s_]*|[\s_]+)0(?:[\s_]*,[\s_]*|[\s_]+)0/i.test(value)) return false;
   // Flutter accent swatches (Colors.cyanAccent) and lightBlue, which has no word boundary before Blue (#835).
   const named = /(?:\.|Colors\.|Color\.|\b)(?:system)?((?:light)?blue|purple|deepPurple|indigo|violet|pink|magenta|fuchsia|cyan|teal|mint|sky|accentColor|accent)(?:Accent)?\b/i.test(value.replace(/\b(?:red|green|blue|alpha)\s*[:=]/g, ""));
