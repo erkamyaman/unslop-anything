@@ -5461,8 +5461,9 @@ const rules = [
     stacks: ["js", "web"],
     message: "Image without alt text.",
     fix: "Describe what the image shows, or use alt=\"\" for pure decoration.",
-    find({ code, stack }) {
+    find({ code, stack, file }) {
       const hits = [];
+      const evaluatesBraceAttrs = stack === "js" || /\.(?:svelte|astro)$/i.test(file || "");
       // Nuxt Image renders <NuxtImg> / <NuxtPicture>, also written kebab-case (#203).
       // Vuetify renders <v-img> / <VImg> as an <img> too (#229).
       // Ionic renders <ion-img> / <IonImg> as an <img> too (#235).
@@ -5485,7 +5486,13 @@ const rules = [
         if (tag.startsWith("<Avatar.Image") && /\ssource\s*=/.test(tag) && !/\ssrc\s*=/.test(tag)) continue;
         if (tag.startsWith("<CardMedia") && !/\scomponent\s*=\s*(?:"img"|'img'|\{\s*["'`]img["'`]\s*\})/.test(tag)) continue;
         if (tag.startsWith("<input") && !/\stype\s*=\s*(?:"image"|'image'|image(?![\w-]))/i.test(tag)) continue;
-        const stripped = tag.replace(/=\s*(?:"[^"]*"|'[^']*')/g, '=""');
+        // React/JSX, Svelte, and Astro omit attributes whose brace expression is
+        // `undefined`, so `alt={undefined}` renders an <img> with no alt attribute
+        // at all (#975). Plain HTML treats unquoted `{undefined}` as literal text.
+        const rawStripped = tag.replace(/=\s*(?:"[^"]*"|'[^']*')/g, '=""');
+        const stripped = evaluatesBraceAttrs
+          ? rawStripped.replace(/\salt\s*=\s*\{\s*undefined\s*\}(?=[\s/>]|$)/g, "")
+          : rawStripped;
         let hasAltShorthand = false;
         let hasSpread = false;
         walkTag(tag, m[0].length, undefined, (open, close) => {

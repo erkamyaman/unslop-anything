@@ -2834,6 +2834,29 @@ test("img-no-alt flags Next.js <Image> without alt, and ignores <ImageGallery>",
   assert.deepStrictEqual(rulesFor("<Image source={logo} accessibilityLabel=\"Logo\" />\n"), []);
 });
 
+test("img-no-alt flags alt={undefined} on <img> and next/image <Image> (issue #975)", () => {
+  const rulesFor = (src) => scanSource(src, "Pics.tsx").map((f) => f.rule);
+  // Flagged: alt={undefined} (including with inner whitespace) renders no alt attribute in JSX.
+  assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={undefined} />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={ undefined } />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<Image src="/b.png" alt={undefined} width={40} height={40} />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<Image src="/b.png" alt={ undefined } width={40} height={40} />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/c.png" alt={undefined} />\n'), ["img-no-alt"]);
+  // Unflagged: empty string, dynamic expressions that may yield a value, and spreads.
+  assert.deepStrictEqual(rulesFor('<img src="/d.png" alt="" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="/d.png" alt={""} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="/d.png" alt={alt} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="/d.png" alt={photo.alt} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="/d.png" alt={ready ? "Chart" : undefined} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="/d.png" {...props} />\n'), []);
+  // Plain HTML does not evaluate brace expressions, so unquoted alt={undefined} is a literal value.
+  assert.deepStrictEqual(scanSource('<img src="/e.png" alt={undefined}>\n', "page.html", { kind: "web" }).map((f) => f.rule), []);
+  // Svelte and Astro evaluate brace expressions the same way as JSX.
+  assert.deepStrictEqual(scanSource('<img src="/f.png" alt={undefined} />\n', "Card.svelte", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+  assert.deepStrictEqual(scanSource('<img src="/f2.png" alt={undefined}Chart />\n', "Card.svelte", { kind: "web" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<img src="/g.png" alt={undefined} />\n', "Hero.astro", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
+});
+
 test("img-no-alt flags MUI <CardMedia component=\"img\"> without alt (issue #714)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // Flagged: component="img" renders a plain <img>, on one line, across lines, or as {"img"}.
