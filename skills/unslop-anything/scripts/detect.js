@@ -3191,15 +3191,11 @@ const rules = [
       // react-icons spells Font Awesome's wand FaWandMagicSparkles, and Game Icons has GiSparkles (#780).
       const hits = [...matches(re, code)].map((m) => m.index);
       // Tabler Icons web font class (`<i class="ti ti-sparkles">`, #834); skip CSS
-      // stylesheet definitions (`.ti-sparkles::before { ... }`) while still catching
-      // DOM selectors in JS (`document.querySelector(".ti-sparkles")`).
+      // stylesheets and `<style>` blocks (`.ti-sparkles::before`, `[class~=ti-sparkles]`)
+      // while still catching HTML classes and JS DOM selectors.
+      const sheets = stylesheets(code, stack);
       for (const m of matches(/(?<![\w-])ti-sparkles(?![\w-])/, code)) {
-        if (
-          code[m.index - 1] === "." &&
-          (stack === "css" || /^[^"'`{}<>]*\{/.test(code.slice(m.index + m[0].length, m.index + m[0].length + 120)))
-        ) {
-          continue;
-        }
+        if (sheets.some((s) => m.index >= s.offset && m.index < s.offset + s.text.length)) continue;
         hits.push(m.index);
       }
       // Android Studio names the drawable ic_auto_awesome_24 or baseline_auto_awesome_24, where \b
