@@ -16,6 +16,7 @@ const chartMd = read(path.join(reference, "chart.md"));
 const reportMd = read(path.join(reference, "report.md"));
 const stylesMd = read(path.join(reference, "styles.md"));
 const readme = read(path.join(root, "README.md"));
+const detectorMd = read(path.join(root, "docs", "detector.md"));
 
 function markdownFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -140,16 +141,16 @@ test("QuizHub findings keep the report shape and name the old command only besid
 });
 
 test("the README and the skill explain the unknown project kind and the exit codes", () => {
-  assert.match(readme, /plain HTML and CSS site with no `package\.json` that names a framework gets every rule/);
+  assert.match(detectorMd, /plain HTML and CSS site with no `package\.json` that names a framework gets every rule/);
   assert.match(skillMd, /runs every rule, phone-only ones such as hover-only included, so pass `--platform web` there/);
-  assert.match(readme, /Exit code `1` means an error, a file it could not read, or no supported files/);
+  assert.match(detectorMd, /Exit code `1` means an error, a file it could not read, or no supported files/);
   assert.match(skillMd, /Exit code 2 means it found something[^;]*; exit code 1 means an error/);
 });
 
 test("the JSX suppression form is documented and works", () => {
   const { scanSource } = require("../skills/unslop-anything/scripts/detect.js");
   assert.ok(read(path.join(reference, "tells.md")).includes("{/* unslop-anything-ignore <rule-id> */}"));
-  assert.ok(readme.includes("{/* unslop-anything-ignore <rule-id> */}"));
+  assert.ok(detectorMd.includes("{/* unslop-anything-ignore <rule-id> */}"));
   const dot = '<span className="w-2 h-2 rounded-full bg-green-500" />';
   const open = scanSource(`export const A = () => (\n  <div>\n    ${dot}\n  </div>\n);\n`, "a.jsx", { kind: "web" });
   const silenced = scanSource(`export const A = () => (\n  <div>\n    {/* unslop-anything-ignore status-dot */}\n    ${dot}\n  </div>\n);\n`, "a.jsx", { kind: "web" });
