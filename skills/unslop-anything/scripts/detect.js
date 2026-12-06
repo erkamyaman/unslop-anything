@@ -2721,7 +2721,7 @@ const rules = [
         if (/^inter(?: var| ?variable)?$/.test(family)) inter.push(index);
         // A code/monospace font (JetBrains Mono, Fira Code, Source Code Pro, ...)
         // sets code blocks rather than pairing with Inter for page text (#831).
-        else if (!/(?:^|[^a-z0-9])(?:mono|code)(?:$|[^a-z0-9])/.test(family)) others.add(family);
+        else if (!/(?:^|[^\p{L}\p{N}])(?:mono|code)(?:$|[^\p{L}\p{N}])/u.test(family)) others.add(family);
       };
       for (const m of matches(/\bimport\s*\{([^}]*)\}\s*from\s*["']next\/font\/google["']/, code)) {
         for (const name of m[1].split(",")) add(name.replace(/^\s*type\s+/, "").replace(/\s+as\s+\w+\s*$/, "").replace(/_/g, " "), m.index);
