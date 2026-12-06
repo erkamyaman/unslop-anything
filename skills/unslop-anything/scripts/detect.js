@@ -4019,7 +4019,7 @@ const rules = [
           const top = flat(args);
           const width = /(?<![\w.])width:\s*(\d+(?:\.\d+)?)/.exec(top);
           const height = /(?<![\w.])height:\s*(\d+(?:\.\d+)?)/.exec(top);
-          if (!width || !height || !inRange(+width[1], 28, 56) || !inRange(+height[1], 28, 56)) continue;
+          if (!width || !height || +width[1] !== +height[1] || !inRange(+width[1], 28, 56) || !inRange(+height[1], 28, 56)) continue;
           const child = /(?<![\w.])child:/.exec(top);
           if (!child || !/^child:\s*(?:const\s+)?(?:Center\s*\(\s*child:\s*(?:const\s+)?)?Icon\s*\(/.test(args.slice(child.index))) continue;
           const deco = /(?<![\w.])decoration:\s*(?:const\s+)?BoxDecoration\b/.exec(top);
@@ -4028,6 +4028,8 @@ const rules = [
           const d = args.slice(dOpen, closeIndex(args, dOpen));
           const dTop = flat(d);
           if (/\bshape:\s*BoxShape\.circle/.test(dTop) || !/(?<![\w.])borderRadius:/.test(dTop)) continue;
+          const circleRadius = /(?<![\w.])borderRadius:\s*BorderRadius\.circular\(\s*(\d+(?:\.\d+)?)\s*\)/.exec(d);
+          if (circleRadius && +circleRadius[1] >= +width[1] / 2) continue;
           const color = /(?<![\w.])color:/.exec(dTop);
           if (!color) continue;
           const comma = dTop.indexOf(",", color.index);
@@ -4036,9 +4038,26 @@ const rules = [
           const values = /\.withValues\([^)]*?\balpha:\s*(\d*\.?\d+)/.exec(c);
           const alpha = /\.withAlpha\(\s*(\d+)\s*\)/.exec(c);
           // Pale swatches (shade50/100 or [50]/[100]) and Material 3 container roles are the same tint without alpha (issue #847).
-          const swatch = /\bColors\.(?!grey\b|blueGrey\b)\w+\s*(?:\.shade(?:50|100)\b|\[(?:50|100)\])/.test(c);
-          const container = /\bcolorScheme\.(?:primary|secondary|tertiary)Container\b/.test(c);
-          if ((opacity && inRange(+opacity[1], 0.05, 0.2)) || (values && inRange(+values[1], 0.05, 0.2)) || (alpha && inRange(+alpha[1], 13, 51)) || swatch || container) hits.push(m.index);
+          const paleSwatch = (value) => /\bColors\.(?!grey\b|blueGrey\b)\w+\s*(?:\.shade(?:50|100)\b|\[\s*(?:50|100)\s*\])/.test(value);
+          let swatch = paleSwatch(c);
+          // Classify an endpoint Color.lerp by the color it returns, not by either nested argument.
+          if (swatch) {
+            for (const lerp of matches(/\bColor\.lerp\s*\(/, c)) {
+              const open = c.indexOf("(", lerp.index);
+              const close = closeIndex(c, open);
+              if (close < 0) continue;
+              const parts = [...expressionItems(c, open + 1, close - 1)].map((part) => part.trim());
+              const amount = Number(parts[2]);
+              if (parts.length >= 3 && amount >= 1) swatch = paleSwatch(parts[1]);
+              else if (parts.length >= 3 && amount <= 0) swatch = paleSwatch(parts[0]);
+            }
+          }
+          const container = /(?:\bcolorScheme\s*\.\s*|\bColorScheme\s*\.\s*of\s*\([^)]*\)\s*\.\s*)(?:primary|secondary|tertiary)Container\b/.test(c);
+          const opacityOverride = opacity || values || alpha;
+          const tinted = opacityOverride
+            ? (opacity && inRange(+opacity[1], 0.05, 0.2)) || (values && inRange(+values[1], 0.05, 0.2)) || (alpha && inRange(+alpha[1], 13, 51))
+            : swatch || container;
+          if (tinted) hits.push(m.index);
         }
         return hits;
       }

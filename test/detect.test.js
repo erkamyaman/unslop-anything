@@ -6912,9 +6912,9 @@ test("icon-tile flags a Flutter Container icon tile with withValues", () => {
 });
 
 test("icon-tile flags Flutter pale swatches and container roles (issue #847)", () => {
-  const tileLines = (color) =>
+  const tileLines = (color, width = 40, height = 40, radius = 12) =>
     scanSource(
-      `Container(\n  width: 40,\n  height: 40,\n  decoration: BoxDecoration(\n    color: ${color},\n    borderRadius: BorderRadius.circular(12),\n  ),\n  child: Icon(Icons.bolt),\n)\n`,
+      `Container(\n  width: ${width},\n  height: ${height},\n  decoration: BoxDecoration(\n    color: ${color},\n    borderRadius: BorderRadius.circular(${radius}),\n  ),\n  child: Icon(Icons.bolt),\n)\n`,
       "lib/feature_row.dart",
       { kind: "mobile" },
     )
@@ -6926,6 +6926,15 @@ test("icon-tile flags Flutter pale swatches and container roles (issue #847)", (
   for (const color of ["Colors.grey.shade100", "Colors.blueGrey[50]", "Colors.indigo", "Colors.indigo.shade500"]) {
     assert.deepStrictEqual(tileLines(color), [], color);
   }
+  assert.deepStrictEqual(tileLines("Colors.indigo[ 50 ]"), [1]);
+  assert.deepStrictEqual(tileLines("ColorScheme.of(context).secondaryContainer"), [1]);
+  assert.deepStrictEqual(tileLines("Theme.of(context).colorScheme . primaryContainer"), [1]);
+  assert.deepStrictEqual(tileLines("Color.lerp(Colors.indigo.shade50, Colors.indigo, 1)!"), []);
+  assert.deepStrictEqual(tileLines("Color.lerp(Colors.indigo.shade50, Colors.indigo, 0.5)!"), [1]);
+  assert.deepStrictEqual(tileLines("Colors.indigo.shade50.withOpacity(0.0)"), []);
+  assert.deepStrictEqual(tileLines("Colors.indigo.shade50.withOpacity(0.1)"), [1]);
+  assert.deepStrictEqual(tileLines("Colors.indigo.shade50", 28, 56), []);
+  assert.deepStrictEqual(tileLines("Colors.indigo.shade50", 40, 40, 20), []);
 });
 
 test("icon-tile stays quiet for a Flutter circle icon tile", () => {
