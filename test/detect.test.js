@@ -7553,6 +7553,9 @@ test("default-lucide counts Lucide icons named in data-lucide attributes (issue 
   assert.deepStrictEqual(lucideLines(misleading), []);
   const strokedSvg = '<svg data-lucide="zap" stroke-width="2"><path d="M0 0" /></svg>\n<i data-lucide="rocket"></i>\n<i data-lucide="shield-check"></i>\n';
   assert.deepStrictEqual(lucideLines(strokedSvg), []);
+  const lessThanInAttribute = '<i title="a<b" data-lucide="zap"></i>\n<i data-lucide="shield-check"></i>\n<i data-lucide="rocket"></i>\n';
+  assert.deepStrictEqual(lucideLines(lessThanInAttribute), [1]);
+  assert.deepStrictEqual(lucideLines(`</div>${"data-lucide ".repeat(1000)}`), []);
   const unrelatedImport = 'import { Menu } from "lucide-react";\n<i data-lucide="zap"></i>\n<i data-lucide="rocket"></i>\n<i data-lucide="shield-check"></i>\n';
   assert.deepStrictEqual(lucideLines(unrelatedImport), [2]);
 });

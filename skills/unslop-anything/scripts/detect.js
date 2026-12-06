@@ -3268,27 +3268,49 @@ const rules = [
       const dataLucide = new Map();
       const lucideSvgs = new Set();
       const stockLucide = /^(?:zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)$/;
+      const tagStartPattern = /<([A-Za-z][\w:.-]*)(?=[\s/>])/y;
       const seenTags = new Set();
       let attributeScan = 0;
       const attributeCandidates = code.includes("data-lucide") ? matches(/\bdata-lucide\b/, code) : [];
+      let tagCursor = 0;
+      let activeTag = null;
       for (const candidate of attributeCandidates) {
-        const start = code.lastIndexOf("<", candidate.index);
-        if (start < 0 || seenTags.has(start)) continue;
-        const tag = /^<([A-Za-z][\w:.-]*)(?=[\s/>])/.exec(code.slice(start, candidate.index + 1));
-        if (!tag) continue;
-        const end = tagEnd(code, start + tag[0].length);
-        attributeScan += (end < 0 ? code.length : end) - start;
+        if (!activeTag || candidate.index < activeTag.start || candidate.index >= activeTag.end) {
+          activeTag = null;
+          while (tagCursor <= candidate.index) {
+            const start = code.indexOf("<", tagCursor);
+            if (start < 0 || start > candidate.index) {
+              tagCursor = candidate.index + 1;
+              break;
+            }
+            tagStartPattern.lastIndex = start;
+            const tag = tagStartPattern.exec(code);
+            if (!tag) {
+              tagCursor = start + 1;
+              continue;
+            }
+            const end = tagEnd(code, start + tag[0].length);
+            attributeScan += (end < 0 ? code.length : end) - start;
+            if (attributeScan > SCAN_BUDGET) break;
+            tagCursor = end < 0 ? code.length : end + 1;
+            if (end >= 0 && candidate.index < end) {
+              activeTag = { start, end, name: tag[1], attributesStart: start + tag[0].length };
+              break;
+            }
+          }
+        }
         if (attributeScan > SCAN_BUDGET) break;
-        if (end < 0 || candidate.index >= end) continue;
-        seenTags.add(start);
-        const attrs = code.slice(start + tag[0].length, end);
+        if (!activeTag || seenTags.has(activeTag.start)) continue;
+        seenTags.add(activeTag.start);
+        const { start, name, attributesStart } = activeTag;
+        const attrs = code.slice(attributesStart, activeTag.end);
         const attribute = /([^\s=\/>\{\}]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
         for (let attr; (attr = attribute.exec(attrs)); ) {
           const value = attr[2] ?? attr[3] ?? attr[4];
           if (attr[1] === "data-lucide" && value && stockLucide.test(value)) {
             const normalized = value.replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase());
             dataLucide.set(start, normalized);
-            if (tag[1].toLowerCase() === "svg") lucideSvgs.add(start);
+            if (name.toLowerCase() === "svg") lucideSvgs.add(start);
             break;
           }
         }
