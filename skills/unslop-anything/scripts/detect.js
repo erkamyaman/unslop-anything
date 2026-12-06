@@ -3239,6 +3239,11 @@ const rules = [
           }
         }
 
+        // SizedBox.square(dimension: 8) with a circle decoration draws the same dot.
+        for (const m of matches(/SizedBox\.square\(\s*dimension:\s*(\d+(?:\.\d+)?)/g, code)) {
+          const around = code.slice(m.index, m.index + 300);
+          if (small(+m[1]) && /BoxShape\.circle/.test(around)) hits.push(m.index);
+        }
         if (code.includes("CircleAvatar")) {
           // Small CircleAvatar with no image or child draws the same status dot (issue #560).
           const radiusArg = /\s*radius\s*:\s*/y;

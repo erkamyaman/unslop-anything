@@ -8377,6 +8377,13 @@ test("blankComments preserves protocol-relative CSS URLs without treating SCSS l
   assert.ok(!blankComments(commented, "css").includes("animation: pulse"));
 });
 
+test("status-dot reads a Flutter SizedBox.square with a circle decoration", () => {
+  const rulesFor = (src) => scanSource(src, "Row.dart", { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("SizedBox.square(dimension: 8, child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.green)))\n"), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor("SizedBox.square(dimension: 40, child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.green)))\n"), []);
+  assert.deepStrictEqual(rulesFor("SizedBox.square(dimension: 8, child: DecoratedBox(decoration: BoxDecoration(color: Colors.green)))\n"), []);
+});
+
 test("status-dot catches plain CSS dots in stylesheets and style blocks", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   const css = ".dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }";
