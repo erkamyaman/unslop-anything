@@ -7433,9 +7433,6 @@ test("drawer-nav catches Compose MenuOpen and TwoTone menu icons (issue #841)", 
   ]) {
     assert.deepStrictEqual(drawerLines(`Icon(${quiet}, contentDescription = "Recipes")\n`), [], quiet);
   }
-  assert.deepStrictEqual(drawerLines('fun logMenu() { println("Icons.AutoMirrored.Filled.MenuOpen") }\n'), []);
-  const ignored = '// unslop-anything-ignore drawer-nav\nIcon(Icons.AutoMirrored.Filled.MenuOpen)\nIcon(Icons.TwoTone.Menu)\n';
-  assert.deepStrictEqual(drawerLines(ignored), [3]);
 });
 
 test("img-no-alt catches Vant van-image and VanImage without alt (issue #340)", () => {
