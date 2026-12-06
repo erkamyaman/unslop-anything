@@ -6382,6 +6382,24 @@ test("glow-shadow flags Flutter text Shadow(color: ...), not neutral ones (issue
   assert.deepStrictEqual(glowLines("const s = BoxShadow(color: Colors.black54, blurRadius: 4);\n"), []);
 });
 
+test("glow-shadow flags Flutter accent swatches and lightBlue, not greenAccent or black26 (issue #835)", () => {
+  const glowLines = (src, file = "pro_card.dart") => scanSource(src, file).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
+  // Accent swatches report as their base hue, with every opacity call and argument order.
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withOpacity(0.6), blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.purpleAccent, blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.deepPurpleAccent.withValues(alpha: 0.5), blurRadius: 30)\n"), [1]);
+  assert.deepStrictEqual(glowLines("Shadow(color: Colors.pinkAccent, blurRadius: 16)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(blurRadius: 24, color: Colors.tealAccent.withAlpha(90))\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.lightBlue.withOpacity(0.4), blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.lightBlueAccent, blurRadius: 24)\n"), [1]);
+
+  // Accents whose base color does not count stay quiet, like the base colors.
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.greenAccent, blurRadius: 24)\n"), []);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.amberAccent, blurRadius: 24)\n"), []);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.redAccent, blurRadius: 24)\n"), []);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.black26, blurRadius: 24)\n"), []);
+});
+
 test("glow-shadow reads a Flutter BoxShadow or Shadow color: after other arguments (issue #725)", () => {
   const glowLines = (src) => scanSource(src, "card.dart").filter((f) => f.rule === "glow-shadow").map((f) => f.line);
   assert.deepStrictEqual(glowLines("BoxDecoration(\n  boxShadow: [\n    BoxShadow(\n      blurRadius: 24,\n      offset: const Offset(0, 8),\n      color: Colors.purple.withOpacity(0.4),\n    ),\n  ],\n)\n"), [3]);

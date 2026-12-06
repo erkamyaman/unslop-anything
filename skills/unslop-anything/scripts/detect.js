@@ -2317,7 +2317,8 @@ function glowLayers(list, stack) {
 function isGlowValue(value, stack) {
   if (!value) return false;
   if (/black|gray|grey|shadow|\.primary\b|label|0x[0-9a-f]{2}000000|#000(?:000)?(?:[0-9a-f]{2})?\b|#000[0-9a-f]\b|rgba?\([\s_]*0(?:[\s_]*,[\s_]*|[\s_]+)0(?:[\s_]*,[\s_]*|[\s_]+)0/i.test(value)) return false;
-  const named = /(?:\.|Colors\.|Color\.|\b)(?:system)?(purple|deepPurple|indigo|violet|pink|magenta|fuchsia|blue|cyan|teal|mint|sky|accentColor|accent)\b/i.test(value.replace(/\b(?:red|green|blue|alpha)\s*[:=]/g, ""));
+  // Flutter accent swatches (Colors.cyanAccent) and lightBlue, which has no word boundary before Blue (#835).
+  const named = /(?:\.|Colors\.|Color\.|\b)(?:system)?((?:light)?blue|purple|deepPurple|indigo|violet|pink|magenta|fuchsia|cyan|teal|mint|sky|accentColor|accent)(?:Accent)?\b/i.test(value.replace(/\b(?:red|green|blue|alpha)\s*[:=]/g, ""));
   const hex = hexColors(value, stack).some(isSaturated);
   const rgbRe = /rgba?\([\s_]*(\d+(?:\.\d+)?)(%?)(?:[\s_]*,[\s_]*|[\s_]+)(\d+(?:\.\d+)?)(%?)(?:[\s_]*,[\s_]*|[\s_]+)(\d+(?:\.\d+)?)(%?)/g;
   let rgbSat = false;
