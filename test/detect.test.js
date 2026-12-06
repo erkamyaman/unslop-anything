@@ -4421,6 +4421,47 @@ test("hover-scale flags Motion whileHover translateY and quoted negative lengths
   }
 });
 
+test("hover-scale reads Vue v-motion hovered scale and lift (issue #751)", () => {
+  const linesFor = (src) =>
+    scanSource(`<template>\n${src}\n</template>\n`, "Card.vue", { kind: "web" })
+      .filter((f) => f.rule === "hover-scale").map((f) => f.line);
+
+  for (const src of [
+    '<div v-motion :hovered="{ scale: 1.05 }">Card</div>',
+    '<div v-motion :hovered="{ scale: 1.02 }">Card</div>',
+    '<div :hovered="{ opacity: 1, scale: 1.05 }" v-motion>Card</div>',
+    '<div v-motion="card" v-bind:hovered="{ y: -6 }">Card</div>',
+    "<div v-motion :hovered='{ translateY: -0.5 }'>Card</div>",
+    `<div v-motion :hovered="{ translateY: '-4px' }">Card</div>`,
+    `<div v-motion :hovered='{ "y": -4 }'>Card</div>`,
+    '<div v-motion :hovered="{ transition: { duration: 150 }, scale: 1.05 }">Card</div>',
+  ]) {
+    assert.deepStrictEqual(linesFor(src), [2], src);
+  }
+  assert.deepStrictEqual(linesFor('<div v-motion\n  :hovered="{ scale: 1.05 }">Card</div>'), [3]);
+
+  for (const src of [
+    '<div v-motion :hovered="{ scale: 1 }">Card</div>',
+    '<div v-motion :hovered="{ scale: 1.01 }">Card</div>',
+    '<div v-motion :hovered="{ scale: 0.95 }">Card</div>',
+    '<div v-motion :hovered="{ y: -0 }">Card</div>',
+    `<div v-motion :hovered="{ y: '-0px' }">Card</div>`,
+    '<div v-motion :hovered="{ translateY: 4 }">Card</div>',
+    '<div v-motion :hovered="{ translateX: -4 }">Card</div>',
+    '<div v-motion :tapped="{ scale: 0.95 }">Card</div>',
+    '<div :hovered="{ scale: 1.05 }">Card</div>',
+    '<div v-motion></div><div :hovered="{ scale: 1.05 }">Card</div>',
+    '<div title="v-motion" :hovered="{ scale: 1.05 }">Card</div>',
+    `<div v-motion title=':hovered="{ scale: 1.05 }"'>Card</div>`,
+    '<div data-v-motion :hovered="{ scale: 1.05 }">Card</div>',
+    '<div v-motion :hovered="{ transition: { y: -6 } }">Card</div>',
+    `<div v-motion :hovered="{ label: 'scale: 1.05' }">Card</div>`,
+    '<div v-motion :hovered="variant">Card</div>',
+  ]) {
+    assert.deepStrictEqual(linesFor(src), [], src);
+  }
+});
+
 test("glow-shadow catches Android shadowColor on one line or with alpha", () => {
   const oneLine = '<TextView android:shadowColor="#7C3AED" android:shadowRadius="20" />';
   const multiLine = '<TextView\n    android:shadowColor="#807C3AED"\n    android:shadowRadius="20" />';
