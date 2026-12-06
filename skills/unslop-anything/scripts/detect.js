@@ -5356,11 +5356,8 @@ const rules = [
       // (issue #614).
       const linkTags = [...matches(/<(a|button|Link|NavLink|RouterLink|router-link)(?=[\s/>])/gi, code)];
       const closeTags = [...matches(/<\/(?:a|button|Link|NavLink|RouterLink|router-link)\b/i, code)];
-      const fullCloseTags = [...matches(/<\/(?:a|button|Link|NavLink|RouterLink|router-link)\s*>/i, code)];
-      const hiddenText = /(?:class|className)\s*=\s*(?:"[^"]*|'[^']*|\{[^}]*)?(?:sr-only|visually-hidden)/y;
-      const hiddenOpen = /(?:class|className)\s*=\s*(["'{])?/y;
-      const classAt = [...matches(/class/, code)].map((c) => c.index);
-      let nextClass = 0;
+      const fullCloseTags = [...matches(/<\/(a|button|Link|NavLink|RouterLink|router-link)\s*>/gi, code)];
+      const hiddenText = /(?:class|className)\s*=\s*(?:"[^"]*|'[^']*|\{[^}]*)?(?:sr-only|visually-hidden)/i;
       const linkBudget = { spent: 0 };
       let nextLink = 0;
       let enclosing = null;
@@ -5369,8 +5366,8 @@ const rules = [
       let nextClose = 0;
       let lastClose = null;
       let nextFullClose = 0;
-      let hiddenEnd = -1;
-      let hiddenFrom = -1;
+      let contextLink = -1;
+      let linkHasDescription = false;
       // A trailing arrow (→ › » &rarr; &raquo;) still ends the label (issue #824).
       for (const m of matches(/>\s*(Learn more|Read more|See more|Details|More)\s*(?:(?:→|›|»|&rarr;|&raquo;)\s*)?</gi, code)) {
         if (linkBudget.spent > SCAN_BUDGET) break;
@@ -5387,6 +5384,7 @@ const rules = [
           enclosingEnd = budgetedTagEnd(code, enclosing.index + enclosing[0].length, linkBudget);
           const tag = code.slice(enclosing.index, enclosingEnd === -1 ? undefined : enclosingEnd + 1);
           enclosingLabelled = /[\s:]aria-label\s*=|[\s:]aria-labelledby\s*=/.test(tag);
+          contextLink = -1;
         }
         // A </a> or </button> between the tag and the label means it is
         // not the enclosing element after all.
@@ -5395,39 +5393,34 @@ const rules = [
         }
         if (enclosingEnd !== -1 && lastClose && lastClose.index >= enclosingEnd) continue;
         if (enclosingLabelled) continue;
-        // Visually hidden text after the label gives the link its purpose.
-        // Read up to the enclosing link/button's close tag, so hidden text in a
-        // following sibling element does not exempt the link.
         const labelEnd = m.index + m[0].length - 1;
         while (nextFullClose < fullCloseTags.length && fullCloseTags[nextFullClose].index < labelEnd) nextFullClose++;
-        if (nextFullClose === fullCloseTags.length) {
-          if (/(?:class|className)\s*=\s*(?:"[^"]*|'[^']*|\{[^}]*)?(?:sr-only|visually-hidden)/.test(code.slice(labelEnd, labelEnd + 200))) continue;
-        } else {
-          // Every label before one close tag shares the same tail end, so find once
-          // the last place hidden text starts before it. A label is exempt when
-          // that place is after the label.
-          const end = fullCloseTags[nextFullClose].index;
-          if (end !== hiddenEnd) {
-            hiddenEnd = end;
-            hiddenFrom = -1;
-            const text = code.slice(0, end);
-            while (nextClass < classAt.length && classAt[nextClass] < labelEnd) nextClass++;
-            for (let i = nextClass; i < classAt.length && classAt[i] < end; i++) {
-              const x = classAt[i];
-              // Charge what the match reads: up to the closing quote or brace.
-              hiddenOpen.lastIndex = x;
-              const open = hiddenOpen.exec(text);
-              if (!open) continue;
-              const stop = open[1] ? text.indexOf(open[1] === "{" ? "}" : open[1], hiddenOpen.lastIndex) : hiddenOpen.lastIndex;
-              linkBudget.spent += (stop === -1 ? end : stop) - x + 1;
-              if (linkBudget.spent > SCAN_BUDGET) break;
-              hiddenText.lastIndex = x;
-              if (hiddenText.test(text)) hiddenFrom = x;
-            }
+        if (contextLink !== enclosing.index) {
+          contextLink = enclosing.index;
+          let closing = nextFullClose;
+          const name = enclosing[1].toLowerCase();
+          while (closing < fullCloseTags.length && fullCloseTags[closing][1].toLowerCase() !== name) closing++;
+          if (closing < fullCloseTags.length) {
+            const close = fullCloseTags[closing];
+            nextFullClose = closing;
+            const inner = code.slice(enclosingEnd + 1, close.index);
+            linkBudget.spent += inner.length;
             if (linkBudget.spent > SCAN_BUDGET) break;
+            hiddenText.lastIndex = 0;
+            const hidden = hiddenText.test(inner);
+            const visibleRemainder = inner
+              .replace(/<[^>]*>/g, " ")
+              .replace(/&(?:rarr|raquo|nbsp|#160);/gi, " ")
+              .replace(/[→›»]/g, " ")
+              .replace(/\b(?:Learn more|Read more|See more|Details|More)\b/gi, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+            linkHasDescription = hidden || visibleRemainder.length > 0;
+          } else {
+            linkHasDescription = false;
           }
-          if (hiddenFrom >= labelEnd) continue;
         }
+        if (linkHasDescription) continue;
         vagueLabels.push(m.index);
       }
       if (vagueLabels.length >= 2) hits.push(...vagueLabels);

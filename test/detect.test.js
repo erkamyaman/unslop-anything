@@ -1324,6 +1324,11 @@ test("vague-button flags repeated vague link labels, counted per family (issue #
   // Visually hidden text after the label gives the purpose, so it stays quiet.
   assert.deepStrictEqual(lines('<a href="/a">Learn more<span className="sr-only"> about sync</span></a>\n<a href="/b">Learn more<span className="sr-only"> about sharing</span></a>\n'), []);
   assert.deepStrictEqual(lines('<a href="/a">Learn more<span class="visually-hidden"> about sync</span></a>\n<a href="/b">Learn more</a>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/a">Learn more →<span> about sync</span></a>\n<a href="/b">Read more →<span> about billing</span></a>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/a">Learn more<span> about sync</span></a>\n<a href="/b">Read more<span> about billing</span></a>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/a"><span className="sr-only"> about sync</span>Learn more →</a>\n<a href="/b"><span className="sr-only"> about billing</span>Read more</a>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/a">Learn more →<span> about sync</span></a>\n<a href="/b">Learn more →</a>\n<a href="/c">Read more</a>\n'), [2, 3]);
+  assert.deepStrictEqual(lines('<a href="/a">Learn more →</a>\n<span> about sync</span>\n<a href="/b">Learn more</a>\n'), [1, 3]);
   // Exempt occurrences do not count: one plain plus one exempt stays quiet.
   assert.deepStrictEqual(lines('<a href="/a" aria-label="Learn about sync">Learn more</a>\n<a href="/b">Learn more</a>\n'), []);
   assert.deepStrictEqual(lines('<a href="/a">Learn more<span className="sr-only"> about sync</span></a>\n<a href="/b">Read more</a>\n'), []);
