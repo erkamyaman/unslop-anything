@@ -4734,7 +4734,9 @@ const rules = [
         // indicator just like `outline-none` does, so they are not the
         // replacement focus style either (#398). Variants may stack before
         // the focus variant (`sm:focus:ring-0`), so those are stripped too.
-        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0)|outline-0)\b/g, "");
+        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0)|outline-0)\b/g, "")
+          // A focus class that only sets z-index, ring offset, cursor or placeholder color draws nothing (#829).
+          .replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:-?z-|ring-offset-|cursor-|placeholder-)[^\s"'`]+/g, "");
         return /\b(?:focus|focus-visible|focus-within|group-focus-visible|peer-focus-visible):|data-\[(?:highlighted|selected|focus|focused)|aria-selected:|data-\[state=/.test(withoutRemovals);
       };
       // The last `<` before the match, walked forward as the matches ascend, and the tag it opens. A long call

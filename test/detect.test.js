@@ -3025,6 +3025,24 @@ test("focus-removed treats focus:ring-0 and focus:shadow-none as removals, not r
   assert.deepStrictEqual(lines('<input className="focus:outline-none sm:focus-visible:ring-0" />\n'), [1]);
   assert.deepStrictEqual(lines('<input className="focus:outline-none md:hover:focus:shadow-none" />\n'), [1]);
   assert.deepStrictEqual(lines('<input className="focus:outline-none sm:focus:ring-2" />\n'), []);
+  // Focus classes that only set z-index, ring offset, cursor or placeholder
+  // color draw nothing, so they are not a replacement focus style (#829).
+  const search = [
+    'export const A = () => <input aria-label="Search" className="relative rounded-md border focus:z-10 focus:outline-none" />;',
+    'export const B = () => <input aria-label="Search" className="rounded-md border focus:outline-none focus:ring-offset-2" />;',
+    'export const C = () => <input aria-label="Search" className="rounded-md border focus:outline-none focus:cursor-text" />;',
+    'export const D = () => <input aria-label="Search" className="rounded-md border focus:outline-none" />;',
+    'export const E = () => <input aria-label="Search" className="rounded-md border focus:outline-none focus:ring-2" />;',
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(search, "Search.tsx"), [1, 2, 3, 4]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-offset-white" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:placeholder-gray-400" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus-visible:z-[5] sm:focus:ring-offset-gray-100" />\n'), [1]);
+  // A real focus style next to them still counts.
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:z-10" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:ring-offset-2" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:border-blue-500 focus:cursor-text" />\n'), []);
 });
 
 test("focus-removed flags outline: none and outline: 0 in JS/TS files (issue #225)", () => {
