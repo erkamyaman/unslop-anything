@@ -7105,6 +7105,18 @@ test("template-theme catches Nuxt and SvelteKit starter leftovers (issue #397)",
   assert.deepStrictEqual(rulesFor('<div class="content" role="main">\n  <h1>Hello, {{ title }}</h1>\n  <p>Congratulations! Your app is running. 🎉</p>\n</div>\n', "app.component.html"), ["template-theme"]);
   assert.deepStrictEqual(rulesFor(":root {\n  --red-to-pink-to-purple-vertical-gradient: linear-gradient(180deg, #ff0000 0%, #ff00ff 100%);\n}\n", "app.component.css"), ["template-theme"]);
 
+  // The starter routes of Remix, Astro, React Router, SolidStart and Qwik.
+  for (const [welcome, file] of [
+    ["Remix", "app/routes/_index.tsx"],
+    ["Astro", "src/pages/index.astro"],
+    ["React Router", "app/routes/home.tsx"],
+    ["SolidStart", "src/routes/index.tsx"],
+    ["Qwik", "src/routes/index.tsx"],
+  ]) {
+    assert.deepStrictEqual(rulesFor(`<h1>Welcome to ${welcome}</h1>\n`, file), ["template-theme"], welcome);
+  }
+  assert.deepStrictEqual(rulesFor("<p>Welcome to our app</p>\n", "page.html"), []);
+
   // Svelte's orange on its own, a brand variable of the same shape, and a component that only starts with the name, stay quiet.
   assert.deepStrictEqual(rulesFor(".badge { color: #ff3e00; }\n", "app.css"), []);
   assert.deepStrictEqual(rulesFor(":root { --brand-purple: #7c3aed; }\n", "brand.css"), []);
