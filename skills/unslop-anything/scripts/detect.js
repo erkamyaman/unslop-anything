@@ -520,9 +520,7 @@ function stringLiterals(code, stack) {
       ) {
         xmlAwaitingAttributeValue = false;
       }
-      if (c === "/" && stack === "js" && isRegexStart(code, i)) {
-        i = skipRegex(code, i);
-      } else if (quoteStart(i)) {
+      if (quoteStart(i)) {
         const xmlAttributeValue = stack === "xml" && xmlInTag && xmlAwaitingAttributeValue;
         frames.push(openLiteral(i, xmlAttributeValue));
         if (xmlAttributeValue) xmlAwaitingAttributeValue = false;
@@ -3774,35 +3772,13 @@ const rules = [
         // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
         // Issue #743: a React Native BackHandler listener that always returns true swallows Back.
         // Issue #839: headerLeft: () => null removes the header's left slot, Back button included.
-        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\2\s*,\s*\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)|(?:(["'])headerLeft\3|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b/,
+        js: /\bgestureEnabled\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\1|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\2\s*,\s*\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)|(?:(["'])headerLeft\3|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b(?!\s*(?:\|\||\?\?))/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
         web: /\bswipeBackEnabled\s*:\s*false\b/,
       }[stack];
-      const ignoredHeaderLeft = new Set();
-      if (stack === "js") {
-        const literals = stringLiterals(code, stack);
-        const headerLeft = /(?:(['"])headerLeft\1|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b/g;
-        for (const m of matches(headerLeft, code)) {
-          const inStringValue = literals.some((literal) => {
-            if (m.index < literal.from || m.index >= literal.from + literal.contents.length) return false;
-            if (code[literal.start] !== "`") return true;
-            let interpolation = literal.contents.indexOf("${");
-            while (interpolation >= 0) {
-              const open = literal.from + interpolation + 1;
-              const close = closeIndex(code, open);
-              if (close < 0 || close > literal.from + literal.contents.length + 1) break;
-              if (m.index > open && m.index < close) return false;
-              interpolation = literal.contents.indexOf("${", close - literal.from + 1);
-            }
-            return true;
-          });
-          const completeNullValue = /^\s*(?:[,;})\]]|$)/.test(code.slice(m.index + m[0].length));
-          if (inStringValue || !completeNullValue) ignoredHeaderLeft.add(m.index);
-        }
-      }
-      const hits = [...matches(re, code)].filter((m) => !ignoredHeaderLeft.has(m.index)).map((m) => m.index);
+      const hits = [...matches(re, code)].map((m) => m.index);
       // Issue #720: catching KEYCODE_BACK in onKeyDown/onKeyUp is the same deprecated Back takeover.
       if (stack === "kotlin") {
         const keyHandler = /\boverride\s+fun\s+onKey(?:Down|Up)\s*\([^(){}]*\)\s*:\s*Boolean\s*(?:=[^{}=;\n]*)?\{/g;
