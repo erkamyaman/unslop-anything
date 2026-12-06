@@ -6650,6 +6650,31 @@ test("drawer-nav catches Flutter Symbols.menu and Icons.menu_open (issue #757)",
   }
 });
 
+test("drawer-nav catches Compose MenuOpen and TwoTone menu icons (issue #841)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "HomeTopBar.kt", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  for (const icon of [
+    "Icons.AutoMirrored.Filled.MenuOpen",
+    "Icons.Filled.MenuOpen",
+    "Icons.AutoMirrored.Outlined.MenuOpen",
+    "Icons.AutoMirrored.Rounded.MenuOpen",
+    "Icons.AutoMirrored.Sharp.MenuOpen",
+    "Icons.TwoTone.Menu",
+    "Icons.AutoMirrored.Filled.Menu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`Icon(${icon}, contentDescription = "Menu")\n`), [1], icon);
+    assert.deepStrictEqual(drawerLines(`Icon(${icon}, contentDescription = "Menu")\n`, "universal"), [1], `${icon} universal`);
+  }
+
+  for (const quiet of [
+    "Icons.Outlined.MenuBook",
+    "Icons.Filled.RestaurantMenu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`Icon(${quiet}, contentDescription = "Recipes")\n`), [], quiet);
+  }
+});
+
 test("img-no-alt catches Vant van-image and VanImage without alt (issue #340)", () => {
   const imgLines = (src, file = "Avatar.vue") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
