@@ -3896,6 +3896,27 @@ test("placeholder-label accepts Angular Material mat-label inside mat-form-field
   assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Contact</mat-label>\n  <input matInput placeholder="Email">\n  <input matInput placeholder="Phone">\n</mat-form-field>\n'), ["placeholder-label", "placeholder-label"]);
 });
 
+test("placeholder-label reads Angular [placeholder] and [attr.placeholder] bindings (issue #710)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  const bound = [
+    '<input type="email" [placeholder]="emailHint" />',
+    '<textarea [attr.placeholder]="messageHint"></textarea>',
+    '<input type="email" [placeholder]="emailHint" [attr.aria-label]="emailLabel" />',
+    '<tpl><input type="email" [placeholder]="emailHint" /></tpl>',
+  ].join("\n");
+  assert.deepStrictEqual(lines(bound, "login.component.html"), [1, 2, 4]);
+  assert.deepStrictEqual(lines('<ng-template><input [placeholder]="hint" aria-label="Email" /></ng-template>', "login.component.ts"), []);
+  const quiet = [
+    '<input type="email" data-placeholder="Email" />',
+    '<input type="email" [placeholder]="hint" title="Keep [placeholder]= out of a tooltip" aria-label="Email" />',
+    '<input type="hidden" [placeholder]="hint" />',
+    '<input type="submit" [placeholder]="hint" />',
+    '<mat-form-field><mat-label>Email</mat-label><input [attr.placeholder]="hint" /></mat-form-field>',
+  ].join("\n");
+  assert.deepStrictEqual(lines(quiet, "profile.component.html"), []);
+});
+
 test("placeholder-label accepts Angular ARIA label bindings (issue #638)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "web" })
     .filter((f) => f.rule === "placeholder-label").map((f) => f.line);
@@ -5696,6 +5717,20 @@ test("glass-everywhere counts a BackdropFilter and its ImageFilter.blur once (is
   );
 });
 
+test("glass-everywhere counts Compose Haze surfaces (issue #573)", () => {
+  const rulesFor = (src, file = "HomeScreen.kt") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
+  // Issue #573 repro: three Haze surfaces in one file are reported once, at the first.
+  assert.deepStrictEqual(rulesFor("Box(Modifier.hazeEffect(state = hazeState))\nTopAppBar(modifier = Modifier.hazeEffect(state = hazeState))\nNavigationBar(modifier = Modifier.hazeEffect(state = hazeState))\n"), [1]);
+  assert.deepStrictEqual(rulesFor("Column(Modifier.hazeChild(state = hazeState))\nRow(Modifier.hazeChild(state = hazeState))\nBox(Modifier.hazeEffect(state = hazeState))\n"), [1]);
+  // Near misses: a single or a pair of surfaces, the content under the glass, and a plain blur.
+  assert.deepStrictEqual(rulesFor("Box(Modifier.hazeEffect(state = hazeState))\nText(\"a\")\n"), []);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.hazeSource(state = s))\nTopAppBar(Modifier.hazeSource(state = s))\nNav(Modifier.hazeSource(state = s))\n"), []);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.blur(20.dp))\nRow(Modifier.blur(20.dp))\nColumn(Modifier.blur(20.dp))\n"), []);
+  // react-native-blur's VibrancyView is a glass surface too.
+  assert.deepStrictEqual(scanSource('<VibrancyView blurType="light" /><VibrancyView blurType="light" /><VibrancyView blurType="light" />\n', "Row.tsx", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line), [1]);
+  assert.deepStrictEqual(scanSource('<VibrancyView blurType="light" /><VibrancyView blurType="light" />\n', "Row.tsx", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line), []);
+});
+
 test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
   const blur = (style) => `let v = UIVisualEffectView(effect: UIBlurEffect(style: .${style}))`;
   const two = ["import UIKit", blur("systemMaterial"), blur("systemThinMaterial")].join("\n");
@@ -6437,6 +6472,17 @@ test("keyboard-cover flags a bare TextInput on a screen file, not in a reusable 
   assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
 });
 
+test("keyboard-cover reads the Android manifest's soft input mode", () => {
+  const manifest = (mode) => `<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n  <application>\n    <activity android:name=".Main"${mode ? ` android:windowSoftInputMode="${mode}"` : ""} />\n  </application>\n</manifest>\n`;
+  const rulesFor = (mode) => scanSource(manifest(mode), "AndroidManifest.xml", { kind: "mobile" }).map((f) => f.rule);
+  // adjustNothing lets the keyboard draw over the field; adjustResize is the mode the rule wants.
+  assert.deepStrictEqual(rulesFor("adjustNothing"), ["keyboard-cover"]);
+  assert.deepStrictEqual(rulesFor("stateHidden|adjustNothing"), ["keyboard-cover"]);
+  assert.deepStrictEqual(rulesFor("adjustPan"), []);
+  assert.deepStrictEqual(rulesFor("adjustResize"), []);
+  assert.deepStrictEqual(rulesFor(""), []);
+});
+
 test("keyboard-cover stays quiet for react-native-avoid-softinput (issue #306)", () => {
   const rulesFor = (src, file = "app/chat.tsx") => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
   const screen = (importLine, body) => [
@@ -6518,6 +6564,35 @@ test("keyboard-cover stays quiet when a screen calls a keyboard hook (issue #286
   assert.deepStrictEqual(rulesFor(screen("const insets = useSafeAreaInsets();")), [7]);
   assert.deepStrictEqual(rulesFor('import { useAnimatedKeyboard } from "react-native-reanimated";\n' + screen("const n = 1;")), [8]);
   assert.deepStrictEqual(rulesFor(screen("const k = useAnimatedKeyboardless();")), [7]);
+});
+
+test("keyboard-cover flags NativeBase and React Native Elements Input on a screen", () => {
+  const rulesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
+  const nativeBase = [
+    'import { Input, VStack } from "native-base";',
+    "",
+    "export default function Login() {",
+    "  return (",
+    "    <VStack>",
+    '      <Input value={email} onChangeText={setEmail} accessibilityLabel="Email" />',
+    "    </VStack>",
+    "  );",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(rulesFor(nativeBase, "app/login.tsx"), [6]);
+  assert.deepStrictEqual(rulesFor(nativeBase, "src/screens/LoginScreen.tsx"), [6]);
+  const kit = (pkg) => `import { Input } from "${pkg}";\n\nexport default function Login() {\n  return <Input accessibilityLabel="Email" onChangeText={setEmail} />;\n}\n`;
+  assert.deepStrictEqual(rulesFor(kit("@rneui/themed"), "app/login.tsx"), [4]);
+  assert.deepStrictEqual(rulesFor(kit("@ui-kitten/components"), "app/login.tsx"), [4]);
+  // A keyboard that is already handled stays quiet with a kit Input too.
+  const handled = 'import { Input } from "native-base";\nimport { KeyboardAvoidingView } from "react-native";\n\nexport default function Login() {\n  return (\n    <KeyboardAvoidingView behavior="padding">\n      <Input accessibilityLabel="Email" />\n    </KeyboardAvoidingView>\n  );\n}\n';
+  assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
+  // shadcn/ui and Ant Design also ship an Input, and theirs never sits under a keyboard.
+  const web = 'import { Input } from "@/components/ui/input";\n\nexport default function Login() {\n  return <Input aria-label="Email" />;\n}\n';
+  assert.deepStrictEqual(rulesFor(web, "app/login.tsx"), []);
+  // The kit import alone is not an input, and a longer tag name is a different component.
+  const group = 'import { Input } from "native-base";\n\nexport default function Login() {\n  return <InputGroup accessibilityLabel="Email" />;\n}\n';
+  assert.deepStrictEqual(rulesFor(group, "app/login.tsx"), []);
 });
 
 test("clickable-div flags Angular (click) and Alpine x-on:click handlers", () => {
@@ -6767,6 +6842,53 @@ test("clickable-div flags onClick on MUI and Chakra layout components like Box a
   ]) {
     assert.deepStrictEqual(linesFor(src), [], src);
   }
+});
+
+test("clickable-div flags click handlers on inline text elements like small and strong", () => {
+  const lines = (src, file = "ReviewCard.tsx") =>
+    scanSource(src, file).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+
+  // A "Show more" or "Reply" written as inline text is a link without a link: the browser
+  // does not focus a <small> or a <strong>, so the handler is mouse-only.
+  const repro = [
+    "export function ReviewCard({ expanded, onToggle }) {",
+    "  return (",
+    '    <p className="review">',
+    "      Ate here twice, still good.",
+    '      <small onClick={onToggle}>{expanded ? "Show less" : "Show more"}</small>',
+    "      <strong onClick={onToggle}>Reply</strong>",
+    "    </p>",
+    "  );",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(repro), [5, 6]);
+
+  for (const tag of ["small", "strong", "em", "b"]) {
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle}>More</${tag}>\n`), [1], tag);
+    assert.deepStrictEqual(lines(`<${tag} @click="toggle">More</${tag}>\n`, "More.vue"), [1], tag);
+    // An interactive role with a tabIndex keeps it quiet, like a div.
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle} role="button" tabIndex={0}>More</${tag}>\n`), [], tag);
+    // Without a click handler there is nothing to report.
+    assert.deepStrictEqual(lines(`<${tag}>More</${tag}>\n`), [], tag);
+  }
+
+  // Longer custom tags that only start the same way are not inline text.
+  for (const tag of ["small-print", "strong-bar", "em-card", "b-chip"]) {
+    assert.deepStrictEqual(lines(`<${tag} onClick={toggle} />\n`), [], tag);
+  }
+  // The other inline text elements are the same unreachable control.
+  for (const tag of ["mark", "code", "time", "blockquote", "abbr", "cite", "kbd", "samp", "sub", "sup", "del", "ins"]) {
+    assert.deepStrictEqual(scanSource(`<${tag} onClick={go}>x</${tag}>\n`, "a.tsx").map((f) => f.rule), ["clickable-div"], tag);
+  }
+
+  // A clickable <Card> or <Paper> renders a div too.
+  assert.deepStrictEqual(scanSource('<Card onClick={() => go()}>Open</Card>\n', "a.tsx").map((f) => f.rule), ["clickable-div"]);
+  assert.deepStrictEqual(scanSource('<Paper onClick={go}>x</Paper>\n', "a.tsx").map((f) => f.rule), ["clickable-div"]);
+  assert.deepStrictEqual(scanSource('<Card className="p-4">x</Card>\n', "a.tsx").map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<Card as={Link} onClick={go}>x</Card>\n', "a.tsx").map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<Card component={Link} onClick={go}>x</Card>\n', "a.tsx").map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource('<Paper component="button" onClick={go}>x</Paper>\n', "a.tsx").map((f) => f.rule), []);
 });
 
 test("clickable-div does not read data-role and data-tabindex as a role and a tab stop (issue #323)", () => {
@@ -7407,6 +7529,31 @@ test("drawer-nav catches Flutter Symbols.menu and Icons.menu_open (issue #757)",
     "Icons.restaurant_menu",
   ]) {
     assert.deepStrictEqual(drawerLines(`IconButton(icon: const Icon(${quiet}), onPressed: open)\n`), [], quiet);
+  }
+});
+
+test("drawer-nav catches Compose MenuOpen and TwoTone menu icons (issue #841)", () => {
+  const drawerLines = (src, kind = "mobile") =>
+    scanSource(src, "HomeTopBar.kt", { kind }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+
+  for (const icon of [
+    "Icons.AutoMirrored.Filled.MenuOpen",
+    "Icons.Filled.MenuOpen",
+    "Icons.AutoMirrored.Outlined.MenuOpen",
+    "Icons.AutoMirrored.Rounded.MenuOpen",
+    "Icons.AutoMirrored.Sharp.MenuOpen",
+    "Icons.TwoTone.Menu",
+    "Icons.AutoMirrored.Filled.Menu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`Icon(${icon}, contentDescription = "Menu")\n`), [1], icon);
+    assert.deepStrictEqual(drawerLines(`Icon(${icon}, contentDescription = "Menu")\n`, "universal"), [1], `${icon} universal`);
+  }
+
+  for (const quiet of [
+    "Icons.Outlined.MenuBook",
+    "Icons.Filled.RestaurantMenu",
+  ]) {
+    assert.deepStrictEqual(drawerLines(`Icon(${quiet}, contentDescription = "Recipes")\n`), [], quiet);
   }
 });
 
@@ -8314,6 +8461,14 @@ test("default-lucide flags three stock feature icons once, on the import line", 
   assert.deepStrictEqual(rulesFor('import { Zap, Rocket, Shield } from "react-feather";\n'), []);
   assert.deepStrictEqual(rulesFor('import { Award, Layers, Cpu } from "@lucide/svelte";\n', "a.svelte").length, 1);
   assert.deepStrictEqual(rulesFor('import { Users, Lock, Globe, Bell, Star, Heart, CheckCircle } from "lucide-react";\n'), []);
+});
+
+test("default-lucide reads a CommonJS require of three stock feature icons", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('const { Zap, Rocket, Shield } = require("lucide-react");\n<Zap /><Rocket /><Shield />\n'), ["default-lucide"]);
+  // Two icons are not a grid, and another package is not Lucide.
+  assert.deepStrictEqual(rulesFor('const { Zap, Rocket } = require("lucide-react");\n<Zap /><Rocket />\n'), []);
+  assert.deepStrictEqual(rulesFor('const { Zap, Rocket, Shield } = require("some-icons");\n<Zap /><Rocket /><Shield />\n'), []);
 });
 
 test("default-lucide counts Lucide icons named as Iconify strings (issue #653)", () => {
@@ -10149,6 +10304,42 @@ test("invented-stat matches figures with a currency sign (issue #641)", () => {
   assert.deepStrictEqual(hits("<span>Save $10K</span>\n", "Banner.tsx"), []);
 });
 
+test("invented-stat reads a statistic set on a label's text, like a UIKit stat tile", () => {
+  const lines = (src, file = "StatsViewController.swift", opts = { kind: "mobile" }) =>
+    scanSource(src, file, opts).filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  // A UIKit screen has no Text("...") and no markup, so its stat tiles are label text.
+  const screen = [
+    "import UIKit",
+    "",
+    "final class StatsViewController: UIViewController {",
+    "    private let usersLabel = UILabel()",
+    "    private let uptimeLabel = UILabel()",
+    "",
+    "    override func viewDidLoad() {",
+    "        super.viewDidLoad()",
+    '        usersLabel.text = "12K"',
+    '        uptimeLabel.text = "99.9%"',
+    "    }",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(screen), [9, 10]);
+  // Optional chaining and a View-based Android label read the same way.
+  assert.deepStrictEqual(lines('usersLabel?.text = "12K"\n'), [1]);
+  assert.deepStrictEqual(lines('binding.statValue.text = "12k+"\n', "StatsFragment.kt"), [1]);
+  // Near misses stay quiet: no figure, a value from data, prose around the figure, and other text properties.
+  assert.deepStrictEqual(lines('titleLabel.text = "Users"\n'), []);
+  assert.deepStrictEqual(lines('countLabel.text = "\\(users.count) users"\n'), []);
+  assert.deepStrictEqual(lines('offerLabel.text = "50% off"\n'), []);
+  assert.deepStrictEqual(lines('statLabel.text = "98"\n'), []);
+  assert.deepStrictEqual(lines('statLabel.textColor = UIColor.red\n'), []);
+  assert.deepStrictEqual(lines('statLabel.textAlignment = .center\n'), []);
+  // A ratio in a tile is the same stat.
+  assert.deepStrictEqual(scanSource("<span>1 in 3</span>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), ["invented-stat"]);
+  assert.deepStrictEqual(scanSource("<span>3 of 5</span>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource("<p>1 in 3 teams report</p>\n", "a.tsx", { kind: "web" }).map((f) => f.rule), []);
+});
+
 test("invented-stat counts billions written with B, like 1.2B and $4.5B (issue #825)", () => {
   const hits = (code, file = "Stats.tsx") =>
     scanSource(code, file, { kind: "web" })
@@ -10455,6 +10646,30 @@ test("sparkle-icon catches Phosphor Vue PhSparkle and web font ph-sparkle (issue
     "<Sparkle size={20} />",
     "<PiSparkle />",
   ].join("\n"), "Hero.tsx"), [1, 2, 3, 4]);
+});
+
+test("sparkle-icon flags Blade UI Kit's Heroicons and Lucide sparkle components", () => {
+  const lines = (src) => scanSource(src, "toolbar.blade.php", { kind: "web" })
+    .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+
+  assert.deepStrictEqual(lines([
+    '<x-heroicon-o-sparkles class="h-4 w-4" />',
+    '<x-heroicon-s-sparkles class="h-4 w-4" />',
+    '<x-lucide-sparkles class="h-4 w-4" />',
+    '<x-lucide-sparkle class="h-4 w-4" />',
+  ].join("\n")), [1, 2, 3, 4]);
+
+  // Other Blade icons, and component names that only share the prefix, stay quiet.
+  assert.deepStrictEqual(lines([
+    '<x-heroicon-o-star class="h-4 w-4" />',
+    '<x-lucide-zap class="h-4 w-4" />',
+    '<x-heroicon-o-sparkles-chart />',
+  ].join("\n")), []);
+
+  // The Material Design Icons font and Font Awesome's wand sparkle are the same icon.
+  assert.deepStrictEqual(scanSource('<i class="mdi mdi-sparkles" />\n', "a.html", { kind: "web" }).map((f) => f.rule), ["sparkle-icon"]);
+  assert.deepStrictEqual(scanSource('<i class="fa-solid fa-wand-sparkles" />\n', "a.html", { kind: "web" }).map((f) => f.rule), ["sparkle-icon"]);
+  assert.deepStrictEqual(scanSource('<i class="fa-solid fa-star" />\n', "a.html", { kind: "web" }).map((f) => f.rule), []);
 });
 
 test("sparkle-icon catches Tabler Icons web font class ti-sparkles (issue #834)", () => {
