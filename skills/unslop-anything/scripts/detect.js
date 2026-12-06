@@ -3270,7 +3270,8 @@ const rules = [
       const stockLucide = /^(?:zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)$/;
       const seenTags = new Set();
       let attributeScan = 0;
-      for (const candidate of matches(/\bdata-lucide\b/, code)) {
+      const attributeCandidates = code.includes("data-lucide") ? matches(/\bdata-lucide\b/, code) : [];
+      for (const candidate of attributeCandidates) {
         const start = code.lastIndexOf("<", candidate.index);
         if (start < 0 || seenTags.has(start)) continue;
         const tag = /^<([A-Za-z][\w:.-]*)(?=[\s/>])/.exec(code.slice(start, candidate.index + 1));
