@@ -240,6 +240,9 @@ test("a template ignore comment on its own line silences the next line (issue #5
     ["{{! unslop-anything-ignore oops-error }}", "page.hbs"],
     ["<%# unslop-anything-ignore oops-error %>", "page.ejs"],
     ["<%# unslop-anything-ignore oops-error %>", "page.html.erb"],
+    ["{% comment %} unslop-anything-ignore oops-error {% endcomment %}", "page.liquid"],
+    ["{%- comment -%} unslop-anything-ignore oops-error {%- endcomment -%}", "page.liquid"],
+    ["{% # unslop-anything-ignore oops-error %}", "page.liquid"],
   ];
   for (const [comment, file] of cases) {
     assert.deepStrictEqual(scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }), []);
@@ -251,6 +254,8 @@ test("a template ignore comment on its own line silences the next line (issue #5
     ["{{!-- unslop-anything-ignore --}}", "page.hbs"],
     ["{{! unslop-anything-ignore }}", "page.hbs"],
     ["<%# unslop-anything-ignore %>", "page.ejs"],
+    ["{% comment %} unslop-anything-ignore {% endcomment %}", "page.liquid"],
+    ["{% # unslop-anything-ignore %}", "page.liquid"],
   ];
   for (const [comment, file] of bare) {
     assert.deepStrictEqual(scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }), []);
@@ -258,6 +263,11 @@ test("a template ignore comment on its own line silences the next line (issue #5
   // Quiet case alongside: a comment naming a different rule silences nothing.
   assert.deepStrictEqual(
     scanSource("{# unslop-anything-ignore img-no-alt #}\n<p>Oops</p>\n", "page.twig", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
+    ["oops-error:2"],
+  );
+  // A Liquid comment followed by markup on the same line is not a comment-only line.
+  assert.deepStrictEqual(
+    scanSource("{% # unslop-anything-ignore oops-error %}<p>safe</p>\n<p>Oops</p>\n", "page.liquid", { kind: "web" }).map((f) => `${f.rule}:${f.line}`),
     ["oops-error:2"],
   );
 });
@@ -2408,6 +2418,10 @@ test("template comments are blanked like HTML comments (issue #472)", () => {
     ["page.handlebars", "{{! <p>Oops! Something went wrong</p> }}"],
     ["page.ejs", "<%# <p>Oops! Something went wrong</p> %>"],
     ["page.html.erb", "<%# <p>Oops! Something went wrong</p> %>"],
+    ["page.liquid", "{% comment %}\n<p>Oops! Something went wrong</p>\n{% endcomment %}"],
+    ["page.liquid", "{%- comment -%} <p>Oops! Something went wrong</p> {%- endcomment -%}"],
+    ["page.liquid", "{% # <p>Oops! Something went wrong</p> %}"],
+    ["page.liquid", "{%# <p>Oops! Something went wrong</p> -%}"],
   ];
   for (const [file, comment] of cases) {
     const quiet = scanSource(`${comment}\n<p>Saved.</p>\n`, file).filter((f) => f.rule === "oops-error");
@@ -2415,6 +2429,10 @@ test("template comments are blanked like HTML comments (issue #472)", () => {
     const loud = scanSource(`${comment}\n<p>Oops! Something went wrong</p>\n`, file).filter((f) => f.rule === "oops-error");
     assert.deepStrictEqual(loud.map((f) => f.line), [comment.split("\n").length + 1], file);
   }
+  // Other Liquid tags are not comments, and an unclosed comment blanks nothing.
+  const liquid = (src) => scanSource(src, "page.liquid").filter((f) => f.rule === "oops-error").map((f) => f.line);
+  assert.deepStrictEqual(liquid("{% if error %}\n<p>Oops! Something went wrong</p>\n{% endif %}\n"), [2]);
+  assert.deepStrictEqual(liquid("{% comment %}\n<p>Oops! Something went wrong</p>\n"), [2]);
 });
 
 test("a directory scan reads server-rendered templates and skips bare .php", () => {

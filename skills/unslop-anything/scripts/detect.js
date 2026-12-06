@@ -399,11 +399,35 @@ const TEMPLATE_COMMENTS = [
 
 function blankTemplateComments(text, file) {
   const name = path.basename(file).toLowerCase();
+  if (name.endsWith(".liquid")) return blankLiquidComments(text);
   const entry = TEMPLATE_COMMENTS.find(([suffixes]) => suffixes.some((suffix) => name.endsWith(suffix)));
   if (!entry) return text;
   let out = text;
   for (const [open, close] of entry[1]) out = blankPairs(out, open, close);
   return out;
+}
+
+// Issue #832: Liquid's {% comment %}...{% endcomment %} block and inline {% # ... %} comment, also with
+// whitespace control ({%- comment -%}). Blanked like blankPairs, keeping offsets and newlines.
+function blankLiquidComments(text) {
+  const out = text.split("");
+  const open = /\{%-?\s*(?:(comment)\s*-?%\}|#)/g;
+  const endBlock = /\{%-?\s*endcomment\s*-?%\}/g;
+  for (let m = open.exec(text); m; m = open.exec(text)) {
+    let stop;
+    if (m[1]) {
+      endBlock.lastIndex = open.lastIndex;
+      if (!endBlock.exec(text)) break;
+      stop = endBlock.lastIndex;
+    } else {
+      const end = text.indexOf("%}", open.lastIndex);
+      if (end === -1) break;
+      stop = end + 2;
+    }
+    for (let j = m.index; j < stop; j++) if (out[j] !== "\n") out[j] = " ";
+    open.lastIndex = stop;
+  }
+  return out.join("");
 }
 
 // Blanks every open...close pair, keeping offsets and newlines.
@@ -5655,13 +5679,13 @@ function walk(target, opts, out = [], unreadableDirs = []) {
 }
 
 const IGNORE_DIRECTIVE_RE = /(?:unslop-anything|unslopovich)-ignore(?:\s+([A-Za-z](?:[\w-]*\w)?(?:(?:\s*,\s*|\s+)[A-Za-z](?:[\w-]*\w)?)*))?/;
-// Template comment openers too (issue #502): {{--, {{!, {#, <%#.
+// Template comment openers too (issue #502): {{--, {{!, {#, <%#, and Liquid's {% comment %} and {% # (issue #832).
 // A line that is ONLY a comment: the comment must close on the line with
 // only whitespace after it (CodeRabbit #537). Content after the closer
 // (e.g. `{# ... #}<p>x</p>`) means the line is not a standalone comment
 // line and must not silence the next line. `//`, `#` and `*` lines have no
 // closer, so the rest of the line is comment by definition.
-const OWN_COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/.*|\/\*.*\*\/|\{\s*\/\*.*\*\/\s*\}|\{\{--.*--\}\}|\{\{!.*\}\}|\{#.*#\}|<%#.*%>|\*.*|<!--.*-->|#.*)\s*$/;
+const OWN_COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/.*|\/\*.*\*\/|\{\s*\/\*.*\*\/\s*\}|\{\{--.*--\}\}|\{\{!.*\}\}|\{#.*#\}|<%#.*%>|\{%-?\s*comment\s*-?%\}.*\{%-?\s*endcomment\s*-?%\}|\{%-?\s*#.*%\}|\*.*|<!--.*-->|#.*)\s*$/;
 const OPENING_TAG_LINE_RE = /^\s*<([A-Za-z][\w:.-]*)(?=[\s/<>]|$)/;
 
 // True when the text before a directive ends inside a template comment
@@ -5690,6 +5714,10 @@ function lineMatchesIgnoreDirective(lineText, ruleId) {
   if (/^\s*(?:--}}|}})/.test(rest) && (insideTemplateComment(before, "{{!", "}}") || insideTemplateComment(before, "{{!--", "--}}") || insideTemplateComment(before, "{{--", "--}}"))) return true;
   if (/^\s*#\}/.test(rest) && insideTemplateComment(before, "{#", "#}")) return true;
   if (/^\s*%>/.test(rest) && insideTemplateComment(before, "<%#", "%>")) return true;
+  // Liquid (issue #832): {% endcomment %} closes a {% comment %} block, and %} closes an inline {% # comment.
+  const liquidTag = before.slice(before.lastIndexOf("{%"));
+  if (/^\s*\{%-?\s*endcomment\s*-?%\}/.test(rest) && /^\{%-?\s*comment\s*-?%\}/.test(liquidTag)) return true;
+  if (/^\s*-?%\}/.test(rest) && /^\{%-?\s*#/.test(liquidTag) && !liquidTag.includes("%}")) return true;
   return false;
 }
 
