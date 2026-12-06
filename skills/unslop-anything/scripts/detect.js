@@ -4223,13 +4223,16 @@ const rules = [
         if (!motion || !hovered) continue;
         const object = (hovered[2] ?? hovered[3]).trim();
         if (!object.startsWith("{") || closeIndex(object, 0) !== object.length) continue;
+        // Later properties override earlier ones, even when the last value
+        // is neutral or cannot be resolved statically.
+        const properties = new Map();
         for (const item of expressionItems(object, 1, object.length - 1)) {
           const prop = /^\s*(?:(["'])(scale|y|translateY)\1|(scale|y|translateY))\s*:\s*(.*?)\s*$/s.exec(item);
-          if (!prop) continue;
-          const key = prop[2] ?? prop[3];
-          const value = prop[4];
-          const scale = /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) && Number(value) >= 1.02;
-          const lift = /^(?:-\s*(\d+(?:\.\d+)?|\.\d+)|(["'`])\s*-\s*(\d+(?:\.\d+)?|\.\d+)(?:[a-zA-Z%]+)?\s*\2)$/.exec(value);
+          if (prop) properties.set(prop[2] ?? prop[3], prop[4]);
+        }
+        for (const [key, value] of properties) {
+          const scale = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number(value) >= 1.02;
+          const lift = /^(?:-\s*((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|(["'`])\s*-\s*((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:[a-zA-Z%]+)?\s*\2)$/.exec(value);
           if ((key === "scale" && scale) || (key !== "scale" && lift && Number(lift[1] ?? lift[3]) > 0)) {
             hits.push(m.index + hovered.index);
             break;

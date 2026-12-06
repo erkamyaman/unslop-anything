@@ -4462,6 +4462,54 @@ test("hover-scale reads Vue v-motion hovered scale and lift (issue #751)", () =>
   }
 });
 
+test("hover-scale uses the final Vue hovered property value (issue #751)", () => {
+  const rulesFor = (object) =>
+    scanSource(`<template><div v-motion :hovered="${object}">Card</div></template>`, "Card.vue", { kind: "web" })
+      .filter((f) => f.rule === "hover-scale").map((f) => f.rule);
+  for (const object of [
+    "{ scale: 1.05, scale: 1 }",
+    "{ scale: 1.05, 'scale': 1 }",
+    "{ y: -4, y: 0 }",
+    "{ translateY: -4, translateY: 4 }",
+    "{ scale: 1.05, scale: dynamicScale }",
+  ]) assert.deepStrictEqual(rulesFor(object), [], object);
+  for (const object of [
+    "{ scale: 1, scale: 1.05 }",
+    "{ y: 0, y: -4 }",
+    "{ scale: 1.05, scale: 1, y: -4 }",
+    "{ scale: 1.05, y: -4, y: 0 }",
+    "{ y: -4, y: 0, translateY: -2 }",
+  ]) assert.deepStrictEqual(rulesFor(object), ["hover-scale"], object);
+});
+
+test("hover-scale reads complete Vue hovered decimal and exponent literals (issue #751)", () => {
+  const rulesFor = (object) =>
+    scanSource(`<template><div v-motion :hovered="${object}">Card</div></template>`, "Card.vue", { kind: "web" })
+      .filter((f) => f.rule === "hover-scale").map((f) => f.rule);
+  for (const object of [
+    "{ scale: 1.05e0 }",
+    "{ scale: 2. }",
+    "{ scale: 102e-2 }",
+    "{ scale: 1.02E+0 }",
+    "{ y: -4e0 }",
+    "{ y: -2. }",
+    "{ translateY: -.5e1 }",
+    "{ translateY: '-1e-2px' }",
+    "{ y: '-2.px' }",
+  ]) assert.deepStrictEqual(rulesFor(object), ["hover-scale"], object);
+  for (const object of [
+    "{ scale: 1.01e0 }",
+    "{ scale: 1.05 * 0 }",
+    "{ scale: 2. + 0 }",
+    "{ scale: 1.05e }",
+    "{ y: -4e0 * 0 }",
+    "{ y: -0e2 }",
+    "{ y: -0. }",
+    "{ y: 4e0 }",
+    "{ translateY: '-0e2px' }",
+  ]) assert.deepStrictEqual(rulesFor(object), [], object);
+});
+
 test("glow-shadow catches Android shadowColor on one line or with alpha", () => {
   const oneLine = '<TextView android:shadowColor="#7C3AED" android:shadowRadius="20" />';
   const multiLine = '<TextView\n    android:shadowColor="#807C3AED"\n    android:shadowRadius="20" />';
