@@ -1880,6 +1880,25 @@ function enclosingDartWidth(dart, index, budget) {
 
 // `text` with every nested { ... } blanked (newlines kept), so a scan of an
 // object body sees only its top-level keys. Pass "(" to blank argument lists instead.
+// The trailing lambda of an effect or remember call runs code and draws no rows (issue #845).
+function blankEffectBlocks(text) {
+  const effect = /\b(?:LaunchedEffect|DisposableEffect|SideEffect|remember)\b/g;
+  const out = text.split("");
+  for (let m; (m = effect.exec(text)); ) {
+    let i = m.index + m[0].length;
+    while (/\s/.test(text[i] ?? "")) i++;
+    if (text[i] === "(") {
+      i = closeOf(text, i) + 1;
+      while (/\s/.test(text[i] ?? "")) i++;
+    }
+    if (text[i] !== "{") continue;
+    const end = closeOf(text, i);
+    for (let k = i + 1; k < end; k++) if (out[k] !== "\n") out[k] = " ";
+    effect.lastIndex = end;
+  }
+  return out.join("");
+}
+
 function topLevelOnly(text, opener = "{") {
   const parts = [];
   let from = 0;
@@ -3417,7 +3436,7 @@ const rules = [
           const bodyEnd = closeOf(code, bodyOpen);
           spent += bodyEnd - bodyOpen;
           // a loop in an argument list, like onClick = { ... }, draws no rows (issue #721)
-          const rows = topLevelOnly(blankLiterals(code.slice(bodyOpen, bodyEnd), stack), "(");
+          const rows = topLevelOnly(blankEffectBlocks(blankLiterals(code.slice(bodyOpen, bodyEnd), stack)), "(");
           // forEachIndexed is the same loop with an index (issue #469).
           if (/\.forEach(?:Indexed)?\b|\bfor\s/.test(rows)) hits.push(m.index);
         }

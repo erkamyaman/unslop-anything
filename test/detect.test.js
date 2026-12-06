@@ -8430,6 +8430,20 @@ test("unvirtualized-list leaves a loop inside a Compose callback alone (issue #7
   assert.deepStrictEqual(lines(column('    val hint = "("\n    downloads.forEach { DownloadRow(it) }\n')), [1]);
 });
 
+test("unvirtualized-list leaves a loop inside an effect or remember block alone (issue #845)", () => {
+  const lines = (src) => scanSource(src, "CartScreen.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const column = (body) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    Text("Cart")\n${body}}\n`;
+  // effect and state blocks run code and draw nothing
+  assert.deepStrictEqual(lines(column("    LaunchedEffect(items) { items.forEach { prefetch(it) } }\n")), []);
+  assert.deepStrictEqual(lines(column("    DisposableEffect(Unit) {\n        listeners.forEach { it.attach() }\n        onDispose { listeners.forEach { it.detach() } }\n    }\n")), []);
+  assert.deepStrictEqual(lines(column("    SideEffect { items.forEach { sum += it.price } }\n")), []);
+  assert.deepStrictEqual(lines(column("    val total = remember(items) { var sum = 0; items.forEach { sum += it.price }; sum }\n")), []);
+  assert.deepStrictEqual(lines(column("    val total = remember { items.forEach { sum += it.price } }\n")), []);
+  // a loop in the body or in a child's trailing lambda still builds a row per item
+  assert.deepStrictEqual(lines(column("    LaunchedEffect(items) { prefetch() }\n    items.forEach { CartRow(it) }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    Card { items.forEach { CartRow(it) } }\n")), [1]);
+});
+
 test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView (issue #555)", () => {
   const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
