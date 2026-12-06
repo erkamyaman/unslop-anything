@@ -1,0 +1,93 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1000px;background:#e9e7e3;font-family:-apple-system,"SF Pro Text",sans-serif;padding:44px 60px 52px;color:#1b1b1b}
+.row{display:flex;gap:60px;justify-content:center}
+.col{width:380px}
+.lab{display:flex;flex-direction:column;gap:2px;margin:0 0 14px 4px}
+.lab b{font-size:22px;font-weight:700;letter-spacing:-.2px}
+.lab span{font-size:16px;color:#6b6760}
+.ph{width:380px;height:800px;border-radius:46px;background:#111;padding:10px;box-shadow:0 14px 36px rgba(40,30,20,.18)}
+.sc{width:100%;height:100%;border-radius:37px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.st{height:46px;display:flex;justify-content:space-between;align-items:center;padding:6px 28px 0;font-size:15px;font-weight:600}
+
+
+.b{background:linear-gradient(170deg,#f3e8ff 0%,#e9d5ff 30%,#fbcfe8 100%);color:#3b0764}
+.b .in{padding:4px 16px 0;flex:1}
+.b h1{text-align:center;font-size:26px;font-weight:800;background:linear-gradient(90deg,#7c3aed,#db2777);-webkit-background-clip:text;color:transparent;margin-top:6px}
+.b .hero{margin-top:12px;border-radius:22px;padding:16px;background:linear-gradient(135deg,#7c3aed,#c026d3 60%,#ec4899);color:#fff;text-align:center;box-shadow:0 10px 24px rgba(124,58,237,.35)}
+.b .pill{display:inline-block;background:rgba(255,255,255,.22);border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:700}
+.b .hero h2{font-size:21px;margin-top:8px}
+.b .hero p{font-size:13px;opacity:.9;margin-top:4px}
+.b .st3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.b .st3 div{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px 4px}
+.b .st3 b{font-size:19px;display:block}.b .st3 span{font-size:11px}
+.b .ai{margin-top:12px;background:#fff;border-radius:18px;padding:14px;text-align:center;box-shadow:0 6px 18px rgba(168,85,247,.18)}
+.b .ai .n{display:inline-block;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700}
+.b .ai h3{font-size:17px;margin-top:6px;color:#2e1065}.b .ai p{font-size:12.5px;color:#a855f7;margin-top:2px}
+.b .ai span{display:block;margin-top:10px;background:linear-gradient(90deg,#6366f1,#ec4899);color:#fff;border-radius:20px;padding:9px;font-weight:700;font-size:14px}
+.b .ad{margin-top:10px;background:#fff;border-radius:14px;padding:9px 12px;display:flex;align-items:center;gap:8px;font-size:12.5px}
+.b .ad i{font-style:normal;background:#3b0764;color:#fff;font-size:10px;padding:1px 5px;border-radius:4px}
+.b .ad em{margin-left:auto;font-style:normal;background:#7c3aed;color:#fff;font-weight:700;font-size:11px;padding:4px 10px;border-radius:12px}
+.b .qa{font-size:17px;font-weight:800;margin-top:12px}
+.b .chips{display:flex;gap:6px;margin-top:8px}
+.b .chips span{background:#fff;border-radius:16px;padding:7px 10px;font-size:12.5px;font-weight:600}
+.b .tb{margin:auto 18px 18px;height:58px;border-radius:30px;background:linear-gradient(90deg,#6366f1,#ec4899);display:flex;justify-content:space-around;align-items:center;font-size:21px}
+.z{background:#fdf8f3;color:#201a17}
+.z .in{padding:2px 20px 0}
+.z .hd{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.z h1{font-size:30px;font-weight:400;letter-spacing:-.3px}
+.z .av{width:38px;height:38px;border-radius:50%;background:#ffdbc8;display:flex;align-items:center;justify-content:center;font-weight:600}
+.z .sr{margin-top:14px;height:50px;border-radius:25px;background:#f2e8df;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:15.5px;color:#6b5d54}
+.z .meta{display:flex;justify-content:space-between;margin-top:14px;font-size:13.5px;color:#52443c}
+.z .meta b{color:#8f4c18;font-weight:600}
+.z .it{padding:11px 20px;border-bottom:1px solid #efe4da}
+.z .it .d{font-family:"SF Mono",Menlo,monospace;font-size:15.5px}
+.z .it small{display:block;font-size:13px;color:#6b5d54;margin-top:2px}
+.z .it.p{display:flex;align-items:center;justify-content:space-between}
+.z .it.p small{color:#8a5a00;font-weight:600}
+.z .ck{border:1px solid #d7c2b5;border-radius:18px;padding:6px 14px;font-size:13.5px;color:#8f4c18;font-weight:600}
+.z .sw{display:flex;border-bottom:1px solid #efe4da}
+.z .sw .a1{width:86px;background:#8f4c18;color:#fff;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.z .sw .a2{width:76px;background:#f2e2d6;color:#3d2b20;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.z .sw .it{border:0;flex:1}
+.z .fab{position:absolute;right:18px;bottom:96px;background:#ffdbc8;color:#3d2b20;font-weight:600;font-size:15px;padding:14px 18px;border-radius:16px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.z .tb{margin-top:auto;height:80px;background:#f6ebe2;display:flex;justify-content:space-around;align-items:center;padding-bottom:10px;font-size:12px;color:#52443c;text-align:center}
+.z .tb b{font-weight:600;color:#201a17}
+.z .tb b svg{background:#ffdbc8;border-radius:14px;padding:3px 14px;width:52px;height:30px}
+</style></head><body>
+<div class="row">
+<div class="col"><div class="lab"><b>Before</b><span>Purple, sparkles, and an ad in the way</span></div>
+<div class="ph"><div class="sc b">
+ <div class="st"><span>8:46</span><span>5G</span></div>
+ <div class="in">
+  <h1>✨ Dashboard</h1>
+  <div class="hero"><span class="pill">🚀 AI-POWERED</span><h2>Welcome back, Alex! 👋</h2><p>Unlock your potential with seamless zone management</p>
+   <div class="st3"><div><b>17</b><span>Zones</span></div><div><b>99.9%</b><span>Seamless</span></div><div><b>10x</b><span>Faster</span></div></div></div>
+  <div class="ai"><span class="n">✨ NEW</span><h3>AI Insights</h3><p>Supercharge your zones. Effortlessly.</p><span>Get Started 🚀</span></div>
+  <div class="ad"><i>Ad</i>Upgrade to Pro ✨ Unlock everything<em>OPEN</em></div>
+  <div class="qa">⚡ Quick Actions</div>
+  <div class="chips"><span>🌐 DNS</span><span>🔄 Purge</span><span>💻 Workers</span></div>
+ </div>
+ <div class="tb"><span>🏠</span><span>🌐</span><span>✨</span><span>⚙️</span></div>
+</div></div></div>
+
+<div class="col"><div class="lab"><b>After</b><span>Native Android: your zones, search, swipe to act</span></div>
+<div class="ph"><div class="sc z">
+ <div class="st"><span>8:46</span><span>5G</span></div>
+ <div class="in">
+  <div class="hd"><h1>Zones</h1><div class="av">A</div></div>
+  <div class="sr"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b5d54" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search 17 zones</div>
+  <div class="meta"><span>17 zones, 1 pending</span><b>A to Z</b></div>
+ </div>
+ <div style="margin-top:6px">
+  <div class="it"><div class="d">example.app</div><small>Free plan, proxied</small></div>
+  <div class="it"><div class="d">example.com</div><small>Pro plan, cache purged 2 min ago</small></div>
+  <div class="it p"><div><div class="d">example.io</div><small>Waiting for nameservers</small></div><span class="ck">Check</span></div>
+  <div class="sw"><div class="a1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg><span>Purge cache</span></div><div class="a2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3d2b20" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></svg><span>DNS</span></div><div class="it"><div class="d">example.net</div><small>Free plan, proxied</small></div></div>
+  <div class="it"><div class="d">example.org</div><small>Free plan, DNS only</small></div>
+  <div class="it"><div class="d">example.shop</div><small>Business plan, proxied</small></div>
+ </div>
+ <div class="fab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3d2b20" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Add site</div>
+ <div class="tb"><b><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#201a17" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><br>Zones</b><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#52443c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><br>Analytics</span><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#52443c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><br>Services</span><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#52443c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><br>Settings</span></div>
+</div></div></div>
+</div></body></html>
