@@ -10156,6 +10156,22 @@ test("fixed-text-size reads a positional Density(..., 1f) fontScale (issue #750)
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size reads uppercase 1F and 1.0F Compose fontScale (issue #980)", () => {
+  const lines = (src) => scanSource(src, "AppTheme.kt", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  for (const [src, line] of [
+    ["CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1F)) {\n  content()\n}\n", 1],
+    ["CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.0F)) {\n  content()\n}\n", 1],
+    ["CompositionLocalProvider(LocalDensity provides Density(density = 2f, fontScale = 1F)) {\n  content()\n}\n", 1],
+    ["CompositionLocalProvider(LocalDensity provides Density(density = 2f, fontScale = 1.0F)) {\n  content()\n}\n", 1],
+  ]) assert.deepStrictEqual(lines(src), [line], src);
+  for (const src of [
+    "val d = Density(LocalDensity.current.density, 1.3F)\n",
+    "val d = Density(density = 2f, fontScale = 1.2F)\n",
+    "val d = Density(2F)\n",
+    "@Preview(fontScale = 1F)\n@Composable\nfun PreviewOnly() {}\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("hover-only catches Vue, Svelte and Angular mouseenter handlers (issue #515)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind }).filter((f) => f.rule === "hover-only").map((f) => f.line);
   for (const [src, file] of [

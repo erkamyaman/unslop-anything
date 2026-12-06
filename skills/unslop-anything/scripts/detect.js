@@ -3850,7 +3850,7 @@ const rules = [
         // receiver (inside apply) and with imported, unqualified COMPLEX_UNIT_*
         // constants; .dp.toSp() also runs on variables and expressions, not only
         // on literals, so the conversion suffix is matched on its own.
-        kotlin: /\bfontScale(?<!@\w*Preview\s*\([^()]{0,300}fontScale)\s*=\s*1(?:\.0+)?f\b|(?:\.|(?<![\w.]))dp\s*\.\s*toSp\s*\(|(?:\.|(?<![\w.]))setTextSize\s*\(\s*(?:TypedValue\s*\.\s*)?COMPLEX_UNIT_(?:DIP|PX)\b/,
+        kotlin: /\bfontScale(?<!@\w*Preview\s*\([^()]{0,300}fontScale)\s*=\s*1(?:\.0+)?[fF]\b|(?:\.|(?<![\w.]))dp\s*\.\s*toSp\s*\(|(?:\.|(?<![\w.]))setTextSize\s*\(\s*(?:TypedValue\s*\.\s*)?COMPLEX_UNIT_(?:DIP|PX)\b/,
       }[stack];
       // CodeRabbit follow-up on PR #701: blankComments keeps strings, so the
       // Kotlin patterns must not read string contents ("fontScale = 1f" inside
@@ -3861,9 +3861,9 @@ const rules = [
       if (stack === "kotlin") {
         // Issue #750: Density(density, fontScale) takes the font scale by
         // position too, so Density(anything, 1f) pins it like fontScale = 1f.
-        // Only a whole second argument of 1f/1.0f counts: the one-argument
-        // overload, 1.3f and a bare variable stay quiet, and so does a
-        // @Preview annotation, as the named form does there.
+        // Only a whole second argument of 1f/1.0f (or 1F/1.0F, issue #980) counts:
+        // the one-argument overload, 1.3f and a bare variable stay quiet, and so
+        // does a @Preview annotation, as the named form does there.
         const previews = [...matches(/@\w*Preview\s*\(/, source)].map((m) => [m.index, closeOf(source, m.index + m[0].length - 1)]);
         let spent = 0;
         for (const m of matches(/\bDensity\s*\(/, source)) {
@@ -3872,7 +3872,7 @@ const rules = [
           spent += close - open;
           if (spent > SCAN_BUDGET || previews.some(([a, b]) => m.index > a && m.index < b)) continue;
           const args = [...expressionItems(source, open + 1, close - 1)];
-          if (args.length === 2 && /^\s*1(?:\.0+)?f\s*$/.test(args[1])) hits.push(m.index);
+          if (args.length === 2 && /^\s*1(?:\.0+)?[fF]\s*$/.test(args[1])) hits.push(m.index);
         }
       }
       if (stack === "dart") {
