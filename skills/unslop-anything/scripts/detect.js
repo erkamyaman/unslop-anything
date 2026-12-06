@@ -2489,6 +2489,16 @@ function eagerDartChildren(children) {
   return mapsToList(children) || /\bList\.generate\(|(?:[\[,]|\belse)\s*for\s*\(/.test(children);
 }
 
+// A shrinkWrap builder lays out every row at full height inside a vertical scroll view (issue #976).
+function shrinkWrapDartBuilder(body) {
+  for (const m of matches(/\b(?:ListView|GridView)\.(?:builder|separated)\s*\(/, body)) {
+    const open = m.index + m[0].length - 1;
+    const args = body.slice(open, closeOf(body, open));
+    if (/\bshrinkWrap\s*:\s*true\b/.test(args) && !hasHorizontalArg(args)) return true;
+  }
+  return false;
+}
+
 // Keep the expression's outer syntax while skipping the arguments of each call.
 function dartCollectionSyntax(text) {
   let outer = "";
@@ -3765,7 +3775,7 @@ const rules = [
             if (eagerCustomScrollSliver(body)) hits.push(m.index);
             continue;
           }
-          if (/children:/.test(body) && eagerDartChildren(body)) hits.push(m.index);
+          if ((/children:/.test(body) && eagerDartChildren(body)) || shrinkWrapDartBuilder(body)) hits.push(m.index);
         }
       }
       return hits;

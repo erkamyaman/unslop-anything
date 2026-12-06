@@ -9600,6 +9600,20 @@ test("unvirtualized-list catches List.generate in a Flutter scroll view (issue #
   assert.deepStrictEqual(lines("ListView(scrollDirection: Axis.horizontal, children: List.generate(chips.length, (i) => Chip(chips[i])))"), []);
 });
 
+test("unvirtualized-list catches a shrinkWrap ListView.builder in a Flutter scroll view (issue #976)", () => {
+  const lines = (src) => scanSource(src, "feed.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const builder = "ListView.builder(\n  shrinkWrap: true,\n  physics: const NeverScrollableScrollPhysics(),\n  itemCount: items.length,\n  itemBuilder: (c, i) => ListTile(title: Text(items[i])),\n)";
+  assert.deepStrictEqual(lines(`SingleChildScrollView(\n  child: Column(children: [const Text('Feed'), ${builder}]),\n)\n`), [1]);
+  assert.deepStrictEqual(lines(`ListView(children: [${builder}])\n`), [1]);
+
+  // Quiet: a horizontal builder, a horizontal outer view, no shrinkWrap, shrinkWrap: false, and no scroll view around it.
+  assert.deepStrictEqual(lines(`SingleChildScrollView(\n  child: Column(children: [${builder.replace("shrinkWrap: true", "scrollDirection: Axis.horizontal, shrinkWrap: true")}]),\n)\n`), []);
+  assert.deepStrictEqual(lines(`SingleChildScrollView(\n  scrollDirection: Axis.horizontal,\n  child: Row(children: [${builder}]),\n)\n`), []);
+  assert.deepStrictEqual(lines(`SingleChildScrollView(\n  child: Column(children: [${builder.replace("shrinkWrap: true", "shrinkWrap: false")}]),\n)\n`), []);
+  assert.deepStrictEqual(lines(`SingleChildScrollView(\n  child: Column(children: [${builder.replace("shrinkWrap: true,\n  physics: const NeverScrollableScrollPhysics(),\n", "")}]),\n)\n`), []);
+  assert.deepStrictEqual(lines(`Dialog(child: Column(children: [${builder}]))\n`), []);
+});
+
 test("unvirtualized-list catches mapped children in a Flutter GridView (issue #758)", () => {
   const lines = (src) => scanSource(src, "shop_page.dart").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   assert.deepStrictEqual(lines("GridView.count(\n  crossAxisCount: 2,\n  children: products.map((p) => ProductCard(p)).toList(),\n)\n"), [1]);
