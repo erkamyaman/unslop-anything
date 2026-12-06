@@ -3122,7 +3122,7 @@ const rules = [
         const inString = (idx) => blanked[idx] !== code[idx];
         const swiftMaterials = [...matches(/\bMaterial\.(?:ultraThin|thin|regular|thick|ultraThick)\b/, code)]
           .filter((m) => !inString(m.index));
-        all = [...base.filter((m) => !(m[0].endsWith("Material") && inString(m.index))), ...swiftMaterials]
+        all = [...base.filter((m) => !(m[0].endsWith("Material") && inString(m.index)) && !(m[0] === "UIGlassEffect(" && inString(m.index))), ...swiftMaterials]
           .sort((a, b) => a.index - b.index);
       }
       // A `-webkit-backdrop-filter` written next to the standard property is

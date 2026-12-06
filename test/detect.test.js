@@ -5163,6 +5163,8 @@ test("glass-everywhere counts UIKit UIGlassEffect surfaces (issue #840)", () => 
     "let x = effect as? UIGlassEffect",
   ].join("\n");
   assert.deepStrictEqual(scanSource(quiet, "Player.swift"), []);
+  const exampleOnly = 'let help = "UIGlassEffect() UIGlassEffect() UIGlassEffect()"';
+  assert.deepStrictEqual(scanSource(exampleOnly, "Player.swift"), []);
 });
 
 test("glass-everywhere counts GlassView from expo-glass-effect (issue #747)", () => {
