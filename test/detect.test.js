@@ -9306,6 +9306,24 @@ test("sparkle-icon catches Phosphor Vue PhSparkle and web font ph-sparkle (issue
   ].join("\n"), "Hero.tsx"), [1, 2, 3, 4]);
 });
 
+test("sparkle-icon catches Tabler Icons web font class ti-sparkles (issue #834)", () => {
+  const lines = (src, file = "index.html") => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+
+  assert.deepStrictEqual(lines([
+    '<button><i class="ti ti-sparkles"></i> Autofill</button>',
+    '<i className="ti ti-sparkles text-lg" />',
+  ].join("\n"), "index.html"), [1, 2]);
+
+  // Near misses stay quiet.
+  assert.deepStrictEqual(lines([
+    '<button><i class="ti ti-star"></i></button>',
+    '<button class="btn-sparkles">Run</button>',
+    '<i class="my-ti-sparkles"></i>',
+    '<i class="ti-sparkles-badge"></i>',
+  ].join("\n"), "index.html"), []);
+});
+
 test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...).fill(...)) (issue #659)", () => {
   const lines = (src) => scanSource(src, "FeatureRow.swift", { kind: "mobile" })
     .filter((f) => f.rule === "icon-tile").map((f) => f.line);
