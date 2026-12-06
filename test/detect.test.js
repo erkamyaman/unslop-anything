@@ -7749,6 +7749,10 @@ test("default-font does not treat monospace or code fonts as a pairing for Inter
     rulesFor('body { font-family: Inter, sans-serif; }\ncode { font-family: "Fira Code", monospace; }\npre { font-family: "Roboto Mono", monospace; }\n', "globals.css"),
     ["default-font"],
   );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: Inter, sans-serif; }\ncode { font-family: "Fira Code, Regular", monospace; }\n', "globals.css"),
+    ["default-font"],
+  );
   // Real display/body pairings, including names merely containing mono/code as substrings, stay quiet.
   assert.deepStrictEqual(
     rulesFor('body { font-family: Inter, sans-serif; }\nh1 { font-family: "Fraunces", serif; }\n', "globals.css"),
