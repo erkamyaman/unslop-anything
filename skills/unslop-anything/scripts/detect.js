@@ -5271,8 +5271,10 @@ const rules = [
         // keyboard- and screen-reader-accessible when it has both an
         // interactive ARIA role and a tabIndex.
         // `data-role` and `data-tabindex` are neither, so a hyphen before the name does not count (#323).
+        // Composite widget roles (listbox, menu, tablist, ...) count too: a focusable
+        // container that moves focus between its items is a keyboard widget (#974).
         if (
-          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem)\b/.test(tag) &&
+          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)\b/.test(tag) &&
           /(?<![\w-])tab[iI]ndex\s*=/.test(tag)
         ) {
           continue;
