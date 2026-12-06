@@ -6911,6 +6911,23 @@ test("icon-tile flags a Flutter Container icon tile with withValues", () => {
   );
 });
 
+test("icon-tile flags Flutter pale swatches and container roles (issue #847)", () => {
+  const tileLines = (color) =>
+    scanSource(
+      `Container(\n  width: 40,\n  height: 40,\n  decoration: BoxDecoration(\n    color: ${color},\n    borderRadius: BorderRadius.circular(12),\n  ),\n  child: Icon(Icons.bolt),\n)\n`,
+      "lib/feature_row.dart",
+      { kind: "mobile" },
+    )
+      .filter((f) => f.rule === "icon-tile")
+      .map((f) => f.line);
+  for (const color of ["Colors.indigo.shade50", "Colors.indigo[100]", "Theme.of(context).colorScheme.primaryContainer", "Theme.of(context).colorScheme.tertiaryContainer"]) {
+    assert.deepStrictEqual(tileLines(color), [1], color);
+  }
+  for (const color of ["Colors.grey.shade100", "Colors.blueGrey[50]", "Colors.indigo", "Colors.indigo.shade500"]) {
+    assert.deepStrictEqual(tileLines(color), [], color);
+  }
+});
+
 test("icon-tile stays quiet for a Flutter circle icon tile", () => {
   const tileLines = (src) =>
     scanSource(src, "row.dart", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
