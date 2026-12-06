@@ -455,7 +455,7 @@ function skipSwiftRawString(text, i) {
 function stringLiterals(code, stack) {
   const literals = [];
   const quoteStart = (i) =>
-    (stack === "dart" && dartRawQuote(code, i)) || (!proseApostrophe(code, i) && (code[i] === '"' || code[i] === "'" || code[i] === "`"));
+    (stack === "dart" && dartRawQuote(code, i)) || (!proseApostrophe(code, i) && (code[i] === '"' || code[i] === "'" || (code[i] === "`" && stack !== "swift")));
 
   const rawHashes = (i) => {
     if (stack !== "swift" || code[i] !== '"') return 0;

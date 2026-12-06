@@ -8457,6 +8457,8 @@ test("unvirtualized-list ignores a ForEach in a nested lazy stack under a SwiftU
   assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Grid {\n      ${row}    }\n  }\n}\n`), [1]);
   assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    LazyVStack(content: {\n      ${row}    }) { EmptyView() }\n  }\n}\n`), []);
   assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("LazyVStack {")\n    ${row}  }\n}\n`), [1]);
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    \`ForEach\`(items) { item in Row(item: item) }\n  }\n}\n`), [1]);
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("ForEach(items) { item in Row(item: item) }")\n  }\n}\n`), []);
 });
 
 test("unvirtualized-list reads every SwiftUI ScrollView head on a line the same way (issue #611)", () => {
