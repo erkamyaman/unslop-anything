@@ -7547,6 +7547,14 @@ test("default-lucide counts Lucide icons named in data-lucide attributes (issue 
   assert.deepStrictEqual(lucideLines(globalStroke), []);
   const quiet = '<i data-lucide="zap"></i>\n<i data-lucide="rocket"></i>\n<i data-lucide="menu"></i>\n';
   assert.deepStrictEqual(lucideLines(quiet), []);
+  const spaced = '<i data-lucide = zap></i>\n<i data-lucide=\'rocket\'></i>\n<i data-lucide = "shield-check"></i>\n';
+  assert.deepStrictEqual(lucideLines(spaced), [1]);
+  const misleading = '<i title="data-lucide=zap"></i>\n<i x-data-lucide="rocket"></i>\n<i data-lucide="shield"></i>\n<i data-lucide="menu"></i>\n';
+  assert.deepStrictEqual(lucideLines(misleading), []);
+  const strokedSvg = '<svg data-lucide="zap" stroke-width="2"><path d="M0 0" /></svg>\n<i data-lucide="rocket"></i>\n<i data-lucide="shield-check"></i>\n';
+  assert.deepStrictEqual(lucideLines(strokedSvg), []);
+  const unrelatedImport = 'import { Menu } from "lucide-react";\n<i data-lucide="zap"></i>\n<i data-lucide="rocket"></i>\n<i data-lucide="shield-check"></i>\n';
+  assert.deepStrictEqual(lucideLines(unrelatedImport), [2]);
 });
 
 test("default-lucide flags a Vue SFC importing from lucide-vue-next", () => {
