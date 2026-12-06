@@ -3588,11 +3588,27 @@ const rules = [
       }
       // Issue #838: PopScope(canPop: false) with no pop callback blocks Back just like WillPopScope.
       if (stack === "dart") {
-        const popScope = /\bPopScope\s*(?:<[^()]*>\s*)?\(/g;
+        const dartCode = maskStrings(code, "dart");
+        const popScope = /\bPopScope\b/g;
+        const skipTypeSpace = (index) => {
+          while (/\s/.test(dartCode[index] ?? "")) index++;
+          return index;
+        };
         let m;
-        while ((m = popScope.exec(code))) {
-          const open = m.index + m[0].length - 1;
-          const args = [...expressionItems(code, open + 1, closeOf(code, open) - 1)].map((a) => a.trim());
+        while ((m = popScope.exec(dartCode))) {
+          let open = skipTypeSpace(popScope.lastIndex);
+          if (dartCode[open] === "<") {
+            let depth = 1;
+            for (open++; open < dartCode.length; open++) {
+              if (dartCode[open] === "<") depth++;
+              else if (dartCode[open] === ">" && --depth === 0) { open++; break; }
+            }
+            if (depth !== 0) continue;
+            open = skipTypeSpace(open);
+          }
+          if (dartCode[open] !== "(") continue;
+          popScope.lastIndex = open + 1;
+          const args = [...expressionItems(dartCode, open + 1, closeOf(dartCode, open) - 1)].map((a) => a.trim());
           const canPopFalse = args.some((a) => /^canPop\s*:\s*false$/.test(a));
           const hasCallback = args.some((a) => /^onPopInvoked(?:WithResult)?\s*:/.test(a));
           if (canPopFalse && !hasCallback) hits.push(m.index);

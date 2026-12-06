@@ -9567,6 +9567,9 @@ test("back-gesture catches a Flutter PopScope(canPop: false) with no pop callbac
   same(lines("WillPopScope(onWillPop: () async => false, child: CheckoutForm())\n"), [1]);
   same(lines("PopScope<void>(canPop: false, child: CheckoutForm())\n"), [1]);
   same(lines("PopScope<Map<String, int>>(canPop: false, child: CheckoutForm())\n"), [1]);
+  same(lines("PopScope<void Function()>(canPop: false, child: CheckoutForm())\n"), [1]);
+  same(lines("final example = 'PopScope(canPop: false, child: CheckoutForm())';\n"), []);
+  same(lines('final example = "PopScope(canPop: false, child: CheckoutForm())";\n'), []);
 });
 
 test("an .xml file that declares the android namespace is scanned whatever its root (issue #752)", () => {
