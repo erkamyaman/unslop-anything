@@ -4059,6 +4059,39 @@ test("glow-shadow catches every chromatic Tailwind shadow color (issue #708)", (
   }
 });
 
+test("glow-shadow reads a Tailwind shadow color after an arbitrary [box-shadow:...] class (issue #741)", () => {
+  const glow = (cls) =>
+    scanSource(`<div className="${cls}" />\n`, "Card.tsx", { kind: "web" })
+      .filter((f) => f.rule === "glow-shadow")
+      .map((f) => f.line);
+
+  for (const cls of [
+    "[box-shadow:inset_0_1px_0_#fff] shadow-xl shadow-violet-500/50",
+    "[text-shadow:0_1px_0_#000] shadow-xl shadow-violet-500/50",
+    "hover:[box-shadow:inset_0_1px_0_#fff] shadow-xl shadow-violet-500/50",
+    "[box-shadow:inset_0_1px_0_#fff] shadow-[0_0_40px_#a855f7]",
+    "[box-shadow:0_0_40px_#a855f7]",
+    "[text-shadow:0_0_24px_#a855f7]",
+  ]) {
+    assert.deepStrictEqual(glow(cls), [1], cls);
+  }
+
+  for (const cls of [
+    "[box-shadow:0_1px_2px_rgba(0,0,0,0.1)]",
+    "[box-shadow:inset_0_1px_0_#fff]",
+    "[text-shadow:0_1px_0_#000]",
+  ]) {
+    assert.deepStrictEqual(glow(cls), [], cls);
+  }
+
+  // Plain CSS box-shadow declarations wrapping after a comma still report.
+  const wrappedCss = ".card {\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1),\n    0 0 40px #a855f7;\n}\n";
+  assert.deepStrictEqual(
+    scanSource(wrappedCss, "card.css").filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [2],
+  );
+});
+
 test("glow-shadow ignores custom classes that merely contain a Tailwind shadow color (issue #740)", () => {
   const glow = (cls) =>
     scanSource(`<div className="${cls}" />\n`, "Menu.tsx", { kind: "web" })
