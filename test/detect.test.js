@@ -8453,6 +8453,18 @@ test("unvirtualized-list ignores a ForEach in a nested lazy stack under a SwiftU
     lines(`ScrollView {\n  VStack { let \`a"b\` = 1 }\n}\nlet label = "ready"\nList {\n  ${row}}\n`),
     [],
   );
+  const stringBackticksAroundIdentifier = [
+    "ScrollView {",
+    "  VStack {",
+    '    let hint = "`";',
+    "    let `value` = 1;",
+    '    Text("LazyVStack {");',
+    '    let tail = "`";',
+    "    ForEach(items) { item in Row(item: item) }",
+    "  }",
+    "}",
+  ].join("\n");
+  assert.deepStrictEqual(lines(stringBackticksAroundIdentifier), [1]);
   assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("Feed")\n    LazyVStack {\n      ${row}    }\n  }\n}\n`), []);
   assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("Photos")\n    LazyVGrid(columns: columns) {\n      ${row}    }\n  }\n}\n`), []);
   assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("Photos")\n    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {\n      ${row}    }\n  }\n}\n`), []);

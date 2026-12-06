@@ -454,10 +454,7 @@ function skipSwiftRawString(text, i) {
 // mistaken for ordinary quote delimiters.
 function stringLiterals(code, stack) {
   const literals = [];
-  const swiftIdentifiers = stack === "swift"
-    ? [...code.matchAll(/`[^`\r\n]+`/g)].map((m) => [m.index, m.index + m[0].length])
-    : [];
-  let swiftIdentifierIndex = 0;
+  let swiftIdentifier = false;
   const quoteStart = (i) =>
     (stack === "dart" && dartRawQuote(code, i)) || (!proseApostrophe(code, i) && (code[i] === '"' || code[i] === "'" || (code[i] === "`" && stack !== "swift")));
 
@@ -494,12 +491,18 @@ function stringLiterals(code, stack) {
   while (i < code.length) {
     const top = frames[frames.length - 1];
     const c = code[i];
-    if (!top) {
-      while (swiftIdentifierIndex < swiftIdentifiers.length && swiftIdentifiers[swiftIdentifierIndex][0] < i) swiftIdentifierIndex++;
-      if (swiftIdentifiers[swiftIdentifierIndex]?.[0] === i) {
-        i = swiftIdentifiers[swiftIdentifierIndex++][1];
+    if (stack === "swift" && (!top || top.closer === undefined)) {
+      if (c === "`") {
+        swiftIdentifier = !swiftIdentifier;
+        i++;
         continue;
       }
+      if (swiftIdentifier) {
+        i++;
+        continue;
+      }
+    }
+    if (!top) {
       if (stack === "xml" && c === "<") {
         xmlInTag = true;
         xmlAwaitingAttributeValue = false;
