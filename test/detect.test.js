@@ -3915,6 +3915,16 @@ test("placeholder-label flags inputs that use a placeholder as their only label"
   assert.deepStrictEqual(rulesFor('<input placeholder="Email" onChange={() => setEmail(v)} />\n'), ["placeholder-label"]);
 });
 
+test("placeholder-label reads the component text fields", () => {
+  const lines = (src, file = "SignUp.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  for (const [tag, file] of [["TextField", "SignUp.tsx"], ["ion-input", "SignUp.html"], ["ion-textarea", "SignUp.html"], ["v-text-field", "SignUp.vue"], ["q-input", "SignUp.vue"], ["el-input", "SignUp.vue"], ["a-input", "SignUp.vue"], ["InputText", "SignUp.vue"], ["s-input", "SignUp.html"], ["fast-text-field", "SignUp.html"]]) {
+    assert.deepStrictEqual(lines(`<${tag} placeholder="Email" />\n`, file), [1], tag);
+  }
+  // A label prop or aria-label keeps every one of them quiet.
+  assert.deepStrictEqual(lines('<TextField placeholder="Email" label="Email" />\n'), []);
+  assert.deepStrictEqual(lines('<ion-input placeholder="Email" aria-label="Email" />\n', "SignUp.html"), []);
+});
+
 test("placeholder-label checks shadcn/ui <Input> and <Textarea> (issue #495)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // The issue's repro.
