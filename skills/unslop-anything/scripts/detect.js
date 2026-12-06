@@ -2526,26 +2526,31 @@ function skipSpaces(text, i) {
 }
 
 // Blank the bodies of LazyVStack, LazyHStack, LazyVGrid and LazyHGrid so their rows do not count (issue #844).
-function withoutLazyBodies(text) {
+function withoutLazyBodies(text, budget = { spent: 0 }) {
   const lazy = /\bLazy[VH](?:Stack|Grid)\b/g;
-  const parts = [];
-  let last = 0;
+  const out = text.split("");
+  let skippedUntil = 0;
   for (let m; (m = lazy.exec(text)); ) {
+    if (m.index < skippedUntil) continue;
     let open = skipSpaces(text, m.index + m[0].length);
-    // Skip the argument list, which may nest parentheses, e.g. Array(repeating: GridItem(), count: 3).
+    // The content closure can also be passed inside the initializer's arguments.
     if (text[open] === "(") {
       const end = closeIndex(text, open);
-      if (end < 0) continue;
+      budget.spent += (end < 0 ? text.length : end) - open;
+      if (budget.spent > SCAN_BUDGET || end < 0) break;
+      for (let i = open; i < end; i++) if (out[i] !== "\n") out[i] = " ";
+      skippedUntil = end;
       open = skipSpaces(text, end);
     }
-    if (open < last || text[open] !== "{") continue;
+    if (open < skippedUntil || text[open] !== "{") continue;
     const close = closeOf(text, open);
-    parts.push(text.slice(last, open + 1), text.slice(open + 1, close).replace(/[^\n]/g, " "));
-    last = close;
+    budget.spent += close - open;
+    if (budget.spent > SCAN_BUDGET) break;
+    for (let i = open + 1; i < close; i++) if (out[i] !== "\n") out[i] = " ";
+    skippedUntil = close;
     lazy.lastIndex = close;
   }
-  parts.push(text.slice(last));
-  return parts.join("");
+  return out.join("");
 }
 
 function blankLiterals(code, stack, closedOnly = false) {
@@ -3409,29 +3414,34 @@ const rules = [
       }
       let spent = 0;
       if (stack === "swift") {
+        const swiftCode = blankLiterals(code, stack);
         // A ForEach straight inside ScrollView lays out in an implicit stack (issue #555).
         // A head runs to the first `{` or newline, and every `ScrollView` before that stop gets the same
         // answer, so the search resumes at the stop instead of rereading the line from each one (#611).
         const head = /\bScrollView\b/g;
         const stop = /[{\n]/g;
         const body = /\{\s*(VStack|ForEach)\b/y;
-        for (let h; (h = head.exec(code)); ) {
+        for (let h; (h = head.exec(swiftCode)); ) {
           if (spent > SCAN_BUDGET) break;
           stop.lastIndex = head.lastIndex;
-          const s = stop.exec(code);
+          const s = stop.exec(swiftCode);
           if (!s) break;
           head.lastIndex = s.index;
           if (s[0] !== "{") continue;
           body.lastIndex = s.index;
-          const b = body.exec(code);
+          const b = body.exec(swiftCode);
           if (!b) continue;
           head.lastIndex = body.lastIndex;
-          if (b[1] === "ForEach" && /\.horizontal\b/.test(code.slice(h.index, body.lastIndex))) continue;
+          if (b[1] === "ForEach" && /\.horizontal\b/.test(swiftCode.slice(h.index, body.lastIndex))) continue;
           const open = s.index;
-          const close = closeOf(code, open);
+          const close = closeOf(swiftCode, open);
           spent += close - open;
           // A ForEach inside a nested lazy stack or grid is built on demand, so it does not count (issue #844).
-          if (/\bForEach\b/.test(withoutLazyBodies(code.slice(open, close)))) hits.push(h.index);
+          const lazyBudget = { spent: 0 };
+          const rows = withoutLazyBodies(swiftCode.slice(open, close), lazyBudget);
+          spent += lazyBudget.spent;
+          if (spent > SCAN_BUDGET) break;
+          if (/\bForEach\b/.test(rows)) hits.push(h.index);
         }
       }
       if (stack === "kotlin") {
