@@ -1,0 +1,133 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1400px;background:#e9e7e3;font-family:-apple-system,"SF Pro Text",sans-serif;padding:44px 60px 52px;color:#1b1b1b}
+.lab{display:flex;align-items:baseline;gap:14px;margin:0 0 12px 2px}
+.lab b{font-size:22px;font-weight:700;letter-spacing:-.2px}
+.lab span{font-size:17px;color:#6b6760}
+.lab.after{margin-top:34px}
+.win{border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.06),0 12px 32px rgba(40,30,20,.12)}
+.bar{height:38px;background:#f3f2f0;border-bottom:1px solid #e2e0dc;display:flex;align-items:center;padding:0 14px;gap:7px}
+.bar i{width:11px;height:11px;border-radius:50%;background:#d6d3ce;display:block}
+.bar .url{margin-left:18px;flex:0 0 360px;height:24px;border-radius:6px;background:#e7e5e1;font-size:12.5px;color:#77736c;display:flex;align-items:center;padding-left:12px}
+.page{height:560px;overflow:hidden}
+
+/* before */
+.b{height:100%;background:#fff;font-family:-apple-system,sans-serif;text-align:center}
+.b nav{display:flex;align-items:center;padding:18px 40px;border-bottom:1px solid #f0f0f2;text-align:left}
+.b nav .lg{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.b nav .lg i{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#fb923c,#ec4899);display:block}
+.b nav .ln{margin:0 auto;display:flex;gap:28px;font-size:14px;color:#555b66}
+.b nav button{background:#111827;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:600}
+.b .hero{padding:42px 0 0;background:radial-gradient(ellipse 420px 200px at 50% 40%,rgba(251,146,60,.12),transparent)}
+.b .eb{font-size:12px;letter-spacing:2.5px;font-weight:600;color:#f97316}
+.b h1{font-size:50px;font-weight:800;letter-spacing:-1.6px;line-height:1.08;margin-top:12px}
+.b h1 span{background:linear-gradient(90deg,#f97316,#ec4899);-webkit-background-clip:text;color:transparent}
+.b p.s{font-size:16px;color:#6b7280;max-width:520px;margin:16px auto 0;line-height:1.55}
+.b .cta{margin-top:22px;display:flex;gap:12px;justify-content:center}
+.b .cta span{padding:11px 18px;border-radius:9px;font-size:14px;font-weight:600}
+.b .cta .p{background:#111827;color:#fff}
+.b .cta .o{border:1px solid #e5e7eb}
+.b .tr{margin-top:14px;font-size:12.5px;color:#8a8f99}
+.b .feat{display:flex;gap:18px;justify-content:center;margin-top:30px}
+.b .f{width:250px;text-align:left;border:1px solid #eef0f3;border-radius:14px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.b .f i{width:34px;height:34px;border-radius:9px;background:#fef3c7;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px}
+.b .f h3{font-size:15px;margin-top:12px}
+.b .f p{font-size:13px;color:#7a8090;margin-top:6px;line-height:1.45}
+
+/* after: Nine Loaves */
+.a{height:100%;background:#fbfaf6;color:#13204d;font-family:"Helvetica Neue",Helvetica,sans-serif;display:flex;flex-direction:column}
+.a header{display:flex;align-items:flex-end;justify-content:space-between;padding:22px 40px 16px;border-bottom:3px solid #1a3fd1}
+.a header h1{font-family:"Arial Black","Helvetica Neue",sans-serif;font-weight:900;font-size:58px;line-height:.86;letter-spacing:-1.5px;color:#1a3fd1}
+.a header .r{text-align:right;font-size:14px;line-height:1.5}
+.a header .r .open{display:inline-block;background:#1a3fd1;color:#fff;font-weight:700;font-size:12.5px;padding:3px 9px;margin-bottom:6px}
+.a .body{display:flex;gap:44px;padding:20px 40px 0;flex:1}
+.a .menu{flex:1.35}
+.a .menu h2{font-size:13px;letter-spacing:1px;font-weight:800;color:#1a3fd1}
+.a .it{display:flex;align-items:baseline;padding:10px 0;border-bottom:1px solid #dcdcd2}
+.a .it .t{width:62px;font-size:14px;color:#5b6480}
+.a .it .n{flex:1}
+.a .it .n b{font-size:18.5px}
+.a .it .n small{display:block;font-size:13px;color:#5b6480;margin-top:2px}
+.a .it .p{font-weight:700;font-size:15px}
+.a .so b{text-decoration:line-through;color:#9aa0b0}
+.a .tag{font-size:11px;font-weight:700;color:#1a3fd1;margin-left:6px}
+.a .tag.x{color:#7c8296;border:1px solid #9aa0b0;padding:0 4px;font-weight:600}
+.a .side{flex:1}
+.a .box{border:3px solid #1a3fd1;padding:18px 20px}
+.a .box h3{font-family:"Arial Black",sans-serif;font-size:25px;color:#1a3fd1;letter-spacing:-.4px}
+.a .box p{font-size:14px;margin-top:8px;line-height:1.5;color:#2c3762}
+.a .box span{display:inline-block;margin-top:14px;background:#1a3fd1;color:#fff;font-weight:700;padding:10px 16px;font-size:14px}
+.a .hrs{margin-top:18px;font-size:13.5px;line-height:1.75}
+.a footer{background:#1a3fd1;color:#fff;font-weight:600;font-size:13.5px;display:flex;justify-content:space-between;padding:12px 40px}
+</style></head><body>
+
+<div class="lab"><b>Before</b><span>A template that could sell anything</span></div>
+<div class="win"><div class="bar"><i></i><i></i><i></i><div class="url">nineloaves.com</div></div>
+<div class="page"><div class="b">
+ <nav><div class="lg"><i></i>Nine Loaves</div><div class="ln"><span>Home</span><span>About</span><span>Products</span><span>Contact</span></div><button>Order Now</button></nav>
+ <div class="hero">
+  <div class="eb">ARTISAN BAKERY</div>
+  <h1>Elevate Your Daily<br><span>Bread Experience</span></h1>
+  <p class="s">Discover handcrafted baked goods made with passion, premium ingredients, and a commitment to excellence.</p>
+  <div class="cta"><span class="p">Explore Our Menu →</span><span class="o">Learn More</span></div>
+  <div class="tr">★★★★★ Trusted by 10,000+ happy customers</div>
+  <div class="feat">
+   <div class="f"><i>🌾</i><h3>Fresh Ingredients</h3><p>Only the finest, locally sourced ingredients in every bite.</p></div>
+   <div class="f"><i>👨‍🍳</i><h3>Handcrafted Daily</h3><p>Every item made with love by our expert bakers.</p></div>
+   <div class="f"><i>🚚</i><h3>Fast Delivery</h3><p>Seamless delivery straight to your doorstep.</p></div>
+  </div>
+ </div>
+</div></div></div>
+
+<style>
+@font-face{font-family:NY;src:url(file:///System/Library/Fonts/NewYork.ttf)}
+.z{height:100%;background:#f7f2ea;color:#2b2119;font-family:-apple-system,"SF Pro Text",sans-serif;display:flex;flex-direction:column}
+.z header{display:flex;align-items:center;justify-content:space-between;padding:20px 48px;border-bottom:1px solid #e4dccf}
+.z .wm{font-family:NY,Georgia,serif;font-size:24px;font-weight:600;letter-spacing:-.3px}
+.z .wm em{font-style:italic;font-weight:400;color:#8a5a2b}
+.z header .r{font-size:13.5px;color:#6b5d50;display:flex;gap:22px;align-items:center}
+.z header .open{color:#2f6b3a;font-weight:600}
+.z .main{display:grid;grid-template-columns:1fr 340px;gap:56px;padding:30px 48px 0;flex:1}
+.z h1{font-family:NY,Georgia,serif;font-size:44px;font-weight:500;letter-spacing:-.8px;line-height:1.05}
+.z .sub{font-size:15px;color:#6b5d50;margin-top:8px}
+.z .menu{margin-top:18px}
+.z .it{display:grid;grid-template-columns:58px 1fr auto;align-items:baseline;padding:11px 0;border-top:1px solid #e4dccf}
+.z .it .t{font-size:13px;color:#8c7d6f;font-feature-settings:"tnum"}
+.z .it b{font-family:NY,Georgia,serif;font-size:19px;font-weight:500}
+.z .it small{display:block;font-size:13px;color:#7a6b5e;margin-top:2px}
+.z .it .p{font-size:15px;font-weight:500;font-feature-settings:"tnum"}
+.z .it .left{font-size:12.5px;color:#8a5a2b;font-weight:600;margin-left:8px}
+.z .it.gone b,.z .it.gone .p{color:#a89a8c}
+.z .it.gone .left{color:#a89a8c;font-weight:500}
+.z aside{padding-top:8px}
+.z .res{background:#fffdf9;border:1px solid #e4dccf;border-radius:14px;padding:24px}
+.z .res .k{font-size:12.5px;color:#8a5a2b;font-weight:600}
+.z .res h3{font-family:NY,Georgia,serif;font-size:25px;font-weight:500;margin-top:6px;letter-spacing:-.3px}
+.z .res p{font-size:14px;color:#5e5045;line-height:1.55;margin-top:8px}
+.z .res span{display:block;text-align:center;margin-top:18px;background:#2b2119;color:#f7f2ea;border-radius:10px;padding:12px;font-size:14.5px;font-weight:600}
+.z .hrs{margin-top:22px;font-size:13.5px;color:#5e5045;line-height:1.9}
+.z .hrs b{color:#2b2119;font-weight:600;display:inline-block;width:86px}
+</style>
+<div class="lab after"><b>After</b><span>What's in the oven, when, and what's already gone</span></div>
+<div class="win"><div class="bar"><i></i><i></i><i></i><div class="url">nineloaves.com</div></div>
+<div class="page"><div class="z">
+ <header><div class="wm">Nine Loaves <em>bakery</em></div><div class="r"><span class="open">Open until 3pm</span><span>14 Mercer Street, by the old tram depot</span></div></header>
+ <div class="main">
+  <div>
+   <h1>Today's bake</h1>
+   <div class="sub">Tuesday. Times are when each batch comes out of the oven.</div>
+   <div class="menu">
+    <div class="it gone"><span class="t">7:30</span><div><b>Country sourdough</b><span class="left">sold out</span><small>Back on Saturday</small></div><span class="p">$9</span></div>
+    <div class="it"><span class="t">7:30</span><div><b>Seeded rye</b><span class="left">6 left</span><small>Sunflower, flax and a lot of caraway</small></div><span class="p">$10</span></div>
+    <div class="it"><span class="t">8:00</span><div><b>Cardamom knots</b><small>Usually gone by 10</small></div><span class="p">$4.50</span></div>
+    <div class="it"><span class="t">9:15</span><div><b>Potato and rosemary focaccia</b><small>By the slice or the tray</small></div><span class="p">$5</span></div>
+    <div class="it"><span class="t">11:00</span><div><b>Baguette, second batch</b><small>The first one sold out at 9:40</small></div><span class="p">$4</span></div>
+   </div>
+  </div>
+  <aside>
+   <div class="res"><div class="k">Saturday only</div><h3>Reserve a sourdough</h3><p>We bake 120 loaves on Saturday and they're usually gone by 11. Reserve one and pick it up any time before 2.</p><span>Reserve a loaf</span></div>
+   <div class="hrs"><b>Tue to Fri</b>7am to 3pm<br><b>Sat, Sun</b>7am to 2pm<br><b>Monday</b>Closed</div>
+  </aside>
+ </div>
+</div></div></div>
+</body></html>
