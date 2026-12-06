@@ -2820,6 +2820,7 @@ const rules = [
       }
       // React Native's boxShadow array of objects (#837): one object with a glow color and a blur is a glow.
       if (stack === "js" || stack === "web") {
+        const unknownShadowValue = Symbol("unknown shadow value");
         const staticShadowProperties = (object, depth = 0) => {
           const text = object.trim();
           if (depth > 16 || text[0] !== "{" || closeIndex(text, 0) !== text.length) return null;
@@ -2833,9 +2834,9 @@ const rules = [
               if (spreadProperties) {
                 for (const [key, value] of spreadProperties) properties.set(key, value);
               } else {
-                // An unknown spread may override prior values; later own properties still win.
-                properties.delete("color");
-                properties.delete("blurRadius");
+                // Preserve unknown overrides through nested spreads; later own properties still win.
+                properties.set("color", unknownShadowValue);
+                properties.set("blurRadius", unknownShadowValue);
               }
               continue;
             }
@@ -2854,12 +2855,13 @@ const rules = [
             const properties = staticShadowProperties(entry);
             if (!properties) continue;
             const blurText = properties.get("blurRadius") || "";
-            const blur = /^\d+(?:\.\d+)?$/.exec(blurText);
+            if (blurText === unknownShadowValue || properties.get("color") === unknownShadowValue) continue;
+            const blur = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.exec(blurText);
             let colorText = properties.get("color") || "";
             while (colorText[0] === "(" && closeIndex(colorText, 0) === colorText.length) colorText = colorText.slice(1, -1).trim();
             const color = /^(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|`((?:\\.|[^`\\])*)`)$/.exec(colorText);
             const colorValue = color?.[1] ?? color?.[2] ?? color?.[3];
-            if (blur && +blur[0] > 0 && colorValue !== undefined && !colorValue.includes("${") && isGlowValue(colorValue, stack)) {
+            if (blur && Number.isFinite(+blur[0]) && +blur[0] > 0 && colorValue !== undefined && !colorValue.includes("${") && isGlowValue(colorValue, stack)) {
               hits.push(m.index);
               break;
             }

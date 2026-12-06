@@ -4214,6 +4214,18 @@ test("glow-shadow flags a React Native boxShadow array of objects with a glow co
   assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ color: "#7C3AED" || "black", blurRadius: 24 }] };\n`, "a.ts"), []);
   // Later own properties override nested spread values.
   assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ ...{ color: "#7C3AED", blurRadius: 24 }, color: "black", blurRadius: 0 }] };\n`, "a.ts"), []);
+  // An unknown override remains unknown when it is carried through nested object spreads.
+  assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ ...{ color: "#7C3AED", blurRadius: 24, ...props } }] };\n`, "a.ts"), []);
+  assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ ...{ ...{ color: "#7C3AED", blurRadius: 24, ...props } } }] };\n`, "a.ts"), []);
+  // Explicit values after an unknown spread still win.
+  assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ ...{ ...props, color: "#7C3AED", blurRadius: 24 } }] };\n`, "a.ts").map((f) => f.rule), ["glow-shadow"]);
+  // Complete positive JavaScript numeric literals include exponent and trailing-dot forms.
+  for (const blur of ["1e1", "24.", "2.4E+1", ".5e1"]) {
+    assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ color: "#7C3AED", blurRadius: ${blur} }] };\n`, "a.ts").map((f) => f.rule), ["glow-shadow"], blur);
+  }
+  for (const blur of ["0e10", "1e309", "24 * 0"]) {
+    assert.deepStrictEqual(scanSource(`const s = { boxShadow: [{ color: "#7C3AED", blurRadius: ${blur} }] };\n`, "a.ts"), [], blur);
+  }
 });
 
 test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () => {
