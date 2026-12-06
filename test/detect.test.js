@@ -3996,6 +3996,13 @@ test("placeholder-label accepts Angular ARIA label bindings (issue #638)", () =>
   assert.deepStrictEqual(lines(jsx, "Search.tsx"), [2]);
 });
 
+test("unverified-claim reads an uptime claim", () => {
+  const rulesFor = (src) => scanSource(src, "Hero.tsx").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>99.9% uptime</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>99% uptime</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Uptime of 99.9%</p>\n"), []);
+});
+
 test("unverified-claim allows one adjective between the number and the noun", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>Join 10,000+ customers</p>\n"), ["unverified-claim"]);
