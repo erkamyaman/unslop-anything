@@ -4787,6 +4787,26 @@ test("sparkle-icon flags Flutter's CupertinoIcons.sparkles (issue #759)", () => 
   }
 });
 
+test("sparkle-icon flags Flutter's Lucide, Phosphor and Font Awesome sparkle icons (issue #842)", () => {
+  const sparkleLines = (src) => scanSource(src, "lib/ask_ai_button.dart", { kind: "mobile" }).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  for (const src of [
+    "Icon(LucideIcons.sparkles)\n",
+    "Icon(LucideIcons.sparkle)\n",
+    "Icon(PhosphorIcons.sparkle())\n",
+    "Icon(PhosphorIcons.sparkle)\n",
+    "FaIcon(FontAwesomeIcons.wandMagicSparkles)\n",
+  ]) {
+    assert.deepStrictEqual(sparkleLines(src), [1], src);
+  }
+  for (const style of ["Regular", "Bold", "Fill", "Light", "Thin", "Duotone"]) {
+    assert.deepStrictEqual(sparkleLines(`Icon(PhosphorIcons${style}.sparkle)\n`), [1], style);
+  }
+  // Other icons from the same packages, and a plain variable, stay quiet.
+  for (const src of ["Icon(LucideIcons.star)\n", "Icon(PhosphorIconsBold.star)\n", "final sparkles = 3;\n", "final sparkleCount = 3;\n"]) {
+    assert.deepStrictEqual(sparkleLines(src), [], src);
+  }
+});
+
 test("sparkle-icon flags react-icons sparkle names, not unrelated icons", () => {
   const sparkleLines = (src) => scanSource(src, "Ai.tsx").filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   // Issue #197: the repro.
