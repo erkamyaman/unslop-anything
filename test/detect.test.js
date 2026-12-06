@@ -9078,6 +9078,24 @@ test("invented-stat matches figures with a currency sign (issue #641)", () => {
   assert.deepStrictEqual(hits("<span>Save $10K</span>\n", "Banner.tsx"), []);
 });
 
+test("invented-stat matches a falling delta written with a minus (issue #826)", () => {
+  const hits = (code, file, opts = { kind: "web" }) =>
+    scanSource(code, file, opts)
+      .filter((f) => f.rule === "invented-stat")
+      .map((f) => f.line);
+  assert.deepStrictEqual(hits("<dd>-3.2%</dd>\n", "Kpis.tsx"), [1]);
+  // U+2212, the minus sign
+  assert.deepStrictEqual(hits("<dd>−0.8%</dd>\n", "Kpis.tsx"), [1]);
+  assert.deepStrictEqual(hits('const kpis = [{ label: "Bounce", value: "-6%" }];\n', "kpis.ts"), [1]);
+  assert.deepStrictEqual(hits('Text("-12%")\n', "Kpis.swift"), [1]);
+  assert.deepStrictEqual(hits('<TextView android:text="-4%" />\n', "res/layout/kpis.xml", { kind: "mobile" }), [1]);
+  // Near misses stay quiet
+  assert.deepStrictEqual(hits("<dd>5-10%</dd>\n", "Kpis.tsx"), []);
+  assert.deepStrictEqual(hits('const kpis = [{ value: "5-10%" }];\n', "kpis.ts"), []);
+  assert.deepStrictEqual(hits("<td>-</td>\n", "Kpis.tsx"), []);
+  assert.deepStrictEqual(hits('const kpis = [{ value: "-" }];\n', "kpis.ts"), []);
+});
+
 test("clickable-div leaves Alpine's @click.outside and @click.away alone (issue #637)", () => {
   const clickLines = (src, file = "menu.html") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "clickable-div").map((f) => f.line);
