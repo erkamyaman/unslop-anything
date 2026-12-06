@@ -6382,6 +6382,28 @@ test("glow-shadow flags Flutter text Shadow(color: ...), not neutral ones (issue
   assert.deepStrictEqual(glowLines("const s = BoxShadow(color: Colors.black54, blurRadius: 4);\n"), []);
 });
 
+test("glow-shadow catches Flutter accent colors and lightBlue swatches (issue #835)", () => {
+  const glowLines = (src) => scanSource(src, "lib/pro_card.dart", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
+  for (const src of [
+    "BoxShadow(color: Colors.cyanAccent.withOpacity(0.6), blurRadius: 24)\n",
+    "BoxShadow(color: Colors.purpleAccent, blurRadius: 24)\n",
+    "BoxShadow(color: Colors.deepPurpleAccent.withValues(alpha: 0.5), blurRadius: 30)\n",
+    "BoxShadow(color: Colors.indigoAccent.withAlpha(128), blurRadius: 20)\n",
+    "BoxShadow(color: Colors.blueAccent, blurRadius: 20)\n",
+    "BoxShadow(color: Colors.tealAccent, blurRadius: 20)\n",
+    "Shadow(color: Colors.pinkAccent, blurRadius: 16)\n",
+    "BoxShadow(color: Colors.lightBlue.withOpacity(0.5), blurRadius: 20)\n",
+    "BoxShadow(color: Colors.lightBlueAccent, blurRadius: 20)\n",
+    "BoxShadow(blurRadius: 24, color: Colors.cyanAccent.withOpacity(0.6))\n",
+  ]) assert.deepStrictEqual(glowLines(src), [1], src);
+  for (const src of [
+    "BoxShadow(color: Colors.greenAccent, blurRadius: 24)\n",
+    "BoxShadow(color: Colors.amberAccent, blurRadius: 24)\n",
+    "BoxShadow(color: Colors.redAccent, blurRadius: 24)\n",
+    "BoxShadow(color: Colors.black26, blurRadius: 8)\n",
+  ]) assert.deepStrictEqual(glowLines(src), [], src);
+});
+
 test("glow-shadow reads a Flutter BoxShadow or Shadow color: after other arguments (issue #725)", () => {
   const glowLines = (src) => scanSource(src, "card.dart").filter((f) => f.rule === "glow-shadow").map((f) => f.line);
   assert.deepStrictEqual(glowLines("BoxDecoration(\n  boxShadow: [\n    BoxShadow(\n      blurRadius: 24,\n      offset: const Offset(0, 8),\n      color: Colors.purple.withOpacity(0.4),\n    ),\n  ],\n)\n"), [3]);
