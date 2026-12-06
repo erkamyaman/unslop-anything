@@ -5148,12 +5148,47 @@ const rules = [
       // A name wrapped in one inline element ("Welcome back, <strong>{name}</strong>",
       // "<b>{{ name }}</b>", #828) is allowed right after the comma.
       const hits = [];
-      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:<(?:strong|b|em|span)\b[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:<(?:strong|b|em|span)\b[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)|(?:welcome|hello|hi|hey)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, code)) {
+      const prefixPattern = /\b(?:welcome back|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*$/iu;
+      const wrappedEndBoundary = /^(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$)/iu;
+      let greetingCode;
+      // Canonicalize supported opening tags after a greeting comma using the quote- and
+      // expression-aware tag walker. This keeps the existing matcher offsets stable (#828).
+      for (const tag of matches(/<(strong|b|em|span)(?=[\s/>])/giu, code)) {
+        const tagEndIndex = walkTag(code, tag.index + tag[0].length);
+        if (tagEndIndex === -1 || /\/\s*$/.test(code.slice(tag.index + tag[0].length, tagEndIndex))) continue;
+        const rangeStart = Math.max(0, tag.index - 200);
+        const prefix = code.slice(rangeStart, tag.index);
+        if (!prefixPattern.test(prefix)) continue;
+        greetingCode ??= code.split("");
+        const canonical = `<${tag[1]}>`;
+        for (let i = tag.index; i <= tagEndIndex; i++) {
+          const replacement = canonical[i - tag.index];
+          greetingCode[i] = replacement ?? (code[i] === "\n" ? "\n" : " ");
+        }
+      }
+      const matchCode = greetingCode ? greetingCode.join("") : code;
+      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)|(?:welcome|hello|hi|hey)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, matchCode)) {
         // "World", "there", "everyone" and "all" after the comma are not names,
         // and neither is a self-introduction ("Hi, I'm ...", "Hi, I am ...") (#474).
         const comma = m[0].indexOf(",");
         if (comma !== -1) {
-          const after = m[0].slice(comma + 1).trim();
+          const originalMatch = code.slice(m.index, m.index + m[0].length);
+          const commaText = originalMatch.slice(comma + 1);
+          const openingTag = /,\s*<(strong|b|em|span)(?=[\s/>])/iu.exec(originalMatch);
+          let after = commaText.trim();
+          if (/^\s*<(?!%)/.test(commaText) && !openingTag) continue;
+          if (openingTag) {
+            const tagStart = m.index + openingTag.index + openingTag[0].lastIndexOf("<");
+            const tagEndIndex = walkTag(code, tagStart + openingTag[0].length - openingTag[0].lastIndexOf("<"));
+            if (tagEndIndex === -1 || /\/\s*$/.test(code.slice(tagStart + openingTag[0].length - openingTag[0].lastIndexOf("<"), tagEndIndex))) continue;
+            after = code.slice(tagEndIndex + 1, m.index + m[0].length).trim();
+            const matchEnd = m.index + m[0].length;
+            const closingPattern = new RegExp(`</${openingTag[1]}\\s*>`, "giu");
+            closingPattern.lastIndex = matchEnd;
+            const closingTag = closingPattern.exec(code);
+            if (!closingTag || !/^\s*\}*$/.test(code.slice(matchEnd, closingTag.index))) continue;
+            if (!wrappedEndBoundary.test(code.slice(closingTag.index + closingTag[0].length))) continue;
+          }
           if (/^I(?:['’]m| am)\b/i.test(after)) continue;
           const word = /^[A-Za-z][A-Za-z'’\-]*/.exec(after);
           if (word && ["world", "there", "everyone", "all"].includes(word[0].toLowerCase())) continue;

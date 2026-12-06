@@ -2243,6 +2243,11 @@ test("welcome-back catches a name wrapped in an inline element after the comma (
 
   // The element holds prose, not a name: stays quiet.
   assert.deepStrictEqual(lines("<p>Welcome back, <Link href=\"/changes\">see what changed</Link></p>\n"), [], "Link near miss");
+  assert.deepStrictEqual(lines('<h1>Hello, <span title=">">{user.name}</span>!</h1>\n').length, 1, "quoted > in opening tag");
+  assert.deepStrictEqual(lines('<h1>Hello, <span\n  title={count > 1 ? "many" : "one"}>{user.name}</span>!</h1>\n').length, 1, "multiline expression attribute");
+  assert.deepStrictEqual(lines("<h1>Welcome back, <span>{user.name}</span> we have updated the team page.</h1>\n"), [], "prose after close tag");
+  assert.deepStrictEqual(lines("<h1>Welcome back, <span-notice>{user.name}</span-notice></h1>\n"), [], "partial element name");
+  assert.deepStrictEqual(lines("<h1>Welcome back, <span>World</span></h1>\n"), [], "generic greeting word in inline tag");
 });
 
 test("XML ignore comments work", () => {
