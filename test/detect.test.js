@@ -8365,6 +8365,17 @@ test("blankComments preserves protocol-relative CSS URLs without treating SCSS l
   assert.ok(!blankComments(commented, "css").includes("animation: pulse"));
 });
 
+test("status-dot reads a square Capsule and a rounded Compose shape", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("Capsule().frame(width: 8, height: 8)\n", "Row.swift"), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor("Capsule(style: .continuous).frame(width: 8, height: 8)\n", "Row.swift"), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(4.dp)))\n", "Row.kt"), ["status-dot"]);
+  // A wide capsule, a shallow corner and the plain circle keep their behaviour.
+  assert.deepStrictEqual(rulesFor("Capsule().frame(width: 40, height: 8)\n", "Row.swift"), []);
+  assert.deepStrictEqual(rulesFor("Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(2.dp)))\n", "Row.kt"), []);
+  assert.deepStrictEqual(rulesFor("Circle().frame(width: 8, height: 8)\n", "Row.swift"), ["status-dot"]);
+});
+
 test("status-dot catches plain CSS dots in stylesheets and style blocks", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   const css = ".dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }";

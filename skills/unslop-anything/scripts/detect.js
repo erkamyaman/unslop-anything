@@ -3213,7 +3213,9 @@ const rules = [
         }
       }
       if (stack === "swift") {
-        for (const m of matches(/\bCircle\(\)/, code)) {
+        // A square Capsule is a circle: the same dot in SwiftUI's other shape, with or
+        // without a style argument.
+        for (const m of matches(/\b(?:Circle|Capsule)\s*\(\s*(?:style\s*:\s*\.\w+\s*)?\)/, code)) {
           const f = /^[\s\S]{0,200}?\.frame\(\s*width:\s*(\d+(?:\.\d+)?)\s*,\s*height:\s*(\d+(?:\.\d+)?)/.exec(code.slice(m.index, m.index + 260));
           if (f && small(+f[1]) && +f[1] === +f[2]) hits.push(m.index);
         }
@@ -3221,7 +3223,8 @@ const rules = [
       if (stack === "kotlin") {
         for (const m of matches(/\.size\(\s*(\d+)\.dp\s*\)/, code)) {
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
-          if (small(+m[1]) && /CircleShape/.test(around)) hits.push(m.index);
+          const shape = /CircleShape/.test(around) || [...matches(/RoundedCornerShape\(\s*(\d+(?:\.\d+)?)\.dp\s*\)/g, around)].some((s) => +s[1] * 2 >= +m[1]);
+          if (small(+m[1]) && shape) hits.push(m.index);
         }
       }
       if (stack === "dart") {
