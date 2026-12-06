@@ -7537,6 +7537,18 @@ test("default-lucide counts Lucide icons named as Iconify strings (issue #653)",
   assert.deepStrictEqual(lucideLines(others), []);
 });
 
+test("default-lucide counts Lucide icons named in data-lucide attributes (issue #833)", () => {
+  const lucideLines = (src, file = "index.html") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-lucide").map((f) => f.line);
+  const cdn = '<script src="https://unpkg.com/lucide@latest"></script>\n<ul>\n  <li><i data-lucide="zap"></i> Fast</li>\n  <li><i data-lucide="shield-check"></i> Secure</li>\n  <li><i data-lucide="rocket"></i> Ships today</li>\n</ul>\n<script>lucide.createIcons();</script>\n';
+  assert.deepStrictEqual(lucideLines(cdn), [3]);
+  const stroked = '<i data-lucide="zap" stroke-width="1.5"></i>\n<i data-lucide="rocket"></i>\n<i data-lucide="shield-check"></i>\n';
+  assert.deepStrictEqual(lucideLines(stroked), []);
+  const globalStroke = '<script>lucide.createIcons({ attrs: { "stroke-width": 1.5 } });</script>\n<i data-lucide="zap"></i>\n<i data-lucide="rocket"></i>\n<i data-lucide="shield-check"></i>\n';
+  assert.deepStrictEqual(lucideLines(globalStroke), []);
+  const quiet = '<i data-lucide="zap"></i>\n<i data-lucide="rocket"></i>\n<i data-lucide="menu"></i>\n';
+  assert.deepStrictEqual(lucideLines(quiet), []);
+});
+
 test("default-lucide flags a Vue SFC importing from lucide-vue-next", () => {
   const sfc = [
     "<script setup>",

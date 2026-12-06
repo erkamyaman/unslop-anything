@@ -3322,6 +3322,11 @@ const rules = [
         names.add(name.replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase()));
         if (first === -1 || literal.start < first) first = literal.start;
       }
+      // Lucide's own HTML and CDN form, <i data-lucide="zap"> (issue #833).
+      for (const m of matches(/\bdata-lucide=["'](zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)["']/, code)) {
+        names.add(m[1].replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase()));
+        if (first === -1 || m.index < first) first = m.index;
+      }
       return names.size >= 3 ? [first] : [];
     },
   },
