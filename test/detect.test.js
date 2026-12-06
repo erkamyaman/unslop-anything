@@ -8440,9 +8440,12 @@ test("unvirtualized-list leaves a loop inside an effect or remember block alone 
   assert.deepStrictEqual(lines(column("    SideEffect { items.forEach { sum += it.price } }\n")), []);
   assert.deepStrictEqual(lines(column("    val total = remember(items) { var sum = 0; items.forEach { sum += it.price }; sum }\n")), []);
   assert.deepStrictEqual(lines(column("    val total = remember { items.forEach { sum += it.price } }\n")), []);
+  assert.deepStrictEqual(lines(column("    val total = remember<List<Int>>(items) { items.forEach { sum += it }; emptyList() }\n")), []);
   // a loop in the body or in a child's trailing lambda still builds a row per item
   assert.deepStrictEqual(lines(column("    LaunchedEffect(items) { prefetch() }\n    items.forEach { CartRow(it) }\n")), [1]);
   assert.deepStrictEqual(lines(column("    Card { items.forEach { CartRow(it) } }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    widgets.remember(items) { items.forEach { CartRow(it) } }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    SideEffect(1) { items.forEach { CartRow(it) } }\n")), [1]);
 });
 
 test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView (issue #555)", () => {

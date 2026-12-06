@@ -1881,12 +1881,32 @@ function enclosingDartWidth(dart, index, budget) {
 // `text` with every nested { ... } blanked (newlines kept), so a scan of an
 // object body sees only its top-level keys. Pass "(" to blank argument lists instead.
 // The trailing lambda of an effect or remember call runs code and draws no rows (issue #845).
+function typeArgumentsEnd(text, open) {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === "<") depth++;
+    else if (text[i] === ">" && text[i - 1] !== "-") {
+      if (--depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
 function blankEffectBlocks(text) {
-  const effect = /\b(?:LaunchedEffect|DisposableEffect|SideEffect|remember)\b/g;
+  const effect = /(?<![\w$.])(?:androidx\.compose\.runtime\.)?(LaunchedEffect|DisposableEffect|SideEffect|remember)\b/g;
   const out = text.split("");
   for (let m; (m = effect.exec(text)); ) {
     let i = m.index + m[0].length;
     while (/\s/.test(text[i] ?? "")) i++;
+    if (m[1] === "remember" && text[i] === "<") {
+      const end = typeArgumentsEnd(text, i);
+      if (end < 0) continue;
+      i = end;
+      while (/\s/.test(text[i] ?? "")) i++;
+    }
+    // Compose's SideEffect takes only its effect lambda. A call with arguments
+    // before a trailing lambda may be an unrelated user composable of that name.
+    if (m[1] === "SideEffect" && text[i] === "(") continue;
     if (text[i] === "(") {
       i = closeOf(text, i);
       while (/\s/.test(text[i] ?? "")) i++;
