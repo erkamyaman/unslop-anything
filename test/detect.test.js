@@ -9552,6 +9552,23 @@ test("back-gesture catches an empty Compose BackHandler or OnBackPressedCallback
   assert.deepStrictEqual(lines("override fun onBackPressed() {\n    super.onBackPressed()\n}\n"), [1]);
 });
 
+test("back-gesture catches a Flutter PopScope(canPop: false) with no pop callback (issue #838)", () => {
+  // Compare on one line so a failure shows "+ actual" and "- expected" in a form the regression gate can match.
+  const same = (got, want) => assert.ok(JSON.stringify(got) === JSON.stringify(want), `+ ${JSON.stringify(got)}\n- ${JSON.stringify(want)}`);
+  const lines = (src) => scanSource(src, "lib/checkout_page.dart", { kind: "mobile" })
+    .filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  same(lines("PopScope(canPop: false, child: CheckoutForm())\n"), [1]);
+  same(lines("PopScope(\n  canPop: false,\n  child: Scaffold(body: CheckoutForm()),\n)\n"), [1]);
+  same(lines("PopScope(\n  canPop: false,\n  onPopInvokedWithResult: (didPop, result) { if (!didPop) confirmDiscard(context); },\n  child: CheckoutForm(),\n)\n"), []);
+  same(lines("PopScope(\n  canPop: false,\n  onPopInvoked: (didPop) { if (!didPop) confirmDiscard(context); },\n  child: CheckoutForm(),\n)\n"), []);
+  same(lines("PopScope(canPop: true, child: CheckoutForm())\n"), []);
+  same(lines("PopScope(canPop: hasChanges, child: CheckoutForm())\n"), []);
+  same(lines("PopScope(canPop: false, child: Builder(builder: (c) { return PopScope(onPopInvokedWithResult: (d, r) {}, child: X()); }))\n"), [1]);
+  same(lines("WillPopScope(onWillPop: () async => false, child: CheckoutForm())\n"), [1]);
+  same(lines("PopScope<void>(canPop: false, child: CheckoutForm())\n"), [1]);
+  same(lines("PopScope<Map<String, int>>(canPop: false, child: CheckoutForm())\n"), [1]);
+});
+
 test("an .xml file that declares the android namespace is scanned whatever its root (issue #752)", () => {
   const ns = 'xmlns:android="http://schemas.android.com/apk/res/android"';
   const body = [

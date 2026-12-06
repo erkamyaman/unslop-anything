@@ -3586,6 +3586,19 @@ const rules = [
         }
         hits.sort((a, b) => a - b);
       }
+      // Issue #838: PopScope(canPop: false) with no pop callback blocks Back just like WillPopScope.
+      if (stack === "dart") {
+        const popScope = /\bPopScope\s*(?:<[^()]*>\s*)?\(/g;
+        let m;
+        while ((m = popScope.exec(code))) {
+          const open = m.index + m[0].length - 1;
+          const args = [...expressionItems(code, open + 1, closeOf(code, open) - 1)].map((a) => a.trim());
+          const canPopFalse = args.some((a) => /^canPop\s*:\s*false$/.test(a));
+          const hasCallback = args.some((a) => /^onPopInvoked(?:WithResult)?\s*:/.test(a));
+          if (canPopFalse && !hasCallback) hits.push(m.index);
+        }
+        hits.sort((a, b) => a - b);
+      }
       // Issue #639: per outlet, swipeGesture false in JSX, Angular (also inline templates in .ts)
       // and Vue/HTML. Only on Ionic's router outlet and nav; other components may share the name.
       if (stack === "js" || stack === "web") {
