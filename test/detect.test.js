@@ -9322,8 +9322,11 @@ test("sparkle-icon catches Tabler Icons web font class ti-sparkles (issue #834)"
     '<i class="my-ti-sparkles"></i>',
     '<i class="ti-sparkles-badge"></i>',
   ].join("\n"), "index.html"), []);
-  // CSS font definitions (.ti-sparkles::before) stay quiet.
+  // CSS font definitions (.ti-sparkles::before) stay quiet, while JS selectors still report.
   assert.deepStrictEqual(lines('.ti-sparkles::before { content: "\\ec2f"; }\n', "tabler-icons.css"), []);
+  assert.deepStrictEqual(lines('<style>.ti-sparkles::before { content: "\\ec2f"; }</style>\n', "index.html"), []);
+  assert.deepStrictEqual(lines('document.querySelector(".ti-sparkles");\n', "app.js"), [1]);
+  assert.deepStrictEqual(lines('document.querySelector(".ti-sparkles, .ti-star");\n', "app.js"), [1]);
 });
 
 test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...).fill(...)) (issue #659)", () => {
