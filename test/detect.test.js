@@ -5148,6 +5148,23 @@ test("glass-everywhere counts UIKit UIBlurEffect surfaces (issue #466)", () => {
   assert.deepStrictEqual(scanSource(three, "Blur.swift").map((f) => f.rule), ["glass-everywhere"]);
 });
 
+test("glass-everywhere counts UIKit UIGlassEffect surfaces (issue #840)", () => {
+  const glass = "let v = UIVisualEffectView(effect: UIGlassEffect())";
+  const clear = "let c = UIVisualEffectView(effect: UIGlassEffect(style: .clear))";
+  const three = ["import UIKit", glass, clear, glass].join("\n");
+  assert.deepStrictEqual(scanSource(three, "Player.swift").map((f) => f.rule), ["glass-everywhere"]);
+  // Two real surfaces, one short of the threshold of three. If the container
+  // or the bare mention were counted, the file would reach three and report.
+  const quiet = [
+    "import UIKit",
+    glass,
+    clear,
+    "let g = UIGlassContainerEffect()",
+    "let x = effect as? UIGlassEffect",
+  ].join("\n");
+  assert.deepStrictEqual(scanSource(quiet, "Player.swift"), []);
+});
+
 test("glass-everywhere counts GlassView from expo-glass-effect (issue #747)", () => {
   const glassLines = (src) =>
     scanSource(src, "HomeScreen.tsx", { kind: "mobile" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
