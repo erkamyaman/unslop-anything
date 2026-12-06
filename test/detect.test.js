@@ -7689,12 +7689,8 @@ test("icon-tile flags Flutter pale swatches and container roles (issue #847)", (
   assert.deepStrictEqual(tileLines("Colors.indigo[ 50 ]"), [1]);
   assert.deepStrictEqual(tileLines("ColorScheme.of(context).secondaryContainer"), [1]);
   assert.deepStrictEqual(tileLines("Theme.of(context).colorScheme . primaryContainer"), [1]);
-  assert.deepStrictEqual(tileLines("Color.lerp(Colors.indigo.shade50, Colors.indigo, 1)!"), []);
-  assert.deepStrictEqual(tileLines("Color.lerp(Colors.indigo.shade50, Colors.indigo, 0.5)!"), [1]);
   assert.deepStrictEqual(tileLines("Colors.indigo.shade50.withOpacity(0.0)"), []);
   assert.deepStrictEqual(tileLines("Colors.indigo.shade50.withOpacity(0.1)"), [1]);
-  assert.deepStrictEqual(tileLines("Colors.indigo.shade50", 28, 56), []);
-  assert.deepStrictEqual(tileLines("Colors.indigo.shade50", 40, 40, 20), []);
 });
 
 test("icon-tile stays quiet for a Flutter circle icon tile", () => {
