@@ -2803,19 +2803,20 @@ const rules = [
       }
       // Dart arguments are named, so color: may follow blurRadius or offset. Only the call's own
       // top-level color: counts; a first-argument color: is read by the pattern above (#725).
-      if (stack === "dart") {
-        const dart = maskStrings(code, "dart");
-        const colorArg = /\s*color\s*:\s*/y;
+      // Kotlin Shadow(color = ..., radius = ...) is named too, with = (#836).
+      if (stack === "dart" || stack === "kotlin") {
+        const masked = maskStrings(code, stack);
+        const colorArg = /\s*color\s*[:=](?!=)\s*/y;
         const colorFirst = /\(\s*color:/y;
         let spent = 0;
-        for (const m of matches(/\b(?:BoxShadow|Shadow)\(/, dart)) {
+        for (const m of matches(/\b(?:BoxShadow|Shadow)\(/, masked)) {
           if (spent > SCAN_BUDGET) break;
           const open = m.index + m[0].length - 1;
-          const close = closeIndex(dart, open);
-          spent += (close >= 0 ? close : dart.length) - open;
+          const close = closeIndex(masked, open);
+          spent += (close >= 0 ? close : masked.length) - open;
           colorFirst.lastIndex = open;
-          if (close < 0 || colorFirst.test(dart)) continue;
-          if (isGlowValue(namedCallArgument(dart, open + 1, close - 1, colorArg).trim(), stack)) hits.push(m.index);
+          if (close < 0 || colorFirst.test(masked)) continue;
+          if (isGlowValue(namedCallArgument(masked, open + 1, close - 1, colorArg).trim(), stack)) hits.push(m.index);
         }
       }
       return hits;

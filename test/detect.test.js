@@ -4088,6 +4088,21 @@ test("glow-shadow ignores custom classes that merely contain a Tailwind shadow c
   }
 });
 
+test("glow-shadow catches a Compose Shadow(color = ...) on text and in dropShadow (issue #836)", () => {
+  const flagged = (src) => scanSource(src, "HeroTitle.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
+  assert.deepStrictEqual(flagged('Text("Pro", style = TextStyle(shadow = Shadow(color = Color(0xFF7C3AED), blurRadius = 24f)))\n'), [1]);
+  assert.deepStrictEqual(flagged('Text("Pro", style = TextStyle(shadow = Shadow(color = Color.Cyan, offset = Offset.Zero, blurRadius = 30f)))\n'), [1]);
+  assert.deepStrictEqual(flagged("Box(Modifier.dropShadow(RoundedCornerShape(16.dp), Shadow(radius = 24.dp, color = Color(0xFF7C3AED))))\n"), [1]);
+
+  // Neutral shadows stay quiet, and a color = inside a nested call does not count for the outer Shadow.
+  for (const src of [
+    'Text("Pro", style = TextStyle(shadow = Shadow(color = Color.Black.copy(alpha = 0.3f), offset = Offset(0f, 2f), blurRadius = 4f)))\n',
+    "Box(Modifier.dropShadow(RoundedCornerShape(16.dp), Shadow(radius = 8.dp, color = Color(0x40000000))))\n",
+    "Box(Modifier.dropShadow(RoundedCornerShape(16.dp), Shadow(radius = 8.dp)))\n",
+    'Text("Pro", style = TextStyle(shadow = Shadow(offset = Offset(0f, 2f), blurRadius = paint(color = Color(0xFF7C3AED)))))\n',
+  ]) assert.deepStrictEqual(flagged(src), [], src);
+});
+
 test("glow-shadow catches Android outlineSpotShadowColor and outlineAmbientShadowColor (issue #756)", () => {
   const xml = [
     '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">',
