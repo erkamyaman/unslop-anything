@@ -2637,6 +2637,27 @@ test("img-no-alt flags TDesign <t-image> and <TImage> without alt, and ignores <
   assert.deepStrictEqual(rulesFor('<template>\n  <t-image-viewer :images="imgs" />\n  <TImageViewer :images="imgs" />\n</template>\n'), []);
 });
 
+test("img-no-alt treats a Vue v-bind of a variable or $attrs as a spread that may carry alt (issue #830)", () => {
+  const lines = (src, file = "Cover.vue") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  // Issue #830 repro: the same spread as JSX <img {...imageAttrs} />.
+  const repro = [
+    "<template>",
+    '  <img src="/cover.png" v-bind="imageAttrs" />',
+    '  <img src="/cover.png" v-bind="$attrs" />',
+    '  <NuxtImg src="/cover.png" v-bind="image" />',
+    '  <img src="/cover.png" v-bind="{ alt: title }" />',
+    "</template>",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(repro), []);
+  assert.deepStrictEqual(lines('export const Cover = ({ imageAttrs }) => <img src="/cover.png" {...imageAttrs} />;\n', "Cover.tsx"), []);
+  assert.deepStrictEqual(lines("<template>\n  <img src=\"/cover.png\" v-bind='props.image' />\n</template>\n"), []);
+  // Still reported: a bound src only, an object literal with no alt, an empty v-bind.
+  assert.deepStrictEqual(lines('<template>\n  <img v-bind:src="url" />\n</template>\n'), [2]);
+  assert.deepStrictEqual(lines('<template>\n  <img src="/a.png" v-bind="{ src: url }" />\n</template>\n'), [2]);
+  assert.deepStrictEqual(lines('<template>\n  <img src="/a.png" v-bind="" />\n</template>\n'), [2]);
+});
+
 test("img-no-alt flags shadcn/Radix AvatarImage and Avatar.Image without alt, and ignores AvatarFallback", () => {
   const rulesFor = (src) => scanSource(src, "UserMenu.tsx").map((f) => f.rule);
   // Flagged: the exact lines from the issue.
