@@ -8435,6 +8435,7 @@ test("unvirtualized-list leaves a loop inside an effect or remember block alone 
   const column = (body) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    Text("Cart")\n${body}}\n`;
   // effect and state blocks run code and draw nothing
   assert.deepStrictEqual(lines(column("    LaunchedEffect(items) { items.forEach { prefetch(it) } }\n")), []);
+  assert.deepStrictEqual(lines(column("    LaunchedEffect(items){ items.forEach { prefetch(it) } }\n")), []);
   assert.deepStrictEqual(lines(column("    DisposableEffect(Unit) {\n        listeners.forEach { it.attach() }\n        onDispose { listeners.forEach { it.detach() } }\n    }\n")), []);
   assert.deepStrictEqual(lines(column("    SideEffect { items.forEach { sum += it.price } }\n")), []);
   assert.deepStrictEqual(lines(column("    val total = remember(items) { var sum = 0; items.forEach { sum += it.price }; sum }\n")), []);

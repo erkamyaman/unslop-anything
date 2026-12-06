@@ -1888,7 +1888,7 @@ function blankEffectBlocks(text) {
     let i = m.index + m[0].length;
     while (/\s/.test(text[i] ?? "")) i++;
     if (text[i] === "(") {
-      i = closeOf(text, i) + 1;
+      i = closeOf(text, i);
       while (/\s/.test(text[i] ?? "")) i++;
     }
     if (text[i] !== "{") continue;
