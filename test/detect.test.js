@@ -3749,6 +3749,29 @@ test("unverified-claim flags more audience nouns and × in speed claims (issue #
   assert.deepStrictEqual(rulesFor("<p>Join 10 membership workshops</p>\n"), []);
 });
 
+test("unverified-claim flags a speed claim written as \"3 times faster\" (issue #823)", () => {
+  const lines = (src) =>
+    scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "unverified-claim").map((f) => f.line);
+
+  for (const src of [
+    "<p>Builds run 3 times faster</p>\n",
+    "<p>10 times cheaper than the big clouds</p>\n",
+    "<p>Teams are 2 times more productive</p>\n",
+    "<p>5 times better accuracy out of the box</p>\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+  // Counting how often something happens is not a claim.
+  for (const src of [
+    "<p>Runs 3 times a day</p>\n",
+    "<p>Retried 3 times</p>\n",
+    "<p>3 times</p>\n",
+    "<p>Retried 3 times. Faster builds are next.</p>\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("unverified-claim flags speed and quality claims written as a percent (issue #753)", () => {
   const lines = (src) =>
     scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "unverified-claim").map((f) => f.line);
