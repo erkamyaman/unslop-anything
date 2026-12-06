@@ -152,6 +152,22 @@ test("safe-area-off skips multi-line background receivers without hiding contain
   assert.deepStrictEqual(lines("ZStack {\n  Color.black\n    .ignoresSafeArea()\n  VStack {\n    Text(\"Hi\")\n  }\n  .ignoresSafeArea()\n}\n"), [7]);
 });
 
+test("safe-area-off flags a scroll view that drops automatic content insets", () => {
+  const lines = (src) => scanSource(src, "FeedViewController.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
+  const UIKit = "import UIKit\n\nfinal class FeedController: UITableViewController {\n  override func viewDidLoad() {\n    super.viewDidLoad()\n    tableView.contentInsetAdjustmentBehavior = .never\n  }\n}\n";
+  assert.deepStrictEqual(lines(UIKit), [6]);
+  assert.deepStrictEqual(lines("scrollView.contentInsetAdjustmentBehavior = . never\n"), [1]);
+  const quiet = [
+    "tableView.contentInsetAdjustmentBehavior = .automatic\n",
+    "tableView.contentInsetAdjustmentBehavior = .always\n",
+    "tableView.contentInsetAdjustmentBehavior = .scrollContent\n",
+    "if tableView.contentInsetAdjustmentBehavior == .never { }\n",
+    "// tableView.contentInsetAdjustmentBehavior = .never\n",
+    "let adjusted = scrollView.contentInsetAdjustmentBehavior\n",
+  ];
+  for (const src of quiet) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("fixed-text-size catches UIFont italic and monospaced system fonts at a fixed size (issue #459)", () => {
   const linesOf = (src) => scanSource(src, "Fonts.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   const fixed = "import UIKit\nlet a = UIFont.italicSystemFont(ofSize: 15)\nlet b = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)\nlet c = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)\nlet d = UIFont.systemFont(ofSize: 15)\n";
@@ -424,6 +440,15 @@ test("oops-error ignores log calls and thrown errors", () => {
   assert.deepStrictEqual(scanSource('const msg = "Oops, something went wrong";\n', "a.ts").map((f) => f.rule), ["oops-error"]);
 });
 
+test("oops-error reads a dead-end problem line in a UI string only", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<Text>Something odd happened</Text>\n"), ["oops-error"]);
+  // The same words in a sentence, and a line that says what to do next, stay quiet.
+  assert.deepStrictEqual(rulesFor("<p>If there was a problem with the upload, we log it.</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>There was a problem. Check your connection.</p>\n"), []);
+});
+
 test("oops-error ignores Kotlin throw and Timber logs (issue #457)", () => {
   assert.deepStrictEqual(scanSource('throw IllegalStateException("Something went wrong")\n', "Main.kt"), []);
   assert.deepStrictEqual(scanSource('Timber.e("Something went wrong")\n', "Main.kt"), []);
@@ -577,6 +602,21 @@ test("buzzword-copy skips package names and identifiers, not copy", () => {
   assert.deepStrictEqual(buzz('<p>Choose from "seamless integrations"</p>\n', "Cta.tsx"), [1]);
   assert.deepStrictEqual(buzz('<p>Choose from\n"seamless integrations"</p>\n', "Cta.tsx"), [2]);
   assert.deepStrictEqual(buzz('import x from "y";\n<h1>Unleash your team</h1>\n', "Hero.tsx"), [2]);
+});
+
+test("buzzword-copy flags class and superlative filler", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Best-in-class analytics</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>World-class support</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>State-of-the-art models</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>Future-proof your stack</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>Industry-leading performance</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<p>An unparalleled experience</p>\n"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor("<h2>The Revolutionary War</h2>\n"), []);
+  // A technical phrase is not marketing filler.
+  assert.deepStrictEqual(rulesFor("<p>The unmatched brace closes the block</p>\n"), []);
+  // An identifier that happens to start with a phrase stays quiet.
+  assert.deepStrictEqual(rulesFor("<code>state-of-the-art.md</code>\n"), []);
 });
 
 test("buzzword-copy flags common filler from issue #405", () => {
@@ -1102,6 +1142,17 @@ test("horizontal={false} is still a vertical list", () => {
   assert.deepStrictEqual(scanSource(src, "a.tsx").map((f) => f.rule), ["unvirtualized-list"]);
 });
 
+test("unvirtualized-list flags a FlatList nested inside a plain ScrollView", () => {
+  const lines = (src, file = "List.tsx") => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList data={items} renderItem={({item}) => <Row item={item} />} />\n</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(lines("<ScrollView>\n  <SectionList sections={s} renderItem={({item}) => <Row item={item} />} />\n</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList horizontal={false} data={s} renderItem={r} />\n</ScrollView>\n"), [1]);
+  // A horizontal row of chips is short, a FlatList on its own is virtualized, and a map is still the original case.
+  assert.deepStrictEqual(lines("<ScrollView>\n  <FlatList horizontal data={chips} renderItem={({item}) => <Chip item={item} />} />\n</ScrollView>\n"), []);
+  assert.deepStrictEqual(lines("<FlatList data={items} renderItem={({item}) => <Row item={item} />} />\n"), []);
+  assert.deepStrictEqual(lines("<ScrollView>\n  {items.map(i => <Row item={i} />)}\n</ScrollView>\n"), [1]);
+});
+
 test("unvirtualized-list reads ScrollView props with tagEnd so arrows before horizontal stay quiet", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)} horizontal>{chips.map((c) => <Chip key={c} />)}</ScrollView>\n"), []);
@@ -1132,6 +1183,23 @@ test("template-theme catches Expo starter leftovers", () => {
   // JSX use in a screen is flagged, once per file.
   const used = 'import { HelloWave } from "@/components/HelloWave";\nimport ParallaxScrollView from "@/components/ParallaxScrollView";\n\nexport function HomeScreen() {\n  return (\n    <ParallaxScrollView>\n      <HelloWave />\n      <HelloWave />\n    </ParallaxScrollView>\n  );\n}\n';
   assert.deepStrictEqual(scanSource(used, "HomeScreen.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
+});
+
+test("template-theme catches React Native NewAppScreen starter (issue #843)", () => {
+  // The current RN template renders NewAppScreen from @react-native/new-app-screen.
+  const used = 'import { NewAppScreen } from "@react-native/new-app-screen";\nexport default function App() {\n  return <NewAppScreen templateFileName="App.tsx" />;\n}\n';
+  assert.deepStrictEqual(scanSource(used, "App.tsx", { kind: "mobile" }).map((f) => f.rule + ":" + f.line), ["template-theme:1"]);
+  assert.deepStrictEqual(scanSource("export default () => <NewAppScreen />;\n", "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
+  // Older templates imported from the react-native package itself.
+  const older = 'import { Colors, Header, LearnMoreLinks } from "react-native/Libraries/NewAppScreen";\nexport default function App() {\n  return <Header />;\n}\n';
+  assert.deepStrictEqual(scanSource(older, "App.tsx", { kind: "mobile" }).map((f) => f.rule + ":" + f.line), ["template-theme:1"]);
+  // A component whose name only starts the same stays quiet.
+  const appointment = 'import { NewAppointmentScreen } from "@/screens/NewAppointmentScreen";\nexport default function Booking() {\n  return <NewAppointmentScreen />;\n}\n';
+  assert.deepStrictEqual(scanSource(appointment, "Booking.tsx", { kind: "mobile" }), []);
+  const sideEffect = 'import "@react-native/new-app-screen";\n';
+  assert.deepStrictEqual(scanSource(sideEffect, "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
+  const legacySideEffect = 'import "react-native/Libraries/NewAppScreen";\n';
+  assert.deepStrictEqual(scanSource(legacySideEffect, "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["template-theme"]);
 });
 
 test("transition-all flags `all` anywhere in a transition list", () => {
@@ -3859,6 +3927,29 @@ test("unverified-claim allows one adjective between the number and the noun", ()
   assert.deepStrictEqual(rulesFor("<p>Join 10 minutes early</p>\n"), []);
 });
 
+test("unverified-claim reads a count with a plus, k, K or M and no lead-in (issue #716)", () => {
+  const rulesFor = (src) => scanSource(src, "Hero.tsx").map((f) => f.rule);
+  // Issue #716 repro: the count stands alone under a logo wall or in a stat strip.
+  assert.deepStrictEqual(rulesFor("<p>10,000+ happy customers</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Over 2M+ users worldwide</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<span>50K+ developers</span>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Over 500+ teams</p>\n"), ["unverified-claim"]);
+  // A lead-in is reported once, not twice.
+  assert.deepStrictEqual(rulesFor("<p>Join 10,000+ happy customers</p>\n"), ["unverified-claim"]);
+  // Near misses: a plain count, a plan limit, and a count with no audience word.
+  assert.deepStrictEqual(rulesFor("<p>12 customers</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>3 users online</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Up to 10k users</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Up to 50+ members per workspace</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>10,000+ downloads</p>\n"), []);
+  // A quantifier with no noun after it is the same supplied social proof.
+  assert.deepStrictEqual(rulesFor("<p>Trusted by thousands</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Loved by millions</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Used by hundreds</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Our teams ship weekly</p>\n"), []);
+
+});
+
 test("unverified-claim flags social proof without a number (issue #402)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // The issue's repro: all four lines are social proof with no number to check.
@@ -5715,6 +5806,48 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
   );
 });
 
+test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (issue #711)", () => {
+  const flagged = (source) =>
+    scanSource(source, "Dashboard.tsx").filter((f) => f.rule === "tracked-caps-label").length;
+
+  assert.strictEqual(
+    flagged('<Typography sx={{ textTransform: "uppercase", letterSpacing: "0.1em" }}>Overview</Typography>'),
+    1,
+  );
+  assert.strictEqual(
+    flagged("<span style={{ textTransform: 'uppercase', letterSpacing: '2px' }}>Overview</span>"),
+    1,
+  );
+  assert.strictEqual(
+    flagged("<span style={{ textTransform: `uppercase`, letterSpacing: `.1rem` }}>Overview</span>"),
+    1,
+  );
+  assert.strictEqual(
+    flagged('<span style={{ textTransform: "uppercase", letterSpacing: "1px" }}>Overview</span>'),
+    1,
+  );
+  assert.strictEqual(
+    flagged('<Text style={{ textTransform: "uppercase", letterSpacing: 2 }}>Overview</Text>'),
+    1,
+  );
+
+  for (const spacing of ['"0.01em"', '"normal"', '"-0.02em"', '"0.5px"']) {
+    assert.strictEqual(
+      flagged(`<span style={{ textTransform: "uppercase", letterSpacing: ${spacing} }}>Overview</span>`),
+      0,
+      spacing,
+    );
+  }
+  assert.strictEqual(
+    flagged('<span style={{ textTransform: "none", letterSpacing: "0.1em" }}>Overview</span>'),
+    0,
+  );
+  assert.strictEqual(
+    flagged('<Text style={{ textTransform: "uppercase", letterSpacing: 0.5 }}>Overview</Text>'),
+    0,
+  );
+});
+
 test("tracked-caps-label catches Jetpack Compose and Android XML tracked uppercase labels", () => {
   const composeFlagged = scanSource(
     `@Composable
@@ -6710,8 +6843,13 @@ test("template-theme catches Nuxt and SvelteKit starter leftovers (issue #397)",
   // SvelteKit's demo theme property.
   assert.deepStrictEqual(rulesFor(":root {\n  --color-theme-1: #ff3e00;\n  --color-theme-2: #4075a6;\n}\n", "app.css"), ["template-theme"]);
 
-  // Svelte's orange on its own, and a component that only starts with the name, stay quiet.
+  // Angular CLI's starter page: the headline and the --red-to-pink-to-purple-* variables.
+  assert.deepStrictEqual(rulesFor('<div class="content" role="main">\n  <h1>Hello, {{ title }}</h1>\n  <p>Congratulations! Your app is running. 🎉</p>\n</div>\n', "app.component.html"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor(":root {\n  --red-to-pink-to-purple-vertical-gradient: linear-gradient(180deg, #ff0000 0%, #ff00ff 100%);\n}\n", "app.component.css"), ["template-theme"]);
+
+  // Svelte's orange on its own, a brand variable of the same shape, and a component that only starts with the name, stay quiet.
   assert.deepStrictEqual(rulesFor(".badge { color: #ff3e00; }\n", "app.css"), []);
+  assert.deepStrictEqual(rulesFor(":root { --brand-purple: #7c3aed; }\n", "brand.css"), []);
   assert.deepStrictEqual(rulesFor("<template>\n  <NuxtWelcomeBanner />\n</template>\n", "app.vue"), []);
   assert.deepStrictEqual(rulesFor("<template>\n  <nuxt-welcome-banner />\n</template>\n", "app.vue"), []);
 });
@@ -9196,6 +9334,24 @@ test("unvirtualized-list leaves a loop inside a Compose callback alone (issue #7
   assert.deepStrictEqual(lines(column('    val hint = "("\n    downloads.forEach { DownloadRow(it) }\n')), [1]);
 });
 
+test("unvirtualized-list leaves a loop inside an effect or remember block alone (issue #845)", () => {
+  const lines = (src) => scanSource(src, "CartScreen.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const column = (body) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    Text("Cart")\n${body}}\n`;
+  // effect and state blocks run code and draw nothing
+  assert.deepStrictEqual(lines(column("    LaunchedEffect(items) { items.forEach { prefetch(it) } }\n")), []);
+  assert.deepStrictEqual(lines(column("    LaunchedEffect(items){ items.forEach { prefetch(it) } }\n")), []);
+  assert.deepStrictEqual(lines(column("    DisposableEffect(Unit) {\n        listeners.forEach { it.attach() }\n        onDispose { listeners.forEach { it.detach() } }\n    }\n")), []);
+  assert.deepStrictEqual(lines(column("    SideEffect { items.forEach { sum += it.price } }\n")), []);
+  assert.deepStrictEqual(lines(column("    val total = remember(items) { var sum = 0; items.forEach { sum += it.price }; sum }\n")), []);
+  assert.deepStrictEqual(lines(column("    val total = remember { items.forEach { sum += it.price } }\n")), []);
+  assert.deepStrictEqual(lines(column("    val total = remember<List<Int>>(items) { items.forEach { sum += it }; emptyList() }\n")), []);
+  // a loop in the body or in a child's trailing lambda still builds a row per item
+  assert.deepStrictEqual(lines(column("    LaunchedEffect(items) { prefetch() }\n    items.forEach { CartRow(it) }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    Card { items.forEach { CartRow(it) } }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    widgets.remember(items) { items.forEach { CartRow(it) } }\n")), [1]);
+  assert.deepStrictEqual(lines(column("    SideEffect(1) { items.forEach { CartRow(it) } }\n")), [1]);
+});
+
 test("unvirtualized-list catches repeat() in a scrolling Column (issue #748)", () => {
   const lines = (src) => scanSource(src, "OrdersScreen.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const scrolling = (body) => `Column(modifier = Modifier.verticalScroll(rememberScrollState())) {\n${body}}\n`;
@@ -9456,6 +9612,18 @@ test("fixed-text-size catches SwiftUI .custom(_:fixedSize:) (issue #458)", () =>
   assert.deepStrictEqual(lines('import SwiftUI\nlet a = Text("Hi").font(.custom("Inter", fixedSize: 17))\n'), [2]);
   // Near miss: relativeTo: keeps the custom size scaling with Dynamic Type.
   assert.deepStrictEqual(lines('import SwiftUI\nlet b = Text("Hi").font(.custom("Inter", size: 17, relativeTo: .body))\n'), []);
+});
+
+test("fixed-text-size catches a .custom font named by a constant (issue #719)", () => {
+  const lines = (src) => scanSource(src, "Title.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  // Issue #719 repro: the name is an identifier or a member chain, not a literal.
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.semibold, size: 17))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(Font.custom(fontName, size: 17))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.semibold.rawValue, fixedSize: 24))\n'), [3]);
+  // Near misses: relativeTo: scales with Dynamic Type, and a literal name still reports.
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.semibold, size: 17, relativeTo: .headline))\n'), []);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(Font.custom(fontName, size: 17, relativeTo: .body))\n'), []);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom("Inter-SemiBold", size: 17))\n'), [3]);
 });
 
 test("fixed-text-size catches SwiftUI .dynamicTypeSize pinned or capped at the default size (issue #579)", () => {
@@ -9985,6 +10153,33 @@ test("invented-stat matches figures with a currency sign (issue #641)", () => {
   assert.deepStrictEqual(hits("<span>Save $10K</span>\n", "Banner.tsx"), []);
 });
 
+test("invented-stat counts billions written with B, like 1.2B and $4.5B (issue #825)", () => {
+  const hits = (code, file = "Stats.tsx") =>
+    scanSource(code, file, { kind: "web" })
+      .filter((f) => f.rule === "invented-stat")
+      .map((f) => f.line);
+  const src = [
+    "export const Stats = () => (",
+    "  <dl>",
+    "    <dt>Requests served</dt><dd>1.2B</dd>",
+    "    <dt>Payments processed</dt><dd>$4.5B</dd>",
+    "    <dt>Events a day</dt><dd>10B+</dd>",
+    "    <dt>Users</dt><dd>10M+</dd>",
+    "  </dl>",
+    ");",
+    "export const stats = [",
+    '  { label: "Rows indexed", value: "2B+" },',
+    '  { label: "Teams", value: "50K+" },',
+    "];",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(hits(src), [3, 4, 5, 6, 10, 11]);
+  // Near misses stay quiet: an apartment number and B2B are not billions.
+  assert.deepStrictEqual(hits("<p>Apt 4B</p>\n"), []);
+  assert.deepStrictEqual(hits("<p>B2B</p>\n"), []);
+  assert.deepStrictEqual(hits('const x = { value: "B2B" };\n', "x.ts"), []);
+});
+
 test("invented-stat matches a falling delta written with a minus (issue #826)", () => {
   const hits = (code, file, opts = { kind: "web" }) =>
     scanSource(code, file, opts)
@@ -10071,6 +10266,22 @@ test("back-gesture reports React Navigation headerBackVisible: false (issue #742
 
   assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: true }} />\n', "app/_layout.tsx"), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: canGoBack }} />\n', "app/_layout.tsx"), []);
+});
+
+test("back-gesture reports headerLeft: () => null (issue #839)", () => {
+  const lines = (src, file) =>
+    scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: () => null }} />\n', "app/(checkout)/_layout.tsx"), [1]);
+  assert.deepStrictEqual(lines("navigation.setOptions({ headerLeft : ()=>null });\n", "pay.tsx"), [1]);
+  assert.deepStrictEqual(lines('const options = { "headerLeft": () => null };\n', "PayScreen.js"), [1]);
+
+  assert.deepStrictEqual(lines('const options = { headerLeft: () => null || <CloseButton /> };\n', "PayScreen.ts"), []);
+  assert.deepStrictEqual(lines('const options = { headerLeft: () => null ?? fallback };\n', "PayScreen.ts"), []);
+
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: () => <CloseButton /> }} />\n', "app/(checkout)/_layout.tsx"), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: (props) => <HeaderBackButton {...props} /> }} />\n', "app/(checkout)/_layout.tsx"), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="pay" options={{ headerLeft: renderLeft }} />\n', "app/(checkout)/_layout.tsx"), []);
 });
 
 test("back-gesture reports swipeGesture only on Ionic outlets and navs, also in inline Angular templates (issue #639)", () => {
