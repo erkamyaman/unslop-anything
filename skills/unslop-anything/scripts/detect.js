@@ -2719,7 +2719,9 @@ const rules = [
         // Inter var, Inter Variable (@fontsource-variable/inter) and
         // InterVariable (Inter 4) name the same variable font (#575).
         if (/^inter(?: var| ?variable)?$/.test(family)) inter.push(index);
-        else others.add(family);
+        // A code/monospace font (JetBrains Mono, Fira Code, Source Code Pro, ...)
+        // sets code blocks rather than pairing with Inter for page text (#831).
+        else if (!/(?:^|[\s_-])(?:mono|code)(?:$|[\s_-])/.test(family)) others.add(family);
       };
       for (const m of matches(/\bimport\s*\{([^}]*)\}\s*from\s*["']next\/font\/google["']/, code)) {
         for (const name of m[1].split(",")) add(name.replace(/^\s*type\s+/, "").replace(/\s+as\s+\w+\s*$/, "").replace(/_/g, " "), m.index);

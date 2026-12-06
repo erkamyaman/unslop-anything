@@ -7726,6 +7726,44 @@ test("default-font stays quiet on pairings, lookalikes and native code", () => {
   assert.deepStrictEqual(rulesFor('Text("Hi").font(.custom("Inter", size: 17))\n', "a.swift"), []);
 });
 
+test("default-font does not treat monospace or code fonts as a pairing for Inter (issue #831)", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule).filter((r) => r === "default-font");
+  // next/font/google, @fontsource, Google Fonts URLs, and CSS font-family
+  assert.deepStrictEqual(
+    rulesFor('import { Inter, JetBrains_Mono } from "next/font/google";\nconst inter = Inter({ subsets: ["latin"] });\nconst mono = JetBrains_Mono({ subsets: ["latin"] });\n', "layout.tsx"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('import "@fontsource/inter";\nimport "@fontsource/fira-code";\n', "main.ts"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('import "@fontsource-variable/inter";\nimport "@fontsource-variable/geist-mono";\n', "main.ts"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('<link href="https://fonts.googleapis.com/css2?family=Inter&amp;family=IBM+Plex+Mono:wght@400&amp;family=Source+Code+Pro&amp;display=swap" rel="stylesheet">\n', "index.html"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: Inter, sans-serif; }\ncode { font-family: "Fira Code", monospace; }\npre { font-family: "Roboto Mono", monospace; }\n', "globals.css"),
+    ["default-font"],
+  );
+  // Real display/body pairings, including names merely containing mono/code as substrings, stay quiet.
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: Inter, sans-serif; }\nh1 { font-family: "Fraunces", serif; }\n', "globals.css"),
+    [],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: Inter, sans-serif; }\nh1 { font-family: "Monoton", cursive; }\n', "globals.css"),
+    [],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: Inter, sans-serif; }\nh1 { font-family: "Encode Sans", sans-serif; }\n', "globals.css"),
+    [],
+  );
+});
+
 test("entrance-everywhere flags the same entrance on three or more blocks", () => {
   const entrances = (src, file) => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
   // The example from the issue: flagged once, on the first entrance.
