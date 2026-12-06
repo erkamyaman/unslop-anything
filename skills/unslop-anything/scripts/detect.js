@@ -4139,7 +4139,13 @@ const rules = [
         if (!largeBlur) continue;
         // shadcn/ui colors a blob with a theme token, bg-primary/20 (#712). The surface tokens
         // (background, muted, card, secondary...) are neutral and stay quiet.
-        if (!/(?<![\w-])bg-(?:(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}|primary|destructive)(?:\/\d+)?(?![\w-])/.test(c)) continue;
+        // Gradient blobs carry their color in from-/via-/to- stops behind bg-gradient-to-*,
+        // bg-linear-to-* or bg-radial (#852).
+        const solidColor = /(?<![\w-])bg-(?:(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}|primary|destructive)(?:\/\d+)?(?![\w-])/.test(c);
+        const gradientColor =
+          /(?<![\w-])bg-(?:(?:gradient|linear)-to-[a-z]+|radial(?:-\[[^\]]+\])?)(?![\w-])/.test(c) &&
+          /(?<![\w-])(?:from|via|to)-(?:(?!(?:gray|slate|zinc|neutral|stone|opacity)-)[a-z]+-\d{2,3}|primary|destructive)(?:\/\d+)?(?![\w-])/.test(c);
+        if (!solidColor && !gradientColor) continue;
         hits.push(m.index);
       }
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,

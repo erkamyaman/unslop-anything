@@ -8901,6 +8901,37 @@ test("decorative-blob reads shadcn theme colors like bg-primary/20 (issue #712)"
   assert.deepStrictEqual(blobLines(blob("bg-primary/20", "blur-sm")), []);
 });
 
+test("decorative-blob flags gradient-colored blobs like bg-gradient-to-tr from-sky-400 (issue #852)", () => {
+  const blobLines = (src) =>
+    scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  const blob = (bg, blur = "blur-3xl") => `<div className="absolute -top-24 left-1/2 size-96 rounded-full ${bg} opacity-30 ${blur}" />\n`;
+  for (const bg of [
+    "bg-gradient-to-tr from-sky-400 to-emerald-400",
+    "bg-linear-to-tr from-sky-400 to-emerald-400",
+    "bg-radial from-amber-300 to-transparent",
+    "bg-gradient-to-r from-transparent via-rose-500/30 to-transparent",
+    "bg-gradient-to-r from-primary/20 to-transparent",
+    "bg-linear-to-b from-destructive/30 to-transparent",
+  ]) {
+    assert.deepStrictEqual(blobLines(blob(bg)), [1], bg);
+  }
+  assert.deepStrictEqual(blobLines(blob("bg-radial from-amber-300 to-transparent", "blur-[100px]")), [1]);
+  // Gray/neutral stops stay quiet, and so do missing rounded-full, positioning, or large blur.
+  for (const bg of [
+    "bg-gradient-to-tr from-zinc-100 to-zinc-300",
+    "bg-linear-to-r from-slate-200 via-gray-300 to-neutral-400",
+    "bg-radial from-white to-transparent",
+    "bg-gradient-to-r from-stone-200 to-black/10",
+    "bg-gradient-to-r from-primary-foreground to-secondary",
+    "from-sky-400 to-emerald-400",
+  ]) {
+    assert.deepStrictEqual(blobLines(blob(bg)), [], bg);
+  }
+  assert.deepStrictEqual(blobLines(blob("bg-gradient-to-tr from-sky-400 to-emerald-400", "blur-sm")), []);
+  assert.deepStrictEqual(blobLines(`<div className="relative size-96 rounded-full bg-gradient-to-tr from-sky-400 to-emerald-400 blur-3xl" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<div className="absolute size-96 bg-gradient-to-tr from-sky-400 to-emerald-400 blur-3xl" />\n`), []);
+});
+
 test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (issue #574)", () => {
   const blob = (src, file) =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.rule);
