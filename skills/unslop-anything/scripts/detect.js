@@ -5273,9 +5273,13 @@ const rules = [
         // `data-role` and `data-tabindex` are neither, so a hyphen before the name does not count (#323).
         // Composite widget roles (listbox, menu, tablist, ...) count too: a focusable
         // container that moves focus between its items is a keyboard widget (#974).
+        // The role and tabIndex must be this element's own: an element passed in an
+        // attribute (`children={<div role="menu" />}`) is blanked first, and a role
+        // name must end there, so "menu-trigger" is not "menu".
+        const own = tag.replace(/\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g, (e) => (e.includes("<") ? "{}" : e));
         if (
-          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)\b/.test(tag) &&
-          /(?<![\w-])tab[iI]ndex\s*=/.test(tag)
+          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/.test(own) &&
+          /(?<![\w-])tab[iI]ndex\s*=/.test(own)
         ) {
           continue;
         }

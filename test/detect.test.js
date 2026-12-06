@@ -3176,6 +3176,11 @@ test("clickable-div counts composite widget roles like listbox and menu as inter
     '<div role="group" tabIndex={0} onClick={() => pick()}>A</div>\n',
     '<div role="presentation" tabIndex={0} onClick={() => pick()}>A</div>\n',
     '<div data-role="menu" tabIndex={0} onClick={() => pick()}>A</div>\n',
+    // A role name that only starts with a widget role is not that role.
+    '<div role="menu-trigger" tabIndex={0} onClick={() => pick()}>A</div>\n',
+    // The role or tabIndex of an element passed in an attribute is not this element's.
+    '<div role="presentation" tabIndex={0} onClick={open} children={<div role="menu" />} />\n',
+    '<div role="menu" onClick={open} icon={<span tabIndex={0} />}>A</div>\n',
   ]) {
     assert.deepStrictEqual(lines(src), [1], src);
   }
