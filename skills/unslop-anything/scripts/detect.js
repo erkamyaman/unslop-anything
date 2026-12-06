@@ -454,6 +454,10 @@ function skipSwiftRawString(text, i) {
 // mistaken for ordinary quote delimiters.
 function stringLiterals(code, stack) {
   const literals = [];
+  const swiftIdentifiers = stack === "swift"
+    ? [...code.matchAll(/`[^`\r\n]+`/g)].map((m) => [m.index, m.index + m[0].length])
+    : [];
+  let swiftIdentifierIndex = 0;
   const quoteStart = (i) =>
     (stack === "dart" && dartRawQuote(code, i)) || (!proseApostrophe(code, i) && (code[i] === '"' || code[i] === "'" || (code[i] === "`" && stack !== "swift")));
 
@@ -491,6 +495,11 @@ function stringLiterals(code, stack) {
     const top = frames[frames.length - 1];
     const c = code[i];
     if (!top) {
+      while (swiftIdentifierIndex < swiftIdentifiers.length && swiftIdentifiers[swiftIdentifierIndex][0] < i) swiftIdentifierIndex++;
+      if (swiftIdentifiers[swiftIdentifierIndex]?.[0] === i) {
+        i = swiftIdentifiers[swiftIdentifierIndex++][1];
+        continue;
+      }
       if (stack === "xml" && c === "<") {
         xmlInTag = true;
         xmlAwaitingAttributeValue = false;
@@ -2532,7 +2541,8 @@ function withoutLazyBodies(text, budget = { spent: 0 }) {
   let skippedUntil = 0;
   for (let m; (m = lazy.exec(text)); ) {
     if (m.index < skippedUntil) continue;
-    let open = skipSpaces(text, m.index + m[0].length);
+    const nameEnd = m.index + m[0].length;
+    let open = skipSpaces(text, text[nameEnd] === "`" ? nameEnd + 1 : nameEnd);
     // The content closure can also be passed inside the initializer's arguments.
     if (text[open] === "(") {
       const end = closeIndex(text, open);
