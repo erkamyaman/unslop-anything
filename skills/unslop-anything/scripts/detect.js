@@ -1890,9 +1890,6 @@ function enclosingDartWidth(dart, index, budget) {
   return null;
 }
 
-// `text` with every nested { ... } blanked (newlines kept), so a scan of an
-// object body sees only its top-level keys. Pass "(" to blank argument lists instead.
-// The trailing lambda of an effect or remember call runs code and draws no rows (issue #845).
 function typeArgumentsEnd(text, open) {
   let depth = 0;
   for (let i = open; i < text.length; i++) {
@@ -1904,6 +1901,7 @@ function typeArgumentsEnd(text, open) {
   return -1;
 }
 
+// The trailing lambda of an effect or remember call runs code and draws no rows (issue #845).
 function blankEffectBlocks(text) {
   const effect = /(?<![\w$.])(?:androidx\.compose\.runtime\.)?(LaunchedEffect|DisposableEffect|SideEffect|remember)\b/g;
   const out = text.split("");
@@ -1931,6 +1929,8 @@ function blankEffectBlocks(text) {
   return out.join("");
 }
 
+// `text` with every nested { ... } blanked (newlines kept), so a scan of an
+// object body sees only its top-level keys. Pass "(" to blank argument lists instead.
 function topLevelOnly(text, opener = "{") {
   const parts = [];
   let from = 0;
