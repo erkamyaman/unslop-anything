@@ -2520,6 +2520,34 @@ function maskStrings(code, stack) {
   return blankLiterals(code, stack);
 }
 
+function skipSpaces(text, i) {
+  while (i < text.length && /\s/.test(text[i])) i++;
+  return i;
+}
+
+// Blank the bodies of LazyVStack, LazyHStack, LazyVGrid and LazyHGrid so their rows do not count (issue #844).
+function withoutLazyBodies(text) {
+  const lazy = /\bLazy[VH](?:Stack|Grid)\b/g;
+  const parts = [];
+  let last = 0;
+  for (let m; (m = lazy.exec(text)); ) {
+    let open = skipSpaces(text, m.index + m[0].length);
+    // Skip the argument list, which may nest parentheses, e.g. Array(repeating: GridItem(), count: 3).
+    if (text[open] === "(") {
+      const end = closeIndex(text, open);
+      if (end < 0) continue;
+      open = skipSpaces(text, end);
+    }
+    if (open < last || text[open] !== "{") continue;
+    const close = closeOf(text, open);
+    parts.push(text.slice(last, open + 1), text.slice(open + 1, close).replace(/[^\n]/g, " "));
+    last = close;
+    lazy.lastIndex = close;
+  }
+  parts.push(text.slice(last));
+  return parts.join("");
+}
+
 function blankLiterals(code, stack, closedOnly = false) {
   const masked = code.split("");
   for (const literal of stringLiterals(code, stack)) {
@@ -3402,7 +3430,8 @@ const rules = [
           const open = s.index;
           const close = closeOf(code, open);
           spent += close - open;
-          if (/\bForEach\b/.test(code.slice(open, close))) hits.push(h.index);
+          // A ForEach inside a nested lazy stack or grid is built on demand, so it does not count (issue #844).
+          if (/\bForEach\b/.test(withoutLazyBodies(code.slice(open, close)))) hits.push(h.index);
         }
       }
       if (stack === "kotlin") {

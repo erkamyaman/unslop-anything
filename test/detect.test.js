@@ -8444,6 +8444,19 @@ test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView 
   assert.deepStrictEqual(lines(`List {\n  ${row}}\n`), []);
 });
 
+test("unvirtualized-list ignores a ForEach in a nested lazy stack under a SwiftUI VStack (issue #844)", () => {
+  const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
+  // Lazy rows under a title in a plain VStack are built on demand.
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("Feed")\n    LazyVStack {\n      ${row}    }\n  }\n}\n`), []);
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("Photos")\n    LazyVGrid(columns: columns) {\n      ${row}    }\n  }\n}\n`), []);
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("Photos")\n    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {\n      ${row}    }\n  }\n}\n`), []);
+  // A ForEach directly in the VStack, or in a nested plain VStack or Grid, still builds every row.
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Text("Feed")\n    LazyVStack {\n      Text("x")\n    }\n    ${row}  }\n}\n`), [1]);
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    VStack {\n      ${row}    }\n  }\n}\n`), [1]);
+  assert.deepStrictEqual(lines(`ScrollView {\n  VStack {\n    Grid {\n      ${row}    }\n  }\n}\n`), [1]);
+});
+
 test("unvirtualized-list reads every SwiftUI ScrollView head on a line the same way (issue #611)", () => {
   const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
