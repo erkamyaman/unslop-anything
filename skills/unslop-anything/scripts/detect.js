@@ -5371,7 +5371,8 @@ const rules = [
       let nextFullClose = 0;
       let hiddenEnd = -1;
       let hiddenFrom = -1;
-      for (const m of matches(/>\s*(Learn more|Read more|See more|Details|More)\s*</gi, code)) {
+      // A trailing arrow (→ › » &rarr; &raquo;) still ends the label (issue #824).
+      for (const m of matches(/>\s*(Learn more|Read more|See more|Details|More)\s*(?:(?:→|›|»|&rarr;|&raquo;)\s*)?</gi, code)) {
         if (linkBudget.spent > SCAN_BUDGET) break;
         // The nearest enclosing <a> or <button> opening tag: either the tag
         // whose closing ">" this match starts at, or an outer link/button

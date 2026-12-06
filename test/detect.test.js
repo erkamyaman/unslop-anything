@@ -1311,8 +1311,12 @@ test("vague-button flags repeated vague link labels, counted per family (issue #
   // "Learn more" plus one unrelated "Details" flags both (family counting).
   assert.deepStrictEqual(lines('<a href="/a">Learn more</a>\n<a href="/b">Details</a>\n'), [1, 2]);
   assert.deepStrictEqual(lines('<a href="/a">See more</a>\n<button>More</button>\n'), [1, 2]);
+  // A trailing arrow after the label still counts as the label (issue #824).
+  assert.deepStrictEqual(lines('<a href="/a">Learn more →</a>\n<a href="/b">Learn more&rarr;</a>\n<a href="/c">Read more »</a>\n'), [1, 2, 3]);
+  assert.deepStrictEqual(lines('<a href="/a">Read more &raquo;</a>\n<a href="/b">See more ›</a>\n'), [1, 2]);
   // A single vague label under a clear heading is fine.
   assert.deepStrictEqual(lines('<a href="/sync">Learn more</a>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/sync">Learn more →</a>\n'), []);
   assert.deepStrictEqual(lines('<a href="/export">Read more</a>\n'), []);
   // Two links with aria-label / aria-labelledby stay quiet.
   assert.deepStrictEqual(lines('<a href="/a" aria-label="Learn about sync">Learn more</a>\n<a href="/b" aria-label="Learn about sharing">Learn more</a>\n'), []);
