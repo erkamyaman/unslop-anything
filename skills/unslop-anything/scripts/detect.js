@@ -2303,17 +2303,22 @@ function glowLayers(list, stack) {
     let colorVarIdx = -1;
     if (!hasNonVarColor) {
       for (let i = tokens.length - 1; i >= 0; i--) {
-        if (/^var\(/i.test(tokens[i]) && isGlowValue(tokens[i], stack)) { colorVarIdx = i; break; }
+        if (/^var\(/i.test(tokens[i]) && !isCssShadowLengthVar(tokens[i]) && isGlowValue(tokens[i], stack)) { colorVarIdx = i; break; }
       }
       if (colorVarIdx === -1) {
         for (let i = tokens.length - 1; i >= 0; i--) {
-          if (/^var\(/i.test(tokens[i])) { colorVarIdx = i; break; }
+          if (/^var\(/i.test(tokens[i]) && !isCssShadowLengthVar(tokens[i])) { colorVarIdx = i; break; }
         }
       }
     }
     const lengths = tokens.filter((t, i) => isFixedLength(t) || (/^var\(/i.test(t) && i !== colorVarIdx));
     return lengths.length === 0 || (lengths.length >= 3 && (!CSS_NUM_LENGTH.test(lengths[2]) || parseFloat(lengths[2]) > 0));
   });
+}
+
+function isCssShadowLengthVar(token) {
+  const name = token.match(/^var\(\s*(--[\w-]+)/i)?.[1]?.slice(2) || "";
+  return /(?:^|[-_])(?:blur|offset|radius|spread)(?:$|[-_])/i.test(name);
 }
 
 function withoutDartOpacityArgs(value, stack) {
@@ -2326,7 +2331,7 @@ function withoutDartOpacityArgs(value, stack) {
     const close = closeIndex(value, open);
     if (close === -1) continue;
     result += value.slice(last, m.index);
-    last = close + 1;
+    last = close;
     opacityCall.lastIndex = last;
   }
   return result ? result + value.slice(last) : value;

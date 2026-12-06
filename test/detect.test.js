@@ -6393,6 +6393,7 @@ test("glow-shadow flags Flutter accent swatches and lightBlue, not greenAccent o
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.lightBlue.withOpacity(0.4), blurRadius: 24)\n"), [1]);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.lightBlueAccent, blurRadius: 24)\n"), [1]);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withOpacity(shadowOpacity), blurRadius: 24)\n"), [1]);
+  assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withOpacity(0.5).withAlpha(120), blurRadius: 24)\n"), [1]);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withValues(alpha: shadowAlpha), blurRadius: 24)\n"), [1]);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.cyanAccent.withAlpha(shadowAlpha), blurRadius: 24)\n"), [1]);
   assert.deepStrictEqual(glowLines("BoxShadow(color: Theme.of(context).shadowColor.withOpacity(shadowOpacity), blurRadius: 24)\n"), []);
@@ -6404,6 +6405,11 @@ test("glow-shadow flags Flutter accent swatches and lightBlue, not greenAccent o
   assert.deepStrictEqual(glowLines("BoxShadow(color: Colors.black26, blurRadius: 24)\n"), []);
   assert.deepStrictEqual(
     scanSource(".card { box-shadow: 1px var(--lightblue-offset) 4px 0 var(--pink); }\n", "a.css", { kind: "web" })
+      .filter((f) => f.rule === "glow-shadow").map((f) => f.line),
+    [1],
+  );
+  assert.deepStrictEqual(
+    scanSource(".card { box-shadow: var(--pink) 0 0 var(--blue-blur); }\n", "a.css", { kind: "web" })
       .filter((f) => f.rule === "glow-shadow").map((f) => f.line),
     [1],
   );
