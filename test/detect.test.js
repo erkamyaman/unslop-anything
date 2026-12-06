@@ -2245,6 +2245,10 @@ test("welcome-back catches a name wrapped in an inline element after the comma (
   assert.deepStrictEqual(lines("<p>Welcome back, <Link href=\"/changes\">see what changed</Link></p>\n"), [], "Link near miss");
   assert.deepStrictEqual(lines('<h1>Hello, <span title=">">{user.name}</span>!</h1>\n').length, 1, "quoted > in opening tag");
   assert.deepStrictEqual(lines('<h1>Hello, <span\n  title={count > 1 ? "many" : "one"}>{user.name}</span>!</h1>\n').length, 1, "multiline expression attribute");
+  assert.deepStrictEqual(lines("<h1>Hello, <span>Sarah!</span></h1>\n").length, 1, "punctuation inside wrapper");
+  assert.deepStrictEqual(lines("<h1>Hello, <span>{name} 👋 </span></h1>\n").length, 1, "emoji inside wrapper");
+  assert.deepStrictEqual(lines("<h1>Hello, <span>{{ user.name }}\n !</span></h1>\n").length, 1, "Vue braces and whitespace inside wrapper");
+  assert.deepStrictEqual(lines("<h1>Hello, {pickName(user, <span>Sam</span>)}!</h1>\n").length, 1, "wrapper-like tag inside name expression");
   assert.deepStrictEqual(lines("<h1>Welcome back, <span>{user.name}</span> we have updated the team page.</h1>\n"), [], "prose after close tag");
   assert.deepStrictEqual(lines("<h1>Welcome back, <span-notice>{user.name}</span-notice></h1>\n"), [], "partial element name");
   assert.deepStrictEqual(lines("<h1>Welcome back, <span>World</span></h1>\n"), [], "generic greeting word in inline tag");

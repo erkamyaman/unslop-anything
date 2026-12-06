@@ -5154,11 +5154,11 @@ const rules = [
       // Canonicalize supported opening tags after a greeting comma using the quote- and
       // expression-aware tag walker. This keeps the existing matcher offsets stable (#828).
       for (const tag of matches(/<(strong|b|em|span)(?=[\s/>])/giu, code)) {
-        const tagEndIndex = walkTag(code, tag.index + tag[0].length);
-        if (tagEndIndex === -1 || /\/\s*$/.test(code.slice(tag.index + tag[0].length, tagEndIndex))) continue;
         const rangeStart = Math.max(0, tag.index - 200);
         const prefix = code.slice(rangeStart, tag.index);
         if (!prefixPattern.test(prefix)) continue;
+        const tagEndIndex = walkTag(code, tag.index + tag[0].length);
+        if (tagEndIndex === -1 || /\/\s*$/.test(code.slice(tag.index + tag[0].length, tagEndIndex))) continue;
         greetingCode ??= code.split("");
         const canonical = `<${tag[1]}>`;
         for (let i = tag.index; i <= tagEndIndex; i++) {
@@ -5174,19 +5174,19 @@ const rules = [
         if (comma !== -1) {
           const originalMatch = code.slice(m.index, m.index + m[0].length);
           const commaText = originalMatch.slice(comma + 1);
-          const openingTag = /,\s*<(strong|b|em|span)(?=[\s/>])/iu.exec(originalMatch);
+          const openingTag = /^\s*<(strong|b|em|span)(?=[\s/>])/iu.exec(commaText);
           let after = commaText.trim();
           if (/^\s*<(?!%)/.test(commaText) && !openingTag) continue;
           if (openingTag) {
-            const tagStart = m.index + openingTag.index + openingTag[0].lastIndexOf("<");
-            const tagEndIndex = walkTag(code, tagStart + openingTag[0].length - openingTag[0].lastIndexOf("<"));
-            if (tagEndIndex === -1 || /\/\s*$/.test(code.slice(tagStart + openingTag[0].length - openingTag[0].lastIndexOf("<"), tagEndIndex))) continue;
+            const tagStart = m.index + comma + 1 + openingTag[0].indexOf("<");
+            const tagEndIndex = walkTag(code, tagStart);
+            if (tagEndIndex === -1 || /\/\s*$/.test(code.slice(tagStart, tagEndIndex))) continue;
             after = code.slice(tagEndIndex + 1, m.index + m[0].length).trim();
             const matchEnd = m.index + m[0].length;
             const closingPattern = new RegExp(`</${openingTag[1]}\\s*>`, "giu");
             closingPattern.lastIndex = matchEnd;
             const closingTag = closingPattern.exec(code);
-            if (!closingTag || !/^\s*\}*$/.test(code.slice(matchEnd, closingTag.index))) continue;
+            if (!closingTag || !/^[\s!?.}\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]*$/u.test(code.slice(matchEnd, closingTag.index))) continue;
             if (!wrappedEndBoundary.test(code.slice(closingTag.index + closingTag[0].length))) continue;
           }
           if (/^I(?:['’]m| am)\b/i.test(after)) continue;
