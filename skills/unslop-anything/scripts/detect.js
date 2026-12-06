@@ -5145,8 +5145,10 @@ const rules = [
       // ("Hello, {name} 👋"), including a skin-tone modifier ("👋🏽"), is
       // allowed before that boundary.
       // The name may also be an ERB or EJS output tag.
+      // A name wrapped in one inline element ("Welcome back, <strong>{name}</strong>",
+      // "<b>{{ name }}</b>", #828) is allowed right after the comma.
       const hits = [];
-      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)|(?:welcome|hello|hi|hey)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, code)) {
+      for (const m of matches(/\b(?:welcome back\s*(?:,\s*(?:<(?:strong|b|em|span)\b[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?))?|(?:welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|hello|hi|hey)\s*,\s*(?:<(?:strong|b|em|span)\b[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|[A-Za-z][A-Za-z'’\-]*(?:\s+[A-Za-z][A-Za-z'’\-]*)?)|(?:welcome|hello|hi|hey)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, code)) {
         // "World", "there", "everyone" and "all" after the comma are not names,
         // and neither is a self-introduction ("Hi, I'm ...", "Hi, I am ...") (#474).
         const comma = m[0].indexOf(",");

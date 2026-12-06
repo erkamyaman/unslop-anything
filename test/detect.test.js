@@ -2228,6 +2228,23 @@ test("welcome-back catches a plain Welcome with a name and greetings without a c
   }
 });
 
+test("welcome-back catches a name wrapped in an inline element after the comma (issue #828)", () => {
+  const lines = (src, file = "Home.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "welcome-back").map((f) => f.line);
+
+  // A bold, italic or span-wrapped name after the comma counts, as in JSX and Vue.
+  for (const [src, file] of [
+    ["export const A = ({ user }) => <h1>Welcome back, <strong>{user.firstName}</strong></h1>;\n", "Home.tsx"],
+    ["export const B = ({ user }) => <h1>Hello, <span className=\"font-semibold\">{user.firstName}</span>!</h1>;\n", "Home.tsx"],
+    ["<template>\n  <h1>Welcome back, <b>{{ user.name }}</b></h1>\n</template>\n", "Home.vue"],
+  ]) {
+    assert.deepStrictEqual(lines(src, file).length, 1, src);
+  }
+
+  // The element holds prose, not a name: stays quiet.
+  assert.deepStrictEqual(lines("<p>Welcome back, <Link href=\"/changes\">see what changed</Link></p>\n"), [], "Link near miss");
+});
+
 test("XML ignore comments work", () => {
   const src = '<resources>\n  <!-- unslop-anything-ignore template-theme -->\n  <color name="purple_500">#6200EE</color>\n</resources>\n';
   assert.deepStrictEqual(scanSource(src, "colors.xml"), []);
