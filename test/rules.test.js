@@ -196,6 +196,7 @@ const hostile = [
   ["glow-shadow", "dart", repeat("Shadow(", 200000)],
   ["glow-shadow", "dart", repeat("BoxShadow(blurRadius: 1, ", 200000)],
   ["unvirtualized-list", "swift", repeat("ScrollView { VStack {", 200000)],
+  ["unvirtualized-list", "swift", "ScrollView { VStack { " + repeat("LazyVStack(", 2000000) + "ForEach(items) { Row($0) } }"],
   ["unvirtualized-list", "swift", repeat("ScrollView ", 400000)],
   ["unvirtualized-list", "kotlin", repeat("Column(Modifier.verticalScroll(s)) {", 200000)],
   ["placeholder-label", "js", repeat("<input placeholder=", 200000)],
