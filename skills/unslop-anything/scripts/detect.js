@@ -508,7 +508,9 @@ function stringLiterals(code, stack) {
       ) {
         xmlAwaitingAttributeValue = false;
       }
-      if (quoteStart(i)) {
+      if (c === "/" && stack === "js" && isRegexStart(code, i)) {
+        i = skipRegex(code, i);
+      } else if (quoteStart(i)) {
         const xmlAttributeValue = stack === "xml" && xmlInTag && xmlAwaitingAttributeValue;
         frames.push(openLiteral(i, xmlAttributeValue));
         if (xmlAttributeValue) xmlAwaitingAttributeValue = false;
@@ -3574,7 +3576,19 @@ const rules = [
         const literals = stringLiterals(code, stack);
         const headerLeft = /(?:(['"])headerLeft\1|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b/g;
         for (const m of matches(headerLeft, code)) {
-          const inStringValue = literals.some((literal) => m.index >= literal.from && m.index < literal.from + literal.contents.length);
+          const inStringValue = literals.some((literal) => {
+            if (m.index < literal.from || m.index >= literal.from + literal.contents.length) return false;
+            if (code[literal.start] !== "`") return true;
+            let interpolation = literal.contents.indexOf("${");
+            while (interpolation >= 0) {
+              const open = literal.from + interpolation + 1;
+              const close = closeIndex(code, open);
+              if (close < 0 || close > literal.from + literal.contents.length + 1) break;
+              if (m.index > open && m.index < close) return false;
+              interpolation = literal.contents.indexOf("${", close - literal.from + 1);
+            }
+            return true;
+          });
           const completeNullValue = /^\s*(?:[,;})\]]|$)/.test(code.slice(m.index + m[0].length));
           if (inStringValue || !completeNullValue) ignoredHeaderLeft.add(m.index);
         }

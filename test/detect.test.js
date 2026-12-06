@@ -9158,6 +9158,10 @@ test("back-gesture reports headerLeft: () => null (issue #839)", () => {
 
   assert.deepStrictEqual(lines('const example = "headerLeft: () => null";\n', "Example.ts"), []);
   assert.deepStrictEqual(lines(`const example = '"headerLeft": () => null';\n`, "Example.ts"), []);
+  assert.deepStrictEqual(lines('const options = `${navigation.setOptions({ headerLeft: () => null })}`;\n', "PayScreen.tsx"), [1]);
+  assert.deepStrictEqual(lines('const example = `headerLeft: () => null`;\n', "Example.ts"), []);
+  assert.deepStrictEqual(lines('const matcher = /`/; const options = { headerLeft: () => null };\n', "PayScreen.ts"), [1]);
+  assert.deepStrictEqual(lines('const divided = value / headerLeft; const options = { headerLeft: () => null };\n', "PayScreen.ts"), [1]);
   assert.deepStrictEqual(lines('const options = { headerLeft: () => null || <CloseButton /> };\n', "PayScreen.ts"), []);
   assert.deepStrictEqual(lines('const options = { headerLeft: () => null ?? fallback };\n', "PayScreen.ts"), []);
 
