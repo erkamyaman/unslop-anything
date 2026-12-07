@@ -5274,20 +5274,36 @@ const rules = [
         // Composite widget roles (listbox, menu, tablist, ...) count too: a focusable
         // container that moves focus between its items is a keyboard widget (#974).
         // The role and tabIndex must be this element's own: an element passed in an
-        // attribute (`children={<div role="menu" />}`) is blanked first, and a role
-        // name must end there, so "menu-trigger" is not "menu". walkTag finds the
-        // {...} expressions, so a brace in a quoted value (title="{") is not one.
+        // attribute (`children={<div role="menu" />}`) or written in another value
+        // (title="tabIndex=0") is not, and a role name must end there, so
+        // "menu-trigger" is not "menu". walkTag tells quoted values and {...}
+        // expressions apart: `names` keeps the tag without them, and `own` keeps
+        // only the value that belongs to role.
         let own = "";
-        let ownFrom = 0;
-        walkTag(tag, m[0].length, undefined, (open, close) => {
-          if (!tag.slice(open, close).includes("<")) return;
-          own += tag.slice(ownFrom, open);
-          ownFrom = close;
-        });
-        own += tag.slice(ownFrom);
+        let names = "";
+        let roleValue = false;
+        walkTag(
+          tag,
+          m[0].length,
+          (i, quote) => {
+            const c = tag[i];
+            if (quote) {
+              if (roleValue || c === quote) own += c;
+              return;
+            }
+            if (c === '"' || c === "'") roleValue = /(?<![\w-])role\s*=\s*$/.test(own);
+            own += c;
+            names += c;
+          },
+          (open, close) => {
+            if (/(?<![\w-])role\s*=\s*\{$/.test(own)) own += tag.slice(open, close);
+            own += "}";
+            names += "}";
+          },
+        );
         if (
           /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/.test(own) &&
-          /(?<![\w-])tab[iI]ndex\s*=/.test(own)
+          /(?<![\w-])tab[iI]ndex\s*=/.test(names)
         ) {
           continue;
         }

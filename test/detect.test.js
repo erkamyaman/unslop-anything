@@ -3171,6 +3171,11 @@ test("clickable-div counts composite widget roles like listbox and menu as inter
   // A brace inside a quoted value does not open an expression, so the role and tabIndex
   // between two such values are still this element's own.
   assert.deepStrictEqual(lines('<div title="{" role="button" tabIndex={0} onClick={open} data-close="<}" />\n'), []);
+  // A role written as an expression keeps its value, even with a generic type in it.
+  assert.deepStrictEqual(
+    lines('<div role={"button" as React.ComponentProps<"div">["role"]} tabIndex={0} onClick={open} />\n'),
+    [],
+  );
   // Still reported: the same roles without tabIndex, roles that are not widgets, and data-role.
   for (const src of [
     '<div role="listbox" onClick={() => pick()}>A</div>\n',
@@ -3184,6 +3189,9 @@ test("clickable-div counts composite widget roles like listbox and menu as inter
     // The role or tabIndex of an element passed in an attribute is not this element's.
     '<div role="presentation" tabIndex={0} onClick={open} children={<div role="menu" />} />\n',
     '<div role="menu" onClick={open} icon={<span tabIndex={0} />}>A</div>\n',
+    // Text in another attribute's value is not an attribute.
+    '<div role="menu" title="tabIndex=0" onClick={open} />\n',
+    '<div title="role=button" tabIndex={0} onClick={open} />\n',
   ]) {
     assert.deepStrictEqual(lines(src), [1], src);
   }
