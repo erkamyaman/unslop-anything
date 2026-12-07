@@ -3195,6 +3195,12 @@ test("img-no-alt decodes markup before reading Vue and Angular ARIA bindings (is
   assert.deepStrictEqual(rulesFor('[attr.aria-hidden]="&quot;tr&bsol;x75e&quot;"', "a.component.html"), ["img-no-alt"]);
 });
 
+test("clickable-div reads a clickable MUI Avatar", () => {
+  const rulesFor = (src) => scanSource(src, "Team.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<Avatar onClick={open}>AD</Avatar>\n"), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<Avatar>AD</Avatar>\n"), []);
+});
+
 test("clickable-div reads a dotted sub-component with a handler", () => {
   const rulesFor = (src) => scanSource(src, "List.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<List.Item onClick={() => open(id)}>Open</List.Item>\n"), ["clickable-div"]);
