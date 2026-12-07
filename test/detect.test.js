@@ -3168,6 +3168,9 @@ test("clickable-div counts composite widget roles like listbox and menu as inter
     const src = `<div role="${role}" tabIndex={0} onClick={() => pick()} onKeyDown={() => pick()}>A</div>\n`;
     assert.deepStrictEqual(lines(src), [], role);
   }
+  // A brace inside a quoted value does not open an expression, so the role and tabIndex
+  // between two such values are still this element's own.
+  assert.deepStrictEqual(lines('<div title="{" role="button" tabIndex={0} onClick={open} data-close="<}" />\n'), []);
   // Still reported: the same roles without tabIndex, roles that are not widgets, and data-role.
   for (const src of [
     '<div role="listbox" onClick={() => pick()}>A</div>\n',

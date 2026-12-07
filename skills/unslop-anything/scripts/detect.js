@@ -5275,8 +5275,16 @@ const rules = [
         // container that moves focus between its items is a keyboard widget (#974).
         // The role and tabIndex must be this element's own: an element passed in an
         // attribute (`children={<div role="menu" />}`) is blanked first, and a role
-        // name must end there, so "menu-trigger" is not "menu".
-        const own = tag.replace(/\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g, (e) => (e.includes("<") ? "{}" : e));
+        // name must end there, so "menu-trigger" is not "menu". walkTag finds the
+        // {...} expressions, so a brace in a quoted value (title="{") is not one.
+        let own = "";
+        let ownFrom = 0;
+        walkTag(tag, m[0].length, undefined, (open, close) => {
+          if (!tag.slice(open, close).includes("<")) return;
+          own += tag.slice(ownFrom, open);
+          ownFrom = close;
+        });
+        own += tag.slice(ownFrom);
         if (
           /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/.test(own) &&
           /(?<![\w-])tab[iI]ndex\s*=/.test(own)
