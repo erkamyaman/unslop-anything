@@ -6909,7 +6909,11 @@ function scan(targets, opts = {}) {
         counted.add(rel);
         filesScanned++;
       }
-      const kind = opts.platform || projectKind(path.dirname(file), kindCache);
+      let kind = opts.platform || projectKind(path.dirname(file), kindCache);
+      // Native files cannot be a website just because its package.json is above them (issue #1039).
+      if (!opts.platform && kind === "web" && ["swift", "kotlin", "dart", "xml"].includes(stackForFile(file))) {
+        kind = "unknown";
+      }
       for (const finding of scanSource(text, rel, { ignoreRules, kind })) {
         const key = JSON.stringify([finding.file, finding.rule, finding.line, finding.message]);
         if (reported.has(key)) continue;

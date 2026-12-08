@@ -49,3 +49,43 @@ test("a scan target that does not exist is named in the error", () => {
     assert.throws(() => scan([missing]), (error) => error.message === `Cannot read ${missing}`);
   });
 });
+
+test("native files do not inherit a website's platform (issue #1039)", () => {
+  withTree({
+    "package.json": '{"dependencies":{"next":"15.0.0","react":"19.0.0","react-dom":"19.0.0"}}',
+    "ios/App/HomeView.swift": 'Image(systemName: "line.3.horizontal")\n',
+    "android/app/HomeScreen.kt": "ModalNavigationDrawer(drawerContent = { Menu() }) { Content() }\n",
+    "flutter_app/lib/home.dart": "Scaffold(drawer: const AppDrawer(), body: const Home());\n",
+    "android/app/AndroidManifest.xml": '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:windowSoftInputMode="adjustNothing" /></manifest>\n',
+    "site/page.tsx": '<button onMouseEnter={show}>Open</button>\n',
+    "site/index.html": '<button onmouseenter="show()">Open</button>\n',
+    "site/style.css": ".btn:hover { color: red; }\n.btn:focus-visible { color: red; }\n",
+  }, (root) => {
+    const result = scan([root]);
+    assert.strictEqual(result.filesScanned, 7);
+    assert.deepStrictEqual(result.findings.map((f) => `${path.relative(root, path.resolve(f.file))}:${f.rule}`).sort(), [
+      "android/app/AndroidManifest.xml:keyboard-cover",
+      "android/app/HomeScreen.kt:drawer-nav",
+      "flutter_app/lib/home.dart:drawer-nav",
+      "ios/App/HomeView.swift:drawer-nav",
+    ]);
+    // An explicit platform still wins, including for the native files.
+    assert.deepStrictEqual(scan([root], { platform: "web" }).findings, []);
+    assert.strictEqual(scan([root], { platform: "mobile" }).findings.filter((f) => f.rule === "hover-only").length, 3);
+  });
+});
+
+test("native files keep mobile and universal package platforms (issue #1039)", () => {
+  for (const [deps, expected] of [
+    [{ expo: "1" }, 1],
+    [{ "@capacitor/core": "1" }, 1],
+    [{ expo: "1", "react-native-web": "1" }, 0],
+  ]) {
+    withTree({
+      "package.json": JSON.stringify({ dependencies: deps }),
+      "ios/Home.swift": 'Breadcrumbs { Text("Home") }\n',
+    }, (root) => {
+      assert.strictEqual(scan([root]).findings.filter((f) => f.rule === "breadcrumbs-in-app").length, expected, JSON.stringify(deps));
+    });
+  }
+});
