@@ -7132,7 +7132,8 @@ function main(argv) {
         return 1;
       }
       i++;
-      const ids = value.split(",").filter(Boolean);
+      // Trim each rule id before dropping empty entries (issue #1036).
+      const ids = value.split(",").map((id) => id.trim()).filter(Boolean);
       if (!ids.length) {
         console.error("Missing value for --ignore. Pass rule ids separated by commas; see --list-rules.");
         return 1;

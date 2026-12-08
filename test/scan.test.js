@@ -340,6 +340,29 @@ test("--ignore with a trailing comma ignores the empty id", () => {
   });
 });
 
+test("--ignore trims whitespace around rule ids (issue #1036)", () => {
+  withTree({ "HomeView.swift": 'import SwiftUI\nstruct HomeView: View {\n  var body: some View {\n    Text("Welcome back!").ignoresSafeArea()\n  }\n}\n' }, (root) => {
+    const baseline = detect([root, "--json"], root);
+    assert.strictEqual(baseline.status, 2);
+    const findings = JSON.parse(baseline.stdout).findings.map((f) => f.rule);
+    assert.ok(findings.includes("safe-area-off"));
+    assert.ok(findings.includes("welcome-back"));
+    for (const value of ["safe-area-off,welcome-back", "safe-area-off, welcome-back", " safe-area-off ,welcome-back ", " , safe-area-off, ,\twelcome-back, "]) {
+      const run = detect(["--ignore", value, root, "--json"], root);
+      assert.strictEqual(run.status, 0, run.stderr);
+      assert.deepStrictEqual(JSON.parse(run.stdout).findings, []);
+    }
+    const unknown = detect(["--ignore", "safe-area-off, no-such-rule ", root], root);
+    assert.strictEqual(unknown.status, 1);
+    assert.strictEqual(unknown.stderr.trim(), "Unknown rule: no-such-rule. See --list-rules.");
+    for (const value of [" , ", "   ", ",,"]) {
+      const missing = detect(["--ignore", value, root], root);
+      assert.strictEqual(missing.status, 1);
+      assert.match(missing.stderr, /^Missing value for --ignore\./);
+    }
+  });
+});
+
 test("a repeated --sarif file is an error", () => {
   withTree({ "a.html": DIV + "\n" }, (root) => {
     const run = detect(["--sarif", "one.sarif", "--sarif", "two.sarif", root], root);
