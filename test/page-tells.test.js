@@ -92,6 +92,25 @@ test("placeholder-content flags stock faces, placeholder images and placeholder 
   assert.deepStrictEqual(linesFor("placeholder-content", "<p>Revenue $123,4567</p>\n", "a.html"), []);
 });
 
+test("placeholder-content leaves Vue and Angular bound input placeholders alone (issue #1030)", () => {
+  const rule = "placeholder-content";
+  const vue = "SignupForm.vue";
+  const angular = "signup.component.html";
+  for (const attr of [":placeholder", "v-bind:placeholder"]) {
+    assert.deepStrictEqual(linesFor(rule, `<template>\n  <input ${attr}="'John Doe'" aria-label="Name" />\n</template>\n`, vue), []);
+    assert.deepStrictEqual(linesFor(rule, `<input ${attr}='"Jane Doe"' aria-label="Name" />\n`, vue), []);
+  }
+  for (const attr of ["[placeholder]", "[attr.placeholder]"]) {
+    assert.deepStrictEqual(linesFor(rule, `<input ${attr}="'Jane Doe'" aria-label="Name" />\n`, angular), []);
+    assert.deepStrictEqual(linesFor(rule, `<input ${attr}='"John Doe"' aria-label="Name" />\n`, angular), []);
+  }
+  assert.deepStrictEqual(linesFor(rule, "<template>\n  <p>Signed in as John Doe</p>\n</template>\n", vue), [2]);
+  assert.deepStrictEqual(linesFor(rule, "<p>Signed in as Jane Doe</p>\n", angular), [1]);
+  // A hint and visible content on the same line must be treated separately.
+  assert.deepStrictEqual(linesFor(rule, `<input :placeholder="'John Doe'" aria-label="Name" /><p>John Doe</p>\n`, vue), [1]);
+  assert.deepStrictEqual(linesFor(rule, `<input [placeholder]="'Jane Doe'" aria-label="Name" /><p>Jane Doe</p>\n`, angular), [1]);
+});
+
 test("hidden-at-rest reads AOS's two-class pair", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
