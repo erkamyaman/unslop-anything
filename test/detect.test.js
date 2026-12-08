@@ -3199,6 +3199,10 @@ test("clickable-div reads a clickable MUI Avatar", () => {
   const rulesFor = (src) => scanSource(src, "Team.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<Avatar onClick={open}>AD</Avatar>\n"), ["clickable-div"]);
   assert.deepStrictEqual(rulesFor("<Avatar>AD</Avatar>\n"), []);
+  assert.deepStrictEqual(rulesFor('<Chip onClick={open} label="Tag" />\n'), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor('<Chip label="Tag" />\n'), []);
+  // ListItemButton, MenuItem and Tab are real controls, not a div with a handler.
+  assert.deepStrictEqual(rulesFor("<ListItemButton onClick={go}>x</ListItemButton>\n"), []);
 });
 
 test("clickable-div reads a dotted sub-component with a handler", () => {
