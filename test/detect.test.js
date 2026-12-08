@@ -10696,6 +10696,22 @@ test("welcome-back flags a name printed by an ERB or EJS output tag", () => {
   assert.deepStrictEqual(lines("<p>Hello, <% if admin %>x<% end %></p>\n<p>Hello, <%= name %> and team are listed below.</p>\n", "a.html.erb"), []);
 });
 
+test("Android tools: preview text stays quiet for every text rule (issue #1041)", () => {
+  const rulesFor = (src) => scanSource(src, "fragment_profile.xml", { kind: "mobile" }).map((f) => f.rule);
+  const layout = [
+    '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"',
+    '    xmlns:tools="http://schemas.android.com/tools">',
+    '    <TextView android:text="@string/welcome_back" tools:text="Welcome back, John Doe" />',
+    '    <ImageView android:src="@drawable/ic_real" tools:src="@drawable/ic_sparkles" />',
+    "</LinearLayout>",
+  ].join("\n");
+  assert.deepStrictEqual(rulesFor(layout + "\n"), []);
+  // A tools-only value is preview text too.
+  assert.deepStrictEqual(rulesFor('<TextView xmlns:android="http://schemas.android.com/apk/res/android" tools:text="Welcome back" />\n'), []);
+  // The same values in android: are the real UI and still report.
+  assert.deepStrictEqual(rulesFor('<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:text="Welcome back, John Doe" />\n'), ["welcome-back", "placeholder-content"]);
+});
+
 test("invented-stat reads android:text in Android layout XML, not preview text or strings (issue #586)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "invented-stat").map((f) => f.line);
   const layout = `<LinearLayout>
