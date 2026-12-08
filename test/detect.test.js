@@ -10352,6 +10352,10 @@ test("fixed-text-size reads Density with the upper-case float suffix (issue #980
   assert.deepStrictEqual(rulesFor("CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {}\n"), ["fixed-text-size"]);
   // Any other scale still lets text grow.
   assert.deepStrictEqual(rulesFor("CompositionLocalProvider(LocalDensity provides Density(1f, 1.3F)) {}\n"), []);
+  assert.deepStrictEqual(rulesFor("val d = Density(2f, fontScale = 1F)\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("val d = Density(2f, fontScale = 1.0F)\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("val d = Density(2f, fontScale = 1.2F)\n"), []);
+  assert.deepStrictEqual(rulesFor("@Preview(fontScale = 1F)\n@Composable\nfun P() {}\n"), []);
 });
 
 test("fixed-text-size reads a positional Density(..., 1f) fontScale (issue #750)", () => {
