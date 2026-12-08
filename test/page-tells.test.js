@@ -33,7 +33,7 @@ test("hover-no-focus reads tab as a whole word in a class name (issue #1029)", (
   const hover = (sel) => linesFor("hover-no-focus", `${sel}:hover { color: #222; }
 `, "a.css");
   for (const sel of [".table-row", ".data-table tr", ".stable-list li", ".tablet", ".dataTable"]) assert.deepStrictEqual(hover(sel), [], sel);
-  for (const sel of [".tab", ".tabs", ".tab-item", ".tabs__trigger", ".nav-tab", ".tabTrigger", ".settingsTab", ".tablist", ".TABTrigger", '[role="menuItem" i]']) assert.deepStrictEqual(hover(sel), [1], sel);
+  for (const sel of [".tab", ".tabs", ".tab-item", ".tabs__trigger", ".nav-tab", ".tabTrigger", ".settingsTab", ".tablist", ".TABTrigger", ".TABOn", ".TABs",'[role="menuItem" i]']) assert.deepStrictEqual(hover(sel), [1], sel);
 });
 
 test("accent-word reads an underlined word in a heading", () => {

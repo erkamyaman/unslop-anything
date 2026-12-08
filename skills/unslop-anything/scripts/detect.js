@@ -6332,7 +6332,7 @@ const rules = [
       // "tab" counts only as its own word, so table and stable stay quiet; camelCase is split below (issue #1029).
       const control = /(?:^|[\s>+~,(])(?:a|button|input|select|textarea|summary)(?![\w-])|\[role\s*=\s*["']?(?:button|link|tab|menuitem)|\.[\w-]*(?:btn|button|link|nav|menu|cta)[\w-]*/i;
       const tabClass = /\.[\w-]*(?<![a-z])(?:tabs?|tablist|tabbar)(?![a-z])/i;
-      const words = (s) => s.replace(/([a-z])([A-Z])/g, "$1-$2").replace(/([A-Z])([A-Z][a-z]{2})/g, "$1-$2");
+      const words = (s) => s.replace(/([a-z])([A-Z])/g, "$1-$2").replace(/([A-Z])(?=[A-Z](?!s(?![a-z]))[a-z])/g, "$1-");
       for (const sheet of sheets) {
         for (const rule of styleRules(sheet.text)) {
           if (!/:hover(?![\w-])/.test(rule.prelude) || !(control.test(rule.prelude) || tabClass.test(words(rule.prelude)))) continue;
