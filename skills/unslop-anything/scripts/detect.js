@@ -6512,7 +6512,10 @@ const rules = [
       }
       const sheets = stylesheets(code, stack);
       for (const sheet of sheets) {
-        const hit = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/.exec(sheet.text);
+        // The physical offsets and corner radii are the same tell as the
+        // margins (reference/rtl.md); the logical inset-inline-*, inset and
+        // border-start-start-radius forms do not match (issue #1033).
+        const hit = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/.exec(sheet.text);
         if (hit) {
           hits.push(sheet.offset + hit.index);
           break;

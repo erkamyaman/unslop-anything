@@ -152,3 +152,23 @@ test("rtl-physical flags left and right sides on a right-to-left screen", () => 
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="ltr">\n<div class="ml-4">x</div>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ms-4 pe-2 text-start">x</div>\n', "a.html"), []);
 });
+
+test("rtl-physical flags left, right and the corner radii in CSS on a right-to-left screen (issue #1033)", () => {
+  const rtl = (css) => linesFor("rtl-physical", `<html dir="rtl">\n<style>\n${css}\n</style>\n`, "index.html");
+  assert.deepStrictEqual(rtl(".close { position: absolute; left: 0; }"), [3]);
+  assert.deepStrictEqual(rtl(".badge { position: absolute; right: 8px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { border-top-left-radius: 8px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { border-top-right-radius: 8px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { border-bottom-left-radius: 8px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { border-bottom-right-radius: 8px; }"), [3]);
+  // The logical forms are what the guide asks for.
+  assert.deepStrictEqual(rtl(".close { inset-inline-start: 0; inset-inline-end: 0; }"), []);
+  assert.deepStrictEqual(rtl(".overlay { inset: 0; }"), []);
+  assert.deepStrictEqual(rtl(".card { border-start-start-radius: 8px; }"), []);
+  // A value of left is not a side being set.
+  assert.deepStrictEqual(rtl(".drawer { transition-property: left; }"), []);
+  // Only right-to-left pages, and not ones that already carry rtl overrides.
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="ltr">\n<style>\n.close { left: 0; }\n</style>\n', "index.html"), []);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<style>\n.close { left: 0; }\n[dir="rtl"] .close { left: auto; right: 0; }\n</style>\n', "index.html"), []);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<style>\n.close { left: 0; }\n.close:dir(rtl) { right: 0; }\n</style>\n', "index.html"), []);
+});
