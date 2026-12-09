@@ -886,6 +886,24 @@ test("template-theme flags the current create-vite starter (issue #651)", () => 
   assert.deepStrictEqual(lines("<p>Edit the file and save to test HMR</p>\n", "App.tsx"), []);
 });
 
+test("template-theme flags the create-vue starter's green and its created-a-project line (issue #1132)", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "template-theme").map((f) => f.line);
+  assert.deepStrictEqual(lines("a,\n.green {\n  text-decoration: none;\n  color: hsla(160, 100%, 37%, 1);\n}\n", "main.css"), [4]);
+  assert.deepStrictEqual(lines("a { color: hsla(160,100%,37%,1); }\n", "main.css"), [1]);
+  assert.deepStrictEqual(lines("<h3>\n  You’ve successfully created a project with\n  <a href=\"https://vite.dev/\">Vite</a> +\n  <a href=\"https://vuejs.org/\">Vue 3</a>.\n</h3>\n", "HelloWorld.vue"), [2]);
+  assert.deepStrictEqual(lines("<h3>\n  You've successfully created a project with Vite + Vue 3.\n</h3>\n", "HelloWorld.vue"), [2]);
+  // Still one finding per file.
+  assert.deepStrictEqual(lines("<h3>You’ve successfully created a project with Vue</h3>\n<style>\na { color: hsla(160, 100%, 37%, 1); }\n</style>\n", "HelloWorld.vue"), [1]);
+  // The older starters still report.
+  assert.deepStrictEqual(lines("<h1>Welcome to Your Vue.js App</h1>\n", "HelloWorld.vue"), [1]);
+  assert.deepStrictEqual(lines("a { color: #646cff; }\n", "style.css"), [1]);
+  // Near misses: another green, and copy that only starts alike.
+  assert.deepStrictEqual(lines("a { color: hsla(160, 100%, 40%, 1); }\n", "main.css"), []);
+  assert.deepStrictEqual(lines("a { color: hsla(150, 100%, 37%, 1); }\n", "main.css"), []);
+  assert.deepStrictEqual(lines("<p>You’ve successfully created an account</p>\n", "Signup.vue"), []);
+});
+
 test("ignore comments from before the rename still work", () => {
   const src = '// unslopovich-ignore oops-error\nconst a = "Oops";\nconst b = "Oops"; // unslopovich-ignore\nconst c = "Oops";\n';
   assert.deepStrictEqual(scanSource(src, "a.ts").map((f) => f.line), [4]);
