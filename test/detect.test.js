@@ -5417,6 +5417,10 @@ test("sparkle-icon skips a Swift import of the Sparkle update framework (issue #
   assert.deepStrictEqual(sparkle(updater, "UpdaterController.swift"), []);
   // A long block comment between import and the module name does not hide the import.
   assert.deepStrictEqual(sparkle(`import /* ${"x".repeat(300)} */ Sparkle\n`, "Updater.swift"), []);
+  // Swift 6 access-level imports.
+  assert.deepStrictEqual(sparkle("public import Sparkle\ninternal import Sparkle\n@preconcurrency private import Sparkle\n", "Updater.swift"), []);
+  // A long line of Sparkle names, none of them an import, still reports.
+  assert.deepStrictEqual(sparkle(`let icons = [${"Sparkle, ".repeat(2000)}]\n`, "Icons.swift"), [1]);
   // Real sparkle icons keep reporting, in Swift and in an import from an icon package.
   assert.deepStrictEqual(sparkle('import Sparkle\n\nImage(systemName: "sparkles")\n', "AskButton.swift"), [3]);
   assert.deepStrictEqual(sparkle('import { Sparkle } from "lucide-react";\n', "AskButton.tsx"), [1]);

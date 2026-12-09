@@ -3759,12 +3759,14 @@ const rules = [
       // react-icons spells Font Awesome's wand FaWandMagicSparkles, and Game Icons has GiSparkles (#780).
       // Sparkle is also the Mac app update framework: a Swift module import of it,
       // `import Sparkle`, `@_exported import Sparkle` or `@testable import Sparkle`, names no icon (#1076).
-      // The whole line before the name is read, so a long comment after `import` does not hide it.
-      const swiftImport = /^[ \t]*(?:@\w+[ \t]+)*import[ \t]+$/;
+      // Swift 6 access-level imports (`public import Sparkle`) count too. The name must end
+      // its line, so at most one match per line has its line read, and the whole line before
+      // it is read, so a long comment after `import` does not hide it.
+      const swiftImport = /^[ \t]*(?:@\w+[ \t]+)*(?:(?:public|package|internal|fileprivate|private)[ \t]+)?import[ \t]+$/;
       const hits = [...matches(re, code)]
         .filter((m) => !(stack === "swift" && m[0] === "Sparkle"
-          && swiftImport.test(code.slice(code.lastIndexOf("\n", m.index - 1) + 1, m.index))
-          && /^[ \t]*(?:;[ \t]*)?(?:\/\/[^\n]*)?(?:\r?\n|$)/.test(code.slice(m.index + m[0].length, m.index + m[0].length + 200))))
+          && /^[ \t]*(?:;[ \t]*)?(?:\/\/[^\n]*)?(?:\r?\n|$)/.test(code.slice(m.index + m[0].length, m.index + m[0].length + 200))
+          && swiftImport.test(code.slice(code.lastIndexOf("\n", m.index - 1) + 1, m.index))))
         .map((m) => m.index);
       // Tabler Icons web font class (`<i class="ti ti-sparkles">`, #834); skip CSS
       // stylesheets and `<style>` blocks (`.ti-sparkles::before`, `[class~=ti-sparkles]`)
