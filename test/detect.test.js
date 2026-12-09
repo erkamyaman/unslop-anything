@@ -152,6 +152,32 @@ test("safe-area-off flags .ignoresSafeArea(edges: .vertical) and [.top, .bottom]
   }
 });
 
+test("safe-area-off leaves a full-screen Map or VideoPlayer alone (issue #1203)", () => {
+  const lines = (src) =>
+    scanSource(src, "MapScreen.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
+
+  for (const src of [
+    "Map(position: $position)\n    .ignoresSafeArea()\n",
+    "Map(coordinateRegion: $region).edgesIgnoringSafeArea(.all)\n",
+    "VideoPlayer(player: player)\n    .ignoresSafeArea()\n",
+    "Map(position: $position)\n    .mapStyle(.hybrid)\n    .ignoresSafeArea(.container, edges: .all)\n",
+    "VideoPlayer(player: player) {\n    Overlay()\n}\n.ignoresSafeArea()\n",
+    "Color.black.ignoresSafeArea()\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+
+  // Scrolling and stacked content under the home indicator still reports.
+  for (const src of [
+    "List(items) { Text($0.name) }\n    .ignoresSafeArea()\n",
+    "ScrollView { Text(\"Hi\") }\n    .ignoresSafeArea()\n",
+    "VStack { Text(\"Hi\") }\n    .ignoresSafeArea()\n",
+    "MapLegend(items: items)\n    .ignoresSafeArea()\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [2], src);
+  }
+});
+
 test("safe-area-off reads a background view named with a capital B (issue #1142)", () => {
   const lines = (receiver) => scanSource(`ZStack {\n  ${receiver}\n    .ignoresSafeArea()\n  Content()\n}\n`, "Home.swift", { kind: "mobile" })
     .filter((f) => f.rule === "safe-area-off").map((f) => f.line);

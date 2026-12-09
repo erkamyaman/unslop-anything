@@ -2665,7 +2665,8 @@ function matchOpenBackward(code, closeIdx, openCh, closeCh) {
 // on a background/decorative view (even across a multi-line call or modifier
 // chain) or directly inside a `.background(...)` / `.background { ... }`.
 function isBackgroundSafeArea(code, index) {
-  const BG_CONSTRUCTOR = /^(?:Color|\w*Image|Rectangle|Divider|\w*Gradient)$/;
+  // Map (MapKit) and VideoPlayer (AVKit) run edge to edge by design (issue #1203).
+  const BG_CONSTRUCTOR = /^(?:Color|\w*Image|Rectangle|Divider|\w*Gradient|Map|VideoPlayer)$/;
   // 1) Directly inside a still-open `.background(` or `.background {`.
   const limit = Math.max(0, index - 4000);
   let pDepth = 0;
@@ -2749,7 +2750,8 @@ function isBackgroundSafeArea(code, index) {
         i = dot - 1;
         continue;
       }
-      return false;
+      // A root view with a trailing closure: Map(...) { Marker(...) } (issue #1203).
+      return /^(?:Map|VideoPlayer)$/.test(code.slice(start + 1, head + 1));
     }
     if (/\w/.test(code[i])) {
       let cur = i;
