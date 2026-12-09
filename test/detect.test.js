@@ -3893,6 +3893,21 @@ test("nested-cards flags PascalCase kit cards like IonCard, VCard, QCard and ElC
   assert.deepStrictEqual(lines("<template>\n  <ElCard>\n    <ElCardBody>Pro</ElCardBody>\n  </ElCard>\n</template>\n", "Plans.vue"), []);
 });
 
+test("nested-cards reads Nuxt UI's UCard and BootstrapVue's b-card (issue #1081)", () => {
+  const lines = (src) => scanSource(src, "Settings.vue", { kind: "web" }).filter((f) => f.rule === "nested-cards").map((f) => f.line);
+  const nest = (outer, inner = outer) => `<template>\n  <${outer}>\n    <${inner}>\n      <p>Plan: Pro</p>\n    </${inner}>\n  </${outer}>\n</template>\n`;
+  for (const tag of ["UCard", "u-card", "BCard", "b-card"]) {
+    assert.deepStrictEqual(lines(nest(tag)), [2], tag);
+  }
+  // Mixed with another kit's card, it still nests.
+  assert.deepStrictEqual(lines(nest("v-card", "b-card")), [2]);
+  assert.deepStrictEqual(lines(nest("UCard", "VCard")), [2]);
+  // One card, and the card's parts, stay quiet.
+  assert.deepStrictEqual(lines("<template>\n  <UCard>\n    <p>Plan: Pro</p>\n  </UCard>\n</template>\n"), []);
+  assert.deepStrictEqual(lines("<template>\n  <b-card>\n    <b-card-header>Pro</b-card-header>\n    <b-card-body>Plan</b-card-body>\n  </b-card>\n</template>\n"), []);
+  assert.deepStrictEqual(lines("<template>\n  <BCard>\n    <BCardBody>Plan</BCardBody>\n  </BCard>\n</template>\n"), []);
+});
+
 test("nested-cards ignores dotted subcomponents and ion-card parts, still flags a real nested card", () => {
   const rulesFor = (src, file = "a.tsx") => scanSource(src, file).map((f) => f.rule);
   // Issue #65: dotted subcomponents of a single card are not nested cards.

@@ -3796,7 +3796,8 @@ const rules = [
         // Chakra UI v3's Card.Root is the card itself; its Card.Header/Body/Footer parts are not (#305).
         // A card is a card however it is written, so a component card holding a class card, and a
         // class card holding a component card, nest like one tag inside itself.
-        const cardTags = "(Card\\.Root|Card|IonCard|ion-card|VCard|v-card|mat-card|QCard|q-card|ElCard|el-card|NCard|n-card|ACard|a-card|p-card|nz-card|sl-card|fast-card|FastCard|TCard|t-card)";
+        // Nuxt UI's UCard / u-card and BootstrapVue's b-card / BCard nest the same way (#1081).
+        const cardTags = "(Card\\.Root|Card|IonCard|ion-card|VCard|v-card|mat-card|QCard|q-card|ElCard|el-card|NCard|n-card|ACard|a-card|p-card|nz-card|sl-card|fast-card|FastCard|TCard|t-card|UCard|u-card|BCard|b-card)";
         const cardName = new RegExp(`^${cardTags}$`);
         const isCard = (name, attributes) => cardName.test(name) || isClassCard(name, attributes);
         for (const m of matches(new RegExp(`<${cardTags}(?=[\\s/>])`), code)) {
