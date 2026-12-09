@@ -10784,6 +10784,20 @@ test("fixed-text-size catches a .custom font named by a constant (issue #719)", 
   assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom("Inter-SemiBold", size: 17))\n'), [3]);
 });
 
+test("fixed-text-size catches a .custom font whose size is a constant (issue #1089)", () => {
+  const lines = (src) => scanSource(src, "Title.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom("Inter-Bold", size: Theme.titleSize))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.bold, size: titleSize))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(Font.custom(fontName, size: Theme.Size.title))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom("Inter-Bold", size: 17))\n'), [3]);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.system(size: Theme.titleSize))\n'), [3]);
+  // relativeTo: scales with Dynamic Type whatever the size is, and an @ScaledMetric size scales too.
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom("Inter-Bold", size: Theme.titleSize, relativeTo: .title))\n'), []);
+  assert.deepStrictEqual(lines('import SwiftUI\nText(title)\n  .font(.custom(AppFont.bold, size: titleSize, relativeTo: .title))\n'), []);
+  assert.deepStrictEqual(lines('import SwiftUI\nstruct V: View {\n  @ScaledMetric var titleSize = 17\n  var body: some View {\n    Text(title).font(.custom("Inter-Bold", size: titleSize))\n  }\n}\n'), []);
+  assert.deepStrictEqual(lines('import SwiftUI\nstruct V: View {\n  @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 17\n  var body: some View {\n    Text(title).font(.custom("Inter-Bold", size: titleSize))\n  }\n}\n'), []);
+});
+
 test("fixed-text-size catches SwiftUI .dynamicTypeSize pinned or capped at the default size (issue #579)", () => {
   const lines = (src) => scanSource(src, "RootView.swift", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   // Pin to one size, or cap at the default (.large) / below.

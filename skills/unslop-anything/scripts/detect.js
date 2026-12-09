@@ -4314,7 +4314,15 @@ const rules = [
         if (macOnlySwift(code)) return [];
         // The name may be an identifier or a member chain, not only a literal:
         // `.custom(AppFont.semibold, size: 17)` is a fixed size too (issue #719).
-        const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*(?:"[^"]*"|[\w.]+)\s*,\s*(?:size:\s*[\d.]+\s*\)|fixedSize:)/, code)].map((m) => m.index);
+        // The size may be a constant too, `size: Theme.titleSize` (issue #1089), unless the
+        // property is an @ScaledMetric, which grows with Dynamic Type.
+        const scaled = new Set([...matches(/@ScaledMetric(?:\([^)]*\))?\s+(?:(?:private|fileprivate|internal|public)\s+)?(?:var|let)\s+(\w+)/g, code)].map((m) => m[1]));
+        const hits = [...matches(/\.system\(\s*size:|\.custom\(\s*(?:"[^"]*"|[\w.]+)\s*,\s*(?:size:\s*(?:\d[\d.]*|[A-Za-z_][\w.]*)\s*\)|fixedSize:)/, code)]
+          .filter((m) => {
+            const size = /size:\s*([A-Za-z_][\w.]*)\s*\)$/.exec(m[0]);
+            return !size || !scaled.has(size[1].split(".").pop());
+          })
+          .map((m) => m.index);
         // adjustsFontForContentSizeCategory = false turns Dynamic Type off, so the file
         // is not exempt: it is the same fixed size with the opt-out written down.
         const adjustsOff = /adjustsFontForContentSizeCategory\s*=\s*false/.test(code);
