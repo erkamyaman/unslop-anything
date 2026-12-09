@@ -2516,6 +2516,38 @@ test("welcome-back catches a plain Welcome with a name and greetings without a c
     assert.deepStrictEqual(lines(src), [], src);
   }
 });
+test("welcome-back catches greetings with there (issue #1108)", () => {
+
+  // Helper function
+  const lines = (src, file = "Dashboard.tsx") =>
+    scanSource(src, file, { kind: "web" })
+      .filter((f) => f.rule === "welcome-back")
+      .map((f) => f.line);
+
+  // Positive cases
+  assert.deepStrictEqual(lines("<h1>Hi there, Mary</h1>\n"), [1]);
+  assert.deepStrictEqual(lines("<h1>Hi there, {user.name}</h1>\n"), [1]);
+  //Swift interpolation
+  assert.deepStrictEqual(lines("<h1>Hello there, \\(name)</h1>\n"), [1]);
+  //kotlin/dart interpolation
+  assert.deepStrictEqual(lines("<h1>Hey there, ${name}</h1>\n"), [1]);
+  assert.deepStrictEqual(lines("<h1>Hi there, ${name}</h1>\n"), [1]);
+  //inline element wrapping the name
+  assert.deepStrictEqual(
+  lines("<h1>Hello there, <strong>{name}</strong></h1>\n"),[1]);
+
+  assert.deepStrictEqual(lines("<h1>Hey there, Sam</h1>\n"), [1]);
+  assert.deepStrictEqual(lines("<h1>Hello there, Sarah</h1>\n"), [1]);
+
+  // Negative cases
+  assert.deepStrictEqual(lines("<h1>Hi there</h1>\n"), []);
+  assert.deepStrictEqual(lines("<h1>Hi there!</h1>\n"), []);
+  assert.deepStrictEqual(
+    lines("<p>Hi there, here is what changed overnight.</p>\n"),
+    []
+  );
+
+});
 
 test("welcome-back catches a name wrapped in an inline element after the comma (issue #828)", () => {
   const lines = (src, file = "Home.tsx") =>
