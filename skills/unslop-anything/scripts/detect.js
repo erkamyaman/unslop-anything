@@ -3718,7 +3718,8 @@ const rules = [
       if (stack === "kotlin") {
         for (const m of matches(/\.size\(\s*(\d+)\.dp\s*\)/, code)) {
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
-          if (small(+m[1]) && /CircleShape/.test(around)) hits.push(m.index);
+          // RoundedCornerShape(50) and (percent = 50) round every corner by half the side: a circle (issue #1133).
+          if (small(+m[1]) && /CircleShape|RoundedCornerShape\(\s*(?:percent\s*=\s*)?50\s*\)/.test(around)) hits.push(m.index);
         }
       }
       if (stack === "dart") {

@@ -9137,6 +9137,23 @@ test("status-dot stays quiet for larger round elements and non-round shapes", ()
   assert.strictEqual(dots('<span className="w-[40px] h-[40px] rounded-full" />', "a.tsx"), 0);
 });
 
+test("status-dot reads a Compose dot shaped with RoundedCornerShape(50) (issue #1133)", () => {
+  const lines = (src) => scanSource(src, "Status.kt", { kind: "mobile" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
+  for (const src of [
+    "Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color.Green))\n",
+    "Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(percent = 50)))\n",
+    "Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape( 50 )))\n",
+    "Box(Modifier.size(8.dp).background(Color.Green, CircleShape))\n",
+  ]) assert.deepStrictEqual(lines(src), [1], src);
+  // A big circle, a small box with small corners, and other percentages are not a status dot.
+  for (const src of [
+    "Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(Color.Green))\n",
+    "Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(2.dp)))\n",
+    "Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(percent = 25)))\n",
+    "Box(Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(500)))\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("status-dot catches an Android oval drawable sized as a dot in XML (issue #723)", () => {
   const lines = (src, file = "bg_status_dot.xml") => scanSource(src, file).filter((f) => f.rule === "status-dot").map((f) => f.line);
 
