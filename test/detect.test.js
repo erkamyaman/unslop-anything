@@ -12171,6 +12171,29 @@ test("entrance-everywhere reads Animate.css entrance classes (issue #790)", () =
   assert.deepStrictEqual(entrances(sections("animate__animated animate__fadeInUp", "animate__animated animate__fadeInUp")), []);
 });
 
+test("entrance-everywhere reads tailwindcss-animated fade-up classes (issue #1146)", () => {
+  const entrances = (src, file = "index.html") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  const sections = (...classes) => classes.map((c, i) => `<section class="${c}">${i}</section>`).join("\n");
+
+  // The examples from the issue, reported once at the first.
+  assert.deepStrictEqual(entrances(sections("animate-fade-up", "animate-fade-up", "animate-fade-up")), [1]);
+  assert.deepStrictEqual(entrances(sections(
+    "intersect:animate-fade-up intersect-once",
+    "intersect:animate-fade-up intersect-once",
+    "intersect:animate-fade-up intersect-once",
+  )), [1]);
+  assert.deepStrictEqual(entrances(sections("animate-fade-down", "motion-safe:animate-fade-left", "md:animate-fade-right animate-delay-200")), [1]);
+  assert.deepStrictEqual(entrances(Array(3).fill('<section className="py-24 animate-fade-up">a</section>').join("\n"), "Page.tsx"), [1]);
+
+  // A fade with no slide, a hover or open-state animation, and other names stay quiet.
+  assert.deepStrictEqual(entrances(sections("animate-fade", "animate-fade", "animate-fade")), []);
+  assert.deepStrictEqual(entrances(sections("hover:animate-fade-up", "group-hover:animate-fade-up", "data-[state=open]:animate-fade-down")), []);
+  assert.deepStrictEqual(entrances(sections("animate-fade-up-slow", "my-animate-fade-up", "animate-fade-upward")), []);
+
+  // One or two such elements stay quiet.
+  assert.deepStrictEqual(entrances(sections("animate-fade-up", "animate-fade-up")), []);
+});
+
 test("tracked-caps-label reads a Tailwind @apply eyebrow in a stylesheet", () => {
   const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
   assert.deepStrictEqual(lines(".eyebrow {\n  @apply text-xs uppercase tracking-widest;\n}\n"), [2]);

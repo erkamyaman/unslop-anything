@@ -5759,7 +5759,11 @@ const rules = [
         const v3 =
           /(?:^|\s)(?:animated|wow)(?:\s|$)/.test(classes) &&
           /(?:^|\s)(?:fadeIn|slideIn)(?:Up|Down|Left|Right)(?:\s|$)/.test(classes);
-        if (v4 || v3) add(m.index);
+        // tailwindcss-animated, also as a scroll reveal with tailwindcss-intersect
+        // (intersect:animate-fade-up). Hover and open-state variants stay quiet.
+        const twAnimated =
+          /(?:^|\s)(?:(?:intersect|motion-safe|sm|md|lg|xl|2xl|dark):)*animate-fade-(?:up|down|left|right)(?:\s|$)/.test(classes);
+        if (v4 || v3 || twAnimated) add(m.index);
       }
       return hits.size >= 3 ? [Math.min(...hits)] : [];
     },
