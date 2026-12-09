@@ -9483,6 +9483,21 @@ test("default-font counts a --font-* custom property as a second family (issue #
   assert.deepStrictEqual(rulesFor(":root { --font-size-base: 16px; --font-weight-bold: 700; --font-line-tight: 1.25; }\nbody { font-family: Inter, sans-serif; }\n", "a.css").length, 1);
 });
 
+test("default-font does not read a Tailwind v4 font settings sub-property as a family (issue #1131)", () => {
+  const lines = (src) => scanSource(src, "app.css", { kind: "web" }).map((f) => f.rule + ":" + f.line);
+  for (const src of [
+    '@theme {\n  --font-sans: "Inter", sans-serif;\n  --font-sans--font-feature-settings: "cv11";\n}\n',
+    '@theme {\n  --font-sans: "Inter", sans-serif;\n  --font-sans--font-variation-settings: "opsz" 32;\n}\n',
+    '@theme {\n  --font-sans: "Inter", sans-serif;\n}\n',
+    '@theme {\n  --font-sans: "Inter", sans-serif;\n  --font-sans--font-feature-settings: "cv11", "ss01";\n  --font-sans--font-variation-settings: "opsz" 32;\n}\n',
+  ]) assert.deepStrictEqual(lines(src), ["default-font:2"], src);
+  // A real second family still pairs with Inter, also next to the settings.
+  for (const src of [
+    '@theme {\n  --font-sans: "Inter", sans-serif;\n  --font-display: "Fraunces", serif;\n}\n',
+    '@theme {\n  --font-sans: "Inter", sans-serif;\n  --font-sans--font-feature-settings: "cv11";\n  --font-display: "Fraunces", serif;\n}\n',
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("default-font reads Inter Display as the same family", () => {
   const rulesFor = (src, file = "a.css") => scanSource(src, file).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('body { font-family: "Inter Display", sans-serif; }\n'), ["default-font"]);
