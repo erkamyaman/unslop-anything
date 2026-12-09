@@ -289,6 +289,19 @@ test("placeholder-content leaves Vue and Angular bound input placeholders alone 
   assert.deepStrictEqual(linesFor(rule, `<input [placeholder]="'Jane Doe'" aria-label="Name" /><p>Jane Doe</p>\n`, angular), [1]);
 });
 
+test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone (issue #1151)", () => {
+  const rule = "placeholder-content";
+  assert.deepStrictEqual(linesFor(rule, "TextField(\n  decoration: InputDecoration(hintText: 'John Doe'),\n)\n", "signup_form.dart"), []);
+  assert.deepStrictEqual(linesFor(rule, 'TextField("John Doe", text: $name)\n', "SignupView.swift"), []);
+  assert.deepStrictEqual(linesFor(rule, 'SecureField("Jane Doe", text: $password)\n', "SignupView.swift"), []);
+  assert.deepStrictEqual(linesFor(rule, 'TextField("Name", text: $name, prompt: Text("Jane Doe"))\n', "SignupView.swift"), []);
+  assert.deepStrictEqual(linesFor(rule, 'OutlinedTextField(value = name, onValueChange = { name = it }, placeholder = { Text("John Doe") })\n', "SignupScreen.kt"), []);
+  assert.deepStrictEqual(linesFor(rule, 'TextField(value = name, onValueChange = { name = it }, placeholder = { Text(text = "Jane Doe") })\n', "SignupScreen.kt"), []);
+  assert.deepStrictEqual(linesFor(rule, "Text('Signed in as John Doe')\n", "profile_card.dart"), [1]);
+  assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as John Doe")\n', "ProfileView.swift"), [1]);
+  assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as Jane Doe")\n', "ProfileScreen.kt"), [1]);
+});
+
 test("hidden-at-rest reads AOS's two-class pair", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
