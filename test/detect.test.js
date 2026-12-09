@@ -11301,6 +11301,22 @@ test("invented-stat reads android:text in Android layout XML, not preview text o
   assert.deepStrictEqual(lines('<resources>\n    <string name="uptime">98%</string>\n</resources>\n', "res/values/strings.xml"), []);
 });
 
+test("unvirtualized-list catches a list mapped inside BottomSheetScrollView (issue #1088)", () => {
+  const lines = (src) => scanSource(src, "Picker.tsx", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const rows = "{items.map((item) => <Row key={item.id} item={item} />)}";
+  const imp = 'import { BottomSheetScrollView } from "@gorhom/bottom-sheet";\n\n';
+  assert.deepStrictEqual(lines(`${imp}export const Picker = ({ items }) => (\n  <BottomSheetScrollView>\n    ${rows}\n  </BottomSheetScrollView>\n);\n`), [4]);
+  assert.deepStrictEqual(lines(`${imp}<BottomSheetScrollView\n  contentContainerStyle={styles.body}\n>\n  ${rows}\n</BottomSheetScrollView>\n`), [3]);
+  // Nested, the open and close tags pair up like two ScrollViews do.
+  assert.deepStrictEqual(lines(`<BottomSheetScrollView>\n  <ScrollView horizontal>${rows}</ScrollView>\n</BottomSheetScrollView>\n`), []);
+  // A horizontal sheet scroller, the virtualized BottomSheetFlatList and a sheet without a mapped list stay quiet.
+  assert.deepStrictEqual(lines(`${imp}<BottomSheetScrollView horizontal>${rows}</BottomSheetScrollView>\n`), []);
+  assert.deepStrictEqual(lines('import { BottomSheetFlatList } from "@gorhom/bottom-sheet";\n\nexport const Picker = ({ items }) => (\n  <BottomSheetFlatList data={items} renderItem={({ item }) => <Row item={item} />} />\n);\n'), []);
+  assert.deepStrictEqual(lines(`${imp}<BottomSheetScrollView>\n  <Header />\n  <Footer />\n</BottomSheetScrollView>\n`), []);
+  // The plain ScrollView case still reports.
+  assert.deepStrictEqual(lines(`<ScrollView>\n  ${rows}\n</ScrollView>\n`), [1]);
+});
+
 test("unvirtualized-list catches a list mapped inside KeyboardAwareScrollView (issue #620)", () => {
   const lines = (src) => scanSource(src, "List.tsx", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const rows = "{items.map((i) => <Row key={i.id} />)}";

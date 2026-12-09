@@ -2890,8 +2890,9 @@ function mapsToList(text, regexes = false) {
 }
 
 function ownScrollViewMaps(code, from, budget) {
-  // KeyboardAwareScrollView is a plain ScrollView underneath (issue #620).
-  const tag = /(?<![\w.])<(?:Animated\.)?(?:KeyboardAware)?ScrollView\b|<\/(?:Animated\.)?(?:KeyboardAware)?ScrollView>/g;
+  // KeyboardAwareScrollView is a plain ScrollView underneath (issue #620), and so is
+  // @gorhom/bottom-sheet's BottomSheetScrollView (issue #1088).
+  const tag = /(?<![\w.])<(?:Animated\.)?(?:KeyboardAware|BottomSheet)?ScrollView\b|<\/(?:Animated\.)?(?:KeyboardAware|BottomSheet)?ScrollView>/g;
   tag.lastIndex = from;
   let depth = 1;
   let skipDepth = 0;
@@ -4205,7 +4206,8 @@ const rules = [
         const budget = { spent: 0 };
         code = blankLiterals(code, stack);
         // KeyboardAwareScrollView from either keyboard package renders every row too (issue #620).
-        for (const m of matches(/(?<![\w.])<(?:Animated\.)?(?:KeyboardAware)?ScrollView\b/, code)) {
+        // BottomSheetScrollView from @gorhom/bottom-sheet does too (issue #1088).
+        for (const m of matches(/(?<![\w.])<(?:Animated\.)?(?:KeyboardAware|BottomSheet)?ScrollView\b/, code)) {
           if (budget.spent > SCAN_BUDGET) break;
           const openEnd = budgetedTagEnd(code, m.index + m[0].length, budget);
           if (openEnd === -1) continue;
