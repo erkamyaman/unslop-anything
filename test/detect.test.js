@@ -579,6 +579,8 @@ test("oops-error skips oops in a path, file name, class name or selector (issue 
   // Shown text still reports.
   assert.deepStrictEqual(oops("<h1>Oops!</h1>\n<p>Oops, page not found.</p>\n", "NotFound.tsx"), [1, 2]);
   assert.deepStrictEqual(oops('const title = "Oops.";\n', "copy.ts"), [1]);
+  // A capital after the dot starts the next sentence, not a file extension.
+  assert.deepStrictEqual(oops("<p>Oops.Something broke.</p>\n", "NotFound.tsx"), [1]);
 });
 test("oops-error flags 'Oh no', 'Uh-oh' and 'An unexpected error occurred' (issue #404)", () => {
     // Issue #404: the issue's repro, all four lines reported.

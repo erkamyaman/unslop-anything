@@ -6398,10 +6398,11 @@ const rules = [
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
         // "oops" glued to a path, file name, class name or selector is not shown text:
-        // `/images/oops.svg`, `.oops-page`, `class="oops-page"` (#1107).
+        // `/images/oops.svg`, `.oops-page`, `class="oops-page"` (#1107). A file extension is
+        // lower case, so "Oops.Something broke." with no space after the dot is still text.
         if (/^(?:wh)?oops$/i.test(m[0])) {
           const after = code.slice(m.index + m[0].length, m.index + m[0].length + 2);
-          if (/[/.-]/.test(code[m.index - 1] ?? "") || /^[/-]|^\.[A-Za-z]/.test(after)) continue;
+          if (/[/.-]/.test(code[m.index - 1] ?? "") || /^[/-]|^\.[a-z]/.test(after)) continue;
         }
         let start = m.index;
         while (start > 0 && m.index - start < 300 && !edge(start - 1)) start--;
