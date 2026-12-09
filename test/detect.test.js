@@ -4341,6 +4341,20 @@ test("unverified-claim flags more audience nouns and × in speed claims (issue #
   assert.deepStrictEqual(rulesFor("<p>Join 10 membership workshops</p>\n"), []);
 });
 
+test("unverified-claim reads subscribers, readers and clients as an audience (issue #1105)", () => {
+  const rulesFor = (src) => scanSource(src, "Newsletter.tsx", { kind: "web" }).map((f) => f.rule);
+  // The issue's repro: newsletter and agency social proof.
+  assert.deepStrictEqual(rulesFor("<p>Join 10,000+ subscribers</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Join 25,000 readers every Friday</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Trusted by 500+ clients</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>50K+ subscribers</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>Loved by 3,000 readers</p>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<p>1,200+ clients</p>\n"), ["unverified-claim"]);
+  // The words on their own are not claims.
+  assert.deepStrictEqual(rulesFor("<p>Manage your subscribers</p>\n"), []);
+  assert.deepStrictEqual(rulesFor("<p>Our readers write in</p>\n"), []);
+});
+
 test("unverified-claim flags a speed claim written as \"3 times faster\" (issue #823)", () => {
   const lines = (src) =>
     scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "unverified-claim").map((f) => f.line);
