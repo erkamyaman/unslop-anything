@@ -5260,10 +5260,11 @@ const rules = [
           if (!/(?<![\w-])border-radius\s*:\s*(?:50%|100%|(?:\d{3,}(?:\.\d+)?px)\b)/i.test(body)) continue;
           const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(\d+(?:\.\d+)?)px\s*\)/i.exec(body);
           if (!blur || +blur[1] < 40) continue;
-          const bg = /(?<![\w-])background(?:-color)?\s*:\s*([^;{}]+)/i.exec(body);
-          if (!bg) continue;
-          const colors = [...hexColors(bg[1], "css"), ...cssFunctionColors(bg[1])];
-          if (!colors.some(isSaturated) && !SLOP_COLOR_NAME.test(bg[1])) continue;
+          // A gradient blob is usually written as background-image: radial-gradient(...) (#1144).
+          const bgs = [...matches(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;{}]+)/gi, body)].map((b) => b[1]);
+          if (!bgs.length) continue;
+          const tinted = (v) => [...hexColors(v, "css"), ...cssFunctionColors(v)].some(isSaturated) || SLOP_COLOR_NAME.test(v);
+          if (!bgs.some(tinted)) continue;
           hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
         }
       }

@@ -11226,6 +11226,22 @@ const title = "Hero";
 });
 
 
+test("decorative-blob reads the color from background-image in plain CSS (issue #1144)", () => {
+  const blob = (src) =>
+    scanSource(src, "hero.css", { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => `${f.rule}:${f.line}`);
+  const rule = (bg) => `.blob { position: absolute; border-radius: 50%; filter: blur(80px); ${bg} }\n`;
+  assert.deepStrictEqual(blob(rule("background-image: radial-gradient(circle, #8b5cf6, transparent 70%);")), ["decorative-blob:1"]);
+  assert.deepStrictEqual(blob(rule("background-image: linear-gradient(135deg, #22d3ee, #34d399);")), ["decorative-blob:1"]);
+  assert.deepStrictEqual(blob(rule("background: radial-gradient(circle, #8b5cf6, transparent 70%);")), ["decorative-blob:1"]);
+  assert.deepStrictEqual(blob(rule("background-color: #e5e7eb; background-image: radial-gradient(#8b5cf6, transparent);")), ["decorative-blob:1"]);
+  // Gray gradients and a backdrop blur stay quiet.
+  assert.deepStrictEqual(blob(rule("background-image: linear-gradient(#e5e7eb, #d1d5db);")), []);
+  assert.deepStrictEqual(
+    blob(`.blob { position: absolute; border-radius: 50%; backdrop-filter: blur(80px); background-image: radial-gradient(#8b5cf6, transparent); }\n`),
+    [],
+  );
+});
+
 test("welcome-back reads a name that is not ASCII after the comma", () => {
   const lines = (src) => scanSource(src, "Home.tsx").filter((f) => f.rule === "welcome-back").map((f) => f.line);
 
