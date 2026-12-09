@@ -4564,6 +4564,13 @@ const rules = [
         spent += close - open;
         const arg = /\bdrawerContent\s*=/.exec(code.slice(open, close));
         if (arg) return [open + arg.index];
+        // Issue #1204: Flutter's Scaffold shows whatever sits in drawer: or endDrawer: (SideMenu(), buildMenu(context)).
+        let at = open + 1;
+        for (const item of expressionItems(code, at, close)) {
+          const named = /^\s*(?:drawer|endDrawer)\s*:\s*(?!null\b)\S/.exec(item);
+          if (named) return [at + named[0].search(/\S/)];
+          at += item.length + 1;
+        }
       }
       // Lucide calls the hamburger Menu (#518). "Menu" is also a plain word and a dropdown
       // component (MUI, React Native Paper), so it only counts in a Lucide import, aliased or

@@ -7017,6 +7017,18 @@ test("drawer-nav catches every style of the hamburger icon (issue #146)", () => 
   assert.deepStrictEqual(lines('<Ionicons name="menu-sharp-outline" />\n', "Header.tsx"), []);
 });
 
+test("drawer-nav reads a Scaffold drawer: or endDrawer: whatever widget it holds (issue #1204)", () => {
+  const lines = (src) => scanSource(src, "home_screen.dart", { kind: "mobile" }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+  assert.deepStrictEqual(lines("Scaffold(\n  drawer: const SideMenu(),\n  body: body,\n)\n"), [2]);
+  assert.deepStrictEqual(lines("Scaffold(endDrawer: NavigationPanel(), body: body)\n"), [1]);
+  assert.deepStrictEqual(lines("Scaffold(drawer: buildMenu(context), body: body)\n"), [1]);
+  assert.deepStrictEqual(lines("Scaffold(drawer: const AppDrawer(), body: body)\n"), [1]);
+  // Quiet: drawer: on another call, a null drawer, and a nested call's argument.
+  assert.deepStrictEqual(lines("SideMenu(drawer: true)\n"), []);
+  assert.deepStrictEqual(lines("Scaffold(drawer: null, body: body)\n"), []);
+  assert.deepStrictEqual(lines("Scaffold(body: SideMenu(drawer: true))\n"), []);
+});
+
 test("drawer-nav catches Heroicons Bars3Icon, Tabler IconMenu2 and Ionic IonMenu, not dropdown menus or overflow icons", () => {
   const lines = (src, file = "Header.tsx") => scanSource(src, file).filter((f) => f.rule === "drawer-nav").map((f) => [f.line, f.severity]);
   // Issue #204: the repro. The rule reports the first hit in a file.
