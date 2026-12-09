@@ -336,6 +336,10 @@ test("template-punctuation reads a middle dot in its own span between meta piece
     '<div>{post.category}<span aria-hidden="true">·</span>{post.readTime}<span aria-hidden="true">·</span>{post.date}</div>\n',
     "<p>Design <span>&bull;</span> 5 min read <span>&bull;</span> Mar 16</p>\n",
     '<p>Design <span class="mx-1">&#183;</span> 5 min read <span class="mx-1">&#183;</span> Mar 16</p>\n',
+    // More than one space after the last span, and a ">" inside the span's attribute value.
+    '<p>Design <span>&middot;</span> 5 min read <span>&middot;</span>  Mar 16</p>\n',
+    '<p>Design <span title="a > b">&middot;</span> 5 min read <span title="a > b">&middot;</span> Mar 16</p>\n',
+    "<p>Design <span title='a > b'>&middot;</span> 5 min read <span>&middot;</span>\n  Mar 16</p>\n",
     // A dot in a span next to a dot in the text.
     '<p>Design <span aria-hidden="true">&middot;</span> 5 min read &middot; Mar 16</p>\n',
   ];

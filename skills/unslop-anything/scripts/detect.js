@@ -6998,7 +6998,10 @@ const rules = [
       const part = `(?:[^<>"'\`{}\\n\\u00b7\\u2022&]|${expr})`;
       const piece = `${part}{1,40}`;
       // The dot can sit alone in a span, so screen readers skip it (issue #1195).
-      const sep = `(?:\\s${dot}\\s|\\s?<span\\b[^<>]*>\\s*${dot}\\s*</span>\\s?)`;
+      // The span's tag is read through quoted attributes (title="a > b"), and any run of
+      // whitespace may follow it.
+      const spanOpen = `<span\\b(?:[^<>"']|"[^"]*"|'[^']*')*>`;
+      const sep = `(?:\\s${dot}\\s|\\s{0,20}${spanOpen}\\s*${dot}\\s*</span>\\s{0,20})`;
       for (const m of matches(new RegExp(`(?:[\\p{L}\\p{N}]${piece}?|${expr}${part}{0,40}?)${sep}${piece}${sep}(?:[\\p{L}\\p{N}]|${expr})`, "u"), code)) hits.push(m.index);
       const arrow = "(?:\\u2192|->|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;)";
       // A non-breaking space written as a reference (&nbsp; &#160; &#xa0;) glues the arrow
