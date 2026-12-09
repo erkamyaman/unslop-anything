@@ -1671,6 +1671,30 @@ test("transition-all flags a JSX transition prop set to all, not a named propert
   }
 });
 
+test("transition-all flags el.style.transition = \"all ...\" with spaces around the = (issue #1094)", () => {
+  const lines = (src) =>
+    scanSource(src, "menu.js", { kind: "web" }).filter((f) => f.rule === "transition-all").map((f) => f.line);
+
+  // Plain JavaScript usually sets the style with a space on each side of =;
+  // the result must not depend on that formatting.
+  for (const src of [
+    'menu.style.transition = "all 0.3s ease";\n',
+    "panel.style.transitionProperty = 'all';\n",
+    'menu.style.transition="all 0.3s ease";\n',
+    'menu.style.transition  =  `all 200ms`;\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+
+  // A named property stays quiet with any spacing.
+  for (const src of [
+    'menu.style.transition = "opacity 0.3s ease";\n',
+    "panel.style.transitionProperty = 'transform';\n",
+  ]) {
+    assert.deepStrictEqual(lines(src), [], src);
+  }
+});
+
 test("reduced-motion flags animations with no prefers-reduced-motion fallback (issue #72)", () => {
   // Only the reduced-motion rule: decorative-pulse (#383) reports bounce whether or not it is guarded.
   const reducedOnly = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion");
