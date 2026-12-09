@@ -6949,16 +6949,24 @@ const rules = [
       const hits = [];
       // Arbitrary colors: hex, color functions, color: and var(--x), and v4's text-(--x) (issue #1028).
       const colorClass = /(?:^|[\s"'`{])(?:[\w-]+:)*(?:text-(?!(?:xs|sm|base|lg|xl|[2-9]xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current|transparent)\b)[a-z]+(?:-\d{2,3})?(?:\/\d+)?|text-(?:\[(?:#[\da-f]{3,8}|color:[^\]\s]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^\]\s]*\)|var\(--[^\]\s]*\))\]|\((?:color:)?--[\w-]+\))(?:\/\d+)?|bg-[a-z]+-\d{2,3}|italic|underline|font-serif|accent|highlight|brand|primary|colored)(?![\w-])/i;
-      for (const m of matches(/<(h[1-3])(?=[\s>])/i, code)) {
+      for (const m of matches(/<(h[1-3]|Heading)(?=[\s>])/i, code)) {
+        // Chakra UI's <Heading> is a heading unless its `as` names h4 to h6 (issue #1194).
+        if (m[1].toLowerCase() === "heading" && m[1] !== "Heading") continue;
         const open = tagEnd(code, m.index + 1);
         if (open === -1) continue;
+        if (m[1] === "Heading" && /\sas\s*=\s*\{?\s*["'`]h[4-6]["'`]/.test(code.slice(m.index, open))) continue;
         const close = code.slice(open, open + 800).search(new RegExp(`</${m[1]}\\s*>`, "i"));
         if (close === -1) continue;
         const inner = code.slice(open + 1, open + close);
         const accents = [];
-        for (const c of matches(/<(span|em|i|strong|b|mark|u)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
+        for (const c of matches(/<(span|em|i|strong|b|mark|u|Text)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
           const [, tag, attrs, text] = c;
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
+          // Chakra UI's <Text as="span" color="..."> is a colored span; any other <Text> is not (issue #1194).
+          if (tag.toLowerCase() === "text") {
+            if (tag === "Text" && /\sas\s*=\s*(?:["']span["']|\{\s*["'`]span["'`]\s*\})/.test(attrs) && /\scolor\s*=/.test(attrs)) accents.push(c);
+            continue;
+          }
           if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
           const lower = tag.toLowerCase();
           const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(attrs);

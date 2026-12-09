@@ -87,6 +87,30 @@ test("accent-word flags one colored, italic or highlighted phrase inside a headi
   assert.deepStrictEqual(linesFor("accent-word", '<h4>Ship <span class="text-indigo-600">faster</span></h4>\n', "a.html"), []);
 });
 
+test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #1194)", () => {
+  const flagged = [
+    '<Heading fontSize="5xl">Meditation for the <Text as="span" color="green.400">sleepless</Text></Heading>\n',
+    '<Heading as="h1">Build <Text as={"span"} color={"purple.500"}>faster</Text> today</Heading>\n',
+    "<Heading as='h2'>Build <Text as={'span'} color='purple.500'>faster</Text> today</Heading>\n",
+    '<h1>Build <Text as="span" color="purple.500">faster</Text> today</h1>\n',
+  ];
+  for (const src of flagged) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
+  const quiet = [
+    // Bold only: not counted for <strong> either.
+    '<Heading>Build faster <Text as="span" fontWeight="bold">today</Text></Heading>\n',
+    // A heading level below h3, and a Text that is not a span.
+    '<Heading as="h4">Build <Text as="span" color="purple.500">faster</Text> today</Heading>\n',
+    '<Heading as={"h6"}>Build <Text as="span" color="purple.500">faster</Text> today</Heading>\n',
+    '<Heading>Build <Text color="purple.500">faster</Text> today</Heading>\n',
+    // Nothing else in the heading, and a lower-case tag of the same name.
+    '<Heading><Text as="span" color="purple.500">Faster</Text></Heading>\n',
+    '<heading>Build <Text as="span" color="purple.500">faster</Text> today</heading>\n',
+    // A Text outside any heading.
+    '<Text>Build <Text as="span" color="purple.500">faster</Text> today</Text>\n',
+  ];
+  for (const src of quiet) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
+});
+
 test("accent-word reads an accent class from a CSS module (issue #1152)", () => {
   const h1 = (span) => `<h1>Ship ${span}faster</span> today</h1>\n`;
   // The issue's repro: a module member counts like the plain class of the same name.
