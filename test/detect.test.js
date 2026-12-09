@@ -3514,6 +3514,23 @@ test("focus-removed treats focus:ring-0 and focus:shadow-none as removals, not r
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:border-blue-500 focus:cursor-text" />\n'), []);
 });
 
+test("focus-removed treats focus:border-none as a removal, like focus:border-0 (issue #1104)", () => {
+  const lines = (src, file = "Search.tsx") => scanSource(src, file).filter((f) => f.rule === "focus-removed").map((f) => f.line);
+  const inputs = [
+    '<input className="border-none outline-none focus:border-none focus:outline-none" />',
+    '<input className="focus:outline-none focus:ring-0 focus:border-none" />',
+    '<input className="focus:outline-none sm:focus:border-none" />',
+    '<input className="focus-visible:outline-none focus-visible:border-none" />',
+    '<input className="border-none outline-none focus:border-0 focus:outline-none" />',
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(inputs), [1, 2, 3, 4, 5]);
+  // A real replacement next to it still counts.
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:border-none focus:ring-2 focus:ring-blue-500" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:ring-blue-500" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:border-blue-500" />\n'), []);
+});
+
 test("focus-removed flags outline: none and outline: 0 in JS/TS files (issue #225)", () => {
   const lines = (src, file = "Field.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "focus-removed").map((f) => f.line);
   // Issue #225 repro:
