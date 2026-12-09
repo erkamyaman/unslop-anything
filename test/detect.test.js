@@ -971,6 +971,21 @@ test("emoji-icon ignores emoji in Swift's os_log messages (issue #1137)", () => 
   assert.deepStrictEqual(lines('import SwiftUI\ncaféos_log("🚀 Fast")\n'), [2]);
 });
 
+test("emoji-icon reports an emoji stored as an icon field (issue #1083)", () => {
+  const lines = (src, file = "features.ts") => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "emoji-icon").map((f) => f.line);
+  assert.deepStrictEqual(lines('export const features = [\n  { icon: "🚀", title: "Fast" },\n  { icon: "🔒", title: "Secure" },\n];\n'), [2, 3]);
+  assert.deepStrictEqual(lines('const steps = [{ title: "Connect", icon: "⚙️" }];\n'), [1]);
+  assert.deepStrictEqual(lines("const steps = [{ 'icon': '🧩', title: 'Plugins' }, { \"icon\": \"👩‍💻\", title: 'Devs' }];\n"), [1]);
+  assert.deepStrictEqual(lines('export const features = [\n  { title: "🚀 Fast" },\n];\n'), [2]);
+  // Other keys with a lone emoji, the sparkle (left to sparkle-icon) and an icon name stay quiet.
+  assert.deepStrictEqual(lines('export const reactions = [{ emoji: "🚀", label: "Rocket" }];\n'), []);
+  assert.deepStrictEqual(lines('const picker = [{ reaction: "🚀", label: "Rocket" }];\n'), []);
+  assert.deepStrictEqual(lines('const items = [{ icon: "✨", title: "Magic" }];\n'), []);
+  assert.deepStrictEqual(lines('const items = [{ icon: "rocket", title: "Fast" }, { icon: Rocket, title: "Fast" }];\n'), []);
+  assert.deepStrictEqual(lines('const items = [{ myicon: "🚀", title: "Fast" }];\n'), []);
+});
+
 test("emoji-icon ignores native logs while still reporting UI copy (issue #636)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "mobile" })
     .filter((f) => f.rule === "emoji-icon").map((f) => f.line);

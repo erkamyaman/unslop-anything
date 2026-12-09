@@ -4189,6 +4189,20 @@ const rules = [
         if (/new Response\s*\(/.test(code.slice(lineStart, m.index))) continue;
         hits.push(m.index);
       }
+      // An emoji kept apart from its label, as a features array does (issue #1083):
+      // { icon: "🚀", title: "Fast" }. The key says the emoji stands in for an icon.
+      // Other keys (emoji: "🚀" in reaction or picker data) stay quiet.
+      const one = String.raw`(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:️|\p{Emoji_Modifier})*`;
+      const field = new RegExp(
+        String.raw`(?<![\w$-])["']?icon["']?\s*:\s*(["'` + "`" + String.raw`])(${one}(?:‍${one})*)\1`,
+        "u",
+      );
+      for (const m of matches(field, code)) {
+        if (m[2].replace(/️/g, "") === "✨") continue; // reported by sparkle-icon
+        if (insideLogCall(code, m.index, stack)) continue;
+        hits.push(m.index);
+      }
+      hits.sort((a, b) => a - b);
       return hits;
     },
   },
