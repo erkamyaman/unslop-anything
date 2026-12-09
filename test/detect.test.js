@@ -197,6 +197,18 @@ test("safe-area-off skips multi-line background receivers without hiding contain
   assert.deepStrictEqual(lines("ZStack {\n  Color.black\n    .ignoresSafeArea()\n  VStack {\n    Text(\"Hi\")\n  }\n  .ignoresSafeArea()\n}\n"), [7]);
 });
 
+test("safe-area-off skips a Circle, Capsule, Ellipse or RoundedRectangle background layer (issue #1091)", () => {
+  const lines = (src) => scanSource(src, "Home.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
+  for (const shape of ["Circle()", "RoundedRectangle(cornerRadius: 0)", "Capsule()", "Ellipse()", "UnevenRoundedRectangle(topLeadingRadius: 0)", "Rectangle()"]) {
+    assert.deepStrictEqual(lines(`ZStack {\n  ${shape}\n    .fill(.blue.opacity(0.2))\n    .ignoresSafeArea()\n  Content()\n}\n`), [], shape);
+  }
+  // A container that holds a shape and content still reports, and so does a control with the modifier.
+  assert.deepStrictEqual(lines("VStack {\n  Circle()\n  Text(\"Content\")\n}\n.ignoresSafeArea()\n"), [5]);
+  assert.deepStrictEqual(lines("ZStack {\n  Capsule()\n  Text(\"Content\")\n}\n.ignoresSafeArea()\n"), [5]);
+  assert.deepStrictEqual(lines("VStack {\n  Text(\"Content\")\n}\n.ignoresSafeArea()\n"), [4]);
+  assert.deepStrictEqual(lines("Text(\"Hi\").ignoresSafeArea()\n"), [1]);
+});
+
 test("safe-area-off flags a scroll view that drops automatic content insets", () => {
   const lines = (src) => scanSource(src, "FeedViewController.swift", { kind: "mobile" }).filter((f) => f.rule === "safe-area-off").map((f) => f.line);
   const UIKit = "import UIKit\n\nfinal class FeedController: UITableViewController {\n  override func viewDidLoad() {\n    super.viewDidLoad()\n    tableView.contentInsetAdjustmentBehavior = .never\n  }\n}\n";

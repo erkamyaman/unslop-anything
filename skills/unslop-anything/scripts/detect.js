@@ -2665,7 +2665,7 @@ function matchOpenBackward(code, closeIdx, openCh, closeCh) {
 // on a background/decorative view (even across a multi-line call or modifier
 // chain) or directly inside a `.background(...)` / `.background { ... }`.
 function isBackgroundSafeArea(code, index) {
-  const BG_CONSTRUCTOR = /^(?:Color|\w*Image|Rectangle|Divider|\w*Gradient)$/;
+  const BG_CONSTRUCTOR = /^(?:Color|\w*Image|Rectangle|Divider|\w*Gradient|Circle|Capsule|Ellipse|RoundedRectangle|UnevenRoundedRectangle)$/;
   // 1) Directly inside a still-open `.background(` or `.background {`.
   const limit = Math.max(0, index - 4000);
   let pDepth = 0;
