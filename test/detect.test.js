@@ -9250,6 +9250,44 @@ test("default-font does not treat monospace or code fonts as a pairing for Inter
   );
 });
 
+test("default-font does not treat icon fonts as a pairing for Inter (issue #1077)", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule).filter((r) => r === "default-font");
+  // Google Fonts link and CSS font-family icon faces.
+  assert.deepStrictEqual(
+    rulesFor('<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Material+Symbols+Outlined" rel="stylesheet">\n<style>body { font-family: Inter, sans-serif; }</style>\n', "index.html"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Icons"; }\n', "styles.css"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Icons Two Tone"; }\n', "styles.css"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Symbols Rounded"; }\n', "styles.css"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: "Inter", sans-serif; }\n.icon { font-family: "Material Icons Outlined"; }\n', "styles.css"),
+    ["default-font"],
+  );
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: "Inter", sans-serif; }\n.fa { font-family: "Font Awesome 6 Free"; }\n', "styles.css"),
+    ["default-font"],
+  );
+  // Real text faces still pair with Inter.
+  assert.deepStrictEqual(
+    rulesFor('body { font-family: "Inter", sans-serif; }\nh1 { font-family: "Fraunces", serif; }\n', "styles.css"),
+    [],
+  );
+  assert.deepStrictEqual(
+    rulesFor('<link href="https://fonts.googleapis.com/css2?family=Inter&family=Instrument+Serif" rel="stylesheet">\n', "index.html"),
+    [],
+  );
+});
+
 test("entrance-everywhere flags the same entrance on three or more blocks", () => {
   const entrances = (src, file) => scanSource(src, file).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
   // The example from the issue: flagged once, on the first entrance.
