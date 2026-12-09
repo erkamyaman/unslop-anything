@@ -5010,6 +5010,22 @@ test("glow-shadow ignores custom classes that merely contain a Tailwind shadow c
   }
 });
 
+test("glow-shadow reads SwiftUI's .shadow(.drop(color: ...)) shape style (issue #1134)", () => {
+  const lines = (src) => scanSource(src, "Badge.swift", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
+  for (const src of [
+    'Text("Pro").foregroundStyle(.white.shadow(.drop(color: .purple, radius: 10)))\n',
+    'Circle().fill(.blue.shadow(.drop(color: .cyan.opacity(0.8), radius: 12)))\n',
+    'Text("Pro").shadow(color: .purple, radius: 10)\n',
+    'Circle().fill(.blue.shadow(.drop(\n  color: .cyan,\n  radius: 12)))\n',
+  ]) assert.deepStrictEqual(lines(src), [1], src);
+  // A neutral drop shadow, and a drop shadow with no color, stay quiet.
+  for (const src of [
+    'Circle().fill(.white.shadow(.drop(color: .black.opacity(0.2), radius: 4)))\n',
+    'Circle().fill(.white.shadow(.drop(radius: 4)))\n',
+    'Text("Pro").shadow(color: .black.opacity(0.2), radius: 4)\n',
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("glow-shadow catches a Compose Shadow(color = ...) on text and in dropShadow (issue #836)", () => {
   const flagged = (src) => scanSource(src, "HeroTitle.kt", { kind: "mobile" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
   assert.deepStrictEqual(flagged('Text("Pro", style = TextStyle(shadow = Shadow(color = Color(0xFF7C3AED), blurRadius = 24f)))\n'), [1]);
