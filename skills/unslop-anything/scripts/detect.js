@@ -7039,7 +7039,8 @@ const rules = [
         /\b(?:i\.)?pravatar\.cc\b|\brandomuser\.me\/api\/portraits\b|\bthispersondoesnotexist\.com\b|\bxsgames\.co\/randomusers\b|\bavatar\.iran\.liara\.run\b|\bui-avatars\.com\b|\bdicebear\.com\b|\bfakeimg\.pl\b|\blorempixel\.com\b|\bplaceimg\.com\b|\bplacehold\.it\b|\bsource\.unsplash\.com\b|\bplacecage\.com\b|\bstevensegallery\.com\b|\bgenerated\.photos\b|\bfakestoreapi\.com\b|\b(?:via\.)?placeholder\.com\b|\bplacehold\.co\b|\bdummyimage\.com\b|\bplacekitten\.com\b|\bpicsum\.photos\b|\bloremflickr\.com\b|\blorem\.space\b|\bplacebeard\.it\b|\bplacebear\.com\b|\bbaconmockup\.com\b|\bplacedog\.net\b|\bplace\.dog\b|\blorem ipsum\b/i,
         /\b(?:John|Jane) Doe\b|(?<![\w-])Acme\s(?:Inc|Corp|Corporation|Co|Ltd|LLC)\b|(?<![\w.,])\$?(?:123,456|1,234,567)(?![\d,])/,
         // Tailwind UI (Tailwind Plus) sample logos: made-up companies and the "Your Company" mark (#1191).
-        /\btailwindui\.com\/(?:[\w.-]+\/)*?img\/logos\/|\btailwindcss\.com\/plus-assets\/(?:[\w.-]+\/)*?img\/logos\//,
+        // The host must start the URL's authority, so a look-alike such as my-tailwindui.com does not count.
+        /\/\/(?:www\.)?(?:tailwindui\.com|tailwindcss\.com\/plus-assets)\/(?:[^\s"'`<>/?#]+\/)*?img\/logos\//i,
       ];
       for (const re of sources) {
         for (const m of matches(re, code)) {

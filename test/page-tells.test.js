@@ -367,6 +367,13 @@ test("placeholder-content reads Tailwind UI's sample logos (issue #1191)", () =>
   // A local copy could be a real customer, and other Tailwind pages are not sample logos.
   assert.deepStrictEqual(rulesFor('<img src="/logos/transistor.svg" alt="Transistor" />\n'), []);
   assert.deepStrictEqual(rulesFor('<a href="https://tailwindcss.com/docs/installation">Docs</a>\n'), []);
+  // Any folder name before img/logos/, and the host in any case.
+  assert.deepStrictEqual(rulesFor('<img src="https://tailwindui.com/assets%20v2/img/logos/mark.svg" alt="" />\n'), [1]);
+  assert.deepStrictEqual(rulesFor('<img src="https://TailwindUI.com/img/logos/mark.svg" alt="" />\n'), [1]);
+  assert.deepStrictEqual(rulesFor('<img src="//www.tailwindui.com/img/logos/mark.svg" alt="" />\n'), [1]);
+  // A look-alike host is not Tailwind's.
+  assert.deepStrictEqual(rulesFor('<img src="https://my-tailwindui.com/img/logos/acme.svg" alt="" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="https://cdn.example.com/tailwindui.com/img/logos/acme.svg" alt="" />\n'), []);
 });
 
 test("placeholder-content flags stock faces, placeholder images and placeholder names, not input placeholders", () => {
