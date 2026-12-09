@@ -354,6 +354,21 @@ test("placeholder-content reads the random avatar services", () => {
   assert.deepStrictEqual(rulesFor('<img src="/team/ada.jpg" alt="Ada" />\n'), []);
 });
 
+test("placeholder-content reads Tailwind UI's sample logos (issue #1191)", () => {
+  const rulesFor = (src) => scanSource(src, "LogoCloud.tsx", { kind: "web" }).filter((f) => f.rule === "placeholder-content").map((f) => f.line);
+  const logos = [
+    '<img src="https://tailwindui.com/img/logos/158x48/transistor-logo-gray-900.svg" alt="Transistor" />',
+    '<img src="https://tailwindcss.com/plus-assets/img/logos/158x48/reform-logo-gray-900.svg" alt="Reform" />',
+    '<img src="https://tailwindui.com/plus/img/logos/mark.svg?color=indigo&shade=600" alt="Your Company" />',
+    '<img src="https://tailwindui.com/plus-assets/img/logos/48x48/tuple.svg" alt="Tuple" />',
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(rulesFor(logos), [1, 2, 3, 4]);
+  // A local copy could be a real customer, and other Tailwind pages are not sample logos.
+  assert.deepStrictEqual(rulesFor('<img src="/logos/transistor.svg" alt="Transistor" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<a href="https://tailwindcss.com/docs/installation">Docs</a>\n'), []);
+});
+
 test("placeholder-content flags stock faces, placeholder images and placeholder names, not input placeholders", () => {
   assert.deepStrictEqual(linesFor("placeholder-content", '<img src="https://i.pravatar.cc/150?img=12" alt="Sarah">\n', "a.html"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", 'const avatar = "https://randomuser.me/api/portraits/men/32.jpg";\n', "a.ts"), [1]);
