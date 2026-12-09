@@ -6462,6 +6462,11 @@ test("tracked-caps-label reads uppercase and tracking split across strings of on
     '<p className={cn("text-xs tracking-wide", open && "uppercase")}>Pricing</p>\n',
   ];
   for (const src of flagged) assert.deepStrictEqual(lines(src), [1], src);
+  // An unquoted `uppercase` key is not an uppercase string: the tracking-only label still reports.
+  assert.deepStrictEqual(lines('<p className={cn("tracking-wide", { uppercase: false })}>FEATURES</p>\n'), [1]);
+  // A call with many uppercase strings and no tracking stays quiet.
+  const many = `<p className={cn(${Array.from({ length: 2000 }, (_, i) => `"uppercase c${i}"`).join(", ")})}>Features</p>\n`;
+  assert.deepStrictEqual(lines(many), []);
   // Reports once per call, however many strings carry the classes.
   assert.deepStrictEqual(
     lines('<p className={cn("uppercase tracking-wide", "text-xs uppercase", "tracking-widest")}>Features</p>\n'),
