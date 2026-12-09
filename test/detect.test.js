@@ -6142,6 +6142,24 @@ test("glow-shadow flags #0000ff and a saturated second color in a shadow list, b
   assert.deepStrictEqual(scanSource(notFlagged, "a.tsx"), []);
 });
 
+test("glass-everywhere counts Tailwind's backdrop-filter backdrop-blur-md pair as one surface (issue #1078)", () => {
+  const rules = (src, file = "Nav.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "glass-everywhere").map((f) => f.line);
+  const el = (c) => `<div className="${c}" />`;
+  const pair = "backdrop-filter backdrop-blur-md bg-white/70";
+  // Two elements with the Tailwind v2 pair are two surfaces, like the v3 form, so they stay quiet; three report.
+  assert.deepStrictEqual(rules([el(pair), el(pair)].join("\n")), []);
+  assert.deepStrictEqual(rules([el("backdrop-blur-md bg-white/70"), el("backdrop-blur-md bg-white/70")].join("\n")), []);
+  assert.deepStrictEqual(rules([el(pair), el(pair), el(pair)].join("\n")), [1]);
+  assert.deepStrictEqual(rules([el("backdrop-blur-md bg-white/70"), el("backdrop-blur-md bg-white/70"), el("backdrop-blur-md bg-white/70")].join("\n")), [1]);
+  // The pair in the other order, and the filter class on its own, add no surface.
+  assert.deepStrictEqual(rules([el("backdrop-blur-md backdrop-filter"), el("backdrop-filter backdrop-blur-lg")].join("\n")), []);
+  assert.deepStrictEqual(rules([el("backdrop-filter"), el("backdrop-filter"), el("backdrop-filter")].join("\n")), []);
+  // CSS backdrop-filter declarations still count as before.
+  const css = (n) => Array.from({ length: n }, (_, i) => `.glass${i} { backdrop-filter: blur(12px); }`).join("\n");
+  assert.deepStrictEqual(rules(css(3), "glass.css"), [1]);
+  assert.deepStrictEqual(rules(css(2), "glass.css"), []);
+});
+
 test("glass-everywhere counts Tailwind backdrop-blur classes", () => {
   // The three lines from issue #50.
   const flagged = [
