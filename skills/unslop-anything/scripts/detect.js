@@ -3717,8 +3717,29 @@ const rules = [
       }
       if (stack === "kotlin") {
         for (const m of matches(/\.size\(\s*(\d+)\.dp\s*\)/, code)) {
-          const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
-          if (small(+m[1]) && /CircleShape/.test(around)) hits.push(m.index);
+          if (!small(+m[1])) continue;
+          // The size and the shape belong to the same call, not to neighbours: the arguments of
+          // the call the modifier sits in, so a Spacer or a small Icon next to a round avatar
+          // stays quiet (issue #1082, like the Flutter branch in #726).
+          let depth = 0;
+          let open = -1;
+          for (let i = m.index - 1; i >= Math.max(0, m.index - 600); i--) {
+            const c = code[i];
+            if (c === ")") depth++;
+            else if (c === "(") {
+              if (depth === 0) { open = i; break; }
+              depth--;
+            }
+          }
+          let args;
+          if (open === -1) {
+            // A modifier chain outside any call: the chain's own lines.
+            args = /^[^\n]*(?:\n\s*\.[^\n]*)*/.exec(code.slice(m.index, m.index + 400))[0];
+          } else {
+            const end = closeIndex(code, open);
+            args = code.slice(open, end === -1 ? m.index + 160 : end);
+          }
+          if (/CircleShape/.test(args)) hits.push(m.index);
         }
       }
       if (stack === "dart") {

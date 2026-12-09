@@ -9153,6 +9153,21 @@ test("status-dot catches an Android oval drawable sized as a dot in XML (issue #
   assert.deepStrictEqual(lines('<shape android:shape="oval">\n  <size android:width="8dp" android:height="4dp" />\n</shape>\n'), []);
 });
 
+test("status-dot reads a Compose dot's size and shape from the same call, not a neighbour (issue #1082)", () => {
+  const lines = (src) => scanSource(src, "ProfileRow.kt", { kind: "mobile" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
+  const avatar = "    Image(painter, contentDescription = null, modifier = Modifier.size(40.dp).clip(CircleShape))\n";
+  // A spacer or a small icon next to a round avatar is not a dot.
+  assert.deepStrictEqual(lines(`Row(verticalAlignment = Alignment.CenterVertically) {\n${avatar}    Spacer(Modifier.size(8.dp))\n    Text(user.name)\n}\n`), []);
+  assert.deepStrictEqual(lines(`Row(verticalAlignment = Alignment.CenterVertically) {\n    Icon(Icons.Default.Verified, contentDescription = null, modifier = Modifier.size(12.dp))\n${avatar}}\n`), []);
+  assert.deepStrictEqual(lines(`Row(verticalAlignment = Alignment.CenterVertically) {\n${avatar}    Spacer(Modifier.width(8.dp))\n    Text(user.name)\n}\n`), []);
+  // The real dot still reports, whatever order the modifiers come in, on a multi-line chain, or with the shape as a Surface argument.
+  assert.deepStrictEqual(lines("Row {\n    Box(Modifier.size(8.dp).background(Color.Green, CircleShape))\n    Text(\"Online\")\n}\n"), [2]);
+  assert.deepStrictEqual(lines("Row {\n    Box(Modifier.size(8.dp).clip(CircleShape).background(Color.Green))\n    Text(\"Online\")\n}\n"), [2]);
+  assert.deepStrictEqual(lines("Box(\n    modifier = Modifier\n        .size(8.dp)\n        .clip(CircleShape)\n        .background(Color.Green),\n)\n"), [3]);
+  assert.deepStrictEqual(lines(`Row {\n${avatar}    Box(Modifier.background(Color.Green, CircleShape).size(8.dp))\n}\n`), [3]);
+  assert.deepStrictEqual(lines("Surface(shape = CircleShape, color = Color.Green, modifier = Modifier.size(8.dp)) {}\n"), [1]);
+});
+
 test("status-dot reads a Flutter circle's width from its own widget, not a spacer next to it (issue #726)", () => {
   const lines = (src) => scanSource(src, "author_row.dart").filter((f) => f.rule === "status-dot").map((f) => f.line);
   const avatar = "  Container(\n    width: 40,\n    height: 40,\n    decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.grey),\n  ),\n";
