@@ -11166,6 +11166,31 @@ test("decorative-blob flags gradient-colored blobs like bg-gradient-to-tr from-s
   assert.deepStrictEqual(blobLines(`<div className="absolute size-96 bg-gradient-to-tr from-sky-400 to-emerald-400 blur-3xl" />\n`), []);
 });
 
+test("decorative-blob flags gradient blobs with arbitrary color stops like from-[#ff80b5] to-[#9089fc] (issue #1093)", () => {
+  const blobLines = (src) =>
+    scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  const blob = (bg) => `<div className="absolute -top-40 left-1/2 size-96 rounded-full ${bg} opacity-30 blur-3xl" />\n`;
+  for (const bg of [
+    "bg-gradient-to-tr from-[#ff80b5] to-[#9089fc]",
+    "bg-linear-to-tr from-[#ff80b5] to-[#9089fc]",
+    "bg-gradient-to-tr from-pink-400 to-indigo-400",
+    "bg-gradient-to-r from-transparent via-[rgb(124,58,237)] to-transparent",
+    "bg-gradient-to-r from-transparent via-[rgb(124_58_237)] to-transparent",
+    "bg-radial from-transparent to-[#9089fc]/40",
+  ]) {
+    assert.deepStrictEqual(blobLines(blob(bg)), [1], bg);
+  }
+  // Gray or near-white arbitrary stops stay quiet, and so does a stop without a gradient utility.
+  for (const bg of [
+    "bg-gradient-to-tr from-[#e5e7eb] to-[#d1d5db]",
+    "bg-linear-to-r from-[#ffffff] to-[rgb(209,213,219)]",
+    "bg-radial from-[#f9fafb] to-transparent",
+    "from-[#ff80b5] to-[#9089fc]",
+  ]) {
+    assert.deepStrictEqual(blobLines(blob(bg)), [], bg);
+  }
+});
+
 test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (issue #574)", () => {
   const blob = (src, file) =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.rule);
