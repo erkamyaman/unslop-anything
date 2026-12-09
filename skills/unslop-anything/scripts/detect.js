@@ -6997,7 +6997,9 @@ const rules = [
       const expr = "\\{{1,2}[^<>{}\\n]{1,60}\\}{1,2}";
       const part = `(?:[^<>"'\`{}\\n\\u00b7\\u2022&]|${expr})`;
       const piece = `${part}{1,40}`;
-      for (const m of matches(new RegExp(`(?:[\\p{L}\\p{N}]${piece}?|${expr}${part}{0,40}?)\\s${dot}\\s${piece}\\s${dot}\\s(?:[\\p{L}\\p{N}]|${expr})`, "u"), code)) hits.push(m.index);
+      // The dot can sit alone in a span, so screen readers skip it (issue #1195).
+      const sep = `(?:\\s${dot}\\s|\\s?<span\\b[^<>]*>\\s*${dot}\\s*</span>\\s?)`;
+      for (const m of matches(new RegExp(`(?:[\\p{L}\\p{N}]${piece}?|${expr}${part}{0,40}?)${sep}${piece}${sep}(?:[\\p{L}\\p{N}]|${expr})`, "u"), code)) hits.push(m.index);
       const arrow = "(?:\\u2192|->|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;)";
       // A non-breaking space written as a reference (&nbsp; &#160; &#xa0;) glues the arrow
       // too (issue #1153). The letters of such a reference are not a label: when the match

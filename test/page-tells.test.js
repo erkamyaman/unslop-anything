@@ -330,6 +330,27 @@ test("template-punctuation reads an arrow in its own span at the end of a label 
   }
 });
 
+test("template-punctuation reads a middle dot in its own span between meta pieces (issue #1195)", () => {
+  const flagged = [
+    '<p>Design <span aria-hidden="true">&middot;</span> 5 min read <span aria-hidden="true">&middot;</span> Mar 16</p>\n',
+    '<div>{post.category}<span aria-hidden="true">·</span>{post.readTime}<span aria-hidden="true">·</span>{post.date}</div>\n',
+    "<p>Design <span>&bull;</span> 5 min read <span>&bull;</span> Mar 16</p>\n",
+    '<p>Design <span class="mx-1">&#183;</span> 5 min read <span class="mx-1">&#183;</span> Mar 16</p>\n',
+    // A dot in a span next to a dot in the text.
+    '<p>Design <span aria-hidden="true">&middot;</span> 5 min read &middot; Mar 16</p>\n',
+  ];
+  for (const src of flagged) assert.deepStrictEqual(linesFor("template-punctuation", src, "PostMeta.tsx"), [1], src);
+  const quiet = [
+    // One dot between two pieces is not counted.
+    '<p>Design <span aria-hidden="true">&middot;</span> 5 min read</p>\n',
+    // A span with more than the dot is not a separator.
+    '<p>Design <span>&middot; new</span> 5 min read <span>&middot; new</span> Mar 16</p>\n',
+    // Two spans of different content, no dot.
+    '<p>Design <span>by</span> 5 min read <span>on</span> Mar 16</p>\n',
+  ];
+  for (const src of quiet) assert.deepStrictEqual(linesFor("template-punctuation", src, "PostMeta.tsx"), [], src);
+});
+
 test("placeholder-content reads the random avatar services", () => {
   const rulesFor = (src) => scanSource(src, "Team.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<img src="https://avatar.iran.liara.run/public" alt="" />\n'), ["placeholder-content"]);
