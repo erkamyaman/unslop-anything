@@ -334,6 +334,23 @@ test("hidden-at-rest flags a reveal class that only a script makes visible", () 
   assert.deepStrictEqual(linesFor("hidden-at-rest", ".menu-panel { opacity: 0 }\n.menu-panel.open { opacity: 1 }\n", "a.css"), []);
 });
 
+test("hidden-at-rest skips an overlay that fades in when it opens (issue #1099)", () => {
+  const check = (css) => linesFor("hidden-at-rest", css, "a.css");
+  // A modal, toast or dropdown is meant to be hidden until it opens.
+  assert.deepStrictEqual(check(".modal.fade { opacity: 0; }\n.modal.fade.show { opacity: 1; }\n"), []);
+  assert.deepStrictEqual(check(".toast.fade { opacity: 0; }\n.toast.fade.show { opacity: 1; }\n"), []);
+  assert.deepStrictEqual(check(".dropdown-animate { opacity: 0; visibility: hidden; }\n.dropdown-animate.open { opacity: 1; visibility: visible; }\n"), []);
+  assert.deepStrictEqual(check(".tooltip.fade { opacity: 0 }\n.tooltip.fade.show { opacity: 1 }\n"), []);
+  assert.deepStrictEqual(check(".popover-fade { opacity: 0 }\n.popover-fade.open { opacity: 1 }\n"), []);
+  assert.deepStrictEqual(check(".offcanvas.slide-in { visibility: hidden }\n.offcanvas.slide-in.show { visibility: visible }\n"), []);
+  assert.deepStrictEqual(check(".drawer .fade-in { opacity: 0 }\n.drawer.open .fade-in { opacity: 1 }\n"), []);
+  assert.deepStrictEqual(check("dialog.fade { opacity: 0 }\ndialog.fade.show { opacity: 1 }\n"), []);
+  // Page sections still report.
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal.is-visible { opacity: 1; }\n"), [1]);
+  assert.deepStrictEqual(check(".fade-up { opacity: 0 }\n.in-view .fade-up { opacity: 1 }\n"), [1]);
+  assert.deepStrictEqual(check(".section.fade { opacity: 0; }\n.section.fade.show { opacity: 1; }\n"), [1]);
+});
+
 test("animate-layout reads inset, gap and grid-template transitions", () => {
   const rulesFor = (src) => scanSource(src, "Panel.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<div className="transition-[inset]" />\n'), ["animate-layout"]);
