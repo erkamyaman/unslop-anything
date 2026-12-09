@@ -10150,6 +10150,17 @@ test("unvirtualized-list catches forEachIndexed in a scrolling Column (issue #46
   assert.deepStrictEqual(lines(lazy), []);
 });
 
+test("unvirtualized-list catches Compose fastForEach and fastForEachIndexed in a scrolling Column (issue #1156)", () => {
+  const lines = (src) => scanSource(src, "Feed.kt", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const column = (loop) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    ${loop}\n}\n`;
+  assert.deepStrictEqual(lines(column("items.fastForEach { item -> Row(item) }")), [1]);
+  assert.deepStrictEqual(lines(column("items.fastForEachIndexed { i, item -> Row(item) }")), [1]);
+
+  // Near misses: non-scrolling Column or callback argument like onClick stay quiet.
+  assert.deepStrictEqual(lines("Column {\n    items.fastForEach { item -> Row(item) }\n}\n"), []);
+  assert.deepStrictEqual(lines(column('Button(onClick = { items.fastForEach { it.select() } }) { Text("Select all") }')), []);
+});
+
 test("unvirtualized-list leaves a loop inside a Compose callback alone (issue #721)", () => {
   const lines = (src) => scanSource(src, "DownloadsScreen.kt").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const column = (body) => `Column(Modifier.verticalScroll(rememberScrollState())) {\n    Text("Downloads")\n${body}}\n`;
