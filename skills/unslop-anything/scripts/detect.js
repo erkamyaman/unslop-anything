@@ -7039,8 +7039,10 @@ const rules = [
         /\b(?:i\.)?pravatar\.cc\b|\brandomuser\.me\/api\/portraits\b|\bthispersondoesnotexist\.com\b|\bxsgames\.co\/randomusers\b|\bavatar\.iran\.liara\.run\b|\bui-avatars\.com\b|\bdicebear\.com\b|\bfakeimg\.pl\b|\blorempixel\.com\b|\bplaceimg\.com\b|\bplacehold\.it\b|\bsource\.unsplash\.com\b|\bplacecage\.com\b|\bstevensegallery\.com\b|\bgenerated\.photos\b|\bfakestoreapi\.com\b|\b(?:via\.)?placeholder\.com\b|\bplacehold\.co\b|\bdummyimage\.com\b|\bplacekitten\.com\b|\bpicsum\.photos\b|\bloremflickr\.com\b|\blorem\.space\b|\bplacebeard\.it\b|\bplacebear\.com\b|\bbaconmockup\.com\b|\bplacedog\.net\b|\bplace\.dog\b|\blorem ipsum\b/i,
         /\b(?:John|Jane) Doe\b|(?<![\w-])Acme\s(?:Inc|Corp|Corporation|Co|Ltd|LLC)\b|(?<![\w.,])\$?(?:123,456|1,234,567)(?![\d,])/,
         // Tailwind UI (Tailwind Plus) sample logos: made-up companies and the "Your Company" mark (#1191).
-        // The host must start the URL's authority, so a look-alike such as my-tailwindui.com does not count.
-        /\/\/(?:www\.)?(?:tailwindui\.com|tailwindcss\.com\/plus-assets)\/(?:[^\s"'`<>/?#]+\/)*?img\/logos\//i,
+        // The host must be the URL's authority: `//` starts the URL (after a scheme, a quote, a
+        // paren or a space), so neither a look-alike such as my-tailwindui.com nor a `//` deeper
+        // in another URL's path counts. A port may follow the host.
+        /(?:(?<![\w.+-])[a-z][\w.+-]*:|(?<![^\s"'`(=]))\/\/(?:www\.)?(?:tailwindui\.com(?::\d+)?|tailwindcss\.com(?::\d+)?\/plus-assets)\/(?:[^\s"'`<>?#/]*\/)*?img\/logos\//i,
       ];
       for (const re of sources) {
         for (const m of matches(re, code)) {
