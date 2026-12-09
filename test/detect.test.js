@@ -99,6 +99,8 @@ test("breadcrumbs-in-app skips a Sentry Breadcrumb(...), a crash-report log entr
   assert.deepStrictEqual(crumbs('import Sentry\n\nfunc onLogin() {\n  let crumb = Breadcrumb(level: .info, category: "auth")\n  SentrySDK.addBreadcrumb(crumb)\n}\n', "Auth.swift"), []);
   assert.deepStrictEqual(crumbs("import 'package:sentry_flutter/sentry_flutter.dart';\n\nvoid onLogin() {\n  Sentry.addBreadcrumb(Breadcrumb(message: 'Login'));\n}\n", "auth.dart"), []);
   assert.deepStrictEqual(crumbs("import 'package:sentry/sentry.dart';\n\nfinal crumb = Breadcrumb(message: 'Login');\n", "log.dart"), []);
+  // A Sentry package URI in an ordinary string is not an import.
+  assert.deepStrictEqual(crumbs("const sdkUri = 'package:sentry/sentry.dart';\nWidget path() => Breadcrumb(items: items);\n", "path.dart"), [2]);
   // Without a Sentry import the same call is still a component, and a Compose
   // Breadcrumbs { } or a JSX trail still reports next to a Sentry import.
   assert.deepStrictEqual(crumbs('Breadcrumb(items = listOf("Home", "Cart"))\n', "Path.kt"), [1]);
