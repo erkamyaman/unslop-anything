@@ -9958,6 +9958,21 @@ test("entrance-everywhere reads a GSAP from() entrance", () => {
   assert.deepStrictEqual(rulesFor("gsap.from(a, { opacity: 0 });\ngsap.from(b, { opacity: 0 });\ngsap.from(c, { opacity: 0 });\n"), []);
 });
 
+test("entrance-everywhere reads GSAP's autoAlpha and xPercent/yPercent (issue #1097)", () => {
+  const lines = (src) => scanSource(src, "landing.js", { kind: "web" }).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  const three = (call, o) => ["hero", "features", "pricing"].map((c) => `gsap.${call}(".${c}", ${o});\n`).join("");
+  assert.deepStrictEqual(lines(three("from", "{ autoAlpha: 0, y: 40 }")), [1]);
+  assert.deepStrictEqual(lines(three("from", "{ opacity: 0, yPercent: 20 }")), [1]);
+  assert.deepStrictEqual(lines(three("from", "{ autoAlpha: 0, xPercent: -10 }")), [1]);
+  assert.deepStrictEqual(lines(three("fromTo", "{ autoAlpha: 0, yPercent: 20 }, { autoAlpha: 1, yPercent: 0 }")), [1]);
+  // A fade with no movement, a zero offset, and only two entrances stay quiet.
+  assert.deepStrictEqual(lines(three("from", "{ autoAlpha: 0 }")), []);
+  assert.deepStrictEqual(lines(three("from", "{ autoAlpha: 0, yPercent: 0 }")), []);
+  assert.deepStrictEqual(lines('gsap.from(".hero", { autoAlpha: 0, y: 40 });\ngsap.from(".features", { autoAlpha: 0, y: 40 });\n'), []);
+  // Motion's initial={{ ... }} has no autoAlpha, so it is still read only for opacity.
+  assert.deepStrictEqual(lines('<motion.div initial={{ autoAlpha: 0, y: 20 }} />\n<motion.div initial={{ autoAlpha: 0, y: 20 }} />\n<motion.div initial={{ autoAlpha: 0, y: 20 }} />\n'), []);
+});
+
 test("entrance-everywhere reads Motion for Vue's bound :initial on <motion.*> (issue #629)", () => {
   const entrances = (sections, file = "Landing.vue") =>
     scanSource(`<template>\n${sections.map((s) => `  ${s}`).join("\n")}\n</template>\n`, file, { kind: "web" })

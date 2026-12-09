@@ -5554,7 +5554,9 @@ const rules = [
       const zero = (v) => /^["'`]?-?(?:0+(?:\.0*)?|\.0+)(?:px|%|r?em|vh|vw)?["'`]?$/.test(v);
       const offset = (v) => v !== undefined && v !== "" && !zero(v);
       // An initial-state object literal that starts hidden and moved away.
-      const entranceObject = (text) => {
+      // GSAP also hides with autoAlpha (opacity plus visibility) and moves with xPercent
+      // and yPercent (#1097); those keys are only GSAP's, so they count only for it.
+      const entranceObject = (text, gsap = false) => {
         const object = text.trim();
         if (!object.startsWith("{") || !object.endsWith("}")) return false;
         // Split on top-level commas only, so a nested transition: { y: 0 }
@@ -5582,7 +5584,9 @@ const rules = [
           const colon = pair.indexOf(":");
           if (colon > 0) props[pair.slice(0, colon).trim().replace(/^["'`]|["'`]$/g, "")] = pair.slice(colon + 1).trim();
         }
-        return props.opacity !== undefined && zero(props.opacity) && (offset(props.x) || offset(props.y));
+        const hidden = (props.opacity !== undefined && zero(props.opacity)) || (gsap && props.autoAlpha !== undefined && zero(props.autoAlpha));
+        const moved = offset(props.x) || offset(props.y) || (gsap && (offset(props.xPercent) || offset(props.yPercent)));
+        return hidden && moved;
       };
       // Motion for Vue (motion-v) uses the same components with bound
       // attributes: :initial="{ ... }" or v-bind:initial="{ ... }" (#629). Only
@@ -5674,7 +5678,7 @@ const rules = [
         if (gsapBudget.spent > SCAN_BUDGET) break;
         for (const arg of expressionItems(code, open + 1, close - 1)) {
           if (!/^\s*\{/.test(arg)) continue;
-          if (entranceObject(arg)) add(m.index);
+          if (entranceObject(arg, true)) add(m.index);
           break;
         }
       }
