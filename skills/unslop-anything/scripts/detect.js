@@ -4647,7 +4647,8 @@ const rules = [
       // does not pad by the keyboard inset itself (viewInsets.bottom or viewInsetsOf).
       if (stack === "dart") {
         if (!/\b(?:Cupertino)?TextField\s*\(|\bTextFormField\s*\(/.test(code)) return [];
-        if (/\bviewInsets\s*\.\s*bottom\b|\bviewInsetsOf\s*\(/.test(code)) return [];
+        // The whole insets object as a padding pads by the keyboard too (issue #1141).
+        if (/\bviewInsets\s*\.\s*bottom\b|\bviewInsetsOf\s*\(|\bpadding\s*:\s*MediaQuery\s*\.\s*of\s*\(\s*\w+\s*\)\s*\.\s*viewInsets\s*(?![\w.])/.test(code)) return [];
         return [...matches(/\bresizeToAvoidBottomInset\s*:\s*false\b/, code)].map((m) => m.index);
       }
       // Android decides this in the manifest: adjustNothing lets the keyboard draw over the
