@@ -10871,6 +10871,28 @@ test("fixed-text-size reads Kotlin fontScale = 1f, .dp.toSp() and setTextSize in
   ]) assert.deepStrictEqual(lines(src), [], src);
 });
 
+test("fixed-text-size reads Compose's non-scaled sp, a size divided by fontScale (issue #1139)", () => {
+  const lines = (src) => scanSource(src, "Type.kt", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
+  for (const [src, line] of [
+    ["val Int.nonScaledSp\n  @Composable get() = (this / LocalDensity.current.fontScale).sp\n", 2],
+    ["Text(\"Hi\", fontSize = (14 / LocalDensity.current.fontScale).sp)\n", 1],
+    ["textView.textSize = 14f / resources.configuration.fontScale\n", 1],
+    ["val size = 14f / density.fontScale\n", 1],
+    ["val size = 14f/fontScale\n", 1],
+    ["val size = 14f / (context.resources.configuration.fontScale)\n", 1],
+  ]) assert.deepStrictEqual(lines(src), [line], src);
+  // Reading the scale, a division by something else, and text that is not code stay quiet.
+  for (const src of [
+    "val large = LocalDensity.current.fontScale > 1.3f\n",
+    "val size = fontScale * 14f\n",
+    "val half = width / density.density\n",
+    "val label = \"14f / fontScale\"\n",
+    "// val size = 14f / fontScale\nval ok = 14.sp\n",
+    "/* 14f / fontScale */\nval ok = 14.sp\n",
+    "val ratio = fontScaleStep / 2\n",
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("fixed-text-size reads Density with the upper-case float suffix (issue #980)", () => {
   const rulesFor = (src) => scanSource(src, "Theme.kt", { kind: "mobile" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("CompositionLocalProvider(LocalDensity provides Density(1f, 1F)) {}\n"), ["fixed-text-size"]);
