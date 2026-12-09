@@ -767,6 +767,9 @@ test("buzzword-copy flags unlock the power of in every form (issue #1106)", () =
   assert.deepStrictEqual(buzz("<p>Unlock your full potential</p>\n<p>Harness the power of AI</p>\n"), [1, 2]);
   // An ordinary unlock, and the power button, stay quiet.
   assert.deepStrictEqual(buzz("<p>Unlock the door with your phone</p>\n<p>Unlock the power button</p>\n<p>Unlocking the powerful features</p>\n"), []);
+  // JSX that wraps the phrase across source lines still renders it, and still reports.
+  assert.deepStrictEqual(buzz("<h1>\n  Unlock the\n  power of AI\n</h1>\n"), [2]);
+  assert.deepStrictEqual(buzz("<h1>\n  Unlock the\n  power button\n</h1>\n"), []);
 });
 
 test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)", () => {
