@@ -9036,6 +9036,37 @@ test("status-dot flags small Flutter CircleAvatar dots without image or child (i
   ].join("\n")), []);
 });
 
+test("status-dot flags small Flutter Icon(Icons.circle) and Icon(Icons.fiber_manual_record) dots (issue #1155)", () => {
+  const lines = (src) => scanSource(src, "status.dart", { kind: "mobile" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
+
+  // Exact issue repro, both glyphs, const, multiline, and arbitrary named-argument order.
+  assert.deepStrictEqual(lines([
+    'Row(children: [Icon(Icons.circle, size: 8, color: Colors.green), Text("Online")]),',
+    'Row(children: [Icon(Icons.fiber_manual_record, color: Colors.green, size: 10), Text("Online")]),',
+    "const Icon(size: 3, Icons.circle, color: Colors.red),",
+    "Icon(",
+    "  color: Colors.green,",
+    "  size: 12.0,",
+    "  Icons.fiber_manual_record,",
+    "),",
+  ].join("\n")), [1, 2, 3, 4]);
+
+  // Near misses stay quiet: missing size (24 default), out-of-range size, other glyphs, non-plain expressions, strings/comments.
+  assert.deepStrictEqual(lines([
+    'Row(children: [Icon(Icons.circle, size: 32), Text("Record")]),',
+    'Row(children: [Icon(Icons.home, size: 8), Text("Home")]),',
+    "Icon(Icons.circle),",
+    "Icon(Icons.fiber_manual_record, color: Colors.green),",
+    "Icon(Icons.circle, size: 2.9),",
+    "Icon(Icons.circle, size: 12.1),",
+    "Icon(Icons.circle_outlined, size: 8),",
+    "Icon(Icons.circle, size: 4 + 4),",
+    "IconButton(icon: Icon(Icons.home, size: 8), onPressed: () {}),",
+    'final example = "Icon(Icons.circle, size: 8)";',
+    "// Icon(Icons.circle, size: 8)",
+  ].join("\n")), []);
+});
+
 test("default-lucide flags three stock feature icons once, on the import line", () => {
   const rulesFor = (src, file = "Features.tsx") => scanSource(src, file).filter((f) => f.rule === "default-lucide");
   const icons = (attrs = "") => [

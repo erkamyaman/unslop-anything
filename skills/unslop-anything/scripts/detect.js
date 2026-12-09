@@ -3592,6 +3592,24 @@ const rules = [
             hits.push(m.index);
           }
         }
+
+        if (code.includes("Icons.")) {
+          // A small Icon(Icons.circle) or Icon(Icons.fiber_manual_record) draws the same status dot (issue #1155).
+          const sizeArg = /\s*size\s*:\s*/y;
+          let spent = 0;
+          for (const m of matches(/\bIcon\s*\(/, dart)) {
+            if (spent > SCAN_BUDGET) break;
+            const open = m.index + m[0].length - 1;
+            const close = closeIndex(dart, open);
+            spent += (close >= 0 ? close : dart.length) - open;
+            if (close < 0) continue;
+            const icon = namedCallArgument(dart, open + 1, close - 1, null).trim();
+            if (!/^Icons\s*\.\s*(?:circle|fiber_manual_record)$/.test(icon)) continue;
+            const s = namedCallArgument(dart, open + 1, close - 1, sizeArg).trim();
+            if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(s) || !small(+s)) continue;
+            hits.push(m.index);
+          }
+        }
       }
       return hits;
     },
