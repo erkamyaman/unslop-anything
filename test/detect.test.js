@@ -5095,6 +5095,21 @@ test("glow-shadow skips inset accent bars with no blur (#111)", () => {
   );
 });
 
+test("glow-shadow flags a glow passed as a boxShadow or textShadow JSX prop (issue #1079)", () => {
+  const lines = (src) => scanSource(src, "Pricing.tsx", { kind: "web" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
+  assert.deepStrictEqual(lines('<Button boxShadow="0 0 40px rgba(168, 85, 247, 0.6)">Upgrade</Button>\n'), [1]);
+  assert.deepStrictEqual(lines('<Heading textShadow="0 0 12px #a855f7">Pro</Heading>\n'), [1]);
+  assert.deepStrictEqual(lines("<Button boxShadow='0 0 40px rgba(168, 85, 247, 0.6)'>Upgrade</Button>\n"), [1]);
+  assert.deepStrictEqual(lines('<Button boxShadow={"0 0 40px rgba(168, 85, 247, 0.6)"}>Upgrade</Button>\n'), [1]);
+  assert.deepStrictEqual(lines('<Button\n  variant="solid"\n  boxShadow="0 4px 12px rgba(0, 0, 0, 0.1), 0 0 40px #a855f7"\n>Upgrade</Button>\n'), [3]);
+  assert.deepStrictEqual(lines('<Button sx={{ boxShadow: "0 0 40px rgba(168, 85, 247, 0.6)" }}>Upgrade</Button>\n'), [1]);
+  // A neutral shadow, a theme token and a comparison stay quiet.
+  assert.deepStrictEqual(lines('<Button boxShadow="0 4px 12px rgba(0, 0, 0, 0.1)">Upgrade</Button>\n'), []);
+  assert.deepStrictEqual(lines('<Button boxShadow="lg">Upgrade</Button>\n'), []);
+  assert.deepStrictEqual(lines('<Heading textShadow={"1px 1px 2px #000"}>Pro</Heading>\n'), []);
+  assert.deepStrictEqual(lines('const same = boxShadow === "0 0 40px rgba(168, 85, 247, 0.6)";\n'), []);
+});
+
 test("glow-shadow flags boxShadow and textShadow in JS style objects (#251)", () => {
   // Issue #251 repro: the flag lands on line 3, like the CSS box-shadow case.
   const hero = [
