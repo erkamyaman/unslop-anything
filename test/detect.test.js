@@ -3192,6 +3192,17 @@ test("img-no-alt flags MUI <CardMedia component=\"img\"> without alt (issue #714
   assert.deepStrictEqual(rulesFor('<CardMedia component="iframe" src="https://example.com" />\n'), []);
 });
 
+test("img-no-alt flags BootstrapVue images without alt (issue #1200)", () => {
+  const altLines = (src) => scanSource(`<template>${src}</template>\n`, "Team.vue", { kind: "web" })
+    .filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  for (const tag of ["b-img", "b-img-lazy", "BImg"]) {
+    assert.deepStrictEqual(altLines(`<${tag} src="/team.jpg" />`), [1], tag);
+    assert.deepStrictEqual(altLines(`<${tag} src="/team.jpg" alt="Our team" />`), [], tag);
+    assert.deepStrictEqual(altLines(`<${tag} src="/team.jpg" :alt="teamCaption" />`), [], tag);
+  }
+  assert.deepStrictEqual(altLines('<b-img-placeholder src="/team.jpg" />'), []);
+});
+
 test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   const lines = (src, file = "search.html") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
   assert.deepStrictEqual(lines('<form action="/search">\n  <input type="search" name="q" aria-label="Search" />\n  <input type="image" src="/icons/search.svg" />\n</form>\n'), [3]);
