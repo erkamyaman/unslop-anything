@@ -11918,12 +11918,22 @@ test("keyboard-cover reads a Flutter padding that is the whole viewInsets object
     "MediaQuery.of(context).viewInsets",
     "MediaQuery.of(context)\n        .viewInsets",
     "MediaQuery.of(ctx).viewInsets + const EdgeInsets.all(16)",
+    "const EdgeInsets.all(16) + MediaQuery.of(context).viewInsets",
+    "EdgeInsets.symmetric(horizontal: 16, vertical: 8) + MediaQuery.of(context).viewInsets",
     "MediaQuery.viewInsetsOf(context)",
     "EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom)",
   ]) assert.deepStrictEqual(lines(screen(pad)), [], pad);
   assert.deepStrictEqual(lines(screen("MediaQuery.of(context).viewInsets", "AnimatedPadding")), []);
   // A fixed padding, or another inset object, does not pad by the keyboard.
-  for (const pad of ["const EdgeInsets.all(16)", "MediaQuery.of(context).padding", "MediaQuery.of(context).viewPadding"]) {
+  for (const pad of [
+    "const EdgeInsets.all(16)",
+    "MediaQuery.of(context).padding",
+    "MediaQuery.of(context).viewPadding",
+    // A member after the object, on the same line or the next, can drop the keyboard's bottom inset.
+    "MediaQuery.of(context).viewInsets.copyWith(bottom: 0)",
+    "MediaQuery.of(context).viewInsets\n        .copyWith(bottom: 0)",
+    "const EdgeInsets.all(16) + MediaQuery.of(context).viewInsets\n        .copyWith(bottom: 0)",
+  ]) {
     assert.deepStrictEqual(lines(screen(pad)), [2], pad);
   }
 });

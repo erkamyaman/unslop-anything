@@ -3127,6 +3127,31 @@ function ownerTagName(code, index) {
   return containingTagName(code.slice(from, index + 4000), index - from);
 }
 
+// True when a `padding:` argument in Flutter code is, or adds, the whole MediaQuery viewInsets object
+// (issue #1141). The argument runs to the first top-level comma, semicolon or closing bracket; the
+// object may be either operand of a `+`, and a member after it (.copyWith(bottom: 0)) means it is
+// not the whole object any more.
+function paddedByWholeViewInsets(code) {
+  const wholeInsets = /\bMediaQuery\s*\.\s*of\s*\(\s*\w+\s*\)\s*\.\s*viewInsets(?![\w$]|\s*\??\.)/;
+  let spent = 0;
+  for (const m of matches(/\bpadding\s*:/, code)) {
+    if (spent > SCAN_BUDGET) break;
+    let depth = 0;
+    let end = m.index + m[0].length;
+    for (const limit = Math.min(code.length, end + 600); end < limit; end++) {
+      const c = code[end];
+      if (c === "(" || c === "[" || c === "{") depth++;
+      else if (c === ")" || c === "]" || c === "}") {
+        if (depth === 0) break;
+        depth--;
+      } else if (depth === 0 && (c === "," || c === ";")) break;
+    }
+    spent += end - m.index;
+    if (wholeInsets.test(code.slice(m.index + m[0].length, end))) return true;
+  }
+  return false;
+}
+
 const rules = [
   {
     id: "slop-gradient",
@@ -4648,7 +4673,8 @@ const rules = [
       if (stack === "dart") {
         if (!/\b(?:Cupertino)?TextField\s*\(|\bTextFormField\s*\(/.test(code)) return [];
         // The whole insets object as a padding pads by the keyboard too (issue #1141).
-        if (/\bviewInsets\s*\.\s*bottom\b|\bviewInsetsOf\s*\(|\bpadding\s*:\s*MediaQuery\s*\.\s*of\s*\(\s*\w+\s*\)\s*\.\s*viewInsets\s*(?![\w.])/.test(code)) return [];
+        // It may sit on either side of a `+`, but not before a member like .copyWith(bottom: 0).
+        if (/\bviewInsets\s*\.\s*bottom\b|\bviewInsetsOf\s*\(/.test(code) || paddedByWholeViewInsets(maskStrings(code, "dart"))) return [];
         return [...matches(/\bresizeToAvoidBottomInset\s*:\s*false\b/, code)].map((m) => m.index);
       }
       // Android decides this in the manifest: adjustNothing lets the keyboard draw over the
