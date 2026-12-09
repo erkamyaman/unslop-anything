@@ -752,6 +752,23 @@ test("buzzword-copy flags every form of harness, streamline, transform and boost
   assert.deepStrictEqual(buzz("<p>A streamlined checkout</p>\n<p>We transformed the data</p>\n<p>Harnessing solar power</p>\n"), []);
 });
 
+test("buzzword-copy flags unlock the power of in every form (issue #1106)", () => {
+  const buzz = (src, file = "Hero.tsx") => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const hero = [
+    "<p>Unlock the power of AI</p>",
+    "<p>Unlock the full power of your data</p>",
+    "<p>Unlocking the power of your team</p>",
+    "<p>It unlocks the power of the cloud.</p>",
+    "<p>We unlocked the power of search.</p>",
+    "<p>Unlocking your full potential</p>",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(hero), [1, 2, 3, 4, 5, 6]);
+  // The existing phrases keep working.
+  assert.deepStrictEqual(buzz("<p>Unlock your full potential</p>\n<p>Harness the power of AI</p>\n"), [1, 2]);
+  // An ordinary unlock, and the power button, stay quiet.
+  assert.deepStrictEqual(buzz("<p>Unlock the door with your phone</p>\n<p>Unlock the power button</p>\n<p>Unlocking the powerful features</p>\n"), []);
+});
+
 test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)", () => {
   // Issue #475: all-in-one in a URL slug, a class name, an i18n key or a CSS
   // selector is an identifier, never copy shown to a user.
