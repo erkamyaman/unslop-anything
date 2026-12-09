@@ -4470,6 +4470,17 @@ const rules = [
         }
         hits.sort((a, b) => a - b);
       }
+      // Issue #1092: Capacitor turns off the default Back behavior once something listens for
+      // backButton, so an empty handler leaves Back doing nothing (comments are already blanked).
+      if (stack === "js") {
+        const capBack = /\b(?:App|CapacitorApp)\s*\.\s*addListener\s*\(\s*(["'])backButton\1\s*,\s*(?:async\s*)?(?:function\s*\w*\s*\([^()]*\)|\([^()]*\)\s*=>|\w+\s*=>)\s*\{/g;
+        let m;
+        while ((m = capBack.exec(code))) {
+          const open = m.index + m[0].length - 1;
+          if (/^\s*$/.test(code.slice(open + 1, closeOf(code, open) - 1))) hits.push(m.index);
+        }
+        hits.sort((a, b) => a - b);
+      }
       // Issue #838: PopScope(canPop: false) with no pop callback blocks Back just like WillPopScope.
       if (stack === "dart") {
         const dartCode = maskStrings(code, "dart");

@@ -11636,6 +11636,28 @@ test("back-gesture reports a React Native hardwareBackPress handler that always 
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return\n  true; });\n'), []);
 });
 
+test("back-gesture reports an empty Capacitor App.addListener backButton handler (issue #1092)", () => {
+  const lines = (src) =>
+    scanSource(src, "back.ts", { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
+  const imp = 'import { App } from "@capacitor/app";\n\n';
+
+  // The handler turns off the default Back behavior and does nothing.
+  assert.deepStrictEqual(lines(imp + 'App.addListener("backButton", () => {});\n'), [3]);
+  assert.deepStrictEqual(lines(imp + "App.addListener('backButton', () => {\n});\n"), [3]);
+  assert.deepStrictEqual(lines(imp + 'App.addListener("backButton", (event) => {});\n'), [3]);
+  assert.deepStrictEqual(lines(imp + 'App.addListener("backButton", ({ canGoBack }) => {\n\n});\n'), [3]);
+  assert.deepStrictEqual(lines(imp + 'await App.addListener("backButton", async () => {});\n'), [3]);
+  assert.deepStrictEqual(lines(imp + 'App.addListener("backButton", function () {});\n'), [3]);
+
+  // A handler with a body, another event and a comment-only mention stay quiet.
+  assert.deepStrictEqual(lines(imp + 'App.addListener("backButton", ({ canGoBack }) => {\n  if (canGoBack) window.history.back();\n  else App.exitApp();\n});\n'), []);
+  assert.deepStrictEqual(lines(imp + 'App.addListener("backButton", () => { App.exitApp(); });\n'), []);
+  assert.deepStrictEqual(lines(imp + 'App.addListener("appStateChange", () => {});\n'), []);
+  assert.deepStrictEqual(lines(imp + '// App.addListener("backButton", () => {});\n'), []);
+  // The React Native case still reports.
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => true);\n'), [1]);
+});
+
 test("oops-error skips println, Swift fatalError and its kin, Kotlin error() and Dart log() (issue #640)", () => {
   const lines = (src, file, kind = "mobile") => scanSource(src, file, { kind })
     .filter((f) => f.rule === "oops-error").map((f) => f.line);
