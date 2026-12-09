@@ -93,6 +93,19 @@ test("breadcrumbs-in-app reports a trail once per file, in a mobile project", ()
   assert.deepStrictEqual(rulesFor("function Breadcrumbs(items) {}\n", "a.tsx"), []);
 });
 
+test("breadcrumbs-in-app skips a Sentry Breadcrumb(...), a crash-report log entry (issue #1085)", () => {
+  const crumbs = (src, file) => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "breadcrumbs-in-app").map((f) => f.line);
+  assert.deepStrictEqual(crumbs('import io.sentry.Breadcrumb\nimport io.sentry.Sentry\n\nfun onLogin() {\n  val crumb = Breadcrumb()\n  crumb.message = "Login"\n  Sentry.addBreadcrumb(crumb)\n}\n', "Auth.kt"), []);
+  assert.deepStrictEqual(crumbs('import Sentry\n\nfunc onLogin() {\n  let crumb = Breadcrumb(level: .info, category: "auth")\n  SentrySDK.addBreadcrumb(crumb)\n}\n', "Auth.swift"), []);
+  assert.deepStrictEqual(crumbs("import 'package:sentry_flutter/sentry_flutter.dart';\n\nvoid onLogin() {\n  Sentry.addBreadcrumb(Breadcrumb(message: 'Login'));\n}\n", "auth.dart"), []);
+  assert.deepStrictEqual(crumbs("import 'package:sentry/sentry.dart';\n\nfinal crumb = Breadcrumb(message: 'Login');\n", "log.dart"), []);
+  // Without a Sentry import the same call is still a component, and a Compose
+  // Breadcrumbs { } or a JSX trail still reports next to a Sentry import.
+  assert.deepStrictEqual(crumbs('Breadcrumb(items = listOf("Home", "Cart"))\n', "Path.kt"), [1]);
+  assert.deepStrictEqual(crumbs('import io.sentry.Sentry\n\nBreadcrumbs { Text("Home") }\n', "Path.kt"), [3]);
+  assert.deepStrictEqual(crumbs("<Breadcrumbs>\n  <Link>Home</Link>\n</Breadcrumbs>\n", "Settings.tsx"), [1]);
+});
+
 test("safe-area-off flags .ignoresSafeArea(.all) forms, not backgrounds", () => {
   const flagged = [
     "VStack { }.ignoresSafeArea(.all)",

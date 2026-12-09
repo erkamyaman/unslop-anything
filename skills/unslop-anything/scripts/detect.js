@@ -4378,9 +4378,13 @@ const rules = [
       // A component usage only: a JSX tag or a Compose/Flutter call, never a declaration
       // like `interface Breadcrumb {`, `function Breadcrumbs(` or `data class Breadcrumb(`.
       const decl = /\b(?:interface|class|struct|type|enum|function|fun|data\s+class|const|let|var|val|object|protocol)\s+$/;
+      // Sentry's Android, Cocoa and Flutter SDKs build a crash-report log entry with
+      // `Breadcrumb(...)`, so in a file that imports Sentry that call shows nothing on screen (#1085).
+      const sentry = /\bimport\s+io\.sentry\.|(?:^|\n)[ \t]*(?:@\w+[ \t]+)*import[ \t]+Sentry\b|["']package:sentry(?:_flutter)?\//.test(code);
       for (const m of matches(/<Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|\bBreadcrumbs?\s*[({]/, code)) {
         const before = code.slice(Math.max(0, m.index - 80), m.index);
         if (decl.test(before)) continue;
+        if (sentry && /^Breadcrumb\s*\($/.test(m[0])) continue;
         // One finding per file: the first crumb component is the screen's trail.
         return [m.index];
       }
