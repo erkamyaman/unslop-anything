@@ -7104,6 +7104,20 @@ test("keyboard-cover flags NativeBase and React Native Elements Input on a scree
   assert.deepStrictEqual(rulesFor(group, "app/login.tsx"), []);
 });
 
+test("keyboard-cover flags Tamagui and Gluestack UI Input on a screen (issue #1087)", () => {
+  const rulesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
+  const kit = (pkg) => `import { Input } from "${pkg}";\n\nexport default function Login() {\n  return <Input accessibilityLabel="Email" onChangeText={setEmail} />;\n}\n`;
+  for (const pkg of ["tamagui", "@tamagui/input", "@gluestack-ui/themed"]) {
+    assert.deepStrictEqual(rulesFor(kit(pkg), "app/login.tsx"), [4], pkg);
+  }
+  // Gluestack UI puts the text field inside <Input><InputField /></Input>.
+  const gluestack = 'import { Input, InputField } from "@gluestack-ui/themed";\n\nexport default function Login() {\n  return (\n    <Input>\n      <InputField placeholder="Email" onChangeText={setEmail} />\n    </Input>\n  );\n}\n';
+  assert.deepStrictEqual(rulesFor(gluestack, "app/login.tsx"), [5]);
+  // The same screen with the keyboard handled stays quiet.
+  const handled = 'import { Input, InputField } from "@gluestack-ui/themed";\nimport { KeyboardAvoidingView } from "react-native";\n\nexport default function Login() {\n  return (\n    <KeyboardAvoidingView behavior="padding">\n      <Input>\n        <InputField placeholder="Email" />\n      </Input>\n    </KeyboardAvoidingView>\n  );\n}\n';
+  assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
+});
+
 test("clickable-div flags Angular (click) and Alpine x-on:click handlers", () => {
   const rulesFor = (src) => scanSource(src, "a.html").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<div class="card" (click)="open()">Details</div>\n'), ["clickable-div"]);

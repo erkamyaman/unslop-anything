@@ -4452,10 +4452,11 @@ const rules = [
       if (stack === "xml") {
         return [...matches(/android:windowSoftInputMode\s*=\s*["'][^"']*\badjustNothing\b/, code)].map((m) => m.index);
       }
-      // NativeBase, React Native Elements and UI Kitten call the same platform text input
-      // Input. It counts only where one of those kits is imported, because <Input> is also
-      // a web input in shadcn/ui and Ant Design, and those never sit under a keyboard.
-      const kitInput = /from\s+["'](?:native-base|react-native-elements|@rneui\/[\w.-]+|@ui-kitten\/components)["']/.test(code);
+      // NativeBase, React Native Elements, UI Kitten, Tamagui and Gluestack UI (#1087) call
+      // the same platform text input Input. It counts only where one of those kits is imported,
+      // because <Input> is also a web input in shadcn/ui and Ant Design, and those never sit
+      // under a keyboard.
+      const kitInput = /from\s+["'](?:native-base|react-native-elements|@rneui\/[\w.-]+|@ui-kitten\/components|tamagui|@tamagui\/input|@gluestack-ui\/themed)["']/.test(code);
       const input = /<TextInput\b/.exec(code) ?? (kitInput ? /<Input\b/.exec(code) : null);
       if (!input) return [];
       const where = projectRelative(file).replace(/\\/g, "/");
