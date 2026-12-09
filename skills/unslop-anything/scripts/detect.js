@@ -4569,13 +4569,16 @@ const rules = [
       // component (MUI, React Native Paper), so it only counts in a Lucide import, aliased or
       // not, as sparkle-icon does for Lucide's Stars.
       const lucideImport = /\bimport\s*\{([^}]*)\}\s*from\s*["'](?:lucide-react|lucide-react-native|lucide-vue-next|lucide-svelte|@lucide\/[\w-]+)["']/;
-      for (const m of matches(lucideImport, code)) {
-        let offset = m[0].indexOf("{") + 1;
-        for (const specifier of m[1].split(",")) {
-          if (/^\s*(?:Menu|MenuIcon|LucideMenu)(?:\s+as\s+[\w$]+)?\s*$/.test(specifier)) {
-            return [m.index + offset + specifier.search(/\S/)];
+      // Ionic React imports the Ionicons hamburger as a value, `icon={menuOutline}`, rather
+      // than naming it in a string (#1086), as sparkle-icon reads the sparkles.
+      const ioniconsImport = /\bimport\s*\{([^}]*)\}\s*from\s*["']ionicons\/icons["']/;
+      for (const [source, name] of [[lucideImport, /^\s*(?:Menu|MenuIcon|LucideMenu)(?:\s+as\s+[\w$]+)?\s*$/], [ioniconsImport, /^\s*menu(?:Outline|Sharp)?(?:\s+as\s+[\w$]+)?\s*$/]]) {
+        for (const m of matches(source, code)) {
+          let offset = m[0].indexOf("{") + 1;
+          for (const specifier of m[1].split(",")) {
+            if (name.test(specifier)) return [m.index + offset + specifier.search(/\S/)];
+            offset += specifier.length + 1;
           }
-          offset += specifier.length + 1;
         }
       }
       return [];

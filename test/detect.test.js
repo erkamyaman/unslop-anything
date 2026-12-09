@@ -10703,6 +10703,19 @@ test("drawer-nav flags Lucide's Menu only when it is imported from Lucide (issue
   assert.deepStrictEqual(lines('import { Menu } from "lucide-react";\n<Menu />\n', "web"), []);
 });
 
+test("drawer-nav reads the Ionicons hamburger imported from ionicons/icons (issue #1086)", () => {
+  const lines = (src) => scanSource(src, "Header.tsx", { kind: "mobile" }).filter((f) => f.rule === "drawer-nav").map((f) => f.line);
+  const header = (specifiers, icon) => `import { IonIcon } from "@ionic/react";\nimport { ${specifiers} } from "ionicons/icons";\n\nexport const Header = () => <IonIcon icon={${icon}} />;\n`;
+  assert.deepStrictEqual(lines(header("menu", "menu")), [2]);
+  assert.deepStrictEqual(lines(header("menuOutline", "menuOutline")), [2]);
+  assert.deepStrictEqual(lines(header("menuSharp as menuIcon", "menuIcon")), [2]);
+  assert.deepStrictEqual(lines(header("homeOutline, menuOutline", "menuOutline")), [2]);
+  // Other Ionicons, and a menu from somewhere else, stay quiet.
+  assert.deepStrictEqual(lines(header("homeOutline", "homeOutline")), []);
+  assert.deepStrictEqual(lines(header("listOutline, menuItem", "listOutline")), []);
+  assert.deepStrictEqual(lines('import { menu } from "./data";\nconst a = menu;\n'), []);
+});
+
 test("fixed-text-size catches Flutter MediaQuery.withNoTextScaling and withClampedTextScaling at 1.0 (issue #516)", () => {
   const lines = (src) => scanSource(src, "app.dart", { kind: "mobile" }).filter((f) => f.rule === "fixed-text-size").map((f) => f.line);
   for (const src of [
