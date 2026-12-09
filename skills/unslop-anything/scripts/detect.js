@@ -1223,6 +1223,14 @@ function ownTagAttributeScanner(text, from) {
   };
 }
 
+// The first match of `re` in a tag's attribute text that is the tag's own attribute, not text inside
+// another attribute's quoted value or a `{...}` expression, or null.
+function ownTagAttribute(attrs, re) {
+  const own = ownTagAttributeScanner(attrs, 0);
+  for (const m of matches(re, attrs)) if (own(m.index)) return m;
+  return null;
+}
+
 const ARIA_ATTRIBUTE_ENTITIES = new Map(Object.entries({
   amp: "&", AMP: "&", apos: "'", quot: '"', QUOT: '"',
   bsol: "\\", grave: "`", DiacriticalGrave: "`",
@@ -6954,19 +6962,32 @@ const rules = [
         if (m[1].toLowerCase() === "heading" && m[1] !== "Heading") continue;
         const open = tagEnd(code, m.index + 1);
         if (open === -1) continue;
-        if (m[1] === "Heading" && /\sas\s*=\s*\{?\s*["'`]h[4-6]["'`]/.test(code.slice(m.index, open))) continue;
+        if (m[1] === "Heading") {
+          const as = ownTagAttribute(code.slice(m.index, open), /\sas\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(["'`])([^"'`]*)\3\s*\})/);
+          if (as && /^h[4-6]$/.test(as[1] ?? as[2] ?? as[4])) continue;
+        }
         const close = code.slice(open, open + 800).search(new RegExp(`</${m[1]}\\s*>`, "i"));
         if (close === -1) continue;
         const inner = code.slice(open + 1, open + close);
         const accents = [];
-        for (const c of matches(/<(span|em|i|strong|b|mark|u|Text)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
+        // Chakra UI's <Text as="span" color="..."> is a colored span; any other <Text> is not (issue #1194).
+        // Its opening tag is read as a tag (a comparison in color={...} does not end it), and `as` and
+        // `color` must be its own props, not text inside another attribute value.
+        for (const t of matches(/<Text(?=[\s>])/, inner)) {
+          const end = tagEnd(inner, t.index + 1);
+          if (end === -1 || inner[end - 1] === "/") continue;
+          const close = inner.indexOf("</Text>", end);
+          if (close === -1) continue;
+          const text = inner.slice(end + 1, close);
+          if (/[<>{}]/.test(text) || !/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
+          const attrs = inner.slice(t.index + 5, end);
+          if (ownTagAttribute(attrs, /\sas\s*=\s*(?:"span"|'span'|\{\s*(["'`])span\1\s*\})/) && ownTagAttribute(attrs, /\scolor\s*=/)) {
+            accents.push(Object.assign([inner.slice(t.index, close + 7), "Text", attrs, text], { index: t.index }));
+          }
+        }
+        for (const c of matches(/<(span|em|i|strong|b|mark|u)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
           const [, tag, attrs, text] = c;
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
-          // Chakra UI's <Text as="span" color="..."> is a colored span; any other <Text> is not (issue #1194).
-          if (tag.toLowerCase() === "text") {
-            if (tag === "Text" && /\sas\s*=\s*(?:["']span["']|\{\s*["'`]span["'`]\s*\})/.test(attrs) && /\scolor\s*=/.test(attrs)) accents.push(c);
-            continue;
-          }
           if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
           const lower = tag.toLowerCase();
           const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(attrs);
@@ -6983,6 +7004,7 @@ const rules = [
           if (lower === "em" || lower === "i" || lower === "mark" || lower === "u" || styled || colorClass.test(` ${classText}`)) accents.push(c);
         }
         if (!accents.length || accents.length > 2) continue;
+        accents.sort((a, b) => a.index - b.index);
         let rest = inner;
         for (const a of accents) rest = rest.replace(a[0], " ");
         if (!/\p{L}{2}/u.test(rest.replace(/<[^<>]*>/g, " ").replace(/\{[^{}]*\}/g, " "))) continue;

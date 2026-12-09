@@ -93,6 +93,10 @@ test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #
     '<Heading as="h1">Build <Text as={"span"} color={"purple.500"}>faster</Text> today</Heading>\n',
     "<Heading as='h2'>Build <Text as={'span'} color='purple.500'>faster</Text> today</Heading>\n",
     '<h1>Build <Text as="span" color="purple.500">faster</Text> today</h1>\n',
+    // An `as` in another prop's value does not make the Heading an h4, and a comparison in color={...}
+    // does not end the Text tag.
+    "<Heading title='Render as=\"h4\"'>Build <Text as=\"span\" color=\"green.400\">faster</Text> today</Heading>\n",
+    '<h1>Build <Text as="span" color={score > 0 ? "green.400" : "red.400"}>faster</Text> today</h1>\n',
   ];
   for (const src of flagged) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
   const quiet = [
@@ -105,6 +109,9 @@ test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #
     // Nothing else in the heading, and a lower-case tag of the same name.
     '<Heading><Text as="span" color="purple.500">Faster</Text></Heading>\n',
     '<heading>Build <Text as="span" color="purple.500">faster</Text> today</heading>\n',
+    // `color` and `as` written inside another prop's value are not props of the Text.
+    '<h1>Build <Text as="span" title=\'Use color="green.400"\' fontWeight="bold">faster</Text> today</h1>\n',
+    '<h1>Build <Text title=\'as="span" color="green.400"\'>faster</Text> today</h1>\n',
     // A Text outside any heading.
     '<Text>Build <Text as="span" color="purple.500">faster</Text> today</Text>\n',
   ];
