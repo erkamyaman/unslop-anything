@@ -1542,6 +1542,19 @@ test("vague-button flags repeated vague link labels, counted per family (issue #
   assert.deepStrictEqual(lines('<a href="/a">Learn more<span className="sr-only"> about sync</span></a>\n<a href="/b">Read more</a>\n'), []);
 });
 
+test("vague-button reads Nuxt's <NuxtLink> and <nuxt-link> like <RouterLink> (issue #1102)", () => {
+  const lines = (src) => scanSource(src, "Features.vue", { kind: "web" }).filter((f) => f.rule === "vague-button").map((f) => f.line);
+  // The issue's repro: a repeated vague label and "Click here" in Nuxt's link.
+  assert.deepStrictEqual(lines('<template>\n  <NuxtLink to="/sync">Learn more</NuxtLink>\n  <NuxtLink to="/share">Learn more</NuxtLink>\n</template>\n'), [2, 3]);
+  assert.deepStrictEqual(lines('<template>\n  <nuxt-link to="/sync">Read more</nuxt-link>\n  <nuxt-link to="/share">Read more</nuxt-link>\n</template>\n'), [2, 3]);
+  assert.deepStrictEqual(lines('<template>\n  <NuxtLink to="/signup">Click here</NuxtLink>\n</template>\n'), [2]);
+  // The same links as <RouterLink> already report.
+  assert.deepStrictEqual(lines('<template>\n  <RouterLink to="/sync">Learn more</RouterLink>\n  <RouterLink to="/share">Learn more</RouterLink>\n</template>\n'), [2, 3]);
+  // A single "Learn more" in a NuxtLink stays quiet, and so does an aria-labelled pair.
+  assert.deepStrictEqual(lines('<template>\n  <NuxtLink to="/sync">Learn more</NuxtLink>\n</template>\n'), []);
+  assert.deepStrictEqual(lines('<template>\n  <NuxtLink to="/a" aria-label="Learn about sync">Learn more</NuxtLink>\n  <NuxtLink to="/b" aria-label="Learn about sharing">Learn more</NuxtLink>\n</template>\n'), []);
+});
+
 test("transition-all stops at the quote that ends a CSS-in-JS value", () => {
   // `all` in a later property of a style object is not part of the transition.
   const pointerEvents = 'const s = { transition: "opacity .2s", pointerEvents: "all" };\n';
