@@ -3115,6 +3115,20 @@ function blankLiterals(code, stack, closedOnly = false) {
   return masked.join("");
 }
 
+// Blank whole string literals, quotes included, keeping offsets and newlines, so bracket matching never enters one.
+function opaqueLiterals(code, stack) {
+  const masked = code.split("");
+  for (const literal of stringLiterals(code, stack)) {
+    let end = literal.from + literal.contents.length;
+    if (literal.closed) {
+      const quote = code[literal.from - 1];
+      for (let n = code.slice(literal.start, literal.from).split(quote).length - 1; n > 0 && code[end] === quote; n--) end++;
+    }
+    for (let i = literal.start; i < end; i++) if (masked[i] !== "\n") masked[i] = " ";
+  }
+  return masked.join("");
+}
+
 function tailwindSlopStops(scope, stack) {
   if (/\b(?:from|via|to)-(?:purple|violet|indigo|fuchsia|pink)-\d{2,3}\b/.test(scope)) return true;
   // Arbitrary stops carry the color itself: from-[#7c3aed], from-[rgb(...)], from-[hsl(...)].
@@ -4558,6 +4572,7 @@ const rules = [
       // Compose Material 2 passes the drawer as a Scaffold argument (issue #462).
       let spent = 0;
       const dartCode = maskStrings(code, "dart");
+      let dartOpaque = null;
       for (const m of matches(/\bScaffold\s*\(/g, code)) {
         if (spent > SCAN_BUDGET) break;
         const open = m.index + m[0].length - 1;
@@ -4568,8 +4583,11 @@ const rules = [
         // Issue #1204: Flutter's Scaffold shows whatever sits in drawer: or endDrawer: (SideMenu(), buildMenu(context)).
         // Blanked string bodies keep offsets; a Scaffold( written inside a string builds no drawer, and only a drawer that is exactly null stays quiet.
         if (dartCode[m.index] !== code[m.index]) continue;
+        dartOpaque ??= opaqueLiterals(code, "dart");
         let at = open + 1;
-        for (const item of expressionItems(dartCode, at, dartCode[close - 1] === ")" ? close - 1 : close)) {
+        // Read arguments with whole Dart literals blanked, so a ")" or a newline inside a triple-quoted string does not end the Scaffold early.
+        const dartClose = closeOf(dartOpaque, open);
+        for (const item of expressionItems(dartOpaque, at, dartOpaque[dartClose - 1] === ")" ? dartClose - 1 : dartClose)) {
           const named = /^\s*(?:drawer|endDrawer)\s*:\s*(?!null\s*$)\S/.exec(item);
           if (named) return [at + named[0].search(/\S/)];
           at += item.length + 1;
