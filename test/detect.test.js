@@ -6450,6 +6450,35 @@ test("tracked-caps-label reads a prop string spacing", () => {
   assert.deepStrictEqual(rulesFor('<Text letterSpacing="0.1em">Features</Text>\n'), []);
 });
 
+test("tracked-caps-label reads uppercase and tracking split across strings of one cn() call (issue #1143)", () => {
+  const lines = (src, file = "Section.tsx") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
+  const flagged = [
+    '<p className={cn("text-xs font-semibold uppercase", "tracking-widest text-indigo-600")}>Features</p>\n',
+    '<p className={clsx("text-sm uppercase", isActive && "tracking-wider")}>Pricing</p>\n',
+    '<p className={twMerge("text-sm uppercase", "tracking-[.2em]")}>Pricing</p>\n',
+    '<p className={cn("text-xs font-semibold uppercase tracking-widest text-indigo-600")}>Features</p>\n',
+    // Tracking first, uppercase in the conditional string.
+    '<p className={cn("text-xs tracking-wide", open && "uppercase")}>Pricing</p>\n',
+  ];
+  for (const src of flagged) assert.deepStrictEqual(lines(src), [1], src);
+  // Reports once per call, however many strings carry the classes.
+  assert.deepStrictEqual(
+    lines('<p className={cn("uppercase tracking-wide", "text-xs uppercase", "tracking-widest")}>Features</p>\n'),
+    [1],
+  );
+  const quiet = [
+    '<p className={cn("text-xs font-semibold uppercase", "text-indigo-600")}>Features</p>\n',
+    '<p className={cn("text-xs tracking-wide", "text-indigo-600")}>Features, Pricing and more</p>\n',
+    // A table header cell, split or not, is not an eyebrow (#500).
+    '<th className={cn("text-xs uppercase", "tracking-wider")}>Name</th>\n',
+    '<TableHead className={cn("text-xs uppercase", "tracking-wider")}>Name</TableHead>\n',
+    // The two classes sit in two separate calls.
+    '<p className={cn("uppercase")}>A</p>\n<p className={cn("tracking-wide")}>B</p>\n',
+  ];
+  for (const src of quiet) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-spacing", () => {
   assert.deepStrictEqual(
     scanSource('<p className="uppercase tracking-[.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
