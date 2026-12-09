@@ -569,6 +569,17 @@ test("oops-error flags Whoops but not loops or hoops", () => {
   assert.deepStrictEqual(scanSource('const a = "loops"; const b = "hoops";\n', "a.ts"), []);
   assert.deepStrictEqual(scanSource('const a = "whoopsie";\n', "a.ts"), []);
 });
+test("oops-error skips oops in a path, file name, class name or selector (issue #1107)", () => {
+  const oops = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  assert.deepStrictEqual(oops('<img src="/images/oops.svg" alt="A broken robot" />\n', "NotFound.tsx"), []);
+  assert.deepStrictEqual(oops('import oopsArt from "./assets/oops.png";\n', "NotFound.tsx"), []);
+  assert.deepStrictEqual(oops('<template>\n  <section class="oops-page">\n    <h1>Page not found</h1>\n  </section>\n</template>\n', "NotFound.vue"), []);
+  assert.deepStrictEqual(oops(".oops-page { display: grid; }\n", "error.css"), []);
+  assert.deepStrictEqual(oops('<a href="/help/whoops">Help</a>\n', "Footer.tsx"), []);
+  // Shown text still reports.
+  assert.deepStrictEqual(oops("<h1>Oops!</h1>\n<p>Oops, page not found.</p>\n", "NotFound.tsx"), [1, 2]);
+  assert.deepStrictEqual(oops('const title = "Oops.";\n', "copy.ts"), [1]);
+});
 test("oops-error flags 'Oh no', 'Uh-oh' and 'An unexpected error occurred' (issue #404)", () => {
     // Issue #404: the issue's repro, all four lines reported.
     const src = "export const A = () => (\n  <>\n    <p>Oh no! That didn't work.</p>\n    <p>Uh-oh, that didn't work.</p>\n    <p>An unexpected error occurred.</p>\n    <p>An error occurred. Please try again.</p>\n  </>\n);\n";

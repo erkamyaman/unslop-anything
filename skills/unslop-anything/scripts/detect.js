@@ -6397,6 +6397,12 @@ const rules = [
       for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone) wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\bune erreur est survenue\b|\bquelque chose s[’']est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There was a problem\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
+        // "oops" glued to a path, file name, class name or selector is not shown text:
+        // `/images/oops.svg`, `.oops-page`, `class="oops-page"` (#1107).
+        if (/^(?:wh)?oops$/i.test(m[0])) {
+          const after = code.slice(m.index + m[0].length, m.index + m[0].length + 2);
+          if (/[/.-]/.test(code[m.index - 1] ?? "") || /^[/-]|^\.[A-Za-z]/.test(after)) continue;
+        }
         let start = m.index;
         while (start > 0 && m.index - start < 300 && !edge(start - 1)) start--;
         let end = m.index + m[0].length;
