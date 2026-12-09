@@ -4557,6 +4557,7 @@ const rules = [
       if (drawable) return [drawable.index];
       // Compose Material 2 passes the drawer as a Scaffold argument (issue #462).
       let spent = 0;
+      const dartCode = maskStrings(code, "dart");
       for (const m of matches(/\bScaffold\s*\(/g, code)) {
         if (spent > SCAN_BUDGET) break;
         const open = m.index + m[0].length - 1;
@@ -4565,9 +4566,11 @@ const rules = [
         const arg = /\bdrawerContent\s*=/.exec(code.slice(open, close));
         if (arg) return [open + arg.index];
         // Issue #1204: Flutter's Scaffold shows whatever sits in drawer: or endDrawer: (SideMenu(), buildMenu(context)).
+        // Blanked string bodies keep offsets; a Scaffold( written inside a string builds no drawer, and only a drawer that is exactly null stays quiet.
+        if (dartCode[m.index] !== code[m.index]) continue;
         let at = open + 1;
-        for (const item of expressionItems(code, at, close)) {
-          const named = /^\s*(?:drawer|endDrawer)\s*:\s*(?!null\b)\S/.exec(item);
+        for (const item of expressionItems(dartCode, at, dartCode[close - 1] === ")" ? close - 1 : close)) {
+          const named = /^\s*(?:drawer|endDrawer)\s*:\s*(?!null\s*$)\S/.exec(item);
           if (named) return [at + named[0].search(/\S/)];
           at += item.length + 1;
         }

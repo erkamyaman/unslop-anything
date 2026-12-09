@@ -7027,6 +7027,10 @@ test("drawer-nav reads a Scaffold drawer: or endDrawer: whatever widget it holds
   assert.deepStrictEqual(lines("SideMenu(drawer: true)\n"), []);
   assert.deepStrictEqual(lines("Scaffold(drawer: null, body: body)\n"), []);
   assert.deepStrictEqual(lines("Scaffold(body: SideMenu(drawer: true))\n"), []);
+  // A null fallback still builds a drawer; a Scaffold( written inside a string builds none.
+  assert.deepStrictEqual(lines("Scaffold(drawer: null ?? SideMenu(), body: body)\n"), [1]);
+  assert.deepStrictEqual(lines("Scaffold(drawer: null, body: body)\n"), []);
+  assert.deepStrictEqual(lines("final example = 'Scaffold(drawer: SideMenu())';\n"), []);
 });
 
 test("drawer-nav catches Heroicons Bars3Icon, Tabler IconMenu2 and Ionic IonMenu, not dropdown menus or overflow icons", () => {
