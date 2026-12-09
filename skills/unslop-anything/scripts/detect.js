@@ -6349,10 +6349,26 @@ const rules = [
     id: "zoom-disabled",
     family: "accessibility",
     severity: "noticeable",
-    stacks: ["js", "web"],
-    message: "Pinch zoom disabled, in the viewport settings or by cancelling Safari's gesture events.",
-    fix: "Remove maximum-scale and user-scalable from the viewport, and don't call preventDefault() on gesturestart or gesturechange. If inputs zoom on focus in iOS, give them a 16px font size instead.",
-    find({ code }) {
+    stacks: ["js", "web", "css"],
+    message: "Pinch zoom disabled by viewport settings, cancelled Safari gestures, or page-wide touch-action.",
+    fix: "Remove maximum-scale and user-scalable from the viewport, don't cancel Safari's gesture events, and allow pinch-zoom in page-wide touch-action. If inputs zoom on focus in iOS, give them a 16px font size instead.",
+    find({ code, stack }) {
+      const hits = [];
+      // Issue #1196: detect only static touch-action restrictions on page-wide selectors.
+      for (const { text, offset } of stylesheets(code, stack)) {
+        if (!/touch-action/i.test(text)) continue;
+        const css = blankLiterals(blankComments(text, "css"), "css");
+        for (const rule of styleRules(css)) {
+          if (rule.parents.length || !splitCssValue(rule.prelude, ",").some((s) => /^(?:html|body|:root|\*)$/i.test(s))) continue;
+          const body = css.slice(rule.start, rule.end);
+          for (const m of matches(/(^\s*|;\s*)touch-action\s*:\s*([^;!]+?)\s*(?:!\s*important\s*)?(?=;|$)/i, body)) {
+            if (/^(?:none|pan-(?:x|left|right)(?:\s+pan-(?:y|up|down))?|pan-(?:y|up|down)(?:\s+pan-(?:x|left|right))?)$/i.test(m[2])) {
+              hits.push(offset + rule.start + m.index + m[1].length);
+            }
+          }
+        }
+      }
+      if (stack === "css") return hits;
       // Viewport keys and values ignore case, and browsers read user-scalable=false as no (issue #514).
       const viewport = matches(/(?<![\w-])(?:user-scalable\s*=\s*(?:no|false|0(?!\d))|maximum-scale\s*=\s*1(?:\.0+)?(?![\d.e]))/i, code);
       const props = matches(/userScalable:\s*false|maximumScale:\s*1(?:\.0+)?(?![\d.])/, code);
@@ -6373,7 +6389,7 @@ const rules = [
         const named = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(executable.slice(m.index + m[0].length, close + 1));
         if (cancels(call) || (named && cancels(handlerBody(executable, named[1])))) gestures.push(m);
       }
-      return [...viewport, ...props, ...gestures].map((m) => m.index).sort((a, b) => a - b);
+      return hits.concat([...viewport, ...props, ...gestures].map((m) => m.index)).sort((a, b) => a - b);
     },
   },
   {

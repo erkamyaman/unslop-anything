@@ -10990,6 +10990,31 @@ test("zoom-disabled reads the iOS gesturestart preventDefault that blocks pinch 
   assert.deepStrictEqual(lines('document.addEventListener("gesturestart", () => console.log("event.preventDefault()"));\n'), []);
 });
 
+test("zoom-disabled reads page-level touch-action without pinch zoom (issue #1196)", () => {
+  const hits = (source, file = "index.html") => scanSource(source, file, { kind: "web" }).filter((f) => f.rule === "zoom-disabled");
+  for (const [source, file, line] of [
+    ["html, body { touch-action: pan-x pan-y; }", "global.css", 1],
+    ["@media (width > 0px) {\n  :root {\n    Touch-Action: NONE !important;\n  }\n}", "global.scss", 3],
+    ["<style>\nbody { touch-action: pan-x pan-y; }\n</style>", "index.html", 2],
+    ["<style>* { touch-action: pan-y; }</style>", "index.html", 1],
+    ['<meta name="viewport" content="width=device-width, user-scalable=no">', "index.html", 1],
+  ]) {
+    assert.deepStrictEqual(hits(source, file).map((f) => f.line), [line], source);
+  }
+  for (const source of [
+    "<style>body { touch-action: auto; }</style>",
+    "<style>body { touch-action: manipulation; }</style>",
+    "<style>body { touch-action: pan-x pinch-zoom; }</style>",
+    "<style>.carousel { touch-action: pan-y; }</style>",
+    "<style>body .carousel, html.special { touch-action: none; }</style>",
+    "<style>.carousel { * { touch-action: none; } }</style>",
+    '<style>body { --touch-action: none; content: "; touch-action: none;"; }</style>',
+    '<script>const style = "body { touch-action: none; }";</script>',
+  ]) {
+    assert.deepStrictEqual(hits(source), [], source);
+  }
+});
+
 test("zoom-disabled reads user-scalable=false and any letter case (issue #514)", () => {
   // Issue #514: browsers read any user-scalable keyword but yes as no, and viewport keys and values ignore case.
   const lines = (content) =>
