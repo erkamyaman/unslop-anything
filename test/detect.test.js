@@ -2445,6 +2445,21 @@ test("gradient-text bounds scanning of unterminated JSX tag candidates", () => {
   );
 });
 
+test("gradient-text reads a Flutter ShaderMask only when its child is text (issue #1080)", () => {
+  const lines = (src) => scanSource(src, "cover.dart", { kind: "mobile" }).filter((f) => f.rule === "gradient-text").map((f) => f.line);
+  const mask = (child, colors = "Colors.purple, Colors.pink") =>
+    `ShaderMask(\n  shaderCallback: (rect) => const LinearGradient(colors: [${colors}]).createShader(rect),\n  child: ${child},\n)\n`;
+  // A fade over an image or a list has no text in it.
+  assert.deepStrictEqual(lines("ShaderMask(\n  shaderCallback: (rect) => const LinearGradient(\n    begin: Alignment.topCenter,\n    end: Alignment.bottomCenter,\n    colors: [Colors.black, Colors.transparent],\n  ).createShader(rect),\n  blendMode: BlendMode.dstIn,\n  child: Image.asset(\"assets/cover.jpg\"),\n)\n"), []);
+  assert.deepStrictEqual(lines("ShaderMask(\n  shaderCallback: (rect) => const LinearGradient(colors: [Colors.white, Colors.transparent]).createShader(rect),\n  blendMode: BlendMode.dstIn,\n  child: ListView(children: rows),\n)\n"), []);
+  assert.deepStrictEqual(lines(mask("Padding(padding: EdgeInsets.all(8), child: Image.asset('a.png'))")), []);
+  // Text, in the forms the issue lists, still reports, also through one layout widget.
+  for (const child of ["const Text(\"Dashboard\")", "Text('Dashboard', style: style)", "Text.rich(span)", "RichText(text: span)", "SelectableText('Dashboard')", "Padding(padding: EdgeInsets.all(8), child: Text('Hi'))", "const Center(child: Text('Hi'))"]) {
+    assert.deepStrictEqual(lines(mask(child)), [1], child);
+  }
+  assert.deepStrictEqual(lines("ShaderMask(shaderCallback: (r) => g.createShader(r), child: Text('Hi'))\n"), [1]);
+});
+
 test("gradient-text flags Flutter text painted with a gradient shader (issue #147)", () => {
   const lines = (src) => scanSource(src, "title.dart").filter((f) => f.rule === "gradient-text").map((f) => f.line);
   const title = "Text('Welcome', style: TextStyle(foreground: Paint()..shader = const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF22C55E)]).createShader(bounds)))\n";

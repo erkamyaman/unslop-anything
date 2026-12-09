@@ -3197,6 +3197,30 @@ const rules = [
         // background-clip: text inside an @supports condition is a feature test, not a declaration:
         // the gradient inside the block reports on its own line (issue #1136), as glass-everywhere does.
         if (/background-clip/.test(m[0]) && insideSupportsCondition(code, m.index)) continue;
+        // A Flutter ShaderMask is gradient text only when its child is text. A fade over an
+        // image or a list (BlendMode.dstIn) has no text in it (issue #1080).
+        if (/^ShaderMask/.test(m[0])) {
+          const open = m.index + m[0].length - 1;
+          const end = closeIndex(code, open);
+          const textual = /^(?:const\s+)?(?:Text(?:\.rich)?|RichText|SelectableText)\s*\(/;
+          const wrapper = /^(?:const\s+)?(?:Padding|Center|Align|SizedBox|Container|FittedBox|Expanded|Flexible)\s*\(/;
+          const childOf = (from, to) => {
+            for (const item of expressionItems(code, from, to)) {
+              const c = /^\s*child\s*:\s*([\s\S]*)$/.exec(item);
+              if (c) return c[1];
+            }
+            return null;
+          };
+          let child = end === -1 ? null : childOf(open + 1, end - 1);
+          // Look through up to two layout wrappers, such as Padding or Center.
+          for (let depth = 0; end !== -1 && child !== null && depth < 2 && !textual.test(child) && wrapper.test(child); depth++) {
+            const at = code.indexOf(child, open);
+            const inner = at === -1 ? -1 : at + child.indexOf("(");
+            const innerEnd = inner === -1 ? -1 : closeIndex(code, inner);
+            child = innerEnd === -1 ? null : childOf(inner + 1, innerEnd - 1);
+          }
+          if (end !== -1 && !(child !== null && textual.test(child.trim()))) continue;
+        }
         hits.push(m.index);
       }
       // Issue #558: a gradient masked by text fills the text with the gradient.
