@@ -6726,8 +6726,11 @@ const rules = [
     find({ code, stack, file }) {
       const hits = [];
       const dot = "(?:[\\u00b7\\u2022]|&middot;|&#183;|&#xb7;|&bull;|&#8226;)";
-      const piece = "[^<>\"'`{}\\n\\u00b7\\u2022&]{1,40}";
-      for (const m of matches(new RegExp(`[\\p{L}\\p{N}]${piece}?\\s${dot}\\s${piece}\\s${dot}\\s[\\p{L}\\p{N}]`, "u"), code)) hits.push(m.index);
+      // A piece can be an expression, like {post.date} or {{ post.date }} (issue #1101).
+      const expr = "\\{{1,2}[^<>{}\\n]{1,60}\\}{1,2}";
+      const part = `(?:[^<>"'\`{}\\n\\u00b7\\u2022&]|${expr})`;
+      const piece = `${part}{1,40}`;
+      for (const m of matches(new RegExp(`(?:[\\p{L}\\p{N}]${piece}?|${expr}${part}{0,40}?)\\s${dot}\\s${piece}\\s${dot}\\s(?:[\\p{L}\\p{N}]|${expr})`, "u"), code)) hits.push(m.index);
       const arrow = "(?:\\u2192|->|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;)";
       for (const m of matches(new RegExp(`\\p{L}[^<>{}\\n]{0,60}?\\s${arrow}\\s*</(?:a|Link|NuxtLink|RouterLink|router-link|button|Button)\\s*>`, "u"), code)) hits.push(m.index);
       // The arrow alone in its own span after the label, like Tailwind UI's (issue #1027).

@@ -99,6 +99,28 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", '<input type="password" value="••••">\n', "a.html"), []);
 });
 
+test("template-punctuation reads meta pieces written as expressions (issue #1101)", () => {
+  for (const [src, file, line] of [
+    ["<p>{post.date} · {post.readTime} · {post.author}</p>\n", "PostCard.tsx", 1],
+    ["<p>{post.date} · 5 min read · {post.author}</p>\n", "PostCard.tsx", 1],
+    ["<p>May 4 · {post.readTime} · Design</p>\n", "PostCard.tsx", 1],
+    ["<p>{post.date} • {post.readTime} min read • {post.author}</p>\n", "PostCard.tsx", 1],
+    ["<template>\n  <p>{{ post.date }} · {{ post.readTime }} · {{ post.author }}</p>\n</template>\n", "PostCard.vue", 2],
+    ["<p>{date} &middot; {readTime} &middot; {author}</p>\n", "PostCard.svelte", 1],
+  ]) {
+    assert.deepStrictEqual(linesFor("template-punctuation", src, file), [line], src);
+  }
+  for (const [src, file] of [
+    // One dot between two pieces is still fine.
+    ["<p>{post.date} · {post.readTime}</p>\n", "PostCard.tsx"],
+    ["<p>By {post.author} · {post.readTime}</p>\n", "PostCard.tsx"],
+    ["<template>\n  <p>{{ post.date }} · {{ post.readTime }}</p>\n</template>\n", "PostCard.vue"],
+    ["<p>{date} &middot; {readTime}</p>\n", "PostCard.svelte"],
+  ]) {
+    assert.deepStrictEqual(linesFor("template-punctuation", src, file), [], src);
+  }
+});
+
 test("placeholder-content reads literal v0 image sources but leaves fallbacks alone (issue #1031)", () => {
   const flagged = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).some((f) => f.rule === "placeholder-content");
   for (const tag of ["img", "Image", "AvatarImage"]) {
