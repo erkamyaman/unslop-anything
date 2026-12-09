@@ -4224,7 +4224,8 @@ const rules = [
         // answer, so the search resumes at the stop instead of rereading the line from each one (#611).
         const head = /\bScrollView\b/g;
         const stop = /[{\n]/g;
-        const body = /\{\s*(VStack|ForEach)\b/y;
+        // Any first view will do: a title or header before the ForEach leaves it in the same implicit stack (issue #1138).
+        const body = /\{\s*(\w+)/y;
         for (let h; (h = head.exec(swiftCode)); ) {
           if (spent > SCAN_BUDGET) break;
           stop.lastIndex = head.lastIndex;
@@ -4236,7 +4237,7 @@ const rules = [
           const b = body.exec(swiftCode);
           if (!b) continue;
           head.lastIndex = body.lastIndex;
-          if (b[1] === "ForEach" && /\.horizontal\b/.test(swiftCode.slice(h.index, body.lastIndex))) continue;
+          if (b[1] !== "VStack" && /\.horizontal\b/.test(swiftCode.slice(h.index, body.lastIndex))) continue;
           const open = s.index;
           const close = closeOf(swiftCode, open);
           spent += close - open;

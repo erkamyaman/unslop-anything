@@ -10499,6 +10499,27 @@ test("unvirtualized-list catches a ForEach directly inside a SwiftUI ScrollView 
   assert.deepStrictEqual(lines(`List {\n  ${row}}\n`), []);
 });
 
+test("unvirtualized-list catches a ForEach that follows a header inside a SwiftUI ScrollView (issue #1138)", () => {
+  const lines = (src) => scanSource(src, "Feed.swift", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
+  const row = "ForEach(items) { item in Row(item: item) }\n";
+  for (const src of [
+    `ScrollView {\n  Text("Recent")\n  ${row}}\n`,
+    `ScrollView {\n  header\n  ${row}}\n`,
+    `ScrollView {\n  Text("Recent")\n  Divider()\n  ${row}}\n`,
+    `ScrollView {\n  ${row}}\n`,
+  ]) assert.deepStrictEqual(lines(src), [1], src);
+
+  // Near misses: a lazy stack after the header, horizontal scrollers, and no ForEach at all.
+  for (const src of [
+    `ScrollView {\n  Text("Recent")\n  LazyVStack { ${row.trim()} }\n}\n`,
+    `ScrollView {\n  Text("Recent")\n  LazyVGrid(columns: cols) { ${row.trim()} }\n}\n`,
+    `ScrollView(.horizontal) {\n  Text("Recent")\n  ${row}}\n`,
+    `ScrollView(.horizontal, showsIndicators: false) {\n  header\n  ${row}}\n`,
+    `ScrollView {\n  Text("Recent")\n  Text("Nothing yet")\n}\n`,
+    `List {\n  Text("Recent")\n  ${row}}\n`,
+  ]) assert.deepStrictEqual(lines(src), [], src);
+});
+
 test("unvirtualized-list ignores a ForEach in a nested lazy stack under a SwiftUI VStack (issue #844)", () => {
   const lines = (src) => scanSource(src, "Feed.swift").filter((f) => f.rule === "unvirtualized-list").map((f) => f.line);
   const row = "ForEach(items) { item in\n    Row(item: item)\n  }\n";
