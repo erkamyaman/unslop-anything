@@ -5115,6 +5115,17 @@ test("hover-scale flags standalone CSS scale at 1.02 and above, not neutral, shr
   assert.deepStrictEqual(rulesFor(".card:hover { custom-scale: 1.1; }\n"), []);
 });
 
+test("hover-scale flags a CSS scale written as a percentage (issue #1157)", () => {
+  const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor(".card:hover { scale: 105%; }\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover { transform: scale(105%); }\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover { transform: scale3d(110%, 110%, 1); }\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover { scale: 100%; }\n"), []);
+  assert.deepStrictEqual(rulesFor(".card:hover { scale: 101%; }\n"), []);
+  assert.deepStrictEqual(rulesFor(".button:hover { scale: 98%; }\n"), []);
+  assert.deepStrictEqual(rulesFor(".card:hover { custom-scale: 105%; }\n"), []);
+});
+
 test("hover-scale flags CSS transform translateY lift, but not zero or downward presses", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".card:hover { transform: translateY(-4px); }\n"), ["hover-scale"]);
