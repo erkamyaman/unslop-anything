@@ -3757,7 +3757,14 @@ const rules = [
       // Flutter packages name theirs as members: LucideIcons.sparkles, PhosphorIcons(Bold).sparkle,
       // FontAwesomeIcons.wandMagicSparkles (#842).
       // react-icons spells Font Awesome's wand FaWandMagicSparkles, and Game Icons has GiSparkles (#780).
-      const hits = [...matches(re, code)].map((m) => m.index);
+      // Sparkle is also the Mac app update framework: a Swift module import of it,
+      // `import Sparkle`, `@_exported import Sparkle` or `@testable import Sparkle`, names no icon (#1076).
+      const swiftImport = /(?:^|\n)[ \t]*(?:@\w+[ \t]+)*import[ \t]+$/;
+      const hits = [...matches(re, code)]
+        .filter((m) => !(stack === "swift" && m[0] === "Sparkle"
+          && swiftImport.test(code.slice(Math.max(0, m.index - 200), m.index))
+          && /^[ \t]*(?:;[ \t]*)?(?:\/\/[^\n]*)?(?:\r?\n|$)/.test(code.slice(m.index + m[0].length, m.index + m[0].length + 200))))
+        .map((m) => m.index);
       // Tabler Icons web font class (`<i class="ti ti-sparkles">`, #834); skip CSS
       // stylesheets and `<style>` blocks (`.ti-sparkles::before`, `[class~=ti-sparkles]`)
       // while still catching HTML classes and JS DOM selectors.
