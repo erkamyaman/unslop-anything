@@ -10994,6 +10994,8 @@ test("zoom-disabled reads page-level touch-action without pinch zoom (issue #119
   const hits = (source, file = "index.html") => scanSource(source, file, { kind: "web" }).filter((f) => f.rule === "zoom-disabled");
   for (const [source, file, line] of [
     ["html, body { touch-action: pan-x pan-y; }", "global.css", 1],
+    ["body {\n  touch-action: none;\n  .card { color: red; }\n}", "global.css", 2],
+    ["body {\n  .card { color: red; }\n  touch-action: pan-y;\n}", "global.scss", 3],
     ["@media (width > 0px) {\n  :root {\n    Touch-Action: NONE !important;\n  }\n}", "global.scss", 3],
     ["<style>\nbody { touch-action: pan-x pan-y; }\n</style>", "index.html", 2],
     ["<style>* { touch-action: pan-y; }</style>", "index.html", 1],
@@ -11008,6 +11010,7 @@ test("zoom-disabled reads page-level touch-action without pinch zoom (issue #119
     "<style>.carousel { touch-action: pan-y; }</style>",
     "<style>body .carousel, html.special { touch-action: none; }</style>",
     "<style>.carousel { * { touch-action: none; } }</style>",
+    "<style>body { .card { touch-action: none; } }</style>",
     '<style>body { --touch-action: none; content: "; touch-action: none;"; }</style>',
     '<script>const style = "body { touch-action: none; }";</script>',
   ]) {
