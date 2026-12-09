@@ -10106,6 +10106,23 @@ test("icon-tile catches Compose container colors and stays quiet on CircleShape 
   );
 });
 
+test("icon-tile catches a Compose tile shaped with MaterialTheme.shapes (issue #1084)", () => {
+  const hits = (src) =>
+    scanSource(src, "FeatureRow.kt", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+  const tile = (bg) => `Box(\n    modifier = Modifier\n        .size(40.dp)\n        .background(MaterialTheme.colorScheme.primaryContainer, ${bg}),\n    contentAlignment = Alignment.Center,\n) {\n    Icon(Icons.Default.Bolt, contentDescription = null)\n}\n`;
+  for (const shape of ["MaterialTheme.shapes.extraSmall", "MaterialTheme.shapes.small", "MaterialTheme.shapes.medium", "MaterialTheme.shapes.large", "RoundedCornerShape(12.dp)"]) {
+    assert.deepStrictEqual(hits(tile(shape)), [1], shape);
+  }
+  assert.deepStrictEqual(
+    hits("Surface(\n    shape = MaterialTheme.shapes.small,\n    color = MaterialTheme.colorScheme.secondaryContainer,\n    modifier = Modifier.size(40.dp),\n) {\n    Icon(Icons.Default.Bolt, contentDescription = null)\n}\n"),
+    [1],
+  );
+  // CircleShape and extraLarge (28dp, a circle on a 40dp tile) stay quiet, and so does a theme shape without a tinted container.
+  assert.deepStrictEqual(hits(tile("CircleShape")), []);
+  assert.deepStrictEqual(hits(tile("MaterialTheme.shapes.extraLarge")), []);
+  assert.deepStrictEqual(hits("Box(\n    modifier = Modifier.size(40.dp).background(Color.White, MaterialTheme.shapes.medium),\n) {\n    Icon(Icons.Default.Bolt, contentDescription = null)\n}\n"), []);
+});
+
 test("icon-tile catches SwiftUI .tertiary/.quaternary, in: shapes, and .cornerRadius (issue #570)", () => {
   const hits = (src) =>
     scanSource(src, "Row.swift", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);

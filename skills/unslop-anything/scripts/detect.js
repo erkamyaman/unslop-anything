@@ -5099,7 +5099,9 @@ const rules = [
           const around = window.slice(0, close);
           if (!/\.size\s*\(\s*(?:2[89]|[34]\d|5[0-6])(?:\.\d+)?\.dp\s*\)/.test(around)) continue;
           if (!/(?:\.copy\s*\(\s*(?:alpha\s*=\s*)?0?\.(?:0[5-9]|1\d?|20?)f?\s*\)|\b(?:primary|secondary|tertiary)Container\b)/.test(around)) continue;
-          if (!/\bRoundedCornerShape\s*\(/.test(around)) continue;
+          // Material 3 theme shapes are rounded corners too: 4, 8, 12 and 16dp (issue #1084).
+          // extraLarge is 28dp, a circle at this size, and stays quiet like CircleShape.
+          if (!/\bRoundedCornerShape\s*\(|\bMaterialTheme\s*\.\s*shapes\s*\.\s*(?:extraSmall|small|medium|large)\b/.test(around)) continue;
           hits.push(m.index);
         }
         return hits;
