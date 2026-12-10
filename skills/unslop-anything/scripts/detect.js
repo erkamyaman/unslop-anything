@@ -6920,7 +6920,8 @@ const rules = [
           // `.btn { &:hover { ... } }` names the control (issue #1150).
           const selector = nestedSelector(rule);
           if (!/:hover(?![\w-])/.test(selector) || !(control.test(selector) || tabClass.test(words(selector)))) continue;
-          if (!/(?:^|[;\s])(?:color|background(?:-color)?|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
+          // opacity and background-image are common control hovers too (issue #1201).
+          if (!/(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
           // The :hover may live in an enclosing rule rather than the
           // leaf, so report the innermost prelude that mentions it
           // (issue #1180): the leaf's own line when it carries the

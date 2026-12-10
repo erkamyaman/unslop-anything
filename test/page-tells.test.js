@@ -29,6 +29,14 @@ test("hover-no-focus flags a control styled on hover in a file with no focus sty
   assert.deepStrictEqual(linesFor("hover-no-focus", 'const css = ".btn:hover { color: red }";\n', "a.tsx"), []);
 });
 
+test("hover-no-focus counts opacity and background-image on a control (issue #1201)", () => {
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { opacity: 0.8; }\n", "buttons.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { background-image: linear-gradient(#4f46e5, #4338ca); }\n", "buttons.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", "a:hover { opacity: .7; }\n", "buttons.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { opacity: 0.8; }\n.btn:focus-visible { outline: 2px solid #4338ca; }\n", "buttons.css"), []);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".card:hover { opacity: 0.8; }\n", "buttons.css"), []);
+});
+
 test("hover-no-focus reads tab as a whole word in a class name (issue #1029)", () => {
   const hover = (sel) => linesFor("hover-no-focus", `${sel}:hover { color: #222; }
 `, "a.css");
