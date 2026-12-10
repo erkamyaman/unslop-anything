@@ -29,6 +29,14 @@ test("hover-no-focus flags a control styled on hover in a file with no focus sty
   assert.deepStrictEqual(linesFor("hover-no-focus", 'const css = ".btn:hover { color: red }";\n', "a.tsx"), []);
 });
 
+test("hover-no-focus counts opacity and background-image on a control (issue #1201)", () => {
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { opacity: 0.8; }\n", "buttons.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { background-image: linear-gradient(#4f46e5, #4338ca); }\n", "buttons.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", "a:hover { opacity: .7; }\n", "buttons.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { opacity: 0.8; }\n.btn:focus-visible { outline: 2px solid #4338ca; }\n", "buttons.css"), []);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".card:hover { opacity: 0.8; }\n", "buttons.css"), []);
+});
+
 test("hover-no-focus reads tab as a whole word in a class name (issue #1029)", () => {
   const hover = (sel) => linesFor("hover-no-focus", `${sel}:hover { color: #222; }
 `, "a.css");
@@ -85,6 +93,37 @@ test("accent-word flags one colored, italic or highlighted phrase inside a headi
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Favorites <i class="fa fa-star"></i></h1>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Total <span class="tabular-nums">$9</span></h1>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("accent-word", '<h4>Ship <span class="text-indigo-600">faster</span></h4>\n', "a.html"), []);
+});
+
+test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #1194)", () => {
+  const flagged = [
+    '<Heading fontSize="5xl">Meditation for the <Text as="span" color="green.400">sleepless</Text></Heading>\n',
+    '<Heading as="h1">Build <Text as={"span"} color={"purple.500"}>faster</Text> today</Heading>\n',
+    "<Heading as='h2'>Build <Text as={'span'} color='purple.500'>faster</Text> today</Heading>\n",
+    '<h1>Build <Text as="span" color="purple.500">faster</Text> today</h1>\n',
+    // An `as` in another prop's value does not make the Heading an h4, and a comparison in color={...}
+    // does not end the Text tag.
+    "<Heading title='Render as=\"h4\"'>Build <Text as=\"span\" color=\"green.400\">faster</Text> today</Heading>\n",
+    '<h1>Build <Text as="span" color={score > 0 ? "green.400" : "red.400"}>faster</Text> today</h1>\n',
+  ];
+  for (const src of flagged) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
+  const quiet = [
+    // Bold only: not counted for <strong> either.
+    '<Heading>Build faster <Text as="span" fontWeight="bold">today</Text></Heading>\n',
+    // A heading level below h3, and a Text that is not a span.
+    '<Heading as="h4">Build <Text as="span" color="purple.500">faster</Text> today</Heading>\n',
+    '<Heading as={"h6"}>Build <Text as="span" color="purple.500">faster</Text> today</Heading>\n',
+    '<Heading>Build <Text color="purple.500">faster</Text> today</Heading>\n',
+    // Nothing else in the heading, and a lower-case tag of the same name.
+    '<Heading><Text as="span" color="purple.500">Faster</Text></Heading>\n',
+    '<heading>Build <Text as="span" color="purple.500">faster</Text> today</heading>\n',
+    // `color` and `as` written inside another prop's value are not props of the Text.
+    '<h1>Build <Text as="span" title=\'Use color="green.400"\' fontWeight="bold">faster</Text> today</h1>\n',
+    '<h1>Build <Text title=\'as="span" color="green.400"\'>faster</Text> today</h1>\n',
+    // A Text outside any heading.
+    '<Text>Build <Text as="span" color="purple.500">faster</Text> today</Text>\n',
+  ];
+  for (const src of quiet) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
 });
 
 test("accent-word reads an accent class from a CSS module (issue #1152)", () => {
@@ -330,6 +369,31 @@ test("template-punctuation reads an arrow in its own span at the end of a label 
   }
 });
 
+test("template-punctuation reads a middle dot in its own span between meta pieces (issue #1195)", () => {
+  const flagged = [
+    '<p>Design <span aria-hidden="true">&middot;</span> 5 min read <span aria-hidden="true">&middot;</span> Mar 16</p>\n',
+    '<div>{post.category}<span aria-hidden="true">·</span>{post.readTime}<span aria-hidden="true">·</span>{post.date}</div>\n',
+    "<p>Design <span>&bull;</span> 5 min read <span>&bull;</span> Mar 16</p>\n",
+    '<p>Design <span class="mx-1">&#183;</span> 5 min read <span class="mx-1">&#183;</span> Mar 16</p>\n',
+    // More than one space after the last span, and a ">" inside the span's attribute value.
+    '<p>Design <span>&middot;</span> 5 min read <span>&middot;</span>  Mar 16</p>\n',
+    '<p>Design <span title="a > b">&middot;</span> 5 min read <span title="a > b">&middot;</span> Mar 16</p>\n',
+    "<p>Design <span title='a > b'>&middot;</span> 5 min read <span>&middot;</span>\n  Mar 16</p>\n",
+    // A dot in a span next to a dot in the text.
+    '<p>Design <span aria-hidden="true">&middot;</span> 5 min read &middot; Mar 16</p>\n',
+  ];
+  for (const src of flagged) assert.deepStrictEqual(linesFor("template-punctuation", src, "PostMeta.tsx"), [1], src);
+  const quiet = [
+    // One dot between two pieces is not counted.
+    '<p>Design <span aria-hidden="true">&middot;</span> 5 min read</p>\n',
+    // A span with more than the dot is not a separator.
+    '<p>Design <span>&middot; new</span> 5 min read <span>&middot; new</span> Mar 16</p>\n',
+    // Two spans of different content, no dot.
+    '<p>Design <span>by</span> 5 min read <span>on</span> Mar 16</p>\n',
+  ];
+  for (const src of quiet) assert.deepStrictEqual(linesFor("template-punctuation", src, "PostMeta.tsx"), [], src);
+});
+
 test("placeholder-content reads the random avatar services", () => {
   const rulesFor = (src) => scanSource(src, "Team.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<img src="https://avatar.iran.liara.run/public" alt="" />\n'), ["placeholder-content"]);
@@ -352,6 +416,33 @@ test("placeholder-content reads the random avatar services", () => {
   assert.deepStrictEqual(rulesFor('<img src="https://fakestoreapi.com/img/1.jpg" alt="" />\n'), ["placeholder-content"]);
   // A real photo stays quiet.
   assert.deepStrictEqual(rulesFor('<img src="/team/ada.jpg" alt="Ada" />\n'), []);
+});
+
+test("placeholder-content reads Tailwind UI's sample logos (issue #1191)", () => {
+  const rulesFor = (src) => scanSource(src, "LogoCloud.tsx", { kind: "web" }).filter((f) => f.rule === "placeholder-content").map((f) => f.line);
+  const logos = [
+    '<img src="https://tailwindui.com/img/logos/158x48/transistor-logo-gray-900.svg" alt="Transistor" />',
+    '<img src="https://tailwindcss.com/plus-assets/img/logos/158x48/reform-logo-gray-900.svg" alt="Reform" />',
+    '<img src="https://tailwindui.com/plus/img/logos/mark.svg?color=indigo&shade=600" alt="Your Company" />',
+    '<img src="https://tailwindui.com/plus-assets/img/logos/48x48/tuple.svg" alt="Tuple" />',
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(rulesFor(logos), [1, 2, 3, 4]);
+  // A local copy could be a real customer, and other Tailwind pages are not sample logos.
+  assert.deepStrictEqual(rulesFor('<img src="/logos/transistor.svg" alt="Transistor" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<a href="https://tailwindcss.com/docs/installation">Docs</a>\n'), []);
+  // Any folder name before img/logos/, and the host in any case.
+  assert.deepStrictEqual(rulesFor('<img src="https://tailwindui.com/assets%20v2/img/logos/mark.svg" alt="" />\n'), [1]);
+  assert.deepStrictEqual(rulesFor('<img src="https://TailwindUI.com/img/logos/mark.svg" alt="" />\n'), [1]);
+  assert.deepStrictEqual(rulesFor('<img src="//www.tailwindui.com/img/logos/mark.svg" alt="" />\n'), [1]);
+  // A look-alike host is not Tailwind's.
+  assert.deepStrictEqual(rulesFor('<img src="https://my-tailwindui.com/img/logos/acme.svg" alt="" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="https://cdn.example.com/tailwindui.com/img/logos/acme.svg" alt="" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<img src="https://cdn.example.com//tailwindui.com/img/logos/acme.svg" alt="" />\n'), []);
+  // A port after the host and an empty path segment still read as Tailwind's.
+  assert.deepStrictEqual(rulesFor('<img src="https://tailwindui.com:443/img/logos/mark.svg" alt="" />\n'), [1]);
+  assert.deepStrictEqual(rulesFor('<img src="https://tailwindui.com/plus//img/logos/mark.svg" alt="" />\n'), [1]);
+  assert.deepStrictEqual(rulesFor("const logo = url('//tailwindui.com/img/logos/mark.svg');\n"), [1]);
 });
 
 test("placeholder-content flags stock faces, placeholder images and placeholder names, not input placeholders", () => {
@@ -407,6 +498,24 @@ test("hidden-at-rest reads AOS's two-class pair", () => {
   // GSAP's data attribute and class spellings are the same pair.
   assert.deepStrictEqual(rulesFor("[data-gsap] { opacity: 0; }\n[data-gsap].gsap-in { opacity: 1; }\n"), ["hidden-at-rest"]);
   assert.deepStrictEqual(rulesFor(".gsap-fade { opacity: 0; }\n.gsap-fade.is-in { opacity: 1; }\n"), ["hidden-at-rest"]);
+});
+
+test("hidden-at-rest reads a BEM modifier and a reveal class written first (#1209)", () => {
+  const check = (css) => linesFor("hidden-at-rest", css, "a.css");
+  // A BEM modifier of the hidden class (.reveal--visible) is the same reveal.
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal--visible { opacity: 1; }\n"), [1]);
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal__shown { opacity: 1; }\n"), [1]);
+  // So is the reveal class written last (.is-visible.reveal), which the control below covers the
+  // other way round.
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.is-visible.reveal { opacity: 1; }\n"), [1]);
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.reveal.is-visible { opacity: 1; }\n"), [1]);
+  // An unrelated class, and a modifier with no reveal, stay quiet.
+  assert.deepStrictEqual(check(".reveal { opacity: 0; }\n.other { opacity: 1; }\n"), []);
+  assert.deepStrictEqual(check(".card { opacity: 0; }\n.card--visible { opacity: 1; }\n"), []);
+  // Repeated BEM suffixes must not backtrack: this one used to take seconds (#1209 review).
+  const started = Date.now();
+  assert.deepStrictEqual(check(`.reveal { opacity: 0; }\n.reveal${"--a".repeat(16)}#x { opacity: 1; }\n`), []);
+  assert.ok(Date.now() - started < 1000, "hostile BEM suffix should not stall the scan");
 });
 
 test("hidden-at-rest respects scripting media guards (issue #1032)", () => {
@@ -513,6 +622,20 @@ test("animate-layout flags transitions and keyframes on width, height, position 
   assert.deepStrictEqual(linesFor("animate-layout", "@keyframes loading-bar { to { width: 100% } }\n@keyframes rise { to { transform: none } }\n", "a.css"), []);
 });
 
+test("animate-layout reads the logical sizes block-size and inline-size (issue #1197)", () => {
+  assert.deepStrictEqual(linesFor("animate-layout", ".panel { transition: block-size 0.3s ease; }\n", "panel.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", ".sidebar { transition: inline-size 0.2s; }\n", "panel.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", ".sidebar { transition-property: inline-size; }\n", "panel.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", "@keyframes open { from { block-size: 0 } to { block-size: 20rem } }\n", "panel.css"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<div className="transition-[block-size] duration-200" />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", 'const style = { transition: "inline-size .2s ease" };\n', "a.tsx"), [1]);
+  // The min- and max- forms stay quiet, like max-height.
+  assert.deepStrictEqual(linesFor("animate-layout", ".panel { transition: max-block-size 0.3s; }\n", "panel.css"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", ".panel { transition: min-inline-size 0.3s; }\n", "panel.css"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", 'const style = { transition: "max-block-size .2s" };\n', "a.tsx"), []);
+  assert.deepStrictEqual(linesFor("animate-layout", "@keyframes open2 { from { max-block-size: 0 } to { max-block-size: 20rem } }\n", "panel.css"), []);
+});
+
 test("rtl-physical flags bare border-l, border-r and one-sided rounded corners (issue #1100)", () => {
   const rtl = (cls) => scanSource(`<html dir="rtl"><aside className="${cls}">x</aside></html>\n`, "Side.tsx", { kind: "web" })
     .filter((f) => f.rule === "rtl-physical").length;
@@ -540,6 +663,21 @@ test("rtl-physical flags left and right sides on a right-to-left screen", () => 
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ml-4 rtl:mr-4 rtl:ml-0">x</div>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="ltr">\n<div class="ml-4">x</div>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ms-4 pe-2 text-start">x</div>\n', "a.html"), []);
+});
+
+test("rtl-physical reads left and right in a React inline style (issue #1198)", () => {
+  const rules = (s) => scanSource(s, "Card.tsx", { kind: "web" }).filter((f) => f.rule === "rtl-physical").map((f) => f.rule + ":" + f.line);
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ marginLeft: 16 }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ paddingRight: 8, textAlign: "left" }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ position: "absolute", left: 0 }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ borderLeftWidth: 2 }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ float: "right" }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);
+  // Once per file.
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ marginLeft: 16 }}>a</div>\n<div style={{ paddingRight: 8 }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);
+  // The logical keys, a start or center alignment, and a page that is not right to left stay quiet.
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ marginInlineStart: 16, paddingInlineEnd: 8, insetInlineStart: 0 }}>مرحبا</div></html>\n'), []);
+  assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ textAlign: "start" }}>مرحبا</div></html>\n'), []);
+  assert.deepStrictEqual(rules("<div style={{ marginLeft: 16 }}>Hello</div>\n"), []);
 });
 
 test("rtl-physical flags left, right and the corner radii in CSS on a right-to-left screen (issue #1033)", () => {

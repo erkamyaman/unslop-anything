@@ -156,6 +156,8 @@ const runRule = (ruleId, stack, source, ms) => {
 };
 const repeat = (s, chars) => s.repeat(Math.ceil(chars / s.length));
 const hostile = [
+  ["rtl-physical", "js", repeat("style={{ ", 300000)],
+  ["rtl-physical", "js", repeat("style={{ a: { ", 300000)],
   ["hover-scale", "css", repeat("&:hover { transform: translate(", 16000)],
   ["hover-scale", "css", repeat(":hover { a:b; ", 200000)],
   ["clickable-div", "js", repeat("<a ", 60000)],
@@ -202,6 +204,8 @@ const hostile = [
   ["placeholder-label", "js", repeat("<input placeholder=", 200000)],
   ["nested-cards", "js", repeat("<Card ", 200000)],
   ["nested-cards", "kotlin", repeat("Card {", 200000)],
+  ["nested-cards", "swift", repeat("GroupBox(", 20000)],
+  ["nested-cards", "swift", repeat("GroupBox { GroupBox {} }\n", 25000)],
   ["slop-gradient", "js", repeat("linear-gradient(", 200000)],
   ["slop-gradient", "js", repeat('cn("bg-gradient-to-r") ', 300000)],
   ["slop-gradient", "js", repeat('cn(cn("bg-gradient-to-r from-[#7c3aed]") ', 300000)],
@@ -434,6 +438,40 @@ test("nested cards after a triple-quoted string with quotes and braces inside ar
   assert.deepStrictEqual(linesFor("nested-cards", kotlin, "A.kt"), [1]);
   assert.deepStrictEqual(linesFor("nested-cards", 'Card { Text("""x"""); Card {} }\n', "A.kt"), [1]);
   assert.deepStrictEqual(linesFor("nested-cards", "var s = '''say '}';''';\nCard(child: Card(child: Text(s)));\n", "a.dart"), [2]);
+});
+
+test("nested-cards reads a GroupBox inside a GroupBox in SwiftUI (#1159)", () => {
+  const rule = (src) => linesFor("nested-cards", src, "Plan.swift");
+  assert.deepStrictEqual(rule('GroupBox("Plan") {\n  GroupBox("Usage") {\n    Text("12 of 20 seats")\n  }\n}\n'), [1]);
+  assert.deepStrictEqual(rule('GroupBox {\n  GroupBox {\n    Text("x")\n  }\n}\n'), [1]);
+  assert.deepStrictEqual(rule('GroupBox("Plan") {\n  Text("12 of 20 seats")\n}\n'), []);
+  assert.deepStrictEqual(rule('VStack {\n  Text("12 of 20 seats")\n}\n.padding()\n.background(.background, in: RoundedRectangle(cornerRadius: 16))\n'), []);
+  // A content: argument nests like a trailing closure.
+  assert.deepStrictEqual(rule('GroupBox(content: { GroupBox { Text("x") } })\n'), [1]);
+  // Three nested GroupBoxes are one card, reported once.
+  assert.deepStrictEqual(rule('GroupBox {\n  GroupBox {\n    GroupBox {\n      Text("x")\n    }\n  }\n}\n'), [1]);
+  // A single GroupBox with a content: argument is still one container.
+  assert.deepStrictEqual(rule('GroupBox(content: { Text("x") })\n'), []);
+});
+
+test("entrance-everywhere reads Moti's from and translateY (#1160)", () => {
+  const three = (t) => [1, 2, 3].map((n) => t.replace("N", n)).join("\n") + "\n";
+  const rule = (src) => linesFor("entrance-everywhere", src, "HomeScreen.tsx");
+  assert.deepStrictEqual(rule(three("<MotiView from={{ opacity: 0, translateY: 24 }} animate={{ opacity: 1, translateY: 0 }}>N</MotiView>")), [1]);
+  // No animate target, or an already-visible start, is not an entrance.
+  assert.deepStrictEqual(rule(three("<MotiView from={{ opacity: 0, translateY: 24 }}>N</MotiView>")), []);
+  assert.deepStrictEqual(rule(three("<MotiView from={{ opacity: 1 }} animate={{ opacity: 1 }}>N</MotiView>")), []);
+  // animate has to belong to the Moti tag itself, not to a child or a quoted value.
+  assert.deepStrictEqual(rule(three('<MotiView from={{ opacity: 0, translateY: 24 }}><Child animate={{ x: 1 }}>N</Child></MotiView>')), []);
+  assert.deepStrictEqual(rule(three('<MotiView from={{ opacity: 0, translateY: 24 }} title="animate={{ x: 1 }}">N</MotiView>')), []);
+  assert.deepStrictEqual(rule(three("<MotiView animate={{ opacity: 1 }}>N</MotiView>")), []);
+  // Markup written inside a string literal is not a component.
+  assert.deepStrictEqual(rule(three("const a = '<MotiView from={{ opacity: 0, translateY: 24 }} animate={{ opacity: 1 }}>x</MotiView>';")), []);
+  // translateX counts the same way in a Motion initial.
+  assert.deepStrictEqual(
+    linesFor("entrance-everywhere", three('<motion.section initial={{ opacity: 0, translateX: -24 }} whileInView={{ opacity: 1, translateX: 0 }}>N</motion.section>'), "Landing.tsx"),
+    [1],
+  );
 });
 
 test("unverified-claim reads each of many star runs in one file the same as on its own (#617)", () => {
