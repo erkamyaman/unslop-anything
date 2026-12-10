@@ -2543,6 +2543,42 @@ test("welcome-back catches a name wrapped in an inline element after the comma (
   assert.deepStrictEqual(lines("<h1>Welcome back, <span>World</span></h1>\n"), [], "generic greeting word in inline tag");
 });
 
+test("welcome-back catches greetings with there before the comma", () => {
+  const lines = (src, file = "Home.tsx") =>
+    scanSource(src, file, { kind: "web" })
+      .filter((f) => f.rule === "welcome-back")
+      .map((f) => f.line);
+
+  // Greetings with "there" before the comma.
+  assert.deepStrictEqual(
+    lines("<h1>Hi there, {user.name}!</h1>\n"),
+    [1],
+  );
+
+  assert.deepStrictEqual(
+    lines("<h1>Hey there, {user.firstName} 👋</h1>\n"),
+    [1],
+  );
+
+  assert.deepStrictEqual(
+    lines("<h1>{`Hello there, ${name}`}</h1>\n"),
+    [1],
+  );
+
+  // Inline element after the comma.
+  assert.deepStrictEqual(
+    lines("<h1>Hi there, <strong>{name}</strong></h1>\n"),
+    [1],
+  );
+
+  // These should not trigger false positives.
+  assert.deepStrictEqual(lines("<h1>Hi there</h1>\n"), []);
+  assert.deepStrictEqual(
+    lines("<p>Hi there, here is what changed overnight.</p>\n"),
+    [],
+  );
+});
+
 test("XML ignore comments work", () => {
   const src = '<resources>\n  <!-- unslop-anything-ignore template-theme -->\n  <color name="purple_500">#6200EE</color>\n</resources>\n';
   assert.deepStrictEqual(scanSource(src, "colors.xml"), []);
