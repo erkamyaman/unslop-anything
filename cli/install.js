@@ -76,7 +76,10 @@ const seen = new Set();
 for (let i = 0; i < args.length; i++) {
   if (withValue.includes(args[i])) {
     if (!args[i + 1] || args[i + 1].startsWith("--")) {
-      console.error(usage);
+      const reason = args[i] === "--agent"
+        ? `Missing value for --agent. Choose from ${Object.keys(AGENTS).join(", ")}.`
+        : "Missing value for --dir. Pass the skills folder to install into.";
+      console.error(`${reason}\n\n${usage}`);
       process.exit(1);
     }
     if (seen.has(args[i])) {

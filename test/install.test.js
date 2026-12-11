@@ -149,6 +149,9 @@ test("--agent with a repeated or missing flag value is rejected before anything 
       const run = install(args, { home, cwd });
       assert.strictEqual(run.status, 1, args.join(" "));
       assert.match(run.stderr, /Usage:/, args.join(" "));
+      if (args.at(-1) === "--agent") {
+        assert.match(run.stderr, /^Missing value for --agent\. Choose from /, args.join(" "));
+      }
       assert.deepStrictEqual(fs.readdirSync(home), [], args.join(" "));
       assert.deepStrictEqual(fs.readdirSync(cwd), [], args.join(" "));
     }
@@ -160,9 +163,13 @@ test("--agent with a repeated or missing flag value is rejected before anything 
 test("--agent followed by another flag prints usage, not Unknown command", () => {
   const home = tmp("unslop-home-");
   try {
-    for (const args of [["--agent", "--dir", "x"], ["--dir", "--project"]]) {
+    for (const [args, pattern] of [
+      [["--agent", "--dir", "x"], /^Missing value for --agent\. Choose from /],
+      [["--dir", "--project"], /^Missing value for --dir\. Pass the skills folder to install into\./],
+    ]) {
       const run = install(args, { home });
       assert.strictEqual(run.status, 1);
+      assert.match(run.stderr, pattern);
       assert.match(run.stderr, /Usage:/);
       assert.ok(!/Unknown command/.test(run.stderr), run.stderr);
     }
