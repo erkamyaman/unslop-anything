@@ -185,6 +185,35 @@ test("--agent rejects names that only exist on the object prototype", () => {
   }
 });
 
+test("Installer: --agent \"claude,\" drops empty entries, --agent claude,claude deduplicates, and --agent \",\" fails", () => {
+  const home = tmp("unslop-home-");
+  try {
+    const trailing = install(["--agent", "claude,"], { home });
+    assert.strictEqual(trailing.status, 0, trailing.stderr);
+    assert.match(trailing.stdout, /Claude Code/);
+
+    const extra = install(["--agent", "claude, ,codex"], { home });
+    assert.strictEqual(extra.status, 0, extra.stderr);
+    assert.match(extra.stdout, /Claude Code/);
+    assert.match(extra.stdout, /Codex/);
+
+    const dup = install(["--agent", "claude,claude"], { home });
+    assert.strictEqual(dup.status, 0, dup.stderr);
+    assert.strictEqual(dup.stdout.match(/^Claude Code$/gm)?.length, 1, dup.stdout);
+    assert.strictEqual(dup.stdout.match(/in Claude Code:/g)?.length, 1, dup.stdout);
+
+    const shared = install(["--agent", "codex,cursor"], { home });
+    assert.strictEqual(shared.status, 0, shared.stderr);
+    assert.match(shared.stdout, /Codex, Cursor/);
+
+    const empty = install(["--agent", ","], { home });
+    assert.strictEqual(empty.status, 1);
+    assert.match(empty.stderr, /No agent named/);
+  } finally {
+    rmAll(home);
+  }
+});
+
 test("a skill folder that is a link to someone's clone is not written through", () => {
   const home = tmp("unslop-home-");
   const clone = tmp("unslop-clone-");
