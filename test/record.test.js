@@ -39,6 +39,24 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
 });
 
+test("record reads router calls without picking up ordinary push and replace calls (issue #1279)", () => {
+  const source = [
+    'name.replace("-", "_");',
+    'text.replace("a", "b");',
+    'list.push("featured");',
+    'router.push("/home");',
+    'router.replace("/login");',
+    'navigate("/orders");',
+    'this.router.navigateByUrl("/x");',
+    'this.router.navigate(["/y"]);',
+    'navigation.navigate("Profile");',
+    'history.push("/settings");',
+  ].join("\n");
+  assert.deepStrictEqual(values(source, "a.tsx"), [
+    "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
+  ]);
+});
+
 test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
