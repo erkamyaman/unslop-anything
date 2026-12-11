@@ -203,8 +203,14 @@ function main(argv) {
   let record;
   try {
     record = JSON.parse(fs.readFileSync(recordFile, "utf8"));
-  } catch {
-    console.error(`No wiring record at ${recordFile}. Run it without --check before the first edit.`);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      console.error(`No wiring record at ${recordFile}. Run it without --check before the first edit.`);
+    } else if (error instanceof SyntaxError) {
+      console.error(`${recordFile} is not valid JSON. Fix it or restore it before checking the wiring.`);
+    } else {
+      console.error(`Could not read the wiring record at ${recordFile}. ${error.message}`);
+    }
     return 1;
   }
   let items;
