@@ -226,10 +226,14 @@ const project = args.includes("--project");
 const requested = option("--agent");
 let agents;
 if (requested) {
-  agents = requested.split(",").map((a) => a.trim().toLowerCase());
+  agents = [...new Set(requested.split(",").map((a) => a.trim().toLowerCase()).filter((a) => a !== ""))];
   const unknown = agents.filter((a) => !Object.hasOwn(AGENTS, a));
   if (unknown.length) {
     console.error(`Unknown agent: ${unknown.join(", ")}. Choose from ${Object.keys(AGENTS).join(", ")}.`);
+    process.exit(1);
+  }
+  if (!agents.length) {
+    console.error(`Unknown agent: . Choose from ${Object.keys(AGENTS).join(", ")}.`);
     process.exit(1);
   }
 } else {
