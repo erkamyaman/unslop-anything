@@ -28,7 +28,17 @@
     var controls = all(CONTROLS);
     var R = { viewport: [g.innerWidth, g.innerHeight], controls: controls.length };
     R.noName = controls.filter(function (e) { return !name(e); }).map(function (e) { return e.outerHTML.slice(0, 100); });
-    R.small = controls.filter(function (e) { var r = box(e); return r.width < min || r.height < min; })
+    // WCAG 2.5.8 exempts a target that sits inside a sentence or block of text, because its size
+    // is the line height: "terms" and "privacy policy" in a footnote are not small controls
+    // (issue #1284). A standalone link that is really too small still counts.
+    var inText = function (e) {
+      if (!/^(A|BUTTON)$/.test(e.tagName)) return false;
+      var p = e.parentElement, left;
+      if (!p || /^(BUTTON|A)$/.test(p.tagName)) return false;
+      left = (p.textContent || "").replace((e.textContent || ""), "").trim();
+      return left.length >= 20;
+    };
+    R.small = controls.filter(function (e) { var r = box(e); return (r.width < min || r.height < min) && !inText(e); })
       .map(function (e) { var r = box(e); return name(e).slice(0, 24) + " " + Math.round(r.width) + "x" + Math.round(r.height); });
     R.positiveTabindex = all("[tabindex]").filter(function (e) { return parseInt(e.getAttribute("tabindex"), 10) > 0; }).length;
     R.imgNoAlt = all("img").filter(function (e) { return e.getAttribute("alt") === null; }).length;
