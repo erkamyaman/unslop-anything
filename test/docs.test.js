@@ -50,6 +50,13 @@ test("rule ids named in square brackets in the docs are detector rules", () => {
   assert.ok(seen > 20, `only ${seen} rule ids found`);
 });
 
+test("every detector rule id appears in tells.md or web.md", () => {
+  const docs = `${read(path.join(reference, "tells.md"))}\n${read(path.join(reference, "web.md"))}`;
+  for (const r of rules) {
+    assert.ok(docs.includes(`\`${r.id}\``), `rule ${r.id} is missing from tells.md and web.md`);
+  }
+});
+
 test("Visits: off is spelled one way where the chart and the report define it", () => {
   for (const [name, text] of [["chart.md", chartMd], ["report.md", reportMd], ["SKILL.md", skillMd]]) {
     assert.ok(text.includes("`Visits: off`"), `${name} does not say \`Visits: off\``);
