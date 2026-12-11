@@ -22,7 +22,11 @@
     var label = function (e) { return e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/)[0] : ""); };
     var name = function (e) {
       var l = e.getAttribute("aria-labelledby"), t = l && doc.getElementById(l.split(" ")[0]);
-      return (e.getAttribute("aria-label") || (t && t.textContent) || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
+      // A control can be named by the alt of an image it holds: a logo link or an icon button.
+      // An empty alt is decorative and names nothing (issue #1281).
+      var img = e.querySelector && e.querySelector('img[alt]');
+      var alt = img ? (img.getAttribute("alt") || "").trim() : "";
+      return (e.getAttribute("aria-label") || (t && t.textContent) || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || alt || "").trim();
     };
 
     var controls = all(CONTROLS);
