@@ -69,6 +69,27 @@
     var P = function (s) {
       var m = s.match(/rgba?\(([^)]+)\)/), a;
       if (m) { a = m[1].split(/[ ,/]+/).filter(Boolean).map(parseFloat); return [a[0], a[1], a[2], a.length > 3 ? a[3] : 1]; }
+      // Tailwind v4 writes its palette in oklch(), and Chrome keeps it that way in computed
+      // styles, so the probe has to read it (issue #1283).
+      m = s.match(/oklch\(([^)]+)\)/);
+      if (m) {
+        var p = m[1].split(/[ ,/]+/).filter(Boolean);
+        var L = parseFloat(p[0]) / (String(p[0]).indexOf("%") > -1 ? 100 : 1);
+        var C = parseFloat(p[1]);
+        var h = parseFloat(p[2]) * Math.PI / 180;
+        var okA = C * Math.cos(h), okB = C * Math.sin(h);
+        var ll = L + 0.3963377774 * okA + 0.2158037573 * okB;
+        var mm = L - 0.1055613458 * okA - 0.0638541728 * okB;
+        var ss = L - 0.0894841775 * okA - 1.291485548 * okB;
+        var l3 = ll * ll * ll, m3 = mm * mm * mm, s3 = ss * ss * ss;
+        var enc = function (v) { v = Math.max(0, Math.min(1, v)); return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; };
+        return [
+          enc(4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3) * 255,
+          enc(-1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3) * 255,
+          enc(-0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3) * 255,
+          p.length > 3 ? parseFloat(p[3]) : 1
+        ];
+      }
       m = s.match(/color\(srgb ([^)]+)\)/);
       if (m) { a = m[1].split(/[ /]+/).filter(Boolean).map(parseFloat); return [a[0] * 255, a[1] * 255, a[2] * 255, a.length > 3 ? a[3] : 1]; }
       return null;
