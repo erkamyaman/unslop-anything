@@ -557,6 +557,16 @@ test("oops-error reads one adverb between went or gone and wrong (issue #1188)",
   assert.deepStrictEqual(lines("<p>Something went in the wrong direction</p>\n"), []);
 });
 
+test("oops-error and welcome-back read Portuguese and Italian", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Algo deu errado</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Qualcosa è andato storto</p>\n"), ["oops-error"]);
+  assert.deepStrictEqual(rulesFor("<p>Bem-vindo de volta, Ana</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Bentornato, Ana</p>\n"), ["welcome-back"]);
+  // The English and Spanish forms keep their behaviour.
+  assert.deepStrictEqual(rulesFor("<p>Something went wrong</p>\n"), ["oops-error"]);
+});
+
 test("oops-error reads the non-English dead ends", () => {
   const rulesFor = (src) => scanSource(src, "Error.tsx").map((f) => f.rule);
   for (const line of ["Algo salió mal", "Se ha producido un error", "Etwas ist schiefgelaufen", "Ein Fehler ist aufgetreten", "Une erreur est survenue"]) {
