@@ -11,8 +11,13 @@ const usage = `Usage:
   npx unslop-anything hook --project   the same for this project only, on every UI file
   npx unslop-anything hook --remove    take the hook out again (add --project for this project)`;
 
-const ours = (entry) =>
-  Array.isArray(entry && entry.hooks) && entry.hooks.some((h) => typeof h.command === "string" && /unslop-anything/.test(h.command) && /hook\.js/.test(h.command));
+// Our command is one of the commands an entry can hold, not the entry itself: another tool's
+// formatter often sits under the same matcher (issue #1280).
+const isOurs = (h) =>
+  !!h && typeof h.command === "string" && /unslop-anything/.test(h.command) && /hook\.js/.test(h.command);
+const ours = (entry) => Array.isArray(entry && entry.hooks) && entry.hooks.some(isOurs);
+// The entry without our command, and without an empty hook list.
+const withoutOurs = (entry) => ({ ...entry, hooks: (Array.isArray(entry && entry.hooks) ? entry.hooks : []).filter((h) => !isOurs(h)) });
 
 module.exports = function hook(args) {
   if (args.includes("--help") || args.includes("-h")) {
@@ -51,14 +56,17 @@ module.exports = function hook(args) {
 
   const hooks = settings.hooks && typeof settings.hooks === "object" ? settings.hooks : {};
   const list = Array.isArray(hooks.PostToolUse) ? hooks.PostToolUse : [];
-  const others = list.filter((entry) => !ours(entry));
+  const present = list.some(ours);
+  // Every entry loses only our command: a formatter sharing the matcher stays where it is.
+  const stripped = () => list.map(withoutOurs).filter((entry) => entry.hooks.length);
 
   if (remove) {
-    if (others.length === list.length) {
+    if (!present) {
       console.log(`No unslop-anything hook in ${settingsPath}.`);
       return 0;
     }
-    if (others.length) hooks.PostToolUse = others;
+    const left = stripped();
+    if (left.length) hooks.PostToolUse = left;
     else delete hooks.PostToolUse;
     if (Object.keys(hooks).length) settings.hooks = hooks;
     else delete settings.hooks;
@@ -70,7 +78,13 @@ module.exports = function hook(args) {
     const command = project
       ? `node "$CLAUDE_PROJECT_DIR/.claude/skills/unslop-anything/scripts/hook.js" --always`
       : `node "${script}"`;
-    hooks.PostToolUse = [...others, { matcher: MATCHER, hooks: [{ type: "command", command, timeout: 10 }] }];
+    // Ours is added to the entry that already uses the matcher, so a formatter under it keeps
+    // running, and a stale copy of our own command is dropped first.
+    const base = stripped();
+    const target = base.find((entry) => entry.matcher === MATCHER);
+    if (target) target.hooks.push({ type: "command", command, timeout: 10 });
+    else base.push({ matcher: MATCHER, hooks: [{ type: "command", command, timeout: 10 }] });
+    hooks.PostToolUse = base;
     settings.hooks = hooks;
   }
 

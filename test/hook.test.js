@@ -88,6 +88,28 @@ test("hook adds one entry to the global settings, keeps other hooks, and --remov
   });
 });
 
+test("hook keeps another command that shares its matcher (issue #1280)", () => {
+  withDir((home) => {
+    assert.strictEqual(cli(["--agent", "claude"], { cwd: home, home }).status, 0);
+    const settingsPath = path.join(home, ".claude", "settings.json");
+    const formatter = { type: "command", command: "npx prettier --write" };
+    const shared = { matcher: "Write|Edit|MultiEdit", hooks: [formatter] };
+    fs.writeFileSync(settingsPath, JSON.stringify({ hooks: { PostToolUse: [shared] } }));
+
+    assert.strictEqual(cli(["hook"], { cwd: home, home }).status, 0);
+    const added = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+    const entry = added.hooks.PostToolUse[0];
+    // Ours joins the existing entry instead of replacing it, so the formatter still runs.
+    assert.strictEqual(added.hooks.PostToolUse.length, 1);
+    assert.strictEqual(entry.hooks.length, 2);
+    assert.strictEqual(entry.hooks[0].command, "npx prettier --write");
+
+    assert.strictEqual(cli(["hook", "--remove"], { cwd: home, home }).status, 0);
+    // --remove takes only our command out; the formatter keeps its entry.
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(settingsPath, "utf8")), { hooks: { PostToolUse: [shared] } });
+  });
+});
+
 test("hook --project writes the project settings with a portable command that runs on every UI file", () => {
   withDir((root) => {
     const home = path.join(root, "home");
