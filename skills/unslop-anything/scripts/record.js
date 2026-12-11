@@ -200,11 +200,21 @@ function main(argv) {
     return 0;
   }
 
+  let raw;
+  try {
+    raw = fs.readFileSync(recordFile, "utf8");
+  } catch (e) {
+    if (e?.code === "ENOENT") {
+      console.error(`No wiring record at ${recordFile}. Run it without --check before the first edit.`);
+      return 1;
+    }
+    throw e;
+  }
   let record;
   try {
-    record = JSON.parse(fs.readFileSync(recordFile, "utf8"));
+    record = JSON.parse(raw);
   } catch {
-    console.error(`No wiring record at ${recordFile}. Run it without --check before the first edit.`);
+    console.error(`Wiring record at ${recordFile} is not valid JSON. Re-record it without --check.`);
     return 1;
   }
   let items;
