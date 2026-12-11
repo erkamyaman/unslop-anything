@@ -97,6 +97,15 @@ test("record --check without a record, an unknown option, and a missing target a
   });
 });
 
+test("record --check with invalid JSON reports an invalid JSON error", () => {
+  withProject({ "a.html": "<p>a</p>\n", ".unslop-wiring.json": "{not json" }, (root) => {
+    const bad = run(root, ["--check", "--file", ".unslop-wiring.json"]);
+    assert.strictEqual(bad.status, 1);
+    assert.match(bad.stderr, /not valid JSON/);
+    assert.doesNotMatch(bad.stderr, /No wiring record/);
+  });
+});
+
 test("record runs from the CLI and honours --file", () => {
   withProject({ "a.html": '<a href="/x">x</a>\n' }, (root) => {
     const out = run(root, ["record", "--file", "w.json", "."], cliPath);
