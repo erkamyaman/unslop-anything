@@ -22,7 +22,10 @@
     var label = function (e) { return e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/)[0] : ""); };
     var name = function (e) {
       var l = e.getAttribute("aria-labelledby"), t = l && doc.getElementById(l.split(" ")[0]);
-      return (e.getAttribute("aria-label") || (t && t.textContent) || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
+      var alts = e.querySelectorAll ? [].slice.call(e.querySelectorAll("img[alt]")).map(function (i) {
+        return i.getAttribute("aria-hidden") === "true" ? "" : (i.getAttribute("alt") || "").trim();
+      }).filter(Boolean).join(" ") : "";
+      return ((e.getAttribute("aria-label") || "").trim() || (t && t.textContent || "").trim() || (e.textContent || "").trim() || alts || String(e.value || "").trim() || (e.getAttribute("title") || "").trim() || (e.labels && e.labels[0] && e.labels[0].textContent || "").trim());
     };
 
     var controls = all(CONTROLS);
