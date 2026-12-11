@@ -225,8 +225,12 @@ if (dir) {
 const project = args.includes("--project");
 const requested = option("--agent");
 let agents;
-if (requested) {
-  agents = requested.split(",").map((a) => a.trim().toLowerCase());
+if (requested !== null) {
+  agents = [...new Set(requested.split(",").map((a) => a.trim().toLowerCase()).filter(Boolean))];
+  if (!agents.length) {
+    console.error(`No agent named. Choose from ${Object.keys(AGENTS).join(", ")}.`);
+    process.exit(1);
+  }
   const unknown = agents.filter((a) => !Object.hasOwn(AGENTS, a));
   if (unknown.length) {
     console.error(`Unknown agent: ${unknown.join(", ")}. Choose from ${Object.keys(AGENTS).join(", ")}.`);
