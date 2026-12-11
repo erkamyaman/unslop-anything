@@ -3648,6 +3648,9 @@ const rules = [
         // with .p-badge-dot.
         for (const b of matches(/["'][^"'\n]*\b(?:ant-badge-status-dot|p-badge-dot|el-badge__content)\b[^"'\n]*["']/g, code)) hits.push(b.index);
         for (const b of matches(/<Box\b[^>]*\bboxSize\s*=\s*\{\s*2(?:\s*\.\s*0)?\s*\}[^>]*\bborderRadius\s*=\s*["']full["'][^>]*\bbg\s*=\s*["'](?:green|emerald|teal|blue|indigo|purple|red|orange|yellow|pink)\.\d{3}["']/g, code)) hits.push(b.index);
+        // daisyUI writes the same dot as a tiny badge in a status color: badge-xs with
+        // badge-success and friends.
+        for (const b of matches(/["'][^"'\n]*(?<![\w-])badge-xs(?![\w-])[^"'\n]*(?<![\w-])badge-(?:success|warning|error|info|primary|secondary|accent)(?![\w-])[^"'\n]*["']|["'][^"'\n]*(?<![\w-])badge-(?:success|warning|error|info|primary|secondary|accent)(?![\w-])[^"'\n]*(?<![\w-])badge-xs(?![\w-])[^"'\n]*["']/g, code)) hits.push(b.index);
         // Chakra's string spellings of the same 8px dot, with <Circle> or a sized <Box>.
         for (const b of matches(/<(?:Circle|Box)\b[^>]*\b(?:size|boxSize|w|width)\s*=\s*["'](?:8px|0\.5rem)["'][^>]*\b(?:bg|background)\s*=\s*["'][a-z]+\.\d{3}["']/g, code)) hits.push(b.index);
       }
