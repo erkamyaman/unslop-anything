@@ -11936,6 +11936,15 @@ test("welcome-back reads a concatenated name followed by punctuation (#1259)", (
   assert.deepStrictEqual(rulesFor('const t = "Welcome back, " + name + " to the team page.";\n'), []);
 });
 
+test("welcome-back reads the Spanish, Italian and French greetings", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<p>Hola, Ana</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Ciao, Ana</p>\n"), ["welcome-back"]);
+  assert.deepStrictEqual(rulesFor("<p>Salut, Ana</p>\n"), ["welcome-back"]);
+  // A greeting aimed at nothing still stays quiet.
+  assert.deepStrictEqual(rulesFor("<p>Hola, mundo</p>\n"), []);
+});
+
 test("welcome-back reads the Spanish greeting (#1259)", () => {
   const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>Bienvenido de nuevo, {name}</p>\n"), ["welcome-back"]);
