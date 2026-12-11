@@ -9,3 +9,92 @@ const probePath = path.join(__dirname, "..", "skills", "unslop-anything", "scrip
 test("the DOM probe loads outside a browser and exports one function", () => {
   assert.strictEqual(typeof require(probePath), "function");
 });
+
+test("DOM probe measures contrast for oklch() text and background colors", () => {
+  const probe = require(probePath);
+  const styles = new WeakMap();
+  const makeEl = (tag, style, parentElement = null) => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      className: "",
+      textContent: "",
+      outerHTML: `<${tag}></${tag}>`,
+      children: [],
+      scrollWidth: 200,
+      clientWidth: 200,
+      parentElement,
+      getAttribute() { return null; },
+      getBoundingClientRect() { return { width: 200, height: 20, right: 200 }; },
+      closest() { return null; },
+      matches() { return false; }
+    };
+    styles.set(el, Object.assign({
+      visibility: "visible",
+      display: "block",
+      cursor: "auto",
+      textOverflow: "clip",
+      position: "static",
+      backgroundColor: "rgba(0, 0, 0, 0)",
+      backgroundImage: "none",
+      color: "rgb(0, 0, 0)",
+      fontSize: "16px",
+      fontWeight: "400",
+      opacity: "1"
+    }, style));
+    return el;
+  };
+
+  const body = makeEl("body", { backgroundColor: "rgb(255, 255, 255)" });
+  body.querySelectorAll = () => [];
+
+  const lightOnWhite = makeEl("p", { backgroundColor: "rgb(255, 255, 255)", color: "oklch(0.85 0 0)" }, body);
+  const lightOnDark = makeEl("p", { backgroundColor: "oklch(0.2 0 0)", color: "rgb(212, 212, 212)" }, body);
+  const pctLightOnWhite = makeEl("p", { backgroundColor: "rgb(255, 255, 255)", color: "oklch(85% 0 none)" }, body);
+  const alphaDarkBg = makeEl("p", { backgroundColor: "oklch(0.2 0 0 / 0.9)", color: "rgb(255, 255, 255)" }, body);
+  const chromaticFail = makeEl("p", { backgroundColor: "rgb(255, 255, 255)", color: "oklch(0.627955 0.257683 29.2339)" }, body);
+
+  const textNodes = [
+    { nodeValue: "Light gray text on white.", parentElement: lightOnWhite },
+    { nodeValue: "Light gray text on near-black.", parentElement: lightOnDark },
+    { nodeValue: "Percent lightness on white.", parentElement: pctLightOnWhite },
+    { nodeValue: "White text on translucent dark.", parentElement: alphaDarkBg },
+    { nodeValue: "Pure red text on white.", parentElement: chromaticFail }
+  ];
+
+  const prevDoc = globalThis.document;
+  const prevGcs = globalThis.getComputedStyle;
+  const prevW = globalThis.innerWidth;
+  const prevH = globalThis.innerHeight;
+  globalThis.innerWidth = 1280;
+  globalThis.innerHeight = 800;
+  globalThis.document = {
+    body,
+    documentElement: { scrollWidth: 1280 },
+    querySelector() { return null; },
+    getElementById() { return null; },
+    createTreeWalker() {
+      let idx = 0;
+      return { nextNode() { return idx < textNodes.length ? textNodes[idx++] : null; } };
+    }
+  };
+  globalThis.getComputedStyle = (el) => styles.get(el);
+
+  try {
+    const r = probe();
+    assert.strictEqual(r.contrastUnchecked, 0);
+    assert.strictEqual(r.contrastFailTotal, 3);
+    const samples = r.contrastFails.map((f) => f.sample);
+    assert.ok(samples.includes("Light gray text on white."));
+    assert.ok(samples.includes("Percent lightness on white."));
+    assert.ok(samples.includes("Pure red text on white."));
+    assert.ok(!samples.includes("Light gray text on near-black."));
+    assert.ok(!samples.includes("White text on translucent dark."));
+    const redFail = r.contrastFails.find((f) => f.sample === "Pure red text on white.");
+    assert.strictEqual(redFail.ratio, 4);
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.getComputedStyle = prevGcs;
+    globalThis.innerWidth = prevW;
+    globalThis.innerHeight = prevH;
+  }
+});
