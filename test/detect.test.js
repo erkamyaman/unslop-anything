@@ -1466,9 +1466,15 @@ test("template-theme reads the current starter screens", () => {
   for (const name of ["SvelteKit", "Astro", "Remix", "SolidStart"]) {
     assert.deepStrictEqual(rulesFor(`<h1>Welcome to ${name}</h1>\n`), ["template-theme"]);
   }
-  // React Native's starter line and a real heading stay quiet.
+  assert.deepStrictEqual(rulesFor("<h1>Welcome to Qwik <span class=\"lightning\">⚡️</span></h1>\n"), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor("<h1>Welcome to Remix!</h1>\n"), ["template-theme"]);
+  // React Native's starter line is the starter too.
   assert.deepStrictEqual(rulesFor("<Text>Open up App.tsx to start working on your app!</Text>\n", "A.tsx", "mobile"), ["template-theme"]);
+  // A real heading stays quiet, and so does one that only starts with a framework's name.
   assert.deepStrictEqual(rulesFor("<h1>Welcome to the dashboard</h1>\n"), []);
+  for (const heading of ["Welcome to Solid Ground", "Welcome to Astro Labs", "Welcome to Remix Studio, our new home"]) {
+    assert.deepStrictEqual(rulesFor(`<h1>${heading}</h1>\n`), []);
+  }
 });
 
 test("Android color resources reach template-theme", () => {
