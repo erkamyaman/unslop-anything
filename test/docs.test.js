@@ -183,6 +183,12 @@ test("the skipped folders named in the docs are skipped by the detector", () => 
   }
 });
 
+test("every rule id is named in the README or tells.md (issue #1285)", () => {
+  const docs = readme + read(path.join(reference, "tells.md"));
+  const missing = rules.filter((rule) => !docs.includes(rule.id)).map((rule) => rule.id);
+  assert.deepStrictEqual(missing, [], `rules named in neither document: ${missing.join(", ")}`);
+});
+
 test("the default-lucide examples in tells.md are icons the rule counts (issue #556)", () => {
   const { scanSource } = require("../skills/unslop-anything/scripts/detect.js");
   const line = read(path.join(reference, "tells.md"))

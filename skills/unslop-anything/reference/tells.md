@@ -35,12 +35,13 @@ The app says something that is not so.
 - Placeholder people and content left in: faces from random-avatar services beside a quote, placeholder images, Lorem ipsum, John Doe, Acme Inc, `$123,456` [`placeholder-content`]
 - Trust or privacy claims the code contradicts, such as "no tracking" beside an ad SDK
 - Wrong or approximate logos
+- An image with no alternative text, or one whose alt is only a file name [`img-no-alt`]
 
 ## 3. Website in a phone (native apps)
 
 - Hamburger menu in place of tabs for the few top destinations [`drawer-nav`]
 - Marketing hero, feature grid, or footer inside the app
-- Breadcrumbs, wide tables, or hover-dependent controls [`hover-only`]
+- Breadcrumbs inside an app [`breadcrumbs-in-app`], wide tables, or hover-dependent controls [`hover-only`]
 - Hand-built back buttons or navigation bars that lose native gestures [`back-gesture`]. Judge custom tab bars on hierarchy, labels, and pressed states, not on being custom.
 - Centered modals for tasks that belong in a sheet or a pushed screen
 - Tiny text links as the main way to act
@@ -61,6 +62,13 @@ The app says something that is not so.
 - Stats that count up from zero when the page loads [`count-up`]. A number that animates from its old value to a new one while the user watches is fine.
 - Haptics on everything, or none on moments that deserve confirmation
 - Fixed heights or fixed text sizes that clip when the user enlarges text [`fixed-text-size`]
+- No focus indicator on a control the keyboard can reach [`focus-removed`], or hover styling with no focus twin [`hover-no-focus`]
+- A `div` with a click handler where a button belongs [`clickable-div`], or a status shown as bare text instead of a labelled state
+- Pinch zoom switched off with `user-scalable=no` or a maximum scale of one [`zoom-disabled`]
+- No reduced-motion fallback for the animations that carry meaning [`reduced-motion`]
+- Fields with no real label, only a placeholder that disappears while typing [`placeholder-label`]
+- Content hidden until a script reveals it, with nothing shown if the script never runs [`hidden-at-rest`]
+- Right-to-left text laid out with left and right instead of start and end [`rtl-physical`]
 
 ## 5. Looks generated: the old default
 
