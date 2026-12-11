@@ -157,6 +157,40 @@ test("--agent with a repeated or missing flag value is rejected before anything 
   }
 });
 
+test("--agent ignores empty pieces and counts a repeated name once", () => {
+  const home = tmp("unslop-home-");
+  try {
+    const trailing = install(["--agent", "claude,"], { home });
+    assert.strictEqual(trailing.status, 0);
+    assert.ok(fs.existsSync(path.join(home, ".claude", "skills", "unslop-anything", "SKILL.md")));
+    const spaced = install(["--agent", "claude, ,codex"], { home });
+    assert.strictEqual(spaced.status, 0);
+    assert.ok(fs.existsSync(path.join(home, ".agents", "skills", "unslop-anything", "SKILL.md")));
+    const repeated = install(["--agent", "claude,claude"], { home });
+    assert.strictEqual(repeated.status, 0);
+    const single = install(["--agent", "claude"], { home });
+    assert.strictEqual(single.status, 0);
+    assert.strictEqual(repeated.stdout, single.stdout);
+    assert.ok(!/Claude Code, Claude Code/.test(repeated.stdout));
+  } finally {
+    rmAll(home);
+  }
+});
+
+test("--agent with only commas is rejected the same way an empty name always was", () => {
+  const home = tmp("unslop-home-");
+  try {
+    for (const value of [",", ",,"]) {
+      const run = install(["--agent", value], { home });
+      assert.strictEqual(run.status, 1, value);
+      assert.match(run.stderr, /Unknown agent/, value);
+      assert.deepStrictEqual(fs.readdirSync(home), [], value);
+    }
+  } finally {
+    rmAll(home);
+  }
+});
+
 test("--agent followed by another flag prints usage, not Unknown command", () => {
   const home = tmp("unslop-home-");
   try {
