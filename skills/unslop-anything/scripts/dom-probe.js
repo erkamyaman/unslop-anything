@@ -21,7 +21,10 @@
     var all = function (sel) { return [].slice.call(root.querySelectorAll(sel)).filter(vis); };
     var label = function (e) { return e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/)[0] : ""); };
     var name = function (e) {
-      var l = e.getAttribute("aria-labelledby"), t = l && doc.getElementById(l.split(" ")[0]);
+      // aria-labelledby is an id list, and every id contributes to the name: reading only the
+      // first one loses the label when a control is labelled by a heading and a hint (issue #1282).
+      var l = e.getAttribute("aria-labelledby");
+      var t = l && l.trim() && { textContent: l.trim().split(/\s+/).map(function (id) { var n = doc.getElementById(id); return n ? (n.textContent || "").trim() : ""; }).filter(Boolean).join(" ") };
       return (e.getAttribute("aria-label") || (t && t.textContent) || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
     };
 
