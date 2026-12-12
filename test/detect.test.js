@@ -3751,6 +3751,24 @@ test("clickable-div flags a href-less anchor with onClick", () => {
   assert.deepStrictEqual(findingsFor('<a onClick={go} tabIndex={0}>Go</a>\n').map((f) => f.rule), ["clickable-div"]);
 });
 
+test("clickable-div leaves an empty aria-hidden modal backdrop alone (issue #1363)", () => {
+  const lines = (src, file = "a.tsx") => scanSource(src, file).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+  const src = [
+    '<div className="fixed inset-0" aria-hidden="true" onClick={onClose} />',
+    "<div aria-hidden={true} onClick={onClose}></div>",
+    "<div aria-hidden onClick={onClose} />",
+    '<div aria-hidden="true" onClick={open}>Open order</div>',
+    "<div onClick={open} />",
+    '<div aria-hidden="false" onClick={onClose} />',
+    "<div aria-hidden={hide} onClick={onClose} />",
+    '<div title=\'aria-hidden="true"\' onClick={onClose} />',
+    '<div aria-hidden="true" onClick={onClose}><span /></div>',
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(src), [4, 5, 6, 7, 8, 9]);
+  assert.deepStrictEqual(lines('<template>\n  <div class="backdrop" aria-hidden="true" @click="close"></div>\n</template>\n', "Drawer.vue"), []);
+});
+
 test("clickable-div treats an Angular anchor with routerLink like one with href (issue #464)", () => {
   const lines = (src) => scanSource(src, "nav.component.html").filter((f) => f.rule === "clickable-div").map((f) => f.line);
   // RouterLink sets href on the <a> at render time, so it is a real link.

@@ -1056,6 +1056,21 @@ function skipExpressionLiteral(text, at, end) {
   return at;
 }
 
+// An empty element marked aria-hidden is a modal backdrop: the dialog closes with Escape
+// and its own button, so the click is not the only way in (issue #1363).
+function isEmptyBackdrop(code, name, end, own) {
+  if(end === -1 || !/(?<![\w-])aria-hidden(?:\s*=\s*(?:(["'])true\1|\{\s*true\s*\})|(?!\s*=)(?=[\s/]|$))/.test(own)) {
+    return false;
+  }
+
+  if(code[end - 1] === "/") {
+    return true;
+  }
+
+  const closing = new RegExp(`^\\s*</${name.replace(/\./g, "\\.")}\\s*>`);
+  return closing.test(code.slice(end + 1));
+}
+
 // Walks an opening tag from `from` and returns the index of its closing ">", or -1. A > inside a
 // quoted attribute value (title="a > b") does not end the tag, and a brace inside a string or a
 // regex literal in an expression (onLoad={() => f("}")}) does not close it. `own(i, quote)`
@@ -6497,12 +6512,12 @@ const rules = [
               if (roleValue || c === quote) own += c;
               return;
             }
-            if (c === '"' || c === "'") roleValue = /(?<![\w-])role\s*=\s*$/.test(own);
+            if (c === '"' || c === "'") roleValue = /(?<![\w-])(?:role|aria-hidden)\s*=\s*$/.test(own);
             own += c;
             names += c;
           },
           (open, close) => {
-            if (/(?<![\w-])role\s*=\s*\{$/.test(own)) own += tag.slice(open, close);
+            if (/(?<![\w-])(?:role|aria-hidden)\s*=\s*\{$/.test(own)) own += tag.slice(open, close);
             own += "}";
             names += "}";
           },
@@ -6513,6 +6528,10 @@ const rules = [
         ) {
           continue;
         }
+        if(isEmptyBackdrop(code, m[0].slice(1), end, own)) {
+          continue;
+        }
+
         hits.push(m.index);
       }
       return hits;
