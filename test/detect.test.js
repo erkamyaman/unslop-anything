@@ -10094,6 +10094,28 @@ test("default-font reads a Sass variable and a preloaded gstatic file", () => {
   assert.deepStrictEqual(rulesFor("@import url(https://fonts.googleapis.com/css2?family=Inter&family=Roboto);\n", "a.css"), []);
 });
 
+test("default-font reads Inter set in Nuxt's font modules and Astro's fonts API", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-font").length;
+  for(const [src, file] of [
+    ["export default defineNuxtConfig({\n  googleFonts: { families: { Inter: true } },\n});\n", "nuxt.config.ts"],
+    ['export default defineNuxtConfig({\n  googleFonts: { display: "swap", families: { Inter: { wght: [400, 700] } } },\n});\n', "nuxt.config.ts"],
+    ['export default defineNuxtConfig({\n  fonts: { families: [{ name: "Inter", provider: "google" }] },\n});\n', "nuxt.config.ts"],
+    ['export default defineConfig({ experimental: { fonts: [{ provider: fontProviders.google(), name: "Inter", cssVariable: "--font-inter" }] } });\n', "astro.config.mjs"],
+  ]) {
+    assert.strictEqual(rulesFor(src, file), 1, src);
+  }
+
+  // A pairing, another family, or a name that is not a font stays quiet
+  for(const [src, file] of [
+    ['export default defineNuxtConfig({\n  googleFonts: { families: { Inter: true, "Playfair+Display": [700] } },\n});\n', "nuxt.config.ts"],
+    ['export default defineNuxtConfig({\n  fonts: { families: [{ name: "Inter", provider: "google" }, { name: "Fraunces", provider: "google" }] },\n});\n', "nuxt.config.ts"],
+    ["export default defineNuxtConfig({\n  googleFonts: { families: { Lato: true } },\n});\n", "nuxt.config.ts"],
+    ['const user = { name: "Inter", provider: "github" };\n', "session.ts"],
+  ]) {
+    assert.strictEqual(rulesFor(src, file), 0, src);
+  }
+});
+
 test("default-font counts a --font-* custom property as a second family (issue #477)", () => {
   const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule).filter((r) => r === "default-font");
   // A display face in a --font-* variable is a pairing with Inter.
