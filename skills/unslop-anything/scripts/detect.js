@@ -3363,7 +3363,7 @@ function jsStyleDeclarations(body) {
 
 const UI_TEXT_ATTRIBUTE = /(?<![\w-])(?<!\b(?:const|let|var|this\.)\s*)(?:title|label|description|subtitle|caption|helperText|helper-text|hint|message|tagline|heading|subheading|eyebrow|footnote|cta|text|aria-label)\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(["'`])((?:(?!\3)[^\\\n]|\\.)*)\3\s*\})/g;
 const UI_TEXT_KEY = /(?<![\w$.-])(?:title|label|description|subtitle|caption|message|tagline|heading|subheading|eyebrow|footnote|cta|text|body|note)\s*:\s*(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
-const UI_TEXT_CALL = /\b(?:Text|Label|Button|navigationTitle|Tooltip)\s*\(\s*(?:text\s*=\s*)?(["'])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
+const UI_TEXT_CALL = /\b(?:Text|Label|Button|navigationTitle|Tooltip|Section|Toggle|NavigationLink|Link|Menu|Picker)\s*\(\s*(?:text\s*=\s*)?(["'])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
 
 // The copy a person reads, as { start, text, tag, kind }: text between markup tags (with the
 // name of the tag that opens the run), and string literals the code hands to the screen (a
