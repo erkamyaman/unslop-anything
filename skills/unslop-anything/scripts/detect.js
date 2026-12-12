@@ -3954,12 +3954,8 @@ const rules = [
       // Issue #1206: Chakra UI's gradient text is JSX props, bgClip="text" (or
       // backgroundClip) on a tag that also sets bgGradient. bgGradient alone is a surface.
       for (const m of matches(/(?<![\w$-])(?:bgClip|backgroundClip)\s*=\s*(?:["']text["']|\{\s*["'`]text["'`]\s*\})/, code)) {
-        const start = code.lastIndexOf("<", m.index);
-        if (start === -1) continue;
-        const end = tagEnd(code, start + 1);
-        if (end !== -1 && end < m.index) continue;
-        const tag = code.slice(start, end === -1 ? code.length : end);
-        if (/(?<![\w$-])bgGradient\s*=/.test(tag)) hits.push(m.index);
+        const tag = ownerTag(code, m.index);
+        if (tag && /(?<![\w$-])bgGradient\s*=/.test(tag)) hits.push(m.index);
       }
       // Issue #558: a gradient masked by text fills the text with the gradient.
       const maskBudget = { spent: 0 };
