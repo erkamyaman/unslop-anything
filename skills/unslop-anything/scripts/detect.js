@@ -9175,7 +9175,7 @@ const rules = [
           while (face < faces.length && faces[face][1] <= m.index) face++;
           if (face < faces.length && faces[face][0] <= m.index) continue;
           if (/weight/i.test(m[1])) {
-            const value = m[2].trim().toLowerCase();
+            const value = m[2].replace(/\s*!\s*important\s*$/i, "").trim().toLowerCase();
             const weight = { bold: 700, normal: 400 }[value] ?? (/^\d{1,4}(?:\.\d+)?$/.test(value) ? Number(value) : NaN);
             if (!(weight >= 1 && weight <= 1000)) continue;
             weights.add(weight);

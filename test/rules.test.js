@@ -1311,6 +1311,7 @@ test("token-sprawl flags many radii or weights in one stylesheet, once per file"
   assert.deepStrictEqual(linesFor("token-sprawl", radii, "site.css"), [9]);
   const weights = [400, 500, 550, 600, 650, 700, 750].map((w, i) => `.w${i} { font-weight: ${w}; }`).join("\n") + "\n";
   assert.deepStrictEqual(linesFor("token-sprawl", weights, "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", weights.replace("750;", "750 !important;"), "site.css"), [7]);
   assert.deepStrictEqual(linesFor("token-sprawl", `<template><p /></template>\n<style>\n${radii}${weights}</style>\n`, "Page.vue"), [11]);
   const corners = ".a { border-radius: 4px 6px; }\n.b { border-radius: 7px / 9px; }\n.c { border-top-left-radius: .625rem; border-bottom-right-radius: 11px; }\n.d { border-radius: 13px 15px 18px; }\n";
   assert.deepStrictEqual(linesFor("token-sprawl", corners, "site.css"), [4]);
