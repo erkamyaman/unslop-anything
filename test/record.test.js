@@ -77,6 +77,17 @@ test("record reads router calls without picking up ordinary push and replace cal
   assert.ok(Date.now() - started < 2000, "hostile router calls should not stall record");
 });
 
+test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('const go = () => navigateTo("/checkout");\n', "pages/cart.vue"), ["/checkout"]);
+  assert.deepStrictEqual(links('await navigateTo("/login", { replace: true });\n', "middleware/auth.ts"), ["/login"]);
+  assert.deepStrictEqual(links('<script>\n  import { goto } from "$app/navigation";\n  const go = () => goto("/checkout");\n</script>\n', "Cart.svelte"), ["/checkout"]);
+
+  // A goto that is not SvelteKit's, and a longer name, stay out
+  assert.deepStrictEqual(links('const go = () => goto("/checkout");\n', "cart.ts"), []);
+  assert.deepStrictEqual(links('vm.navigateToPage("/x");\n', "cart.ts"), []);
+});
+
 test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
