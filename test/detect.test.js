@@ -1685,6 +1685,10 @@ test("vague-button leaves Submit in headings and plain text alone (issue #501)",
   assert.deepStrictEqual(rulesFor("<Pressable><Pressable><Text>Cancel</Text></Pressable><Text>Submit</Text></Pressable>\n", "mobile"), ["vague-button"]);
   // Still flagged inside a button or link, including a nested label.
   assert.deepStrictEqual(rulesFor("<button>Submit</button>\n"), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor('<button>{"Submit"}</button>\n'), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor("<Button>{'Click here'}</Button>\n"), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor('<h2>{"Submit"}</h2>\n'), []);
+  assert.deepStrictEqual(rulesFor("<button>{submitLabel}</button>\n"), []);
   assert.deepStrictEqual(rulesFor("<Button>Submit</Button>\n"), ["vague-button"]);
   assert.deepStrictEqual(rulesFor("<Pressable onPress={send}><Text>Submit</Text></Pressable>\n", "mobile"), ["vague-button"]);
   assert.deepStrictEqual(rulesFor('<a href="/docs">Click here</a>\n'), ["vague-button"]);
