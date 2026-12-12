@@ -8240,9 +8240,19 @@ const rules = [
       }
       // Computed labels inside a map: String(i + 1).padStart(2, "0"), `0${i + 1}`.
       const computed = /\bString\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\1\s*\)|\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.toString\(\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\2\s*\)|`\$\{\s*[\w$]+\s*\+\s*1\s*\}`\s*\.padStart\(\s*2\s*,\s*(["'`])0\3\s*\)|`0\$\{\s*[\w$]+\s*\+\s*1\s*\}`|>\s*0\{\s*[\w$]+\s*\+\s*1\s*\}/;
+      // #1353: Vue, Svelte and Angular loop in the template, not with .map()
+      const loop = /([\w$]+)\s*\??\.\s*map\s*\(|\bv-for\s*=\s*["'][^"']*?\s(?:in|of)\s+([\w$.]+)|\{#each\s+([\w$.]+)\s+as\b|\*ngFor\s*=\s*["']\s*let\s+[\w$]+\s+of\s+([\w$.]+)/g;
       for (const m of matches(computed, code)) {
-        const map = [...code.slice(Math.max(0, m.index - 600), m.index).matchAll(/([\w$]+)\s*\??\.\s*map\s*\(/g)].pop();
-        if (!map || SEQUENCE_SIGN.test(map[1]) || /question|round|level|place|position/i.test(map[1])) continue;
+        const found = [...code.slice(Math.max(0, m.index - 600), m.index).matchAll(loop)].pop();
+        if(!found) {
+          continue;
+        }
+
+        const list = found[1] ?? found[2] ?? found[3] ?? found[4];
+        if(SEQUENCE_SIGN.test(list) || /question|round|level|place|position/i.test(list)) {
+          continue;
+        }
+
         if (headingAfter(m.index) && !sequenceAround(m.index)) hits.push(m.index);
       }
       return hits.sort((a, b) => a - b);

@@ -731,7 +731,14 @@ test("decorative-numbering flags 01 and 02 labels on feature cards, not real ste
   assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
   assert.ok(flags("decorative-numbering", "features.map((f, i) => <div><span>0{i + 1}</span><h3>{f.name}</h3></div>)", "Features.tsx"));
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{`${i + 1}`.padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
+  // issue #1353: template loops in Vue, Svelte and Angular
+  assert.ok(flags("decorative-numbering", '<template>\n  <div v-for="(f, i) in features" :key="f.title">\n    <span>{{ String(i + 1).padStart(2, "0") }}</span>\n    <h3>{{ f.title }}</h3>\n  </div>\n</template>\n', "Features.vue"));
+  assert.ok(flags("decorative-numbering", '{#each features as f, i}\n  <div>\n    <span>{String(i + 1).padStart(2, "0")}</span>\n    <h3>{f.title}</h3>\n  </div>\n{/each}\n', "Features.svelte"));
+  assert.ok(flags("decorative-numbering", '<div *ngFor="let f of features; let i = index">\n  <span>{{ (i + 1).toString().padStart(2, "0") }}</span>\n  <h3>{{ f.title }}</h3>\n</div>\n', "features.component.html"));
   for (const [src, file] of [
+    ['<template>\n  <div v-for="(s, i) in steps" :key="s.title">\n    <span>{{ String(i + 1).padStart(2, "0") }}</span>\n    <h3>{{ s.title }}</h3>\n  </div>\n</template>\n', "Features.vue"],
+    ['{#each lessons as l, i}\n  <div>\n    <span>{String(i + 1).padStart(2, "0")}</span>\n    <h3>{l.title}</h3>\n  </div>\n{/each}\n', "Features.svelte"],
+    ['<div *ngFor="let c of chapters; let i = index">\n  <span>{{ (i + 1).toString().padStart(2, "0") }}</span>\n  <h3>{{ c.title }}</h3>\n</div>\n', "features.component.html"],
     ['steps.map((s, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3></div>)', "Features.tsx"],
     ["steps.map((s, i) => <div><span>0{i + 1}</span><h3>{s.title}</h3></div>)", "Features.tsx"],
     ["<h2>How it works</h2><div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "Landing.tsx"],
