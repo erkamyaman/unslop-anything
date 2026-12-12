@@ -13167,6 +13167,20 @@ test("entrance-everywhere reads tailwindcss-animated fade-up classes (issue #114
   assert.deepStrictEqual(entrances(sections("animate-fade-up", "animate-fade-up")), []);
 });
 
+test("entrance-everywhere reads react-awesome-reveal and react-reveal entrances", () => {
+  const lines = (src) => scanSource(src, "Page.tsx", { kind: "web" }).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  const three = (block) => [block, block, block].join("\n") + "\n";
+  const awesome = 'import { Fade, Slide } from "react-awesome-reveal";\n';
+
+  assert.deepStrictEqual(lines(awesome + three('<Fade direction="up" triggerOnce><section /></Fade>')), [2]);
+  assert.deepStrictEqual(lines(awesome + three("<Slide><section /></Slide>")), [2]);
+  assert.deepStrictEqual(lines('import Fade from "react-reveal/Fade";\n' + three("<Fade bottom><section /></Fade>")), [2]);
+  // a plain fade does not move, two blocks are a choice, and a Fade of your own is not the library
+  assert.deepStrictEqual(lines(awesome + three("<Fade triggerOnce><section /></Fade>")), []);
+  assert.deepStrictEqual(lines(awesome + '<Fade direction="up"><section /></Fade>\n<Slide><section /></Slide>\n'), []);
+  assert.deepStrictEqual(lines('import Fade from "./Fade";\n' + three("<Fade bottom><section /></Fade>")), []);
+});
+
 test("tracked-caps-label reads a Tailwind @apply eyebrow in a stylesheet", () => {
   const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
   assert.deepStrictEqual(lines(".eyebrow {\n  @apply text-xs uppercase tracking-widest;\n}\n"), [2]);

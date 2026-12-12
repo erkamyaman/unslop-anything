@@ -3202,6 +3202,37 @@ function tailwindSlopStops(scope, stack) {
   return [...hexColors(arbitrary, stack), ...cssFunctionColors(arbitrary)].some(isSlopHue);
 }
 
+// The <Fade> and <Slide> tags of a file that imports them from react-awesome-reveal or react-reveal,
+// as [{ start, text }, importedName], so a component of the same name from elsewhere stays out.
+function revealTags(code) {
+  const local = new Map();
+  const imports = /\bimport\s+(?:([\w$]+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from\s*["'](react-awesome-reveal|react-reveal)(?:\/(Fade|Slide))?["']/g;
+  for(const m of code.matchAll(imports)) {
+    if(m[1] && m[4]) {
+      local.set(m[1], m[4]);
+    }
+
+    for(const spec of (m[2] ?? "").split(",")) {
+      const names = /^\s*(Fade|Slide)(?:\s+as\s+([\w$]+))?\s*$/.exec(spec);
+      if(names) {
+        local.set(names[2] ?? names[1], names[1]);
+      }
+    }
+  }
+
+  const ret = [];
+  if(!local.size) {
+    return ret;
+  }
+
+  for(const m of matches(new RegExp(`<(${[...local.keys()].join("|")})(?=[\\s/>])`), code)) {
+    const end = tagEnd(code, m.index + m[0].length);
+    ret.push([{ start: m.index, text: code.slice(m.index, end === -1 ? undefined : end) }, local.get(m[1])]);
+  }
+
+  return ret;
+}
+
 function ownerTagName(code, index) {
   const from = Math.max(0, index - 2000);
   return containingTagName(code.slice(from, index + 4000), index - from);
@@ -6412,6 +6443,15 @@ const rules = [
         animateSpent += str.length;
         if (animateSpent > SCAN_BUDGET) break;
         if (fadeInRe.test(str) && slideInRe.test(str)) add(start + 1);
+      }
+
+      // react-awesome-reveal's <Slide> and <Fade direction="up">, and react-reveal's <Fade bottom>.
+      // A plain fade does not move the block, so it does not count.
+      for(const [tag, name] of revealTags(code)) {
+        const moves = name === "Slide" || /\sdirection\s*=|\s(?:top|bottom|left|right|up|down)(?=[\s/>]|$|=\{\s*true\s*\})/.test(tag.text);
+        if(moves) {
+          add(tag.start);
+        }
       }
 
       // Animate.css: detect repeated directional entrance animations.
