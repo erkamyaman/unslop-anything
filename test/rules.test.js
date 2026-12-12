@@ -598,6 +598,10 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<p>Check the box below to accept the terms.</p>", "Signup.tsx"],
     ["<p>Tap the + button below to add a task.</p>", "Tasks.tsx"],
     ["<p>Toggle the switch below to turn on alerts.</p>", "Settings.tsx"],
+    // issue #1359
+    ["<p>Select a plan from the dropdown below.</p>", "Plan.tsx"],
+    ["<p>Pick a time from the list below.</p>", "Time.tsx"],
+    ["<p>Tap the card above to see the details.</p>", "Card.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
   const no = [
@@ -607,6 +611,8 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<button>Send message</button>", "Contact.tsx"],
     ["// Click the button below to start\nconst a = 1;", "a.ts"],
     ["<code>Click the button below to start</code>", "Docs.tsx"],
+    ["<p>Pick a time that suits you, from 9 to 5.</p>", "Time.tsx"],
+    ["<p>Choose from three plans.</p>", "Plan.tsx"],
   ];
   for (const [src, file] of no) assert.ok(!flags("narrated-ui", src, file), src);
 });
