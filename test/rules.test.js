@@ -295,6 +295,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["static-badge", "js", repeat("> Most" + " ".repeat(20), 300000)],
+  ["static-badge", "js", repeat('<Chip label="Most  ', 300000)],
   ["narrated-ui", "js", "<p>" + repeat("select a b c d e from the ", 300000)],
   ["narrated-ui", "js", "<p>pick" + repeat(" ", 300000) + "a from the list"],
   ["narrated-ui", "js", "<p>" + repeat("choose from the card ", 300000)],
@@ -704,6 +706,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<Chip label="New" />', "Nav.tsx"],
     ['<Badge badgeContent="New"><BellIcon /></Badge>', "Nav.tsx"],
     ["<Chip label={'Beta'} />", "Nav.tsx"],
+    // a pricing card's "Most popular" (issue #1351)
+    ['<span className="badge">Most popular</span>', "Pricing.tsx"],
+    ["<Badge>Most Popular</Badge>", "Pricing.tsx"],
+    ['<Chip label="Most popular" />', "Pricing.tsx"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
@@ -719,6 +725,8 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     // A prop that carries state is not a hard-coded badge.
     ["<Chip label={status} />", "Nav.tsx"],
     ['<Chip label="Stable" />', "Nav.tsx"],
+    ["<p>Most popular questions</p>", "Faq.tsx"],
+    ["{plan.featured && <Badge>Most popular</Badge>}", "Pricing.tsx"],
     ['{item.isNew && <Chip label="New" size="small" />}', "Nav.tsx"],
     ['<Chip label="Paid" size="small" />', "Nav.tsx"],
     ['<input label="New" />', "Nav.tsx"],
