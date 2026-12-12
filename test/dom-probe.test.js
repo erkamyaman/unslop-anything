@@ -10,7 +10,7 @@ test("the DOM probe loads outside a browser and exports one function", () => {
   assert.strictEqual(typeof require(probePath), "function");
 });
 
-test("DOM probe measures contrast for oklch() text and background colors", () => {
+test("DOM probe measures contrast for oklch() text and background colors (issue #1283)", () => {
   const probe = require(probePath);
   const styles = new WeakMap();
   const makeEl = (tag, style, parentElement = null) => {
