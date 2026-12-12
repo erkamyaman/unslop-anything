@@ -4037,6 +4037,10 @@ test("focus-removed flags a bare focus:outline-none, not one with a ring replace
   // A replacement focus style in the same string (or nearby) keeps it quiet.
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-none focus:ring-2" />\n'), []);
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-none focus-visible:ring-2" />\n'), []);
+  // Chakra / Mantine outline JSX props remove focus the same way.
+  assert.deepStrictEqual(rulesFor('<Button outline="none">Save</Button>\n'), ["focus-removed"]);
+  assert.deepStrictEqual(rulesFor('<Input outline={0} />\n'), ["focus-removed"]);
+  assert.deepStrictEqual(rulesFor('<Button data-outline="none">Save</Button>\n'), []);
 });
 
 test("focus-removed treats Tailwind v4 outline-hidden like outline-none", () => {
