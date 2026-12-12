@@ -226,6 +226,14 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", '<input type="password" value="••••">\n', "a.html"), []);
 });
 
+test("template-punctuation reads an arrow glued to a Vuetify, Element Plus or Ionic button label (issue #1435)", () => {
+  const lines = (src) => linesFor("template-punctuation", src, "Hero.vue");
+  assert.deepStrictEqual(lines('<template>\n  <v-btn to="/docs">Read the docs →</v-btn>\n  <el-button>Get started →</el-button>\n  <ion-button>See plans →</ion-button>\n  <q-btn>Go →</q-btn>\n  <UButton>Open →</UButton>\n</template>\n'), [2, 3, 4, 5, 6]);
+  assert.deepStrictEqual(lines('<template>\n  <VBtn>Read the docs →</VBtn>\n  <ElButton>Get started →</ElButton>\n  <IonButton>See plans →</IonButton>\n</template>\n'), [2, 3, 4]);
+  // The icon form reads the same tags, and a direction word stays quiet.
+  assert.deepStrictEqual(lines('<template>\n  <v-btn>Read the docs <ArrowRight /></v-btn>\n  <el-button>Next <ArrowRight /></el-button>\n</template>\n'), [2]);
+});
+
 test("template-punctuation reads meta pieces written as expressions (issue #1101)", () => {
   for (const [src, file, line] of [
     ["<p>{post.date} · {post.readTime} · {post.author}</p>\n", "PostCard.tsx", 1],
@@ -639,6 +647,27 @@ test("animate-layout reads inset, gap and grid-template transitions", () => {
   assert.deepStrictEqual(rulesFor('<div className="transition-transform" />\n'), []);
 });
 
+test("animate-layout reads a layout property in Motion's animation props", () => {
+  const moves = (src) => scanSource(src, "Panel.tsx", { kind: "web" }).filter((f) => f.rule === "animate-layout").length;
+  for(const src of [
+    '<motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }}>x</motion.div>\n',
+    "<motion.div animate={{ width: open ? 240 : 64 }}>x</motion.div>\n",
+    "<motion.div whileHover={{ marginTop: -4 }}>x</motion.div>\n",
+    '<motion.ul variants={{ open: { height: "auto" }, closed: { height: 0 } }}>x</motion.ul>\n',
+  ]) {
+    assert.strictEqual(moves(src), 1, src);
+  }
+
+  // Transform and opacity are the fix, and a style prop is not animated
+  for(const src of [
+    "<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>x</motion.div>\n",
+    '<motion.div animate={{ scaleX: progress }} style={{ width: "100%" }}>x</motion.div>\n',
+    "<motion.div whileHover={{ scale: 1.05 }} transition={{ duration: 0.2 }}>x</motion.div>\n",
+  ]) {
+    assert.strictEqual(moves(src), 0, src);
+  }
+});
+
 test("animate-layout lets a 0fr to 1fr grid accordion through, as its fix suggests (issue #1098)", () => {
   const { rules } = require("../skills/unslop-anything/scripts/detect.js");
   assert.match(rules.find((r) => r.id === "animate-layout").fix, /grid-template-rows from 0fr to 1fr for an accordion/);
@@ -737,6 +766,29 @@ test("rtl-physical reads left and right in a React inline style (issue #1198)", 
   assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ marginInlineStart: 16, paddingInlineEnd: 8, insetInlineStart: 0 }}>مرحبا</div></html>\n'), []);
   assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ textAlign: "start" }}>مرحبا</div></html>\n'), []);
   assert.deepStrictEqual(rules("<div style={{ marginLeft: 16 }}>Hello</div>\n"), []);
+});
+
+test("rtl-physical reads an inline style attribute and Vue's bound :style", () => {
+  const physical = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "rtl-physical").length;
+  for(const [src, file] of [
+    ['<html dir="rtl"><div style="margin-left: 16px">x</div></html>\n', "index.html"],
+    ['<template><div dir="rtl"><p style="text-align: left">x</p></div></template>\n', "Card.vue"],
+    [`<template><div dir="rtl"><p :style="{ marginLeft: '16px' }">x</p></div></template>\n`, "Card.vue"],
+    [`<template><div dir="rtl"><p v-bind:style="{ textAlign: 'right' }">x</p></div></template>\n`, "Card.vue"],
+    ['<div dir="rtl"><p style="padding-right: 8px">x</p></div>\n', "Card.svelte"],
+  ]) {
+    assert.strictEqual(physical(src, file), 1, src);
+  }
+
+  // Logical sides, a left-to-right page and another attribute stay quiet
+  for(const [src, file] of [
+    ['<div dir="rtl"><p style="margin-inline-start: 16px; text-align: start">x</p></div>\n', "index.html"],
+    [`<div dir="rtl"><p :style="{ marginInlineStart: '16px' }">x</p></div>\n`, "Card.vue"],
+    ['<div><p style="margin-left: 16px">x</p></div>\n', "index.html"],
+    ['<div dir="rtl"><p style="color: red" title="left: 0">x</p></div>\n', "index.html"],
+  ]) {
+    assert.strictEqual(physical(src, file), 0, src);
+  }
 });
 
 test("rtl-physical flags left, right and the corner radii in CSS on a right-to-left screen (issue #1033)", () => {
