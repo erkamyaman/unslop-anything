@@ -398,6 +398,7 @@ const hostile = [
   ["focus-removed", "js", "\"" + repeat("focus-visible:outline-x ", 300000)],
   ["hover-no-focus", "web", repeat("button:hover { stroke: red } ", 300000), "a.css"],
   ["placeholder-label", "js", "<input placeholder=\"a\" />" + repeat("<FormLabel>", 300000)],
+  ["glass-everywhere", "js", repeat("backdrop-blur-0 ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
