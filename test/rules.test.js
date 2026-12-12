@@ -802,6 +802,22 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
     "<Counter value={cart.length} />",
     "const x = useTransform(scrollY, [0, 100], [1, 0]);",
   ]) assert.ok(!flags("count-up", src, "Stats.tsx"), src);
+  // vue-count-to (issue #1361)
+  const vue = (tag) => `<template>\n  ${tag}\n</template>\n`;
+  for (const tag of [
+    '<count-to :startVal="0" :endVal="12000" :duration="2000" />',
+    '<CountTo :start-val="0" :end-val="12000" />',
+    '<count-to :endVal="500" />',
+  ]) {
+    assert.ok(flags("count-up", vue(tag), "Stats.vue"), tag);
+  }
+
+  for (const tag of [
+    '<count-to :startVal="previous" :endVal="current" />',
+    '<CountTo :start-val="last" :end-val="total" />',
+  ]) {
+    assert.ok(!flags("count-up", vue(tag), "Stats.vue"), tag);
+  }
 });
 
 test("count-up skips useCountUp with preserveValue or non-zero start and new CountUp with non-zero startVal (issue #1313)", () => {
