@@ -3228,6 +3228,39 @@ const TW_HUE = "(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue
 const TW_SIDE_WIDTH = /^(?:(?:sm|md|lg|xl|2xl|dark):)*border-([lrtbse])-(?:(\d{1,2})|\[(\d*\.?\d+)(px|rem)\])$/;
 const TW_SIDE_COLOR = new RegExp(String.raw`^(?:(?:sm|md|lg|xl|2xl|dark):)*border(?:-([lrtbse]))?-(?:${TW_HUE}(?:-\d{2,3})?(?:\/\d+)?|\[([^\]]+)\])$`);
 const EDGE_QUIET_TAG = /^(?:blockquote|q|td|th|tr|thead|tbody|table|li|ol|ul|a|Link|NavLink|NuxtLink|RouterLink|router-link|nuxt-link|button|Button|input|textarea|select|hr|nav|[\w.]*(?:Alert|Callout|Toast|Admonition|Tab|NavItem|MenuItem|Quote|Timeline)[\w.]*)$/;
+// The Tailwind width class of a thick, hued one-side border, or null.
+function tailwindStripe(tokens) {
+  const widths = tokens.map((t) => TW_SIDE_WIDTH.exec(t)).filter((w) => w && (w[2] ? Number(w[2]) >= 3 : cssPixels(w[3] + w[4]) >= 3));
+  if (widths.length !== 1) {
+    return null;
+  }
+
+  const side = widths[0][1];
+  const colored = tokens.some((t) => {
+    const c = TW_SIDE_COLOR.exec(t);
+    if (!c || (c[1] && c[1] !== side)) {
+      return false;
+    }
+
+    return c[2] === undefined || huedCssColor(c[2].replace(/_/g, " "));
+  });
+
+  return colored ? widths[0][0] : null;
+}
+
+// Bootstrap's border-start or border-end with border-3..5 and a hued theme color, or null.
+function bootstrapStripe(tokens) {
+  const sides = tokens.filter((t) => /^border-(?:start|end)$/.test(t));
+  if (sides.length !== 1 || tokens.includes("border")) {
+    return null;
+  }
+
+  const thick = tokens.some((t) => /^border-[3-5]$/.test(t));
+  const hued = tokens.some((t) => /^border-(?:primary|success|danger|warning|info)(?:-subtle)?$/.test(t));
+
+  return thick && hued ? sides[0] : null;
+}
+
 const EDGE_QUIET_FILE = /alert|callout|toast|banner|notice|admonition|timeline|quote/i;
 const EDGE_QUIET_SELECTOR = /blockquote|\bq\b|\btd\b|\bth\b|\btr\b|table|\bli\b|\bhr\b|:focus|:hover|:active|:checked|\.active|active\b|selected|current|aria-|\bnav|menu|tab|timeline|alert|callout|toast|admonition|quote|notice/i;
 
@@ -7997,21 +8030,15 @@ const rules = [
         // Tailwind: the width, the color and the box can sit in different strings of one cn() call.
         let calls = null;
         const state = { next: 0 };
-        for (const m of matches(/["'`]([^"'`\n]*\bborder-[lrtbse]-(?:\d{1,2}|\[[^\]]+\])[^"'`\n]*)["'`]/, code)) {
+        // Bootstrap 5 splits the stripe into border-start, border-4 and border-primary (issue #1364).
+        for (const m of matches(/["'`]([^"'`\n]*\bborder-(?:[lrtbse]-(?:\d{1,2}|\[[^\]]+\])|start|end)(?![\w-])[^"'`\n]*)["'`]/, code)) {
           calls ??= tailwindCallScopes(code);
           const call = callHolding(calls, m.index, state);
           const scope = call ? code.slice(call[0], call[1]) : m[1];
           const tokens = scope.replace(/["'`,()]/g, " ").split(/\s+/).filter(Boolean);
-          const widths = tokens.map((t) => TW_SIDE_WIDTH.exec(t)).filter((w) => w && (w[2] ? Number(w[2]) >= 3 : cssPixels(w[3] + w[4]) >= 3));
-          if (widths.length !== 1) continue;
-          const sideOf = widths[0][1];
-          const colored = tokens.some((t) => {
-            const c = TW_SIDE_COLOR.exec(t);
-            if (!c || (c[1] && c[1] !== sideOf)) return false;
-            return c[2] === undefined || huedCssColor(c[2].replace(/_/g, " "));
-          });
-          if (!colored) continue;
-          const rounded = tokens.some((t) => /^(?:[\w-]+:)*rounded(?:-(?!none\b)[\w[\].-]+)?$/.test(t));
+          const stripe = tailwindStripe(tokens) ?? bootstrapStripe(tokens);
+          if (!stripe) continue;
+          const rounded = tokens.some((t) => /^(?:[\w-]+:)*(?:rounded(?:-(?!none\b)[\w[\].-]+)?|card)$/.test(t));
           const padded = tokens.some((t) => /^(?:[\w-]+:)*p[xytrblse]?-(?:[2-9]|1\d|\[)/.test(t));
           const filled = tokens.some((t) => /^(?:[\w-]+:)*(?:bg-(?!transparent\b|none\b)[\w[\]#/.-]+|shadow(?:-(?!none\b)[\w[\]-]+)?)$/.test(t));
           if (!rounded && !(padded && filled)) continue;
@@ -8020,8 +8047,8 @@ const rules = [
           const lead = code.slice(Math.max(0, start - 80), m.index);
           const tail = code.slice(m.index + m[0].length, m.index + m[0].length + 40);
           if (/(?:\?|&&|\|\|)\s*$/.test(lead) || /^\s*:/.test(tail) || /(?:active|current|selected|open|checked)\w*\s*[:=]\s*$/i.test(lead)) continue;
-          if (quietOwner(m.index)) continue;
-          hits.push(m.index + 1 + m[1].indexOf(widths[0][0]));
+          if (quietOwner(m.index) || tokens.includes("alert")) continue;
+          hits.push(m.index + 1 + Math.max(0, m[1].indexOf(stripe)));
         }
         // Inline styles: style="border-left: 4px solid ..." and React's style={{ borderLeft: "4px solid ..." }}.
         for (const m of matches(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
