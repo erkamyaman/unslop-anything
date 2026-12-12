@@ -98,6 +98,9 @@ test("record reads native handlers, test tags and routes", () => {
   // Compose fields, switches and dialogs (issue #1433)
   const compose = "OutlinedTextField(value = vm.email, onValueChange = { vm.updateEmail(it) })\nSwitch(checked = vm.alerts, onCheckedChange = { vm.toggleAlerts(it) })\nAlertDialog(onDismissRequest = onDismiss, confirmButton = {})\n";
   assert.deepStrictEqual(values(compose, "a.kt"), ["handler onCheckedChange vm.toggleAlerts", "handler onDismissRequest onDismiss", "handler onValueChange vm.updateEmail"]);
+  const composeStarted = Date.now();
+  for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000)]) extract(src, "a.kt");
+  assert.ok(Date.now() - composeStarted < 2000, "hostile Compose handlers should not stall record");
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);
