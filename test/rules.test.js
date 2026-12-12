@@ -295,6 +295,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["off-grid-spacing", "js", repeat(" mt-[13.", 300000)],
+  ["off-grid-spacing", "js", " md:mt-[" + repeat("9", 900000) + "." + repeat("9", 900000) + "p"],
   ["glow-shadow", "js", repeat('shadow-primar shadow-destructiv ', 300000)],
   ["img-no-alt", "js", repeat('<CldImageX <LazyLoadImag ', 300000)],
   ["placeholder-content", "js", repeat("robohash.or avatar.vercel.s boringavatars.co ", 300000)],
@@ -322,8 +324,38 @@ const hostile = [
   ["count-up", "js", '<count-to :startVal="' + repeat(" ", 300000)],
   ["edge-stripe", "js", '"' + repeat("card border-start border-4 border-primary ", 300000)],
   ["edge-stripe", "js", repeat('"border-start border-4 border-primary card" ', 100000)],
+  ["edge-stripe", "js", repeat('<Box borderLeft="4px solid" ', 300000)],
+  ["edge-stripe", "js", "<Box " + repeat('borderLeft="4px solid" borderColor="purple.500" ', 100000)],
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
+  ["heavy-weight", "js", repeat("styled.h1`font-weight:  9", 300000)],
+  ["heavy-weight", "css", "h1 { font: " + repeat("italic ", 300000)],
+  ["heavy-weight", "web", repeat("<h1 style=\"font: normal 900", 300000)],
+  ["rtl-physical", "web", '<html dir="rtl">' + repeat('style="', 300000)],
+  ["rtl-physical", "web", '<html dir="rtl">' + repeat(':style="{ marginInlineStart: 1, ', 300000)],
+  ["buzzword-copy", "js", "<p>" + repeat("next-generation of next-gen  ", 300000)],
+  ["oops-error", "js", "<p>" + repeat("что-то пошло не er is iets misgegaa coś poszło nie ", 300000)],
+  ["zoom-disabled", "js", repeat("document.documentElement.addEventListener(", 300000)],
+  ["welcome-back", "js", repeat("<h1>Nice to see you again, Good to see you, ", 300000)],
+  ["narrated-ui", "js", "<p>" + repeat("enter a b c d type in the field ", 300000)],
+  ["narrated-ui", "js", "<p>enter" + repeat(" ", 300000) + "your email below"],
+  ["entrance-everywhere", "web", repeat("{#if a}<a in:fly ", 300000)],
+  ["entrance-everywhere", "web", repeat("in:flyin:slide{/if}", 300000)],
+  ["unverified-claim", "js", "<p>" + repeat("4.9/5 a b c d ", 300000)],
+  ["unverified-claim", "js", "<p>4.9/5" + repeat(" ", 300000) + "reviews"],
+  ["static-badge", "js", repeat('<Badge>{"New" ', 300000)],
+  ["static-badge", "js", '<Badge>{"' + repeat(' ', 300000)],
+  ["img-no-alt", "js", repeat('from "expo-imag <Image source={x} ', 150000)],
+  ["template-punctuation", "web", repeat("a →</v-btn </el-butto ", 300000)],
+  ["off-grid-spacing", "js", "mt-[" + "9".repeat(300000)],
+  ["off-grid-spacing", "js", repeat("mt-[0.9 p-[.5r ", 300000)],
+  ["drawer-nav", "js", repeat("import { HiMenu } fro ", 300000)],
+  ["placeholder-label", "js", repeat("import { TextInput ", 300000)],
+  ["placeholder-label", "js", repeat("import { TextInput } from \"@mantine/cor <TextInput placeholder=\"a\" ", 100000)],
+  ["animate-layout", "js", repeat("animate={{ ", 300000)],
+  ["animate-layout", "js", repeat("<motion.div initial={{ opacity: 0 }} variants={{ a: { y: 1 } }}>", 300000)],
+  ["icon-tile", "js", repeat("<ThemeIcon ", 300000)],
+  ["icon-tile", "js", repeat("<ThemeIcon size={ ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -580,9 +612,17 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     ['<div class="card border-start border-4 border-primary rounded p-3">Fast sync</div>', "feature.html"],
     ['<div class="card border-start border-primary border-5 shadow-sm">Revenue</div>', "stat.html"],
     ['<div className="border-end border-3 border-success-subtle bg-light p-3">x</div>', "Card.tsx"],
+    // Chakra UI style props (issue #1413)
+    ['<Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">x</Box>', "Card.tsx"],
+    ['<Flex borderStart="4px solid #7c3aed" borderRadius="md">x</Flex>', "Card.tsx"],
+    ['<Stack borderLeftWidth="3px" borderLeftColor="teal.400" p={4}>x</Stack>', "Card.tsx"],
+    ['<Card borderLeftWidth={4} borderColor="blue.500" borderRadius="xl">x</Card>', "Card.tsx"],
+    ["<Box\n  borderLeft='5px solid'\n  borderLeftColor='#10b981'\n  padding={4}\n>x</Box>", "Card.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
   assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
+  const chakra = 'import { Box, Text } from "@chakra-ui/react";\nexport const Card = () => (\n  <Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">\n    <Text>Ship faster</Text>\n  </Box>\n);\nexport const Plain = () => (\n  <div style={{ borderLeft: "4px solid #7c3aed", borderRadius: 12, padding: 24, background: "white" }}>\n    Ship faster\n  </div>\n);\n';
+  assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
 });
 
 test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, alerts and hairlines", () => {
@@ -621,6 +661,14 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     ['<div class="alert border-start border-4 border-warning rounded p-3" role="alert">Payment failed</div>', "page.html"],
     ['<div class="alert alert-info border-start border-4 border-info rounded p-3">x</div>', "page.html"],
     ['<div class="border-start border-4 border-danger rounded p-3" role="alert">Payment failed</div>', "page.html"],
+    // Chakra UI style props (issue #1413)
+    ['<Box borderLeft="1px solid" borderColor="purple.500" borderRadius="lg" p={6}>x</Box>', "Card.tsx"],
+    ['<Box borderWidth="4px" borderColor="purple.500" borderRadius="lg" p={6}>x</Box>', "Card.tsx"],
+    ['<Box borderLeft="4px solid" borderColor="gray.200" borderRadius="lg" p={6}>x</Box>', "Card.tsx"],
+    ['<Flex borderStart="4px solid" borderColor="blackAlpha.300" borderRadius="md">x</Flex>', "Card.tsx"],
+    ['<Box borderLeft="4px solid" borderColor="purple.500" ml={3}>x</Box>', "Card.tsx"],
+    ['<Box borderLeft="4px solid" borderColor="blue.500" pl={6} ml={3}>x</Box>', "History.tsx"],
+    ['<Box borderLeftWidth="4px" borderLeftColor="teal.400" borderRadius="lg" p={4} role="alert">x</Box>', "Card.tsx"],
   ];
   for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
 });
@@ -643,6 +691,10 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<p>Select a plan from the dropdown below.</p>", "Plan.tsx"],
     ["<p>Pick a time from the list below.</p>", "Time.tsx"],
     ["<p>Tap the card above to see the details.</p>", "Card.tsx"],
+    // issue #1424
+    ["<p>Enter your email below to reset your password.</p>", "Reset.tsx"],
+    ["<p>Enter your email in the field below.</p>", "Reset.tsx"],
+    ["<p>Type your question in the box below.</p>", "Help.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
   const no = [
@@ -654,6 +706,9 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<code>Click the button below to start</code>", "Docs.tsx"],
     ["<p>Pick a time that suits you, from 9 to 5.</p>", "Time.tsx"],
     ["<p>Choose from three plans.</p>", "Plan.tsx"],
+    ["<p>Enter a valid email</p>", "Reset.tsx"],
+    ["<p>Type to search</p>", "Search.tsx"],
+    ["<p>Enter your email to continue</p>", "Reset.tsx"],
   ];
   for (const [src, file] of no) assert.ok(!flags("narrated-ui", src, file), src);
 });
@@ -727,6 +782,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<span className="badge">Most popular</span>', "Pricing.tsx"],
     ["<Badge>Most Popular</Badge>", "Pricing.tsx"],
     ['<Chip label="Most popular" />', "Pricing.tsx"],
+    // a string literal child (issue #1415)
+    ['<a href="/reports">Reports <Badge>{"New"}</Badge></a>', "Nav.tsx"],
+    ["<Badge>{'Beta'}</Badge>", "Nav.tsx"],
+    ["<Badge>{`Hot`}</Badge>", "Nav.tsx"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
@@ -737,6 +796,8 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ["<button>New</button>", "Toolbar.tsx"],
     ['{isNew && (\n  <div className="flex">\n    <Badge>New</Badge>\n  </div>\n)}', "Nav.tsx"],
     ["<Badge>{item.badge}</Badge>", "Nav.tsx"],
+    ["<Badge>{label}</Badge>", "Nav.tsx"],
+    ['<Badge>{isNew && "New"}</Badge>', "Nav.tsx"],
     ['<span className="text-xs uppercase tracking-wide">New</span>', "Nav.tsx"],
     ["<Badge>Paid</Badge>", "Orders.tsx"],
     // A prop that carries state is not a hard-coded badge.
@@ -819,6 +880,19 @@ test("the copy rules read a string literal written as a child", () => {
   }
 });
 
+test("heavy-weight reads a 900 weight in a styled-components, emotion or styled-jsx template", () => {
+  for(const src of [
+    "const Title = styled.h1`\n  font-size: 48px;\n  font-weight: 900;\n`;\n",
+    "const title = css`font-weight: 900;`;\n",
+    "<style jsx>{`h1 { font-weight: 900; }`}</style>\n",
+  ]) {
+    assert.ok(flags("heavy-weight", src, "Hero.tsx"), src);
+  }
+
+  assert.ok(!flags("heavy-weight", "const Title = styled.h1`font-weight: 700;`;\n", "Hero.tsx"));
+  assert.ok(!flags("heavy-weight", "const Mark = styled.h1`font-weight: 900;`;\n", "Logo.tsx"));
+});
+
 test("heavy-weight flags the first black weight in a file, on every stack", () => {
   assert.deepStrictEqual(linesFor("heavy-weight", '<h1 className="font-black">A</h1>\n<h2 className="font-black">B</h2>\n', "Orders.tsx"), [1]);
   for (const [src, file] of [
@@ -836,6 +910,26 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
     ["h1 { font-weight: 700; }", "app.css"],
     ["Text('x', style: TextStyle(fontWeight: FontWeight.w700))", "orders.dart"],
   ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
+test("heavy-weight reads a 900 weight in the font shorthand", () => {
+  for(const [src, file] of [
+    ["h1 { font: 900 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font: italic 900 48px Inter; }\n", "hero.css"],
+    ['<h1 style="font: 900 48px Inter">A</h1>\n', "index.html"],
+    ["<style>h1 { font: 900 3rem Inter }</style>\n", "Hero.vue"],
+    ['<h1 style={{ font: "900 48px Inter" }}>A</h1>\n', "Hero.tsx"],
+  ]) {
+    assert.ok(flags("heavy-weight", src, file), src);
+  }
+
+  for(const [src, file] of [
+    ["h1 { font: 700 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font-size: 900px; }\n", "hero.css"],
+    ["h1 { font: 900 48px Inter; }\n", "Logo.css"],
+  ]) {
+    assert.ok(!flags("heavy-weight", src, file), src);
+  }
 });
 
 test("heavy-weight flags SwiftUI .weight(.black), UIKit UIFont.Weight.black, and Compose FontWeight.W900 (issue #1312)", () => {
@@ -880,6 +974,10 @@ test("off-grid-spacing flags odd arbitrary pixel spacing once per file", () => {
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="gap-[6.5px]">x</div>\n', "Card.tsx"), [1]);
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="-mt-[7.5px]">x</div>\n', "Card.tsx"), [1]);
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[-13.5px]">x</div>\n', "Card.tsx"), [1]);
+  // a rem value is read at 16px per rem (issue #1431)
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[0.8125rem]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="gap-[0.4375rem]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[0.75rem] p-[1.5rem]">x</div>\n', "Card.tsx"), []);
   for (const src of [
     '<div className="mt-[14px] p-[0.5px] mt-[2.5px] gap-[4.5px]">x</div>',
     '<div className="top-[13.5px] w-[6.5px]">x</div>',
