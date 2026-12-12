@@ -385,6 +385,8 @@ const hostile = [
   ["rtl-physical", "web", "<html dir=\"rtl\">" + repeat("className={cn(", 300000)],
   ["hover-only", "js", repeat("className={", 300000)],
   ["hover-only", "js", repeat("<div className={cn(\"opacity-0\" ? ", 300000)],
+  ["entrance-everywhere", "js", "import { Fade } from \"react-awesome-reveal\"\n" + repeat("<Fade ", 300000)],
+  ["entrance-everywhere", "js", repeat("import { ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {

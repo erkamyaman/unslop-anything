@@ -3340,7 +3340,7 @@ function tailwindSlopStops(scope, stack) {
 // as [{ start, text }, importedName], so a component of the same name from elsewhere stays out.
 function revealTags(code) {
   const local = new Map();
-  const imports = /\bimport\s+(?:([\w$]+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from\s*["'](react-awesome-reveal|react-reveal)(?:\/(Fade|Slide))?["']/g;
+  const imports = /\bimport\s+(?:([\w$]+)\s*,?\s*)?(?:\{([^{}]*)\})?\s*from\s*["'](react-awesome-reveal|react-reveal)(?:\/(Fade|Slide))?["']/g;
   for(const m of code.matchAll(imports)) {
     if(m[1] && m[4]) {
       local.set(m[1], m[4]);
@@ -3359,9 +3359,15 @@ function revealTags(code) {
     return ret;
   }
 
+  let readTo = -1;
   for(const m of matches(new RegExp(`<(${[...local.keys()].join("|")})(?=[\\s/>])`), code)) {
+    if(m.index < readTo) {
+      continue;
+    }
+
     const end = tagEnd(code, m.index + m[0].length);
-    ret.push([{ start: m.index, text: code.slice(m.index, end === -1 ? undefined : end) }, local.get(m[1])]);
+    readTo = end === -1 ? code.length : end;
+    ret.push([{ start: m.index, text: code.slice(m.index, readTo) }, local.get(m[1])]);
   }
 
   return ret;
