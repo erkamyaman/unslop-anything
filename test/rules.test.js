@@ -360,6 +360,8 @@ const hostile = [
   ["default-font", "js", repeat("googleFonts: { families: { ", 300000)],
   ["decorative-pulse", "js", repeat("<motion.div ", 300000)],
   ["decorative-pulse", "js", repeat("<motion.div animate={{ scale: [", 300000)],
+  ["icon-tile", "swift", repeat("ZStack {", 300000)],
+  ["icon-tile", "swift", "ZStack { Image(systemName: \"a\") " + "(".repeat(300000) + " }"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {

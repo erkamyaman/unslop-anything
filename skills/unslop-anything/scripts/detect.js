@@ -2313,21 +2313,30 @@ function modifierArgEnd(text, from) {
 
 // The text with everything inside brackets blanked, so only its top level is left at the same offsets
 function flattenNested(text) {
-  let ret = "";
-  let i = 0;
-  while(i < text.length) {
-    const end = "([{".includes(text[i]) ? closeIndex(text, i) : -1;
-    if(end === -1) {
-      ret += text[i];
-      i++;
-      continue;
+  const chars = text.split("");
+  const open = [];
+  let quote = null;
+  for(let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if(quote) {
+      if(c === "\\") {
+        i++;
+      } else if(c === quote || (c === "\n" && quote !== "`")) {
+        quote = null;
+      }
+    } else if((c === '"' || c === "'" || c === "`") && !proseApostrophe(text, i)) {
+      quote = c;
+    } else if("([{".includes(c)) {
+      open.push(i);
+    } else if(open.length && "([{".indexOf(text[open[open.length - 1]]) === ")]}".indexOf(c) && ")]}".includes(c)) {
+      const from = open.pop();
+      if(!open.length) {
+        chars.fill(" ", from + 1, i);
+      }
     }
-
-    ret += text[i] + " ".repeat(end - i - 2) + text[end - 1];
-    i = end;
   }
 
-  return ret;
+  return chars.join("");
 }
 
 // Index just past the bracket that closes the one at `open`.
@@ -5922,13 +5931,17 @@ const rules = [
         // children count, and the fill and the frame must sit on the RoundedRectangle itself,
         // so a full-size background or a frame on the whole stack is not a tile.
         for(const z of matches(/\bZStack\b[^{}\n]*\{/, code)) {
+          if(spent > SCAN_BUDGET) {
+            break;
+          }
+
           const close = closeIndex(code, z.index + z[0].length - 1);
-          if(close === -1 || spent > SCAN_BUDGET) {
+          spent += (close === -1 ? code.length : close) - z.index;
+          if(close === -1) {
             continue;
           }
 
           const body = code.slice(z.index + z[0].length, close - 1);
-          spent += body.length;
           const flat = flattenNested(body);
           const icon = /\bImage\s*\(\s*systemName:/.exec(body);
           if(!icon || !flat.startsWith("Image", icon.index)) {
