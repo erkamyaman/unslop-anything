@@ -3378,6 +3378,17 @@ function uiTextRuns(code, stack) {
   return runs;
 }
 
+// The tag that opens the text after the ">" at index, "/name" for a closing tag
+function tagBefore(markup, idx) {
+  const open = markup.lastIndexOf("<", idx);
+  const name = open === -1 ? null : /^<(\/?)([A-Za-z][\w:.-]*)/.exec(markup.slice(open, open + 60));
+  if (!name) {
+    return null;
+  }
+
+  return name[1] ? `/${name[2]}` : name[2];
+}
+
 function readUiTextRuns(code, stack) {
   const runs = [];
   if (stack === "css") return runs;
@@ -3393,16 +3404,20 @@ function readUiTextRuns(code, stack) {
   for (const m of matches(/(?<![=-])>([^<>{}]+)(?=[<{])|\}([^<>{}]+)(?=<)/, markup)) {
     const text = m[1] ?? m[2];
     if (!/\p{L}/u.test(text)) continue;
-    let tag = null;
-    if (m[1] !== undefined) {
-      const open = markup.lastIndexOf("<", m.index);
-      const name = open === -1 ? null : /^<(\/?)([A-Za-z][\w:.-]*)/.exec(markup.slice(open, open + 60));
-      tag = name ? (name[1] ? `/${name[2]}` : name[2]) : null;
-    }
+    const tag = m[1] !== undefined ? tagBefore(markup, m.index) : null;
     runs.push({ start: m.index + 1, text, tag, kind: "markup" });
   }
   if (stack === "xml") {
     return [...runs, ...androidTextRuns(code)].sort((a, b) => a.start - b.start);
+  }
+
+  // a string literal written as a child: <p>{"..."}</p>, or {{ "..." }} in Vue and Angular
+  for (const m of matches(/>\s*\{\{?\s*(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\}\}?\s*</, markup)) {
+    if (!/\p{L}/u.test(m[2]) || m[2].includes("${")) {
+      continue;
+    }
+
+    runs.push({ start: m.index + m[0].indexOf(m[1]) + 1, text: m[2], tag: tagBefore(markup, m.index), kind: "literal", escapes: true });
   }
 
   for (const re of [UI_TEXT_ATTRIBUTE, UI_TEXT_KEY, UI_TEXT_CALL]) {
@@ -7855,7 +7870,7 @@ const rules = [
           /(?:\bhintText\s*:|\b(?:TextField|SecureField)\(|\bprompt\s*:\s*Text\(|\bplaceholder\s*=\s*\{\s*Text\((?:\s*text\s*=)?)\s*["'][^"'\n]*$/.test(before);
       };
       const sources = [
-        /\b(?:i\.)?pravatar\.cc\b|\brandomuser\.me\/api\/portraits\b|\bthispersondoesnotexist\.com\b|\bxsgames\.co\/randomusers\b|\bavatar\.iran\.liara\.run\b|\bui-avatars\.com\b|\bdicebear\.com\b|\bfakeimg\.pl\b|\blorempixel\.com\b|\bplaceimg\.com\b|\bplacehold\.it\b|\bsource\.unsplash\.com\b|\bplacecage\.com\b|\bstevensegallery\.com\b|\bgenerated\.photos\b|\bfakestoreapi\.com\b|\b(?:via\.)?placeholder\.com\b|\bplacehold\.co\b|\bdummyimage\.com\b|\bplacekitten\.com\b|\bpicsum\.photos\b|\bloremflickr\.com\b|\blorem\.space\b|\bplacebeard\.it\b|\bplacebear\.com\b|\bbaconmockup\.com\b|\bplacedog\.net\b|\bplace\.dog\b|\blorem ipsum\b/i,
+        /\b(?:i\.)?pravatar\.cc\b|\brandomuser\.me\/api\/portraits\b|\bthispersondoesnotexist\.com\b|\bxsgames\.co\/randomusers\b|\bavatar\.iran\.liara\.run\b|\bui-avatars\.com\b|\bdicebear\.com\b|\brobohash\.org\b|\bboringavatars\.com\b|\bmultiavatar\.com\b|\bavatar\.vercel\.sh\b|\bfakeimg\.pl\b|\blorempixel\.com\b|\bplaceimg\.com\b|\bplacehold\.it\b|\bsource\.unsplash\.com\b|\bplacecage\.com\b|\bstevensegallery\.com\b|\bgenerated\.photos\b|\bfakestoreapi\.com\b|\b(?:via\.)?placeholder\.com\b|\bplacehold\.co\b|\bdummyimage\.com\b|\bplacekitten\.com\b|\bpicsum\.photos\b|\bloremflickr\.com\b|\blorem\.space\b|\bplacebeard\.it\b|\bplacebear\.com\b|\bbaconmockup\.com\b|\bplacedog\.net\b|\bplace\.dog\b|\blorem ipsum\b/i,
         /\b(?:John|Jane) Doe\b|(?<![\w-])Acme\s(?:Inc|Corp|Corporation|Co|Ltd|LLC)\b|(?<![\w.,])\$?(?:123,456|1,234,567)(?![\d,])/,
         // Tailwind UI (Tailwind Plus) sample logos: made-up companies and the "Your Company" mark (#1191).
         // The host must be the URL's authority: `//` starts the URL (after a scheme, a quote, a
