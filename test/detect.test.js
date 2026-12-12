@@ -3306,6 +3306,11 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
     '<span className={cn("opacity-0", "group-hover:opacity-100")}>Delete</span>',
     '<span className={clsx("translate-y-2", "group-hover:translate-y-0")}>Lift</span>',
     '<span className={`opacity-0 group-hover:opacity-100`}>Delete</span>',
+    // A brace inside a regex in the expression does not hide the closing brace (#1468 review).
+    '<span className={cn("opacity-0", /{/.test(value) && "group-hover:opacity-100")}>Delete</span>',
+    // One ternary branch still pairs with the cn() arguments around it.
+    '<span className={cn("opacity-0", isOpen ? "group-hover:opacity-100" : "")}>Delete</span>',
+    '<span className={isOpen ? "opacity-0 group-hover:opacity-100" : "opacity-100"}>Delete</span>',
   ];
 
   for (const src of samples) {
@@ -3338,6 +3343,20 @@ test("hover-only ignores ordinary Tailwind hover styles", () => {
     scanSource('<span className={cn("translate-y-2", "group-hover:translate-x-0")}>x</span>', "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.rule),
     [],
   );
+  // The two sides of a ternary are mutually exclusive: neither branch carries both classes,
+  // in a bare expression, inside one cn() call, or in a template interpolation (#1468 review).
+  for (const mutuallyExclusive of [
+    '<span className={isOpen ? "opacity-0" : "group-hover:opacity-100"}>x</span>',
+    '<span className={cn(isOpen ? "opacity-0" : "group-hover:opacity-100")}>x</span>',
+    '<span className={`${isOpen ? "opacity-0" : "group-hover:opacity-100"}`}>x</span>',
+    '<span className={a ? "opacity-0" : b ? "group-hover:opacity-100" : "x"}>x</span>',
+  ]) {
+    assert.deepStrictEqual(
+      scanSource(mutuallyExclusive, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.rule),
+      [],
+      mutuallyExclusive,
+    );
+  }
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
 });
 

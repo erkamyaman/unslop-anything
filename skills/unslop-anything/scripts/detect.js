@@ -5207,7 +5207,10 @@ const rules = [
       // `{...}` expression, so `className={cn("opacity-0", "group-hover:opacity-100")}` and a template
       // literal `className={`opacity-0 group-hover:opacity-100`}` report too (#1423). Quotes are
       // dropped so `hidden` and `revealed` see plain classes, and a class split across two strings
-      // of one call still pairs up.
+      // of one call still pairs up. The two sides of a ternary are mutually exclusive, though:
+      // `isOpen ? "opacity-0" : "group-hover:opacity-100"` never carries both, so each branch is
+      // read on its own (with whatever surrounds the ternary, like the other cn() arguments,
+      // kept in both readings) and only a branch that pairs up reports.
       const reveals = (scope) => {
         const classes = scope.replace(/["'`]/g, " ");
         if (!hidden.test(classes) || !revealed.test(classes)) return false;
@@ -5217,14 +5220,75 @@ const rules = [
         const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?::[\w./-]+)*?:translate-([xy])-0/g)].map((a) => a[1]);
         return !hiddenAxes.length || hiddenAxes.every((axis) => shownAxes.includes(axis));
       };
+      // The `[? index, : index, else end]` of the first ternary in `text`, skipping strings,
+      // template raw text, comments and regexes and staying at the `?` bracket depth for its
+      // `:` and for the end of the else branch (a comma or the enclosing closer). null if none.
+      const ternarySpan = (text) => {
+        const isTernary = (at) => text[at] === "?" && text[at + 1] !== "?" && !(text[at + 1] === "." && !/\d/.test(text[at + 2] ?? ""));
+        const stack = [];
+        let q = -1;
+        let qDepth = 0;
+        let colon = -1;
+        let nested = 0;
+        for (let i = 0; i < text.length; ) {
+          if (stack[stack.length - 1] === "`") {
+            if (text[i] === "\\") i += 2;
+            else if (text[i] === "`") { stack.pop(); i++; }
+            else if (text[i] === "$" && text[i + 1] === "{") { stack.push("${"); i += 2; }
+            else i++;
+            continue;
+          }
+          const c = text[i];
+          if ((c === '"' || c === "'") && !proseApostrophe(text, i)) { i = skipExpressionLiteral(text, i, text.length); continue; }
+          if (c === "`") { stack.push("`"); i++; continue; }
+          if (c === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) { i = skipExpressionLiteral(text, i, text.length); continue; }
+          if (c === "/" && regexInExpression(text, i)) { i = skipRegex(text, i); continue; }
+          if (c === "(" || c === "[" || c === "{") { stack.push(c); i++; continue; }
+          if (c === ")" || c === "]" || c === "}") {
+            if (q !== -1 && stack.length === qDepth) return colon === -1 ? null : [q, colon, i];
+            stack.pop();
+            i++;
+            continue;
+          }
+          if (c === "?" && !isTernary(i)) { i += text[i + 1] === "?" || text[i + 1] === "." ? 2 : 1; continue; }
+          if (q === -1) {
+            if (c === "?") { q = i; qDepth = stack.length; nested = 1; }
+          } else if (colon === -1 && stack.length === qDepth) {
+            if (c === "?") nested++;
+            else if (c === ":" && --nested === 0) colon = i;
+          } else if (stack.length === qDepth && (c === "," || c === ";")) return [q, colon, i];
+          i++;
+        }
+        return q === -1 || colon === -1 ? null : [q, colon, text.length];
+      };
+      // Every reading of `scope` with one side of each ternary kept beside the text around it,
+      // so cn()/clsx() arguments still combine while the two branches never do.
+      const branchScopes = (scope) => {
+        let scopes = [scope];
+        for (let round = 0; round < 12 && scopes.length < 16; round++) {
+          const next = [];
+          let changed = false;
+          for (const text of scopes) {
+            const span = ternarySpan(text);
+            if (!span) { next.push(text); continue; }
+            changed = true;
+            const [q, colon, elseEnd] = span;
+            next.push(text.slice(0, q) + " " + text.slice(q + 1, colon) + " " + text.slice(elseEnd));
+            next.push(text.slice(0, q) + " " + text.slice(colon + 1, elseEnd) + " " + text.slice(elseEnd));
+          }
+          scopes = next.slice(0, 16);
+          if (!changed) break;
+        }
+        return scopes;
+      };
       for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
         if (m[1] !== undefined || m[2] !== undefined) {
           if (reveals(m[1] ?? m[2])) found.push(m.index);
           continue;
         }
         const open = m.index + m[0].length - 1;
-        const end = closeIndex(code, open);
-        if (end !== -1 && reveals(code.slice(open, end))) found.push(m.index);
+        const end = closeIndex(code, open, true);
+        if (end !== -1 && branchScopes(code.slice(open, end)).some(reveals)) found.push(m.index);
       }
       return found;
     },
