@@ -291,6 +291,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>Plan.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
+  ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
