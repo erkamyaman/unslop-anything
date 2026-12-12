@@ -235,6 +235,14 @@ test("the issue forms ask for the rule id, a snippet, expected, actual and the f
   assert.ok(readme.includes("/issues/new/choose"), "the README does not link the issue forms");
 });
 
+test("the README and the installer usage say where the hook runs (issue #1358)", () => {
+  const usage = read(path.join(root, "cli", "install.js"));
+  for(const text of [readme, usage]) {
+    const line = text.split("\n").find((l) => /npx unslop-anything hook(?: \[--project\])?\s+#?\s*\w/.test(l)) ?? "";
+    assert.match(line, /\.unslop-anything|--project/, line);
+  }
+});
+
 test("the README Update or remove section names hook --remove before deleting the skill folder", () => {
   const section = readme.split("## Update or remove")[1]?.split(/\r?\n## /)[0] ?? "";
   assert.match(section, /hook --remove/);
