@@ -9123,7 +9123,7 @@ const rules = [
       const stem = path.basename(file).replace(/\.[^.]+$/, "");
       if (/logo|brand|wordmark/i.test(stem)) return [];
       // styled-components, emotion and styled-jsx write CSS in a template string, so js reads font-weight too
-      const markupWeight = /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[9[05]0\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]9[05]0["'`]|9[05]0\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|9[05]0)["']|\{\s*(?:9[05]0|["'`](?:black|9[05]0)["'`])\s*\})|\bfw\s*=\s*(?:["']9[05]0["']|\{\s*(?:9[05]0|["'`]9[05]0["'`])\s*\})/;
+      const markupWeight = /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[9[05]0\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|(?<![\w$])(["']?)fontWeight\1\s*:\s*(?:["'`]9[05]0["'`]|9[05]0\b|["'`]black["'`])|\b(?:fontWeight|fw)\s*=\s*(?:["'](?:black|9[05]0)["']|\{\s*(?:9[05]0|["'`](?:black|9[05]0)["'`])\s*\})/;
       const patterns = {
         js: markupWeight,
         web: markupWeight,

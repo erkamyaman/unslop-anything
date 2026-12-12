@@ -1079,6 +1079,8 @@ test("heavy-weight flags a 900 weight passed as a component prop or arbitrary cl
     ["<Typography fontWeight={950}>Orders</Typography>", "Orders.tsx"],
     ["<Title fw={950}>Orders</Title>", "Orders.tsx"],
     ["const style = { fontWeight: 950 };", "Orders.tsx"],
+    ['const style = { "fontWeight": 900 };', "Orders.tsx"],
+    ['<Title fw="black">Orders</Title>', "Orders.tsx"],
     [".title { @apply font-[900]; }", "Orders.css"],
     [".title { @apply font-[950]; }", "Orders.css"],
   ]) assert.ok(flags("heavy-weight", src, file), src);
