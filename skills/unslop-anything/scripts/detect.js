@@ -8546,6 +8546,12 @@ function loadConfig(root) {
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
       throw new Error(`Config ${file}: expected a JSON object with ignoreRules and ignorePaths.`);
     }
+    // #1421: a misspelled key like ignoreRule would silently ignore nothing
+    const badKey = Object.keys(raw).find((key) => !["ignoreRules", "ignorePaths", "$schema"].includes(key));
+    if(badKey !== undefined) {
+      throw new Error(`Config ${file}: unknown key ${JSON.stringify(badKey)}. Use ignoreRules and ignorePaths.`);
+    }
+
     const ignoreRules = raw.ignoreRules == null ? [] : raw.ignoreRules;
     const ignorePaths = raw.ignorePaths == null ? [] : raw.ignorePaths;
     if (!Array.isArray(ignoreRules) || !ignoreRules.every((id) => typeof id === "string")) {
