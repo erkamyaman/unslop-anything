@@ -98,6 +98,9 @@ test("record reads native handlers, test tags and routes", () => {
   // a Kotlin method reference keeps its method (issue #1412)
   const refs = "Button(onClick = vm::save) { }\nButton(onClick = ::logOut) { }\nButton(onClick = { vm.reset() }) { }\n";
   assert.deepStrictEqual(values(refs, "a.kt"), ["handler onClick ::logOut", "handler onClick vm.reset", "handler onClick vm::save"]);
+  const refsStarted = Date.now();
+  for (const src of ["onClick = ::".repeat(100000), "onClick = " + "a.".repeat(200000) + "::x", "onClick = vm::".repeat(100000)]) extract(src, "a.kt");
+  assert.ok(Date.now() - refsStarted < 2000, "hostile method references should not stall record");
   // Compose fields, switches and dialogs (issue #1433)
   const compose = "OutlinedTextField(value = vm.email, onValueChange = { vm.updateEmail(it) })\nSwitch(checked = vm.alerts, onCheckedChange = { vm.toggleAlerts(it) })\nAlertDialog(onDismissRequest = onDismiss, confirmButton = {})\n";
   assert.deepStrictEqual(values(compose, "a.kt"), ["handler onCheckedChange vm.toggleAlerts", "handler onDismissRequest onDismiss", "handler onValueChange vm.updateEmail"]);
