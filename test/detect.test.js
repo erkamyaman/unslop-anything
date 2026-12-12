@@ -1264,6 +1264,17 @@ test("exit codes and json shape", () => {
     errOut = "";
     assert.strictEqual(main(["--platform"]), 1);
     assert.strictEqual(errOut, "Missing value for --platform. Choose from mobile, web, universal.");
+    // A following flag is not a value (issue #1368), same as --ignore.
+    errOut = "";
+    assert.strictEqual(main(["--platform", "--json", path.join(fixtures, "clean")]), 1);
+    assert.strictEqual(errOut, "Missing value for --platform. Choose from mobile, web, universal.");
+    errOut = "";
+    assert.strictEqual(main(["--fail-on", "--json", path.join(fixtures, "clean")]), 1);
+    assert.strictEqual(errOut, "Missing value for --fail-on. Choose from critical, noticeable, minor.");
+    // A short option still counts as an unknown value (issue #478).
+    errOut = "";
+    assert.strictEqual(main(["--fail-on", "-v"]), 1);
+    assert.strictEqual(errOut, "Unknown severity: -v. Choose from critical, noticeable, minor.");
   } finally {
     console.error = err;
   }
@@ -2035,6 +2046,12 @@ test("reduced-motion reads the reduced-motion hooks of Chakra UI, VueUse and Sve
   assert.deepStrictEqual(rm(chakra, "Hero.tsx"), []);
   assert.deepStrictEqual(rm(vue, "Hero.vue"), []);
   assert.deepStrictEqual(rm(svelte, "Hero.svelte"), []);
+  // Built-in Svelte transitions need the same fallback (issue #1369).
+  assert.deepStrictEqual(rm('<div transition:fly={{ y: 40 }}>Saved</div>', "Toast.svelte"), [1]);
+  assert.deepStrictEqual(rm('<section in:slide out:scale>Details</section>', "Panel.svelte"), [1]);
+  assert.deepStrictEqual(rm('<div transition:fly={{ y: prefersReducedMotion.current ? 0 : 40 }}>Saved</div>', "Toast.svelte"), []);
+  assert.deepStrictEqual(rm('<div transition:fade>Saved</div>\n<style>\n@media (prefers-reduced-motion: reduce) { div { opacity: 1; } }\n</style>\n', "Guarded.svelte"), []);
+  assert.deepStrictEqual(rm('<div on:fade={handleFade} class:fly={visible} title=" transition:fly">Saved</div>', "Toast.svelte"), []);
   // The names only count as code: in a comment or a string they guard nothing.
   assert.deepStrictEqual(rm('// TODO: usePrefersReducedMotion()\nexport const Hero = () => <div className="animate-bounce" />;\n', "Hero.tsx"), [2]);
   assert.deepStrictEqual(rm('const note = "prefersReducedMotion.current";\nexport const Hero = () => <div className="animate-bounce" />;\n', "Hero.tsx"), [2]);

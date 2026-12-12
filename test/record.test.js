@@ -120,6 +120,19 @@ test("record --check without a record, an unknown option, and a missing target a
     assert.strictEqual(flagAsFile.status, 1);
     assert.match(flagAsFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);
   });
+  withProject({ "src/README.md": "# notes\n" }, (root) => {
+    const result = run(root, ["src"]);
+    assert.strictEqual(result.status, 1);
+    assert.strictEqual(result.stdout, "");
+    assert.match(result.stderr, /^No supported source files under src\. Nothing was recorded\./);
+    assert.strictEqual(fs.existsSync(path.join(root, ".unslop-anything", "wiring.json")), false);
+    const check = run(root, ["--check"]);
+    assert.strictEqual(check.status, 1);
+    assert.match(check.stderr, /No wiring record/);
+  });
+  withProject({ "src/a.html": "<p>a</p>\n" }, (root) => {
+    assert.strictEqual(run(root, ["src"]).status, 0);
+  });
 });
 
 test("record --check reports invalid JSON without replacing it (issue #1278)", () => {
