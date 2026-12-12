@@ -8908,7 +8908,7 @@ function formatText(result) {
         out.push("");
       }
       const where = `${f.file}:${f.line}`.padEnd(f.file.length + 1 + longestLine.get(f.file));
-      out.push(`${where}  ${f.severity.padEnd(10)}  ${f.rule.padEnd(18)}  ${f.message}`);
+      out.push(`${where}  ${f.severity.padEnd(10)}  ${f.rule.padEnd(ruleIdWidth())}  ${f.message}`);
     }
     out.push("", "Fixes: npx unslop-anything detect --list-rules");
   }
@@ -8920,12 +8920,25 @@ function formatText(result) {
   return out.join("\n");
 }
 
+// #1419: pad to the longest rule id so every message starts in the same column
+let idWidth = 0;
+function ruleIdWidth() {
+  if(!idWidth) {
+    idWidth = Math.max(...rules.map((r) => r.id.length));
+  }
+
+  return idWidth;
+}
+
 function listRules() {
   // A rule with no stacks or platforms restriction applies everywhere;
   // --list-rules shows that as "all" instead of hiding the field.
   const show = (v) => (v ? v.join(", ") : "all");
+  const width = ruleIdWidth();
+  const indent = " ".repeat(width + 2);
+
   return rules
-    .map((r) => `${r.id.padEnd(18)}  ${r.severity.padEnd(10)}  ${r.family.padEnd(15)}  ${r.message}\n${" ".repeat(20)}Fix: ${r.fix}\n${" ".repeat(20)}Stacks: ${show(r.stacks)} | Platforms: ${show(r.platforms)}`)
+    .map((r) => `${r.id.padEnd(width)}  ${r.severity.padEnd(10)}  ${r.family.padEnd(15)}  ${r.message}\n${indent}Fix: ${r.fix}\n${indent}Stacks: ${show(r.stacks)} | Platforms: ${show(r.platforms)}`)
     .join("\n");
 }
 
