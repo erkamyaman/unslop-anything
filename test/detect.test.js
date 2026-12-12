@@ -12063,6 +12063,9 @@ test("decorative-blob flags blurred colored blobs and stays quiet otherwise (iss
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full blur-3xl bg-zinc-200" />\n`), []);
   assert.deepStrictEqual(blobLines(`<img className="absolute inset-0 blur-2xl" src="a.jpg" />\n`), []);
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-white bg-opacity-50 blur-3xl" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[3rem]" />\n`), [1]);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[2.5rem]" />\n`), [1]);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[2rem]" />\n`), []);
 });
 
 test("decorative-blob reads shadcn theme colors like bg-primary/20 (issue #712)", () => {
@@ -12157,6 +12160,8 @@ test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (iss
 }
 `;
   assert.deepStrictEqual(blob(cssBlob, "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "3rem"), "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "2rem"), "hero.css"), []);
   assert.deepStrictEqual(blob(cssBlob, "hero.scss"), ["decorative-blob"]);
   assert.deepStrictEqual(blob(cssBlob, "hero.less"), ["decorative-blob"]);
   assert.deepStrictEqual(

@@ -5937,8 +5937,9 @@ const rules = [
         const c = m[0];
         if (!/(?<![\w-])(?:absolute|fixed)(?![\w-])/.test(c)) continue;
         if (!/(?<![\w-])rounded-full(?![\w-])/.test(c)) continue;
-        const arbitrary = /(?<![\w-])blur-\[(\d+)px\](?![\w-])/.exec(c);
-        const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || (arbitrary && +arbitrary[1] >= 40);
+        const arbitrary = /(?<![\w-])blur-\[(\d+(?:\.\d+)?)(px|rem|em)\](?![\w-])/.exec(c);
+        const blurPx = arbitrary ? +arbitrary[1] * (arbitrary[2] === "px" ? 1 : 16) : 0;
+        const largeBlur = /(?<![\w-])blur-(?:2xl|3xl)(?![\w-])/.test(c) || blurPx >= 40;
         if (!largeBlur) continue;
         // shadcn/ui colors a blob with a theme token, bg-primary/20 (#712). The surface tokens
         // (background, muted, card, secondary...) are neutral and stay quiet.
@@ -5967,8 +5968,9 @@ const rules = [
           if (!/(?<![\w-])position\s*:\s*(?:absolute|fixed)\b/i.test(body)) continue;
           // Full circle: 50%/100%, or a large px radius (Tailwind rounded-full is 9999px).
           if (!/(?<![\w-])border-radius\s*:\s*(?:50%|100%|(?:\d{3,}(?:\.\d+)?px)\b)/i.test(body)) continue;
-          const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(\d+(?:\.\d+)?)px\s*\)/i.exec(body);
-          if (!blur || +blur[1] < 40) continue;
+          const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(\d+(?:\.\d+)?)(px|rem|em)\s*\)/i.exec(body);
+          const blurPx = blur ? +blur[1] * (blur[2].toLowerCase() === "px" ? 1 : 16) : 0;
+          if (!blur || blurPx < 40) continue;
           // A gradient blob is usually written as background-image: radial-gradient(...) (#1144).
           const bgs = [...matches(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;{}]+)/gi, body)].map((b) => b[1]);
           if (!bgs.length) continue;
