@@ -8414,7 +8414,9 @@ test("template-theme catches Next.js and Create React App starter leftovers", ()
   // Next.js starter copy and default images.
   assert.deepStrictEqual(rulesFor("Get started by editing page.tsx"), ["template-theme"]);
   assert.deepStrictEqual(rulesFor('<Image src="/next.svg" alt="Next.js" />'), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor('<Image src={"/next.svg"} alt="Next.js" />'), ["template-theme"]);
   assert.deepStrictEqual(rulesFor('<Image src="/vercel.svg" alt="Vercel" />'), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor('<Image src={`/vercel.svg`} alt="Vercel" />'), ["template-theme"]);
 
   // Other Next.js images should remain quiet.
   assert.deepStrictEqual(rulesFor('<Image src="/custom-logo.svg" alt="Brand" />'), []);

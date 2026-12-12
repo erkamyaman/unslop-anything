@@ -420,6 +420,7 @@ const hostile = [
   ["decorative-blob", "css", repeat(".a,", 300000) + "{position:absolute;border-radius:50%;filter:blur(60px)}"],
   ["edge-stripe", "css", ".a{border-radius:8px}" + repeat(".a:first-child", 300000) + "x::before{position:absolute;left:0;top:0;bottom:0;width:4px;background:#f00}"],
   ["edge-stripe", "css", repeat(".a::before{position:absolute;left:0;top:0;bottom:0;width:4px} ", 300000)],
+  ["template-theme", "js", "src=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
