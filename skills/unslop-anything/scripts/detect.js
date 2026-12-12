@@ -8855,7 +8855,7 @@ const rules = [
       const patterns = {
         js: markupWeight,
         web: markupWeight,
-        css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\bfont-black\b/,
+        css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\b(?:font-black|font-\[9[05]0\])(?![\w-])/,
         swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
         kotlin: /\bFontWeight\.(?:Black|W900)\b/,
         dart: /\bFontWeight\.w900\b/,
