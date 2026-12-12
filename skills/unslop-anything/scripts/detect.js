@@ -7005,7 +7005,7 @@ const rules = [
         });
         if (labelled) continue;
         // MUI hands the inner input its aria-label through inputProps or slotProps
-        if(component && /["']aria-label(?:ledby)?["']\s*:/.test(tag)) {
+        if (component && /["']aria-label(?:ledby)?["']\s*:/.test(tag)) {
           continue;
         }
 

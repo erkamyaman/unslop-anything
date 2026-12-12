@@ -4683,7 +4683,7 @@ test("placeholder-label reads Formik's Field", () => {
 
 test("placeholder-label reads an aria-label MUI passes through inputProps or slotProps", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
-  for(const src of [
+  for (const src of [
     `<InputBase sx={{ flex: 1 }} placeholder="Search Google Maps" inputProps={{ 'aria-label': 'search google maps' }} />\n`,
     '<OutlinedInput placeholder="Email" slotProps={{ input: { "aria-label": "Email" } }} />\n',
     '<Input placeholder="Email" inputProps={{ "aria-labelledby": "email-label" }} />\n',
