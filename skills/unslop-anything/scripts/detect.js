@@ -71,6 +71,7 @@ const SKIP_DIRS = new Set([
   "DerivedData", ".gradle", ".idea", ".vscode", "coverage", "vendor", ".next",
   "www", ".unslop-anything", ".unslopovich", "Carthage", ".build", "generated", "__generated__",
 ]);
+const SKIP_FILE = /\.(?:min|d)\.[cm]?[jt]s$/i; // .d.mts, .min.cjs, .MIN.JS, ... too (issue #416)
 
 // A bare name such as Story.tsx or Mock.ts is a real component, so a separator is required (issue #453).
 // Cypress names its component tests *.cy.tsx, so `cy` counts as a separator-delimited test marker (issue #853).
@@ -8439,7 +8440,7 @@ function walk(target, opts, out = [], unreadableDirs = []) {
     } else if (entry.isFile()) {
       if (!stackForFile(entry.name)) continue;
       if (!opts.includeTests && (TEST_FILE.test(entry.name) || TEST_FILE_NATIVE.test(entry.name))) continue;
-      if (/\.(?:min|d)\.[cm]?[jt]s$/i.test(entry.name)) continue; // .d.mts, .min.cjs, .MIN.JS, ... too (issue #416)
+      if (SKIP_FILE.test(entry.name)) continue;
       out.push(full);
     }
   }
@@ -8951,6 +8952,6 @@ function main(argv) {
   return failing ? 2 : 0;
 }
 
-module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
+module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, SKIP_DIRS, SKIP_FILE, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

@@ -66,9 +66,20 @@ test("the hook stays quiet outside such a project unless told --always, and on c
     fs.mkdirSync(path.join(root, "__tests__"));
     const story = path.join(root, "Card.stories.tsx");
     const testInDir = path.join(root, "__tests__", "Card.tsx");
-    fs.writeFileSync(story, SLOP);
-    fs.writeFileSync(testInDir, SLOP);
-    for (const f of [story, testInDir]) {
+    fs.mkdirSync(path.join(root, "dist"));
+    fs.mkdirSync(path.join(root, "src", "__generated__"), { recursive: true });
+    const skipped = [
+      story,
+      testInDir,
+      path.join(root, "dist", "Card.js"),
+      path.join(root, "src", "__generated__", "Card.tsx"),
+      path.join(root, "src", "Card.min.js"),
+    ];
+    for (const f of skipped) {
+      fs.writeFileSync(f, SLOP);
+    }
+
+    for (const f of skipped) {
       for (const args of [[], ["--always"]]) {
         const out = runHook({ tool_input: { file_path: f } }, args, { cwd: root });
         assert.strictEqual(out.status, 0, `${f} ${args}`);
@@ -76,7 +87,7 @@ test("the hook stays quiet outside such a project unless told --always, and on c
       }
     }
     fs.mkdirSync(path.join(root, ".unslop-anything"));
-    for (const f of [story, testInDir]) {
+    for (const f of skipped) {
       for (const args of [[], ["--always"]]) {
         const out = runHook({ tool_input: { file_path: f } }, args, { cwd: root });
         assert.strictEqual(out.status, 0, `${f} ${args}`);
