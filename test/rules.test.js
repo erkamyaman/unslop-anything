@@ -668,6 +668,9 @@ test("reassurance-note flags a line made only of boilerplate reassurance", () =>
     "<p className=\"text-xs\">No account required</p>",
     "<small>No spam, ever. Unsubscribe at any time.</small>",
     '<p className="hint">No strings attached</p>',
+    // Bootstrap's email helper text
+    '<small className="form-text">We\'ll never share your email with anyone else.</small>',
+    "<p>We never sell your data</p>",
   ]) {
     assert.ok(flags("reassurance-note", src, "Hero.tsx"), src);
   }
@@ -677,6 +680,8 @@ test("reassurance-note flags a line made only of boilerplate reassurance", () =>
     "<p>Free 14-day trial. No signup required.</p>",
     "<h3>Can I cancel anytime?</h3>",
     'const terms = "No credit card required";',
+    "<p>We'll never share your email, but we may use it to send receipts for your orders.</p>",
+    "<p>Never share your password</p>",
   ]) assert.ok(!flags("reassurance-note", src, "Pricing.tsx"), src);
 });
 
