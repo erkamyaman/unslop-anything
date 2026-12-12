@@ -1108,6 +1108,19 @@ test("emoji-icon ignores emoji in Swift's os_log messages (issue #1137)", () => 
   assert.deepStrictEqual(lines('import SwiftUI\ncaféos_log("🚀 Fast")\n'), [2]);
 });
 
+test("emoji-icon reads an emoji in its own span (issue #1323)", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<span>\u26a1</span> Instant sync\n"), ["emoji-icon"]);
+  assert.deepStrictEqual(rulesFor('<span className="text-2xl">\u26a1</span> Instant sync\n'), ["emoji-icon"]);
+  assert.deepStrictEqual(rulesFor('<li><span aria-hidden="true">\ud83d\udd12</span>Private by default</li>\n'), ["emoji-icon"]);
+  assert.deepStrictEqual(rulesFor("<h3>Instant sync <span>\u26a1</span></h3>\n"), ["emoji-icon"]);
+  assert.deepStrictEqual(rulesFor('<button aria-label="Celebrate"><span>\ud83c\udf89</span></button>\n'), []);
+  assert.deepStrictEqual(rulesFor("<li><span>\u2728</span> Magic</li>\n"), ["sparkle-icon"]);
+  // The inline form keeps reporting, and an emoji with no label beside it stays quiet.
+  assert.deepStrictEqual(rulesFor("<p>\ud83d\ude80 Ship faster</p>\n"), ["emoji-icon"]);
+  assert.deepStrictEqual(rulesFor("<span>\ud83d\ude80</span>\n"), []);
+});
+
 test("emoji-icon reports an emoji stored as an icon field (issue #1083)", () => {
   const lines = (src, file = "features.ts") => scanSource(src, file, { kind: "web" })
     .filter((f) => f.rule === "emoji-icon").map((f) => f.line);

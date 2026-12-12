@@ -280,6 +280,10 @@ const hostile = [
   ["status-dot", "js", '"' + repeat("badge-xs ", 72000)],
   ["status-dot", "js", '<span className="' + repeat("badge-xs ", 288000) + '"></span>'],
   ["status-dot", "js", repeat('"badge-xs badge-success" ', 200000)],
+  ["static-badge", "js", "<" + repeat("Chip.", 300000)],
+  ["static-badge", "js", "<Chip" + repeat(" a", 300000)],
+  ["emoji-icon", "js", repeat("aa <span> ", 300000) + "\u26a1</span>"],
+  ["emoji-icon", "js", "<span" + repeat(" a", 300000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -576,6 +580,10 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ['<Card description="Below you can find your recent invoices" />', "Billing.tsx"],
     ['Text("Tap the button below to continue")', "Onboarding.swift"],
     ['"cta_hint" = "Press the button below to sync.";', "Localizable.strings"],
+    ["<p>Use the search bar above to find a project.</p>", "Projects.tsx"],
+    ["<p>Check the box below to accept the terms.</p>", "Signup.tsx"],
+    ["<p>Tap the + button below to add a task.</p>", "Tasks.tsx"],
+    ["<p>Toggle the switch below to turn on alerts.</p>", "Settings.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
   const no = [
@@ -591,12 +599,21 @@ test("narrated-ui flags copy that describes the control next to it", () => {
 
 test("reassurance-note flags a line made only of boilerplate reassurance", () => {
   assert.deepStrictEqual(linesFor("reassurance-note", '<button>Start trial</button>\n<p className="text-xs">No credit card required.</p>\n', "Hero.tsx"), [2]);
-  for (const src of ["<p>No credit card required · Cancel anytime</p>", "<small>No spam, ever. Unsubscribe at any time.</small>", '<p className="hint">No strings attached</p>']) {
+  for (const src of [
+    "<p>No credit card required · Cancel anytime</p>",
+    "<p className=\"text-xs\">No credit-card required</p>",
+    "<p className=\"text-xs\">No signup required</p>",
+    "<p className=\"text-xs\">No sign-up required.</p>",
+    "<p className=\"text-xs\">No account required</p>",
+    "<small>No spam, ever. Unsubscribe at any time.</small>",
+    '<p className="hint">No strings attached</p>',
+  ]) {
     assert.ok(flags("reassurance-note", src, "Hero.tsx"), src);
   }
   for (const src of [
     "<p>Yes. You can cancel anytime from Settings and keep access until the period ends.</p>",
     "<p>Free 14-day trial. No credit card required.</p>",
+    "<p>Free 14-day trial. No signup required.</p>",
     "<h3>Can I cancel anytime?</h3>",
     'const terms = "No credit card required";',
   ]) assert.ok(!flags("reassurance-note", src, "Pricing.tsx"), src);
@@ -621,6 +638,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<span class="badge">Hot</span>', "menu.html"],
     ['<v-chip size="small">NEW</v-chip>', "Nav.vue"],
     ['<Badge variant="secondary">AI</Badge>', "Nav.tsx"],
+    // MUI writes the text in a prop instead of between the tags (issue #1322).
+    ['<Chip label="New" />', "Nav.tsx"],
+    ['<Badge badgeContent="New"><BellIcon /></Badge>', "Nav.tsx"],
+    ["<Chip label={'Beta'} />", "Nav.tsx"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
@@ -633,6 +654,12 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ["<Badge>{item.badge}</Badge>", "Nav.tsx"],
     ['<span className="text-xs uppercase tracking-wide">New</span>', "Nav.tsx"],
     ["<Badge>Paid</Badge>", "Orders.tsx"],
+    // A prop that carries state is not a hard-coded badge.
+    ["<Chip label={status} />", "Nav.tsx"],
+    ['<Chip label="Stable" />', "Nav.tsx"],
+    ['{item.isNew && <Chip label="New" size="small" />}', "Nav.tsx"],
+    ['<Chip label="Paid" size="small" />', "Nav.tsx"],
+    ['<input label="New" />', "Nav.tsx"],
   ]) assert.ok(!flags("static-badge", src, file), src);
 });
 
