@@ -1060,11 +1060,11 @@ function skipExpressionLiteral(text, at, end) {
 // An empty element marked aria-hidden is a modal backdrop: the dialog closes with Escape
 // and its own button, so the click is not the only way in (issue #1363).
 function isEmptyBackdrop(code, name, end, own) {
-  if(end === -1 || !/(?<![\w-])aria-hidden(?:\s*=\s*(?:(["'])true\1|\{\s*true\s*\})|(?!\s*=)(?=[\s/]|$))/.test(own)) {
+  if (end === -1 || !/(?<![\w-])aria-hidden(?:\s*=\s*(?:(["'])true\1|\{\s*true\s*\})|(?!\s*=)(?=[\s/]|$))/.test(own)) {
     return false;
   }
 
-  if(code[end - 1] === "/") {
+  if (code[end - 1] === "/") {
     return true;
   }
 
@@ -6551,7 +6551,7 @@ const rules = [
         ) {
           continue;
         }
-        if(isEmptyBackdrop(code, m[0].slice(1), end, own)) {
+        if (isEmptyBackdrop(code, m[0].slice(1), end, own)) {
           continue;
         }
 

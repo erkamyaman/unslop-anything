@@ -161,6 +161,8 @@ const hostile = [
   ["hover-scale", "css", repeat("&:hover { transform: translate(", 16000)],
   ["hover-scale", "css", repeat(":hover { a:b; ", 200000)],
   ["clickable-div", "js", repeat("<a ", 60000)],
+  ["clickable-div", "js", repeat('<div aria-hidden onClick={x}>', 300000)],
+  ["clickable-div", "js", "<div aria-hidden" + repeat(" ", 300000) + "onClick={x} />"],
   ["img-no-alt", "js", repeat('<img src="a" ', 150000)],
   ["sparkle-icon", "js", repeat('<ion-icon name="sparkles" ', 30000)],
   ["back-gesture", "js", repeat("<IonNav swipeGesture={false} ", 300000)],
