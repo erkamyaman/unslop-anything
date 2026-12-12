@@ -394,6 +394,7 @@ const hostile = [
   ["rtl-physical", "web", "<html dir=\"rtl\">" + repeat(":style='{ a: 1 ", 300000), "a.vue"],
   ["static-badge", "js", repeat("<Badge value=\"New ", 300000)],
   ["focus-removed", "js", "\"" + repeat("focus-visible:outline-x ", 300000)],
+  ["hover-no-focus", "web", repeat("button:hover { stroke: red } ", 300000), "a.css"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
