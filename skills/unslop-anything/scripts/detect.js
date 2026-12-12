@@ -3151,6 +3151,18 @@ function blankResourceMetadata(text) {
   );
 }
 
+// Where re first matches inside the value (group 2) of an attribute that attr finds, or null
+function firstHit(code, attr, re) {
+  for (const m of matches(attr, code)) {
+    const hit = re.exec(m[2]);
+    if(hit) {
+      return m.index + m[0].indexOf(m[2]) + hit.index;
+    }
+  }
+
+  return null;
+}
+
 function skipSpaces(text, i) {
   while (i < text.length && /\s/.test(text[i])) i++;
   return i;
@@ -8054,12 +8066,13 @@ const rules = [
           break;
         }
       }
+      // The physical offsets and corner radii are the same tell as the
+      // margins (reference/rtl.md); the logical inset-inline-*, inset and
+      // border-start-start-radius forms do not match (issue #1033).
+      const physicalCss = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/;
       const sheets = stylesheets(code, stack);
       for (const sheet of sheets) {
-        // The physical offsets and corner radii are the same tell as the
-        // margins (reference/rtl.md); the logical inset-inline-*, inset and
-        // border-start-start-radius forms do not match (issue #1033).
-        const hit = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/.exec(sheet.text);
+        const hit = physicalCss.exec(sheet.text);
         if (hit) {
           hits.push(sheet.offset + hit.index);
           break;
@@ -8083,6 +8096,12 @@ const rules = [
           break;
         }
       }
+      // an inline style attribute in HTML, Vue, Svelte or Angular, and Vue's bound :style object
+      const inline = firstHit(code, /(?<![\w:.-])style\s*=\s*(["'])([^"'\n]*)\1/, physicalCss) ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(")(\{[^"]*\})"/, styleKey);
+      if(inline !== null) {
+        hits.push(inline);
+      }
+
       if (rtlScript.test(code)) {
         const spaced = /(?<![\w:-])tracking-(?:wide|wider|widest|\[(?:0?\.\d*[1-9]|[1-9])[^\]]*\])|(?<![\w-])letter-spacing\s*:\s*(?:0?\.\d*[1-9]|[1-9])/.exec(code);
         if (spaced) hits.push(spaced.index);
