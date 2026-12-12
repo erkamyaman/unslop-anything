@@ -4674,10 +4674,12 @@ const rules = [
     id: "emoji-icon",
     family: "looks-generated",
     severity: "minor",
-    stacks: ["swift", "kotlin", "dart", "js", "web", "xml"],
+    stacks: ["swift", "kotlin", "dart", "js", "web", "xml", "localized"],
     message: "Emoji in interface text, often standing in for an icon.",
     fix: "Use the platform icon set (SF Symbols, Material Symbols) with an accessibility label, or drop it.",
-    find({ code, stack }) {
+    find({ code: raw, stack }) {
+      // Localizable.strings, .xcstrings and .arb hold the copy; their translator notes are not shown
+      const code = stack === "localized" ? blankResourceMetadata(raw) : raw;
       // Only emoji sitting beside a word, as in "🚀 Fast" or "Video 📺". Emoji
       // pickers, reactions and user content are left alone.
       // A number or an interpolated value counts as the label too when a word
