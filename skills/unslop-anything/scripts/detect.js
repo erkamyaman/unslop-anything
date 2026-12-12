@@ -1963,7 +1963,7 @@ function isSkeletonPulse(code, m, file) {
 // characters read. Tags that closed before the string (icons={[<I />, <I />]}) do not overlap, so
 // together they fit in the window and cannot use the budget up; only overlapping or unclosed
 // candidates can, and the budget keeps a file full of class strings linear.
-function ownerTag(code, index) {
+function ownerTag(code, index, raw = false) {
   const start = Math.max(0, index - 1000);
   const win = code.slice(start, index + 1000);
   const at = index - start;
@@ -1977,6 +1977,9 @@ function ownerTag(code, index) {
       // className value is blanked, so a nested icon={<Icon data-slot="skeleton" />} says nothing
       // about this tag.
       let own = win.slice(open, end + 1);
+      if(raw) {
+        return own;
+      }
       for (const [s, e] of expressions) {
         if (/(?:^|\s)(?:data-slot|className|class)\s*=\s*\{$/.test(win.slice(Math.max(open, s - 40), s))) continue;
         own = own.slice(0, s - open) + " ".repeat(e - s) + own.slice(e - open);
@@ -3886,10 +3889,10 @@ const rules = [
       // bgGradient="to-r" with gradientFrom / gradientVia / gradientTo in v3. A CSS
       // linear-gradient(...) value is read by the first loop already.
       for(const m of matches(/(?<![\w-])bgGradient\s*=/, code)) {
-        if (!ownerTag(code, m.index)) continue;
-        const lt = code.lastIndexOf("<", m.index);
-        const end = lt === -1 ? -1 : tagEnd(code, lt + 1);
-        const tag = end > m.index ? code.slice(lt, end + 1) : "";
+        const tag = ownerTag(code, m.index, true);
+        if(!tag) {
+          continue;
+        }
         const stops = [...tag.matchAll(/(?<![\w-])(?:bgGradient|gradientFrom|gradientVia|gradientTo)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(["'`])([^"'`]*)\3\s*\})/g)].map((a) => a[1] ?? a[2] ?? a[4]).join(" ");
         if(/gradient\(/i.test(stops)) {
           continue;
