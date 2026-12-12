@@ -402,6 +402,7 @@ const hostile = [
   ["narrated-ui", "js", "<p>" + repeat("this modal ", 300000)],
   ["heavy-weight", "web", repeat("@apply font-[9", 300000), "a.css"],
   ["animate-layout", "js", "transition=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
+  ["slop-gradient", "js", repeat("<Box bgGradient={\"to-r\" ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
