@@ -640,6 +640,37 @@ test("oops-error and welcome-back read Flutter .arb, iOS .strings and .xcstrings
   );
 });
 
+test("no rule reads a translator note in an .arb or .xcstrings file as copy", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  for(const note of ["Seamlessly unlock the power of your data", "Trusted by 10,000+ teams", "Shown under John Doe avatar"]) {
+    assert.deepStrictEqual(rulesFor(`{"hero": "Ship faster",\n "@hero": {"description": "${note}"}}\n`, "lib/l10n/app_en.arb"), [], note);
+    assert.deepStrictEqual(rulesFor(`{"strings": {"hero": {"comment": "${note}", "localizations": {}}}}\n`, "Localizable.xcstrings"), [], note);
+  }
+
+  // The copy itself still reports
+  assert.deepStrictEqual(rulesFor('{"hero": "Seamlessly unlock the power of your data"}\n', "lib/l10n/app_en.arb"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor('{"proof": "Trusted by 10,000+ teams"}\n', "lib/l10n/app_en.arb"), ["unverified-claim"]);
+});
+
+test("emoji-icon reads Flutter .arb, iOS .strings and .xcstrings", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('{"tagline": "\u{1F680} Fast deploys"}\n', "lib/l10n/app_en.arb"), ["emoji-icon"]);
+  assert.deepStrictEqual(rulesFor('"tagline" = "\u{1F680} Fast deploys";\n', "en.lproj/Localizable.strings"), ["emoji-icon"]);
+  assert.deepStrictEqual(
+    rulesFor('{"tagline": {"stringUnit": {"state": "translated", "value": "\u{1F680} Fast deploys"}}}\n', "Localizable.xcstrings"),
+    ["emoji-icon"],
+  );
+
+  // A lone emoji, a comment and a note for translators stay quiet
+  assert.deepStrictEqual(rulesFor('"reaction" = "\u{1F680}";\n', "en.lproj/Localizable.strings"), []);
+  assert.deepStrictEqual(rulesFor('/* \u{1F680} hero */\n"tagline" = "Fast deploys";\n', "en.lproj/Localizable.strings"), []);
+  assert.deepStrictEqual(rulesFor('{"tagline": "Fast deploys",\n "@tagline": {"description": "\u{1F680} hero line"}}\n', "lib/l10n/app_en.arb"), []);
+  assert.deepStrictEqual(
+    rulesFor('{"tagline": {"comment": "\u{1F680} hero line", "stringUnit": {"value": "Fast deploys"}}}\n', "Localizable.xcstrings"),
+    [],
+  );
+});
+
 test("oops-error ignores Kotlin throw and Timber logs (issue #457)", () => {
   assert.deepStrictEqual(scanSource('throw IllegalStateException("Something went wrong")\n', "Main.kt"), []);
   assert.deepStrictEqual(scanSource('Timber.e("Something went wrong")\n', "Main.kt"), []);
@@ -874,6 +905,26 @@ test("buzzword-copy flags game-changing and game-changers (issue #717)", () => {
     "const gameChangingFeature = true;",
     "<p>Gamechangers</p>",
   ].join("\n") + "\n", "Hero.tsx"), []);
+});
+
+test("buzzword-copy flags next-gen and next-generation (issue #1425)", () => {
+  const buzz = (src) => scanSource(src, "Hero.tsx").filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const hero = [
+    "<p>The next-generation platform for your team.</p>",
+    "<p>Next-gen analytics for modern apps.</p>",
+    "<p>The next generation platform.</p>",
+    "<p>A cutting-edge platform for your team.</p>",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(hero), [1, 2, 3, 4]);
+
+  // A plain noun phrase and identifiers stay quiet
+  for(const src of [
+    "<p>Teaching the next generation of students.</p>\n",
+    "const nextGenId = 1;\n",
+    '<div className="next-gen-banner">New</div>\n',
+  ]) {
+    assert.deepStrictEqual(buzz(src), [], src);
+  }
 });
 
 test("buzzword-copy flags every form of unleash and elevate your (issue #785)", () => {

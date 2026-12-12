@@ -719,6 +719,29 @@ test("rtl-physical reads left and right in a React inline style (issue #1198)", 
   assert.deepStrictEqual(rules("<div style={{ marginLeft: 16 }}>Hello</div>\n"), []);
 });
 
+test("rtl-physical reads an inline style attribute and Vue's bound :style", () => {
+  const physical = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "rtl-physical").length;
+  for(const [src, file] of [
+    ['<html dir="rtl"><div style="margin-left: 16px">x</div></html>\n', "index.html"],
+    ['<template><div dir="rtl"><p style="text-align: left">x</p></div></template>\n', "Card.vue"],
+    [`<template><div dir="rtl"><p :style="{ marginLeft: '16px' }">x</p></div></template>\n`, "Card.vue"],
+    [`<template><div dir="rtl"><p v-bind:style="{ textAlign: 'right' }">x</p></div></template>\n`, "Card.vue"],
+    ['<div dir="rtl"><p style="padding-right: 8px">x</p></div>\n', "Card.svelte"],
+  ]) {
+    assert.strictEqual(physical(src, file), 1, src);
+  }
+
+  // Logical sides, a left-to-right page and another attribute stay quiet
+  for(const [src, file] of [
+    ['<div dir="rtl"><p style="margin-inline-start: 16px; text-align: start">x</p></div>\n', "index.html"],
+    [`<div dir="rtl"><p :style="{ marginInlineStart: '16px' }">x</p></div>\n`, "Card.vue"],
+    ['<div><p style="margin-left: 16px">x</p></div>\n', "index.html"],
+    ['<div dir="rtl"><p style="color: red" title="left: 0">x</p></div>\n', "index.html"],
+  ]) {
+    assert.strictEqual(physical(src, file), 0, src);
+  }
+});
+
 test("rtl-physical flags left, right and the corner radii in CSS on a right-to-left screen (issue #1033)", () => {
   const rtl = (css) => linesFor("rtl-physical", `<html dir="rtl">\n<style>\n${css}\n</style>\n`, "index.html");
   assert.deepStrictEqual(rtl(".close { position: absolute; left: 0; }"), [3]);
