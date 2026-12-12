@@ -4721,7 +4721,7 @@ const rules = [
       // Other keys (emoji: "🚀" in reaction or picker data) stay quiet.
       const one = String.raw`(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:️|\p{Emoji_Modifier})*`;
       const field = new RegExp(
-        String.raw`(?<![\w$-])["']?icon["']?\s*:\s*(["'` + "`" + String.raw`])(${one}(?:‍${one})*)\1`,
+        String.raw`(?<![\w$-])(?:["']?icon["']?\s*:\s*|icon\s*=\s*(?:\{\s*)?)(["'` + "`" + String.raw`])(${one}(?:‍${one})*)\1`,
         "u",
       );
       for (const m of matches(field, code)) {

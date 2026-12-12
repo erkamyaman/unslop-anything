@@ -1205,6 +1205,11 @@ test("emoji-icon reports an emoji stored as an icon field (issue #1083)", () => 
   assert.deepStrictEqual(lines('const items = [{ icon: "✨", title: "Magic" }];\n'), []);
   assert.deepStrictEqual(lines('const items = [{ icon: "rocket", title: "Fast" }, { icon: Rocket, title: "Fast" }];\n'), []);
   assert.deepStrictEqual(lines('const items = [{ myicon: "🚀", title: "Fast" }];\n'), []);
+  // JSX / HTML icon attributes work the same way as object icon keys.
+  assert.deepStrictEqual(lines('<FeatureCard icon="🚀" title="Fast" />\n', "Features.tsx"), [1]);
+  assert.deepStrictEqual(lines('<FeatureCard icon={"🔒"} title="Secure" />\n', "Features.tsx"), [1]);
+  assert.deepStrictEqual(lines('<FeatureCard emoji="🚀" title="Fast" />\n', "Features.tsx"), []);
+  assert.deepStrictEqual(lines('<FeatureCard icon="✨" title="Magic" />\n', "Features.tsx"), []);
 });
 
 test("emoji-icon ignores native logs while still reporting UI copy (issue #636)", () => {
