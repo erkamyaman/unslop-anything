@@ -3401,7 +3401,7 @@ function readUiTextRuns(code, stack) {
     }
     runs.push({ start: m.index + 1, text, tag, kind: "markup" });
   }
-  if(stack === "xml") {
+  if (stack === "xml") {
     return [...runs, ...androidTextRuns(code)].sort((a, b) => a.start - b.start);
   }
 
@@ -3422,7 +3422,7 @@ function androidTextRuns(code) {
   const ret = [];
   for (const m of matches(/\bandroid:text\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
     const text = m[1] ?? m[2];
-    if(/^\s*[@?]/.test(text) || !/\p{L}/u.test(text)) {
+    if (/^\s*[@?]/.test(text) || !/\p{L}/u.test(text)) {
       continue;
     }
 
