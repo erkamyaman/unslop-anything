@@ -13502,3 +13502,12 @@ test("img-no-alt reads Chakra UI's <Avatar name> as the image's alt (issue #1147
   assert.deepStrictEqual(lines('import Avatar from "@mui/material/Avatar";\n<Avatar name="Ada" src="/a.png" />\n'), [2]);
   assert.deepStrictEqual(lines('import { Avatar } from "@chakra-ui/react";\n<Avatar name="Ada" src="/a.png" />\n'), []);
 });
+
+test("img-no-alt flags Vue :alt and v-bind:alt bound to undefined or null", () => {
+  const lines = (src) => scanSource(src, "Hero.vue", { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  assert.deepStrictEqual(lines('<img src="/a.png" :alt="undefined" />\n'), [1]);
+  assert.deepStrictEqual(lines('<img src="/a.png" :alt="null" />\n'), [1]);
+  assert.deepStrictEqual(lines('<img src="/a.png" v-bind:alt="undefined" />\n'), [1]);
+  assert.deepStrictEqual(lines('<img src="/a.png" :alt="label" />\n'), []);
+  assert.deepStrictEqual(lines('<img src="/a.png" :alt="\'\'" />\n'), []);
+});
