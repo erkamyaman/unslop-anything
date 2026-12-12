@@ -77,10 +77,36 @@ test("record reads router calls without picking up ordinary push and replace cal
   assert.ok(Date.now() - started < 2000, "hostile router calls should not stall record");
 });
 
+test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('const go = () => navigateTo("/checkout");\n', "pages/cart.vue"), ["/checkout"]);
+  assert.deepStrictEqual(links('await navigateTo("/login", { replace: true });\n', "middleware/auth.ts"), ["/login"]);
+  assert.deepStrictEqual(links('<script>\n  import { goto } from "$app/navigation";\n  const go = () => goto("/checkout");\n</script>\n', "Cart.svelte"), ["/checkout"]);
+
+  // A goto that is not SvelteKit's, and a longer name, stay out
+  assert.deepStrictEqual(links('const go = () => goto("/checkout");\n', "cart.ts"), []);
+  assert.deepStrictEqual(links('vm.navigateToPage("/x");\n', "cart.ts"), []);
+  const started = Date.now();
+  for (const src of ["navigateTo(".repeat(100000), '"$app/navigation" ' + "goto(".repeat(100000), '"$app/navigation" goto(' + "a".repeat(500000)]) extract(src, "a.ts");
+  assert.ok(Date.now() - started < 2000, "hostile navigation calls should not stall record");
+});
+
 test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
   assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay"]);
+  // a Kotlin method reference keeps its method (issue #1412)
+  const refs = "Button(onClick = vm::save) { }\nButton(onClick = ::logOut) { }\nButton(onClick = { vm.reset() }) { }\n";
+  assert.deepStrictEqual(values(refs, "a.kt"), ["handler onClick ::logOut", "handler onClick vm.reset", "handler onClick vm::save"]);
+  const refsStarted = Date.now();
+  for (const src of ["onClick = ::".repeat(100000), "onClick = " + "a.".repeat(200000) + "::x", "onClick = vm::".repeat(100000)]) extract(src, "a.kt");
+  assert.ok(Date.now() - refsStarted < 2000, "hostile method references should not stall record");
+  // Compose fields, switches and dialogs (issue #1433)
+  const compose = "OutlinedTextField(value = vm.email, onValueChange = { vm.updateEmail(it) })\nSwitch(checked = vm.alerts, onCheckedChange = { vm.toggleAlerts(it) })\nAlertDialog(onDismissRequest = onDismiss, confirmButton = {})\n";
+  assert.deepStrictEqual(values(compose, "a.kt"), ["handler onCheckedChange vm.toggleAlerts", "handler onDismissRequest onDismiss", "handler onValueChange vm.updateEmail"]);
+  const composeStarted = Date.now();
+  for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000)]) extract(src, "a.kt");
+  assert.ok(Date.now() - composeStarted < 2000, "hostile Compose handlers should not stall record");
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);
@@ -90,6 +116,29 @@ test("record reads native handlers, test tags and routes", () => {
   const started = Date.now();
   for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000)]) extract(src, "a.dart");
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");
+});
+
+test("record reads the fields form libraries name: Controller, FormField, Field and Form.Item", () => {
+  const fields = (src, file = "Signup.tsx") => extract(src, file).filter((i) => i.kind === "field").map((i) => i.value);
+  for(const src of [
+    '<FormField control={form.control} name="email" render={({ field }) => <Input {...field} />} />\n',
+    '<Controller name="email" control={control} render={({ field }) => <input {...field} />} />\n',
+    '<Field name="email" type="email" />\n',
+    '<FastField name="email" />\n',
+    '<Form.Item name="email" label="Email"><Input /></Form.Item>\n',
+  ]) {
+    assert.deepStrictEqual(fields(src), ["email"], src);
+  }
+
+  assert.deepStrictEqual(fields('<a-form-item name="email" label="Email"><a-input /></a-form-item>\n', "Signup.vue"), ["email"]);
+  // A label component whose name starts the same way is not a field
+  assert.deepStrictEqual(fields('<FieldLabel name="x">Email</FieldLabel>\n'), []);
+  assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);
+  // Ant Design's Input.Password and Radio.Group keep their names
+  assert.deepStrictEqual(fields('<Input.Password name="password" />\n<Radio.Group name="plan" />\n'), ["password", "plan"]);
+  const started = Date.now();
+  for (const src of ["<Controller ".repeat(100000), "<Form.Item " + "a".repeat(500000), "<FieldLabel name=".repeat(50000)]) extract(src, "a.tsx");
+  assert.ok(Date.now() - started < 2000, "hostile form tags should not stall record");
 });
 
 test("record skips comments and interpolated values", () => {
