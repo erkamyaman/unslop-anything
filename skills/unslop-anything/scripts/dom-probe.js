@@ -71,6 +71,34 @@
       if (m) { a = m[1].split(/[ ,/]+/).filter(Boolean).map(parseFloat); return [a[0], a[1], a[2], a.length > 3 ? a[3] : 1]; }
       m = s.match(/color\(srgb ([^)]+)\)/);
       if (m) { a = m[1].split(/[ /]+/).filter(Boolean).map(parseFloat); return [a[0] * 255, a[1] * 255, a[2] * 255, a.length > 3 ? a[3] : 1]; }
+      m = s.match(/oklch\(([^)]+)\)/i);
+      if (m) {
+        var tok = m[1].trim().split(/[ /]+/).filter(Boolean);
+        if (tok.length < 3) return null;
+        var num = function (v, pct) { return /^none$/i.test(v) ? 0 : (v.slice(-1) === "%" ? parseFloat(v) * pct / 100 : parseFloat(v)); };
+        var ang = function (v) {
+          if (/^none$/i.test(v)) return 0;
+          var n = parseFloat(v);
+          if (/grad$/i.test(v)) return n * Math.PI / 200;
+          if (/rad$/i.test(v)) return n;
+          if (/turn$/i.test(v)) return n * 2 * Math.PI;
+          return n * Math.PI / 180;
+        };
+        var L = num(tok[0], 1), C = num(tok[1], 0.4), H = ang(tok[2]), al = tok.length > 3 ? num(tok[3], 1) : 1;
+        if (isNaN(L) || isNaN(C) || isNaN(H) || isNaN(al)) return null;
+        var ca = C * Math.cos(H), cb = C * Math.sin(H);
+        var l_ = L + 0.3963377774 * ca + 0.2158037573 * cb;
+        var m_ = L - 0.1055613458 * ca - 0.0638541728 * cb;
+        var s_ = L - 0.0894841775 * ca - 1.2914855480 * cb;
+        var l = l_ * l_ * l_, mm = m_ * m_ * m_, ss = s_ * s_ * s_;
+        var enc = function (v) { v = Math.min(1, Math.max(0, v)); return (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255; };
+        return [
+          enc(4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * ss),
+          enc(-1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * ss),
+          enc(-0.0041960863 * l - 0.7034186147 * mm + 1.7076147010 * ss),
+          Math.min(1, Math.max(0, al))
+        ];
+      }
       return null;
     };
     var over = function (f, b) { var a = f[3]; return [f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a), 1]; };
