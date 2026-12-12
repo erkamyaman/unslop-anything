@@ -6982,6 +6982,11 @@ const rules = [
           if (attr && (!attr[1] || component)) labelled = true;
         });
         if (labelled) continue;
+        // MUI hands the inner input its aria-label through inputProps or slotProps
+        if(component && /["']aria-label(?:ledby)?["']\s*:/.test(tag)) {
+          continue;
+        }
+
         const type = /[\s:]type\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*"([^"]*)"\s*\}|\{\s*'([^']*)'\s*\})/.exec(tag);
         const typeVal = (type?.[1] ?? type?.[2] ?? type?.[3] ?? type?.[4] ?? "").toLowerCase();
         // Hidden and submit inputs need no label; a search input with
