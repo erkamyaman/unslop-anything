@@ -295,6 +295,10 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["img-no-alt", "js", repeat('<CldImageX <LazyLoadImag ', 300000)],
+  ["placeholder-content", "js", repeat("robohash.or avatar.vercel.s boringavatars.co ", 300000)],
+  ["em-dash", "js", repeat('>{{ "a \u2014', 300000)],
+  ["reassurance-note", "js", '<p>{"' + repeat("a\\", 300000)],
   ["count-up", "js", repeat("gsap.from(el, { textContent: ", 300000)],
   ["count-up", "js", repeat("anime({ innerHTML: [", 300000)],
   ["placeholder-label", "js", '<InputBase placeholder="Search" inputProps={{ ' + repeat("'aria-label'   ", 300000) + "}} />"],
@@ -789,6 +793,29 @@ test("android:text in a layout reaches the copy rules (issue #1352)", () => {
   assert.deepStrictEqual(found, ["em-dash:5", "narrated-ui:7", "oops-error:8", "reassurance-note:6", "staccato-slogan:4"]);
   const strings = '<resources>\n    <string name="tagline">Plan. Track. Ship.</string>\n</resources>\n';
   assert.deepStrictEqual(linesFor("staccato-slogan", strings, "res/values/strings.xml"), [2]);
+});
+
+test("the copy rules read a string literal written as a child", () => {
+  for (const [rule, src, file] of [
+    ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.tsx"],
+    ["narrated-ui", '<p>{"Tap the button below to start"}</p>', "Signup.tsx"],
+    ["em-dash", '<p>{"Sync your notes \u2014 even offline"}</p>', "Hero.tsx"],
+    ["staccato-slogan", "<h1>{`Plan. Track. Ship.`}</h1>", "Hero.tsx"],
+    ["em-dash", '<p>{"Sync your notes \\u2014 even offline"}</p>', "Hero.tsx"],
+    ["reassurance-note", '<p>{{ "No credit card required" }}</p>', "Pricing.vue"],
+    ["reassurance-note", "<p>{{ 'Cancel anytime' }}</p>", "pricing.component.html"],
+    ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.svelte"],
+  ]) {
+    assert.ok(flags(rule, src, file), src);
+  }
+
+  for (const [rule, src] of [
+    ["em-dash", '<code>{"a \u2014 b"}</code>'],
+    ["em-dash", "<p>{`Hi ${name} \u2014 welcome`}</p>"],
+    ["reassurance-note", '<p>{cond ? "No credit card required" : plan.note}</p>'],
+  ]) {
+    assert.ok(!flags(rule, src, "Hero.tsx"), src);
+  }
 });
 
 test("heavy-weight flags the first black weight in a file, on every stack", () => {

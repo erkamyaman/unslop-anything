@@ -4567,6 +4567,20 @@ test("img-no-alt flags Astro's Picture component without alt (issue #268)", () =
   assert.deepStrictEqual(altLines('<PictureFrame items={items} />\n'), []);
 });
 
+test("img-no-alt flags next-cloudinary's CldImage and LazyLoadImage without alt", () => {
+  const altLines = (src) => scanSource(src, "Gallery.tsx", { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  for(const open of ['<CldImage src="samples/hero" width="960" height="600"', "<LazyLoadImage src={photo.url} effect=\"blur\""]) {
+    assert.deepStrictEqual(altLines(`${open} />\n`), [1], open);
+    assert.deepStrictEqual(altLines(`${open} alt="Hero" />\n`), [], open);
+    assert.deepStrictEqual(altLines(`${open} alt="" />\n`), [], open);
+    assert.deepStrictEqual(altLines(`${open} alt={photo.caption} />\n`), [], open);
+    assert.deepStrictEqual(altLines(`${open} {...props} />\n`), [], open);
+  }
+
+  assert.deepStrictEqual(altLines("<CldImageGrid items={items} />\n"), []);
+  assert.deepStrictEqual(altLines("<LazyLoadImageList items={items} />\n"), []);
+});
+
 test("img-no-alt flags Gatsby's StaticImage and GatsbyImage without alt (issue #285)", () => {
   const altLines = (src, file = "Hero.jsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
   // Issue #285 repro: the tags are flagged, the import line is not.

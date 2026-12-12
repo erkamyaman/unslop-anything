@@ -428,6 +428,16 @@ test("placeholder-content reads the random avatar services", () => {
   assert.deepStrictEqual(rulesFor('<img src="https://avatar.iran.liara.run/public" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://ui-avatars.com/api/?name=A" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://api.dicebear.com/7.x/avataaars/svg" alt="" />\n'), ["placeholder-content"]);
+  for(const src of [
+    '<img src="https://robohash.org/jane?set=set4" alt="" />\n',
+    '<img src="https://source.boringavatars.com/beam/120/jane" alt="" />\n',
+    '<img src="https://api.multiavatar.com/jane.svg" alt="" />\n',
+    '<AvatarImage src={`https://avatar.vercel.sh/${user.id}`} alt={user.name} />\n',
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), ["placeholder-content"], src);
+  }
+
+  assert.deepStrictEqual(rulesFor('<img src="https://avatars.githubusercontent.com/u/1" alt="" />\n'), []);
   assert.deepStrictEqual(rulesFor('<img src="https://fakeimg.pl/600x400" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://lorempixel.com/600/400" alt="" />\n'), ["placeholder-content"]);
   assert.deepStrictEqual(rulesFor('<img src="https://placeimg.com/600/400" alt="" />\n'), ["placeholder-content"]);
