@@ -341,6 +341,8 @@ const hostile = [
   ["narrated-ui", "js", "<p>enter" + repeat(" ", 300000) + "your email below"],
   ["entrance-everywhere", "web", repeat("{#if a}<a in:fly ", 300000)],
   ["entrance-everywhere", "web", repeat("in:flyin:slide{/if}", 300000)],
+  ["unverified-claim", "js", "<p>" + repeat("4.9/5 a b c d ", 300000)],
+  ["unverified-claim", "js", "<p>4.9/5" + repeat(" ", 300000) + "reviews"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
