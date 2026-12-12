@@ -688,11 +688,16 @@ test("drawer-nav reads each hamburger icon and drawer component, once per file",
     "Scaffold(drawer: Drawer())", "<ion-menu content-id=\"main\"></ion-menu>", "<IonMenu contentId=\"main\" />", "<IonMenuButton />", "<IonMenuToggle />",
     "<q-drawer v-model=\"open\" />", "<QDrawer v-model=\"open\" />", "<mat-sidenav />", "<mat-drawer />", "<v-navigation-drawer />", "<VNavigationDrawer />",
     "<Bars3Icon />", "<Bars3BottomLeftIcon />", "<Bars3BottomRightIcon />", "<Bars3CenterLeftIcon />", "<IconMenu2 />",
+    // react-icons, only from its import (issue #1422)
+    'import { GiHamburgerMenu } from "react-icons/gi";', 'import { RxHamburgerMenu } from "react-icons/rx";', 'import { HiMenu } from "react-icons/hi";',
+    'import { HiOutlineMenu } from "react-icons/hi";', 'import { FiMenu } from "react-icons/fi";', 'import { MdMenu } from "react-icons/md";',
+    'import { IoMenu } from "react-icons/io5";', 'import { FaHome, FaBars } from "react-icons/fa";',
   ];
   const no = [
     "Icon(Icons.MenuBook, null)", "Icon(Icons.menu_book)", '<Icon name="menubar" />', 'const label = "menu";', '<Icon name="home" />', "Icon(Icons.Menus)",
     "Icon(CupertinoIcons.bars_x)", "<IonMenuX />", "<q-drawers />", "<mat-sidenavs />", "<Bars3IconX />", "const drawer = 1;", "Scaffold(drawer: null)",
     "<v-navigation-drawer-x />", "createStackNavigator()",
+    'import { HiMenu } from "./icons";', 'import { MdMenuBook } from "react-icons/md";', 'import { FaHome } from "react-icons/fa";',
   ];
   expectRule("drawer-nav", "a.tsx", yes, no);
   expectRule("drawer-nav", "a.xml", ['<androidx.drawerlayout.widget.DrawerLayout android:id="@+id/d"><LinearLayout/></androidx.drawerlayout.widget.DrawerLayout>', '<android.support.v4.widget.DrawerLayout><LinearLayout/></android.support.v4.widget.DrawerLayout>'], ["<LinearLayout><TextView/></LinearLayout>"]);

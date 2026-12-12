@@ -5105,6 +5105,15 @@ const rules = [
         if (/^(?:name|icon)=/.test(m[0]) && formField.test(ownerTagName(code, m.index) ?? "")) continue;
         return [m.index];
       }
+      // #1422: react-icons names the hamburger per set, read only from a react-icons import
+      const hamburger = /(?<![\w$])(?:(?:Gi|Rx)HamburgerMenu|Hi(?:Outline)?Menu(?:Alt[1-4])?|FiMenu|Md(?:Outline)?Menu|IoMenu(?:Outline|Sharp)?|FaBars|RiMenu(?:Line|Fill)|AiOutlineMenu|BiMenu|CgMenu|TbMenu2?|LuMenu)(?![\w$])/;
+      for (const m of matches(/\bimport\s*\{([^}]*)\}\s*from\s*["']react-icons\/[\w-]+["']/, code)) {
+        const icon = hamburger.exec(m[1]);
+        if(icon) {
+          return [m.index + m[0].indexOf(m[1]) + icon.index];
+        }
+      }
+
       // A View-based toolbar takes Material's menu icon as a drawable: ic_menu_24,
       // baseline_menu_24, ic_baseline_menu_24 (#724), as sparkle-icon reads them (#572).
       const drawable = /(?<=@drawable\/|\bR\.drawable\.)(?:ic_)?(?:(?:baseline|outline|round|sharp|twotone)_)?menu(?:_\d+)?\b/.exec(code);
