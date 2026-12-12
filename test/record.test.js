@@ -105,6 +105,11 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
   // A label component whose name starts the same way is not a field
   assert.deepStrictEqual(fields('<FieldLabel name="x">Email</FieldLabel>\n'), []);
   assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);
+  // Ant Design's Input.Password and Radio.Group keep their names
+  assert.deepStrictEqual(fields('<Input.Password name="password" />\n<Radio.Group name="plan" />\n'), ["password", "plan"]);
+  const started = Date.now();
+  for (const src of ["<Controller ".repeat(100000), "<Form.Item " + "a".repeat(500000), "<FieldLabel name=".repeat(50000)]) extract(src, "a.tsx");
+  assert.ok(Date.now() - started < 2000, "hostile form tags should not stall record");
 });
 
 test("record skips comments and interpolated values", () => {
