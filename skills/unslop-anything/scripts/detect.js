@@ -3239,6 +3239,7 @@ function paddedByWholeViewInsets(code) {
 const TW_HUE = "(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|primary|accent|brand|destructive|success|warning|danger|info|error)";
 const TW_SIDE_WIDTH = /^(?:(?:sm|md|lg|xl|2xl|dark):)*border-([lrtbse])-(?:(\d{1,2})|\[(\d*\.?\d+)(px|rem)\])$/;
 const TW_SIDE_COLOR = new RegExp(String.raw`^(?:(?:sm|md|lg|xl|2xl|dark):)*border(?:-([lrtbse]))?-(?:${TW_HUE}(?:-\d{2,3})?(?:\/\d+)?|\[([^\]]+)\])$`);
+const CHAKRA_HUE = new RegExp(`^${TW_HUE}$`);
 const EDGE_QUIET_TAG = /^(?:blockquote|q|td|th|tr|thead|tbody|table|li|ol|ul|a|Link|NavLink|NuxtLink|RouterLink|router-link|nuxt-link|button|Button|input|textarea|select|hr|nav|[\w.]*(?:Alert|Callout|Toast|Admonition|Tab|NavItem|MenuItem|Quote|Timeline)[\w.]*)$/;
 // The Tailwind width class of a thick, hued one-side border, or null.
 function tailwindStripe(tokens) {
@@ -8149,6 +8150,39 @@ const rules = [
           if (/(?:active|current|selected|focused|pressed)\w*\s*:\s*$/i.test(code.slice(Math.max(0, open - 40), open))) continue;
           if (quietOwner(m.index)) continue;
           hits.push(m.index);
+        }
+        // #1413: Chakra UI takes the stripe as style props: <Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg">.
+        let next = 0;
+        for (const m of matches(/<(?:Box|Flex|Stack|HStack|VStack|Card(?:\.Root)?)(?=[\s>])/, code)) {
+          if (m.index < next) continue;
+          const win = code.slice(m.index, m.index + 2000);
+          const expressions = [];
+          const end = walkTag(win, 1, undefined, (s, e) => expressions.push([s, e]));
+          next = m.index + (end === -1 ? win.length : end);
+          if (end === -1) continue;
+          let tag = win.slice(0, end);
+          if (!/\sborder(?:Left|Right|Top|Bottom|Start|End)(?:Width)?\s*=/.test(tag)) continue;
+          // Only a plain {"..."} or {4} value is read; other expressions are blanked.
+          for (const [s, e] of expressions) {
+            if (!/^\s*(?:(["'`])[^"'`]*\1|-?\d*\.?\d+)\s*$/.test(tag.slice(s, e))) tag = tag.slice(0, s) + " ".repeat(e - s) + tag.slice(e);
+          }
+          const decls = [];
+          let color = null;
+          let at = -1;
+          for (const p of tag.matchAll(/\s([A-Za-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(?:(["'`])([^"'`]*)\4|(-?\d*\.?\d+))\s*\})/g)) {
+            // A palette token (purple.500) reads as its hue name; gray, blackAlpha and the like as gray.
+            const value = (p[2] ?? p[3] ?? p[5] ?? p[6]).replace(/\b([a-z][A-Za-z]*)\.\d{2,3}\b/g, (_, name) => (CHAKRA_HUE.test(name) ? name : "gray"));
+            const name = { p: "padding", px: "padding", py: "padding", paddingX: "padding", paddingY: "padding", pt: "paddingTop", pb: "paddingBottom", pl: "paddingLeft", pr: "paddingRight", ps: "paddingInlineStart", pe: "paddingInlineEnd", bg: "background", bgColor: "background", rounded: "borderRadius", shadow: "boxShadow" }[p[1]] ?? p[1];
+            if (name === "borderColor") color = value;
+            if (at === -1 && /^border(?:Left|Right|Top|Bottom|Start|End)(?:Width)?$/.test(name)) at = p.index + 1;
+            decls.push([name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replace(/^border-(start|end)(?=-|$)/, "border-inline-$1"), value]);
+          }
+          // borderColor paints every side; a side's own color comes after it and wins.
+          if (color !== null) decls.unshift(...["left", "right", "top", "bottom", "inline-start", "inline-end"].map((side) => [`border-${side}-color`, color]));
+          if (at === -1 || thickHuedSides(decls).length !== 1) continue;
+          if (!cssCardBox(decls) && !decls.some(([prop, value]) => prop === "padding" && !/^0(?:px)?$/.test(value.trim()))) continue;
+          if (quietOwner(m.index)) continue;
+          hits.push(m.index + at);
         }
       }
       for (const sheet of stylesheets(code, stack)) {
