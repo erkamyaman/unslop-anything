@@ -7751,7 +7751,7 @@ const rules = [
       // The type may be optional or implicitly unwrapped: the `?` / `!` sits between the
       // type and the `=` (issue #979).
       for (const c of code.matchAll(/\b(?:let|var)\s+(\w+)\s*:\s*UIButton\.Configuration[?!]?\s*=\s*\.\w+\s*\(/g)) configVars.add(c[1]);
-      const hits = [...matches(/(?:title|label|text)\s*[=:]\s*\{?\s*(["'`])(?:Submit|Click here|Tap here)\1/i, code)]
+      const hits = [...matches(/(?:title|label|text)\s*[=:]\s*(?:\{\s*)?(["'`])(?:Submit|Click here|Tap here)\1/i, code)]
         .filter((m) => {
           const before = code.slice(Math.max(0, m.index - 80), m.index);
           const receiver = /(\w+)\s*[?!]*\s*\.\s*$/.exec(before);

@@ -405,6 +405,7 @@ const hostile = [
   ["slop-gradient", "js", repeat("<Box bgGradient={\"to-r\" ", 300000)],
   ["placeholder-content", "js", repeat("<img src=\"/placeholder.webp?a\" >", 300000)],
   ["unverified-claim", "js", "<p>" + repeat("5/5 ", 300000)],
+  ["vague-button", "js", "label=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
