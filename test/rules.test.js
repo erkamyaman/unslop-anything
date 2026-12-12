@@ -381,6 +381,7 @@ const hostile = [
   ["fixed-text-size", "js", repeat("text-size-adjust: ", 300000)],
   ["vague-button", "js", repeat(">{\"Submit", 300000)],
   ["decorative-blob", "js", repeat("blur-[1.", 300000)],
+  ["focus-removed", "js", repeat("outline=\"", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
