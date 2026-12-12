@@ -115,6 +115,7 @@ test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values(trailing, "a.swift"), ["handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);
   const started = Date.now();
   for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000)]) extract(src, "a.dart");
+  for (const src of ["Button(".repeat(100000), "Button {".repeat(100000), 'Button("a") { '.repeat(50000), "Button((".repeat(100000)]) extract(src, "a.swift");
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");
 });
 
