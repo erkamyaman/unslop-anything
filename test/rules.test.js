@@ -349,6 +349,7 @@ const hostile = [
   ["template-punctuation", "web", repeat("a →</v-btn </el-butto ", 300000)],
   ["off-grid-spacing", "js", "mt-[" + "9".repeat(300000)],
   ["off-grid-spacing", "js", repeat("mt-[0.9 p-[.5r ", 300000)],
+  ["drawer-nav", "js", repeat("import { HiMenu } fro ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {

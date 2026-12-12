@@ -5121,7 +5121,7 @@ const rules = [
       }
       // #1422: react-icons names the hamburger per set, read only from a react-icons import
       const hamburger = /(?<![\w$])(?:(?:Gi|Rx)HamburgerMenu|Hi(?:Outline)?Menu(?:Alt[1-4])?|FiMenu|Md(?:Outline)?Menu|IoMenu(?:Outline|Sharp)?|FaBars|RiMenu(?:Line|Fill)|AiOutlineMenu|BiMenu|CgMenu|TbMenu2?|LuMenu)(?![\w$])/;
-      for (const m of matches(/\bimport\s*\{([^}]*)\}\s*from\s*["']react-icons\/[\w-]+["']/, code)) {
+      for (const m of matches(/\bimport\s*\{([^{}]*)\}\s*from\s*["']react-icons\/[\w-]+["']/, code)) {
         const icon = hamburger.exec(m[1]);
         if(icon) {
           return [m.index + m[0].indexOf(m[1]) + icon.index];
