@@ -595,6 +595,14 @@ test("oops-error reads the non-English dead ends", () => {
   assert.deepStrictEqual(rulesFor("<label>发生错误时通知我</label>\n"), []);
   assert.deepStrictEqual(rulesFor("<p>Etwas ist schiefgelaufen. Bitte lade die Seite neu.</p>\n"), []);
   assert.deepStrictEqual(rulesFor("<p>エラーが発生しました。接続を確認してください</p>\n"), []);
+  // Dutch, Polish, Turkish and Russian (issue #1437)
+  for(const line of ["Er is iets misgegaan.", "Coś poszło nie tak.", "Bir şeyler ters gitti.", "Что-то пошло не так."]) {
+    assert.deepStrictEqual(rulesFor(`<p>${line}</p>\n`), ["oops-error"], line);
+  }
+
+  for(const line of ["Er is iets misgegaan. Probeer het opnieuw.", "Coś poszło nie tak. Spróbuj ponownie.", "Bir şeyler ters gitti. Lütfen tekrar deneyin.", "Что-то пошло не так. Попробуйте снова."]) {
+    assert.deepStrictEqual(rulesFor(`<p>${line}</p>\n`), [], line);
+  }
 });
 
 test("oops-error reads a dead-end problem line in a UI string only", () => {
