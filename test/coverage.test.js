@@ -240,6 +240,14 @@ test("the text report lists files in order with the counts of each severity", ()
     assert.match(out, /^A\.tsx:1 +minor +transition-all +\S/m);
     assert.match(out, /Fixes: npx unslop-anything detect --list-rules/);
   });
+  // every message starts in the same column, even after the longest rule id (issue #1419)
+  withTree({ "Post.tsx": "<p>Jane Smith · 5 min read · March 3</p>\n<h1>Welcome back!</h1>\n" }, (root) => {
+    const { out } = run([root], { cwd: root });
+    const rows = out.split("\n").filter((l) => l.startsWith("Post.tsx:"));
+    const starts = rows.map((l) => l.indexOf(rules.find((r) => l.includes(` ${r.id} `)).message));
+    assert.strictEqual(rows.length, 2, out);
+    assert.strictEqual(new Set(starts).size, 1, out);
+  });
 });
 
 test("an .xml file is only read when it looks like Android", () => {
@@ -325,11 +333,13 @@ test("--list-rules prints each rule on three lines: summary, fix, and where it a
   assert.strictEqual(outcome.code, 0);
   const lines = outcome.out.trimEnd().split("\n");
   assert.strictEqual(lines.length, rules.length * 3);
+  // the id column is as wide as the longest rule id (issue #1419)
+  const width = Math.max(...rules.map((r) => r.id.length));
   for (const [i, r] of rules.entries()) {
-    assert.strictEqual(lines[i * 3], `${r.id.padEnd(18)}  ${r.severity.padEnd(10)}  ${r.family.padEnd(15)}  ${r.message}`);
-    assert.strictEqual(lines[i * 3 + 1], `${" ".repeat(20)}Fix: ${r.fix}`);
+    assert.strictEqual(lines[i * 3], `${r.id.padEnd(width)}  ${r.severity.padEnd(10)}  ${r.family.padEnd(15)}  ${r.message}`);
+    assert.strictEqual(lines[i * 3 + 1], `${" ".repeat(width + 2)}Fix: ${r.fix}`);
     const show = (v) => (v ? v.join(", ") : "all");
-    assert.strictEqual(lines[i * 3 + 2], `${" ".repeat(20)}Stacks: ${show(r.stacks)} | Platforms: ${show(r.platforms)}`);
+    assert.strictEqual(lines[i * 3 + 2], `${" ".repeat(width + 2)}Stacks: ${show(r.stacks)} | Platforms: ${show(r.platforms)}`);
   }
 });
 
@@ -454,9 +464,12 @@ test("unverified-claim reads each social proof and speed claim form", () => {
   for (const amount of ["over 10", "more than 10", "10k", "10K", "10M", "10k+", "10+", "1,200", "2.5k"]) yes.push(`<p>Loved by ${amount} users</p>`, `<p>Join ${amount} developers</p>`);
   yes.push("<p>Trusted by 500 engineering teams</p>", "<p>Join 500 happy people</p>");
   for (const word of ["faster", "better", "more productive", "cheaper"]) yes.push(`<p>10x ${word}</p>`, `<p>3x ${word} than before</p>`);
+  // a bare 4.9/5 before stars, rating or reviews (issue #1426)
+  yes.push("<p>4.9/5 from 2,000+ reviews</p>", "<p>4.8/5 stars on G2</p>", "<p>4.7 / 5 average rating</p>");
   const no = [
     "<p>Trusted by teams</p>", "<p>Loved by our users</p>", "<p>Join the community</p>", "<p>Join us today</p>",
     "<p>Used by 500 lions</p>", "<p>Trusted by 500</p>", "<p>10x slower</p>", "<p>10 faster</p>", "<p>x faster</p>", "<p>Join 500 sheep</p>",
+    "<td>4.9/5</td>", "<p>{rating}/5 from {count} reviews</p>",
   ];
   expectRule("unverified-claim", "a.tsx", yes, no);
   expectRule("unverified-claim", "a.swift", ['Text("Trusted by 10,000 teams")'], ['Text("Trusted by teams")']);
@@ -979,7 +992,8 @@ test("the text report of a clean scan and the machine-readable outputs keep thei
     assert.ok(clean.out.includes("Static checks only."));
     const dirty = run([path.join(root, "B.ts"), "--platform", "universal"], { cwd: root });
     const rule = rules.find((r) => r.id === "oops-error");
-    assert.ok(dirty.out.split("\n").includes(`B.ts:1  ${rule.severity.padEnd(10)}  ${rule.id.padEnd(18)}  ${rule.message}`), dirty.out);
+    const width = Math.max(...rules.map((r) => r.id.length));
+    assert.ok(dirty.out.split("\n").includes(`B.ts:1  ${rule.severity.padEnd(10)}  ${rule.id.padEnd(width)}  ${rule.message}`), dirty.out);
     assert.ok(run([root, "--json", "--platform", "universal"]).out.startsWith('{\n  "version"'));
     assert.ok(run([root, "--sarif", "--platform", "universal"]).out.startsWith('{\n  "$schema"'));
     assert.ok(run(["--list-rules", "--json"]).out.startsWith("[\n  {\n    \"id\""));
