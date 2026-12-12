@@ -41,6 +41,39 @@ test("the hook reports findings on an edited UI file inside a project that uses 
   });
 });
 
+test("the hook reports each finding once per session and only new ones after later edits", () => {
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    const file = path.join(root, "Error.html");
+    fs.writeFileSync(file, SLOP);
+    const session = `test-${process.pid}-${Date.now()}`;
+    const edit = () => runHook({ session_id: session, tool_input: { file_path: file } });
+    const context = (out) => JSON.parse(out.stdout).hookSpecificOutput.additionalContext;
+
+    assert.match(context(edit()), /after the edit: 1 finding\.\n- line 1, oops-error/);
+    const again = context(edit());
+    assert.match(again, /1 finding, all reported earlier in this session\.$/);
+    assert.doesNotMatch(again, /line 1/);
+
+    fs.writeFileSync(file, "<h1>Title</h1>\n" + SLOP + "<p>Whoops! Something went wrong</p>\n");
+    const moved = context(edit());
+    assert.match(moved, /2 findings, 1 new\./);
+    assert.match(moved, /- line 3, oops-error/);
+    assert.doesNotMatch(moved, /- line 2/);
+    assert.match(moved, /\(1 reported earlier in this session is left out\.\)/);
+
+    fs.writeFileSync(file, "<p>Saved</p>\n");
+    assert.strictEqual(edit().stdout, "");
+    fs.writeFileSync(file, SLOP);
+    assert.match(context(edit()), /after the edit: 1 finding\.\n- line 1, oops-error/);
+
+    const other = runHook({ session_id: `${session}-other`, tool_input: { file_path: file } });
+    assert.match(context(other), /after the edit: 1 finding\.\n- line 1/);
+    const none = runHook({ tool_input: { file_path: file } });
+    assert.match(context(none), /after the edit: 1 finding\.\n- line 1/);
+  });
+});
+
 test("the hook stays quiet outside such a project unless told --always, and on clean, non-UI or missing files", () => {
   withDir((root) => {
     const file = path.join(root, "Error.html");
