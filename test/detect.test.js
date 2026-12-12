@@ -7123,6 +7123,7 @@ test("tracked-caps-label reads Chakra spacing tokens and brace props (issue #120
   assert.deepStrictEqual(rules('<Text textTransform={"uppercase"} letterSpacing={"wide"} fontSize={"xs"}>Our story</Text>\n'), ["tracked-caps-label:1"]);
   assert.deepStrictEqual(rules("<Text textTransform={'uppercase'} letterSpacing='widest'>Our story</Text>\n"), ["tracked-caps-label:1"]);
   assert.deepStrictEqual(rules('<Heading size="xs" textTransform="uppercase" letterSpacing="0.1em">Pricing</Heading>\n'), ["tracked-caps-label:1"]);
+  assert.deepStrictEqual(rules('<Text sx={{ textTransform: "uppercase", letterSpacing: "wider" }}>Our story</Text>\n'), ["tracked-caps-label:1"]);
   // Uppercase with no spacing, and tight or normal spacing, stay quiet.
   assert.deepStrictEqual(rules('<Text textTransform="uppercase">Overview</Text>\n'), []);
   assert.deepStrictEqual(rules('<Text textTransform="uppercase" letterSpacing="tight">Overview</Text>\n'), []);

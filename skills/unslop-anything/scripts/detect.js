@@ -5935,9 +5935,9 @@ const rules = [
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           // React Native uses a bare number with its own threshold, while web
           // style objects quote CSS lengths and use the CSS threshold (#711).
-          const ls = /letterSpacing:\s*(?:(["'`])(-?\d*\.?\d+)(em|rem|px)\1|(\d+(?:\.\d+)?))/.exec(around);
+          const ls = /letterSpacing:\s*(?:(["'`])(?:(-?\d*\.?\d+)(em|rem|px)|(wide|wider|widest))\1|(\d+(?:\.\d+)?))/.exec(around);
           if (!ls) continue;
-          if (ls[4] !== undefined ? +ls[4] >= 0.8 : ls[3] === "px" ? +ls[2] >= 1 : +ls[2] >= 0.05) {
+          if (ls[4] !== undefined || (ls[5] !== undefined ? +ls[5] >= 0.8 : ls[3] === "px" ? +ls[2] >= 1 : +ls[2] >= 0.05)) {
             hits.push(m.index);
           }
         }
