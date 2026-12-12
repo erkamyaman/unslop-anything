@@ -8048,10 +8048,28 @@ const rules = [
       // rounded-tr) count too; border-lime-500 and rounded-lg do not (issue #1100).
       const physical = /(?<![\w\[-])-?(?:m[lr]|p[lr]|border-[lr]|rounded-[lr]|rounded-[tb][lr]|scroll-[mp][lr])-[\w.\[\]/]+|(?<![\w\[-])(?:border-[lr]|rounded-[lr]|rounded-[tb][lr])(?![\w-])|(?<![\w-])(?:text|float)-(?:left|right)(?![\w-])|(?<![\w-])-?(?:left|right)-[\w.\[\]/]+/;
       for (const m of matches(/(?:class|className)\s*=\s*(?:\{\s*)?(["'`])([^"'`\n]*)\1/, code)) {
-        const hit = physical.exec(m[2]);
+        let classes = m[2];
+        if (/^(\w+)\(/.test(classes)) {
+          const extracted = classes.match(/["'`]([^"'`\n]*)["'`]/g) || [];
+          classes = extracted.map((e) => e.slice(1, -1)).join(" ");
+        }
+        const hit = physical.exec(classes);
         if (hit) {
           hits.push(m.index + m[0].indexOf(m[2]) + hit.index);
           break;
+        }
+      }
+      for (const m of matches(/className\s*=\s*\{([^}]+)\}/, code)) {
+        const inner = m[1];
+        if (/^(\w+)\(/.test(inner)) {
+          const extracted = inner.match(/["'`]([^"'`\n]*)["'`]/g) || [];
+          const classes = extracted.map((e) => e.slice(1, -1)).join(" ");
+          const hit = physical.exec(classes);
+          if (hit) {
+            const afterEq = m.index + m[0].indexOf("=") + 1;
+            hits.push(afterEq + m[0].indexOf("{") + 1 + hit.index);
+            break;
+          }
         }
       }
       const sheets = stylesheets(code, stack);

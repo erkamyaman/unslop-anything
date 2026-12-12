@@ -704,6 +704,54 @@ test("rtl-physical flags left and right sides on a right-to-left screen", () => 
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<div class="ms-4 pe-2 text-start">x</div>\n', "a.html"), []);
 });
 
+test("rtl-physical flags physical classes inside cn() on a right-to-left page (issue #1434)", () => {
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn("ml-4 text-left")}>مرحبا</p></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn("ml-4 text-left", active && "font-bold")}>مرحبا</p></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={clsx("ml-4 text-left")}>مرحبا</p></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={classNames("ml-4 text-left")}>مرحبا</p></html>\n', "a.tsx"),
+    [1]
+  );
+  // Logical classes (ms-4 text-start) in cn() stay quiet on rtl page
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn("ms-4 text-start")}>مرحبا</p></html>\n', "a.tsx"),
+    []
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn("ms-4 text-start", "font-bold")}>مرحبا</p></html>\n', "a.tsx"),
+    []
+  );
+});
+
+test("rtl-physical flags left and right sides on a right-to-left screen with cn/clsx/classNames (issue #1434)", () => {
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><div className={cn("ml-4 p-2")}>x</div></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><div className={clsx("ml-4 p-2")}>x</div></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><div className={classNames("ml-4 p-2")}>x</div></html>\n', "a.tsx"),
+    [1]
+  );
+  // Mixed physical and logical classes: only physical should flag
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn("ml-4 text-left ms-4")}>مرحبا</p></html>\n', "a.tsx"),
+    [1]
+  );
+});
+
 test("rtl-physical reads left and right in a React inline style (issue #1198)", () => {
   const rules = (s) => scanSource(s, "Card.tsx", { kind: "web" }).filter((f) => f.rule === "rtl-physical").map((f) => f.rule + ":" + f.line);
   assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ marginLeft: 16 }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);
