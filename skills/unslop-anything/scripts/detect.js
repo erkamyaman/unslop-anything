@@ -3739,8 +3739,11 @@ const rules = [
       // bgGradient="to-r" with gradientFrom / gradientVia / gradientTo in v3. A CSS
       // linear-gradient(...) value is read by the first loop already.
       for(const m of matches(/(?<![\w-])bgGradient\s*=/, code)) {
-        const tag = ownerTag(code, m.index) ?? "";
-        const stops = [...tag.matchAll(/(?<![\w-])(?:bgGradient|gradientFrom|gradientVia|gradientTo)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((a) => a[1] ?? a[2]).join(" ");
+        if (!ownerTag(code, m.index)) continue;
+        const lt = code.lastIndexOf("<", m.index);
+        const end = lt === -1 ? -1 : tagEnd(code, lt + 1);
+        const tag = end > m.index ? code.slice(lt, end + 1) : "";
+        const stops = [...tag.matchAll(/(?<![\w-])(?:bgGradient|gradientFrom|gradientVia|gradientTo)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(["'`])([^"'`]*)\3\s*\})/g)].map((a) => a[1] ?? a[2] ?? a[4]).join(" ");
         if(/gradient\(/i.test(stops)) {
           continue;
         }

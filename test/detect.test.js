@@ -2511,6 +2511,8 @@ test("slop-gradient reads Chakra UI's bgGradient and gradientFrom/To props", () 
     '<Box bgGradient="radial(violet.400, purple.700)" />\n',
     '<Box bgGradient="linear(to-r, #7928CA, #FF0080)" />\n',
     '<Box bgGradient="to-r" gradientFrom="purple.500" gradientTo="pink.500" />\n',
+    '<Box bgGradient={"linear(to-r, purple.500, pink.500)"} />\n',
+    '<Box bgGradient={"to-r"} gradientFrom={"purple.500"} gradientTo={`pink.500`} />\n',
   ]) {
     assert.deepStrictEqual(lines(src), [1], src);
   }
