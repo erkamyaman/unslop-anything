@@ -94,6 +94,12 @@ test("the hook stays quiet outside such a project unless told --always, and on c
         assert.strictEqual(out.stdout, "", `${f} ${args}`);
       }
     }
+    const card = path.join(root, "src", "Card.tsx");
+    fs.writeFileSync(card, SLOP);
+    for (const args of [[], ["--always"]]) {
+      const out = runHook({ tool_input: { file_path: card } }, args, { cwd: root });
+      assert.match(JSON.parse(out.stdout).hookSpecificOutput.additionalContext, /Card\.tsx after the edit: 1 finding\./, `${args}`);
+    }
   });
 });
 
