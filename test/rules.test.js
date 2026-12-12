@@ -324,6 +324,7 @@ const hostile = [
   ["edge-stripe", "js", repeat('"border-start border-4 border-primary card" ', 100000)],
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
+  ["heavy-weight", "js", repeat("styled.h1`font-weight:  9", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -817,6 +818,19 @@ test("the copy rules read a string literal written as a child", () => {
   ]) {
     assert.ok(!flags(rule, src, "Hero.tsx"), src);
   }
+});
+
+test("heavy-weight reads a 900 weight in a styled-components, emotion or styled-jsx template", () => {
+  for(const src of [
+    "const Title = styled.h1`\n  font-size: 48px;\n  font-weight: 900;\n`;\n",
+    "const title = css`font-weight: 900;`;\n",
+    "<style jsx>{`h1 { font-weight: 900; }`}</style>\n",
+  ]) {
+    assert.ok(flags("heavy-weight", src, "Hero.tsx"), src);
+  }
+
+  assert.ok(!flags("heavy-weight", "const Title = styled.h1`font-weight: 700;`;\n", "Hero.tsx"));
+  assert.ok(!flags("heavy-weight", "const Mark = styled.h1`font-weight: 900;`;\n", "Logo.tsx"));
 });
 
 test("heavy-weight flags the first black weight in a file, on every stack", () => {
