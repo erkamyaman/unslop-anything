@@ -8414,7 +8414,9 @@ test("template-theme catches Next.js and Create React App starter leftovers", ()
   // Next.js starter copy and default images.
   assert.deepStrictEqual(rulesFor("Get started by editing page.tsx"), ["template-theme"]);
   assert.deepStrictEqual(rulesFor('<Image src="/next.svg" alt="Next.js" />'), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor('<Image src={"/next.svg"} alt="Next.js" />'), ["template-theme"]);
   assert.deepStrictEqual(rulesFor('<Image src="/vercel.svg" alt="Vercel" />'), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor('<Image src={`/vercel.svg`} alt="Vercel" />'), ["template-theme"]);
 
   // Other Next.js images should remain quiet.
   assert.deepStrictEqual(rulesFor('<Image src="/custom-logo.svg" alt="Brand" />'), []);
@@ -12214,6 +12216,8 @@ test("decorative-blob reads an arbitrary Tailwind background color", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#8b5cf6] blur-3xl" />\n'), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#8b5cf6]/30 blur-3xl" />\n'), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[rgb(139,92,246)]/30 blur-3xl" />\n'), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[oklch(0.6_0.2_270)]/30 blur-3xl" />\n'), ["decorative-blob"]);
   // A gray or near-white hex is a neutral surface, and the other parts are still required.
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#9ca3af]/30 blur-3xl" />\n'), []);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#ffffff]/10 blur-3xl" />\n'), []);
