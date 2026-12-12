@@ -819,6 +819,19 @@ test("the copy rules read a string literal written as a child", () => {
   }
 });
 
+test("heavy-weight reads a 900 weight in a styled-components, emotion or styled-jsx template", () => {
+  for(const src of [
+    "const Title = styled.h1`\n  font-size: 48px;\n  font-weight: 900;\n`;\n",
+    "const title = css`font-weight: 900;`;\n",
+    "<style jsx>{`h1 { font-weight: 900; }`}</style>\n",
+  ]) {
+    assert.ok(flags("heavy-weight", src, "Hero.tsx"), src);
+  }
+
+  assert.ok(!flags("heavy-weight", "const Title = styled.h1`font-weight: 700;`;\n", "Hero.tsx"));
+  assert.ok(!flags("heavy-weight", "const Mark = styled.h1`font-weight: 900;`;\n", "Logo.tsx"));
+});
+
 test("heavy-weight flags the first black weight in a file, on every stack", () => {
   assert.deepStrictEqual(linesFor("heavy-weight", '<h1 className="font-black">A</h1>\n<h2 className="font-black">B</h2>\n', "Orders.tsx"), [1]);
   for (const [src, file] of [
