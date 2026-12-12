@@ -7725,9 +7725,10 @@ const rules = [
       const colorClass = /(?:^|[\s"'`{])(?:[\w-]+:)*(?:text-(?!(?:xs|sm|base|lg|xl|[2-9]xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current|transparent)\b)[a-z]+(?:-\d{2,3})?(?:\/\d+)?|text-(?:\[(?:#[\da-f]{3,8}|color:[^\]\s]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^\]\s]*\)|var\(--[^\]\s]*\))\]|\((?:color:)?--[\w-]+\))(?:\/\d+)?|bg-[a-z]+-\d{2,3}|italic|underline|font-serif|accent|highlight|brand|primary|colored)(?![\w-])/i;
       // MUI writes the heading level in a prop: <Typography variant="h1"> is the page's h1
       // (issue #1365), and body1 or h4 to h6 are not this heading.
-      for (const m of matches(/<(h[1-3]|Heading|Typography)(?=[\s>])/i, code)) {
+      // Mantine's <Title> is an h1 unless its order names 4 to 6 (issue #1414).
+      for (const m of matches(/<(h[1-3]|Heading|Typography|Title)(?=[\s>])/i, code)) {
         // Chakra UI's <Heading> is a heading unless its `as` names h4 to h6 (issue #1194).
-        if (m[1].toLowerCase() === "heading" && m[1] !== "Heading") continue;
+        if (/^(?:heading|title)$/i.test(m[1]) && m[1] !== "Heading" && m[1] !== "Title") continue;
         const open = tagEnd(code, m.index + 1);
         if (open === -1) break;
         if (m[1] === "Typography") {
@@ -7737,6 +7738,13 @@ const rules = [
           };
           if (!level("variant") && !level("component")) continue;
         }
+        if(m[1] === "Title") {
+          const order = ownTagAttribute(code.slice(m.index, open), /\sorder\s*=\s*(?:"(\d)"|'(\d)'|\{\s*(\d)\s*\})/);
+          if(order && !/^[1-3]$/.test(order[1] ?? order[2] ?? order[3])) {
+            continue;
+          }
+        }
+
         if (m[1] === "Heading") {
           const as = ownTagAttribute(code.slice(m.index, open), /\sas\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(["'`])([^"'`]*)\3\s*\})/);
           if (as && /^h[4-6]$/.test(as[1] ?? as[2] ?? as[4])) continue;
@@ -7756,7 +7764,9 @@ const rules = [
           const text = inner.slice(end + 1, close);
           if (/[<>{}]/.test(text) || !/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
           const attrs = inner.slice(t.index + 5, end);
-          if (ownTagAttribute(attrs, /\sas\s*=\s*(?:"span"|'span'|\{\s*(["'`])span\1\s*\})/) && ownTagAttribute(attrs, /\scolor\s*=/)) {
+          // Mantine writes it <Text span c="blue"> (issue #1414)
+          const asSpan = ownTagAttribute(attrs, /\sas\s*=\s*(?:"span"|'span'|\{\s*(["'`])span\1\s*\})|\sspan(?=\s|\/|$|\s*=\s*\{\s*true\s*\})/);
+          if (asSpan && ownTagAttribute(attrs, /\s(?:color|c)\s*=/)) {
             accents.push(Object.assign([inner.slice(t.index, close + 7), "Text", attrs, text], { index: t.index }));
           }
         }
@@ -7771,7 +7781,7 @@ const rules = [
           if (/[<>{}]/.test(text) || !/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
           const attrs = inner.slice(t.index + name.length + 1, end);
           const asSpan = ownTagAttribute(attrs, /\scomponent\s*=\s*(?:"span"|'span'|\{\s*(["'`])span\1\s*\})/);
-          if (asSpan && (ownTagAttribute(attrs, /\scolor\s*=/) || ownTagAttribute(attrs, /\ssx\s*=\s*\{\s*\{[^{}]*(?<![\w-])color\s*:/))) {
+          if (asSpan && (ownTagAttribute(attrs, /\s(?:color|c)\s*=/) || ownTagAttribute(attrs, /\ssx\s*=\s*\{\s*\{[^{}]*(?<![\w-])color\s*:/))) {
             accents.push(Object.assign([inner.slice(t.index, endTag + name.length + 3), name, attrs, text], { index: t.index }));
           }
         }
