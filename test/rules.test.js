@@ -383,6 +383,8 @@ const hostile = [
   ["decorative-blob", "js", repeat("blur-[1.", 300000)],
   ["focus-removed", "js", repeat("outline=\"", 300000)],
   ["rtl-physical", "web", "<html dir=\"rtl\">" + repeat("className={cn(", 300000)],
+  ["hover-only", "js", repeat("className={", 300000)],
+  ["hover-only", "js", repeat("<div className={cn(\"opacity-0\" ? ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {

@@ -5502,13 +5502,16 @@ const rules = [
         }
         return scopes;
       };
+      let exprEnd = -1;
       for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
+        if (m.index < exprEnd) continue;
         if (m[1] !== undefined || m[2] !== undefined) {
           if (reveals(m[1] ?? m[2])) found.push(m.index);
           continue;
         }
         const open = m.index + m[0].length - 1;
         const end = closeIndex(code, open, true);
+        exprEnd = end === -1 ? code.length : end;
         if (end !== -1 && branchScopes(code.slice(open, end)).some(reveals)) found.push(m.index);
       }
       return found;
