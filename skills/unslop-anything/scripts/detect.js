@@ -8015,6 +8015,16 @@ const rules = [
       for (const m of matches(/(?<![\w:-])transition-\[([^\]\s"'`]*)\]/, code)) {
         if (moves(m[1].replace(/_/g, " "))) hits.push(m.index);
       }
+
+      // Motion animates a layout property from a prop object: animate={{ height: "auto" }}
+      const motionLayout = /(?<![\w$.-])(?:width|height|top|left|right|bottom|(?:margin|padding)(?:Top|Right|Bottom|Left|Inline|Block)?|gap)\s*:/;
+      for (const m of matches(/(?<![\w.-])(?:initial|animate|exit|variants|whileHover|whileTap|whileFocus|whileInView|whileDrag)\s*=\s*\{\s*\{/, code)) {
+        const open = m.index + m[0].length - 1;
+        if(motionLayout.test(code.slice(open, closeOf(code, open)))) {
+          hits.push(m.index);
+        }
+      }
+
       for (const m of matches(/@keyframes\s+([^\s{]+)\s*\{/, code)) {
         if (LOADING_ANIMATION_NAME.test(m[1])) continue;
         const brace = m.index + m[0].length - 1;

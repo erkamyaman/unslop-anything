@@ -619,6 +619,27 @@ test("animate-layout reads inset, gap and grid-template transitions", () => {
   assert.deepStrictEqual(rulesFor('<div className="transition-transform" />\n'), []);
 });
 
+test("animate-layout reads a layout property in Motion's animation props", () => {
+  const moves = (src) => scanSource(src, "Panel.tsx", { kind: "web" }).filter((f) => f.rule === "animate-layout").length;
+  for(const src of [
+    '<motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }}>x</motion.div>\n',
+    "<motion.div animate={{ width: open ? 240 : 64 }}>x</motion.div>\n",
+    "<motion.div whileHover={{ marginTop: -4 }}>x</motion.div>\n",
+    '<motion.ul variants={{ open: { height: "auto" }, closed: { height: 0 } }}>x</motion.ul>\n',
+  ]) {
+    assert.strictEqual(moves(src), 1, src);
+  }
+
+  // Transform and opacity are the fix, and a style prop is not animated
+  for(const src of [
+    "<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>x</motion.div>\n",
+    '<motion.div animate={{ scaleX: progress }} style={{ width: "100%" }}>x</motion.div>\n',
+    "<motion.div whileHover={{ scale: 1.05 }} transition={{ duration: 0.2 }}>x</motion.div>\n",
+  ]) {
+    assert.strictEqual(moves(src), 0, src);
+  }
+});
+
 test("animate-layout lets a 0fr to 1fr grid accordion through, as its fix suggests (issue #1098)", () => {
   const { rules } = require("../skills/unslop-anything/scripts/detect.js");
   assert.match(rules.find((r) => r.id === "animate-layout").fix, /grid-template-rows from 0fr to 1fr for an accordion/);
