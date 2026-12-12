@@ -9690,6 +9690,13 @@ test("status-dot reads antd's Badge status dot", () => {
   assert.deepStrictEqual(rulesFor('<v-badge content="3" />\n'), []);
   // Mantine spells it <Indicator dot />.
   assert.deepStrictEqual(rulesFor('<Indicator dot color="green" />\n'), ["status-dot"]);
+  // Ant Design, Naive UI and Element Plus spell the dot prop directly on Badge / el-badge.
+  assert.deepStrictEqual(rulesFor('<Badge dot><BellOutlined /></Badge>\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<n-badge dot processing />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<a-badge dot />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<el-badge is-dot><span>Notifications</span></el-badge>\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Badge dot={false} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<el-badge :is-dot="false" />\n'), []);
   // Mantine also writes the dot with a size (issue #1056 follow-up).
   assert.deepStrictEqual(rulesFor('<Indicator size={8} />\n'), ["status-dot"]);
   // A label, children or a large size make it a count bubble, not a dot.
