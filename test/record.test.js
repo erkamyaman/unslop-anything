@@ -81,6 +81,13 @@ test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
   assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay"]);
+  // a SwiftUI Button's trailing closure is its action, saved like Button(action:); with action: or
+  // intent: in the parens the closure is the label, and an empty closure saves nothing (issue #1411)
+  const buttons = 'Button("Save") { viewModel.save() }\nButton(action: viewModel.reset) { Text("Reset") }\nButton {\n  viewModel.logOut()\n} label: {\n  Text("Log out")\n}\nButton("Delete (all)", role: .destructive) { store.deleteAll() }\nButton("Empty") {}\nButton(intent: RefreshIntent()) { Text("Refresh") }\n';
+  assert.deepStrictEqual(values(buttons, "a.swift"), ["handler action store.deleteAll", "handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);
+  const swiftStarted = Date.now();
+  for (const src of ["Button(".repeat(100000), "Button {".repeat(100000), 'Button("' + "a".repeat(500000)]) extract(src, "a.swift");
+  assert.ok(Date.now() - swiftStarted < 2000, "hostile buttons should not stall record");
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);

@@ -51,6 +51,20 @@ function valueAfter(code, at) {
   return bare ? bare[1] : null;
 }
 
+// Index of the ")" that closes the "(" at `open`, skipping string literals; -1 when nothing closes
+// it within 1000 characters.
+function parenEnd(code, open) {
+  let depth = 0;
+  for (let i = open; i < code.length && i < open + 1000; i++) {
+    const c = code[i];
+    if (c === '"') {
+      for (i++; i < code.length && code[i] !== '"' && code[i] !== "\n"; i++) if (code[i] === "\\") i++;
+    } else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i;
+  }
+  return -1;
+}
+
 // valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
 function closureBody(code, at) {
   const head = /^\([^()]*\)\s*(?:async\s*)?(?:=>|\{)\s*/.exec(code.slice(at, at + 200));
@@ -114,6 +128,25 @@ function extract(text, file) {
       const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
       if (name && !/^(?:true|false|null|nil)$/.test(name)) add("handler", `${m[1]} ${name}`, m.index);
+    });
+  }
+
+  // SwiftUI's Button("Save") { save() } and Button { save() } label: { ... } pass the action as the
+  // first trailing closure; it is saved like Button(action: save). With action: or intent: in the
+  // parens the trailing closure is the label (issue #1411).
+  if (stack === "swift") {
+    each(/(?<![\w$.])Button\s*(?=[({])/, (m) => {
+      let at = m.index + m[0].length;
+      if (code[at] === "(") {
+        const close = parenEnd(code, at);
+        if (close === -1 || /(?<![\w$])(?:action|intent)\s*:/.test(code.slice(at, close))) return;
+        at = close + 1;
+        while (/\s/.test(code[at] || "")) at++;
+        if (code[at] !== "{") return;
+      }
+      // the callee is the first call in the closure, so its closing brace is not needed
+      const name = callee(code.slice(at + 1, at + 200));
+      if (name && !/^(?:true|false|nil)$/.test(name)) add("handler", `action ${name}`, m.index);
     });
   }
 
