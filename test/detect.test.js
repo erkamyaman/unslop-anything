@@ -2419,6 +2419,22 @@ test("slop-gradient reads Tailwind gradients inside @apply (issue #707)", () => 
   assert.deepStrictEqual(lines(`${style}\n`, "AppLogo.css"), []);
 });
 
+test("slop-gradient reads Chakra UI's bgGradient and gradientFrom/To props", () => {
+  const lines = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "slop-gradient").map((f) => f.line);
+  for(const src of [
+    '<Box bgGradient="linear(to-r, purple.500, pink.500)" />\n',
+    '<Box bgGradient="radial(violet.400, purple.700)" />\n',
+    '<Box bgGradient="linear(to-r, #7928CA, #FF0080)" />\n',
+    '<Box bgGradient="to-r" gradientFrom="purple.500" gradientTo="pink.500" />\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+
+  assert.deepStrictEqual(lines('<Box bgGradient="linear(to-r, blue.500, cyan.400)" />\n'), []);
+  assert.deepStrictEqual(lines('<Box bgGradient="to-r" gradientFrom="teal.400" gradientTo="green.500" />\n'), []);
+  assert.deepStrictEqual(lines('<Box bg="purple.500" />\n'), []);
+});
+
 test("slop-gradient reads conic gradients (issue #373)", () => {
   const rulesFor = (src, file = "a.css") => scanSource(src, file).map((f) => f.rule).filter((r) => r === "slop-gradient");
   const flagged = [

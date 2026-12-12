@@ -3541,6 +3541,21 @@ const rules = [
         if (call && call[2] === undefined) call[2] = tailwindSlopStops(code.slice(call[0], call[1]), stack);
         if (call ? call[2] : tailwindSlopStops(m[0], stack)) hits.push(m.index);
       }
+      // Chakra UI's gradient props: bgGradient="linear(to-r, purple.500, pink.500)" in v2, and
+      // bgGradient="to-r" with gradientFrom / gradientVia / gradientTo in v3. A CSS
+      // linear-gradient(...) value is read by the first loop already.
+      for(const m of matches(/(?<![\w-])bgGradient\s*=/, code)) {
+        const tag = ownerTag(code, m.index) ?? "";
+        const stops = [...tag.matchAll(/(?<![\w-])(?:bgGradient|gradientFrom|gradientVia|gradientTo)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((a) => a[1] ?? a[2]).join(" ");
+        if(/gradient\(/i.test(stops)) {
+          continue;
+        }
+
+        if(SLOP_COLOR_NAME.test(stops) || [...hexColors(stops, stack), ...cssFunctionColors(stops)].some(isSlopHue)) {
+          hits.push(m.index);
+        }
+      }
+
       // The same classes in a stylesheet's @apply, or in a <style> block (issue #707).
       // Only CSS is read (markup text and attributes are not), and only one declaration: up to ; or } or the line end.
       for (const sheet of stylesheets(code, stack)) {
