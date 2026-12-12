@@ -9,7 +9,8 @@ npx unslop-anything detect src/
 npx unslop-anything detect --json ios/ android/   # for agents and CI
 npx unslop-anything detect --sarif out.sarif src/ # for GitHub code scanning
 npx unslop-anything detect --list-rules           # every rule and its fix
-npx unslop-anything --version                     # the installed version, for bug reports
+node ~/.claude/skills/unslop-anything/scripts/detect.js --version # the installed version, for bug reports
+npx unslop-anything --version                     # the latest published version
 ```
 
 It catches purple gradients and the project template's leftover purple, nested cards, decorative status dots, gradient text, glow shadows, emoji icons, unvirtualized lists, text that ignores the user's font size, disabled back gestures, hamburger menus, hover in a touch app, keyboards covering inputs, invented stats, black font weights, and "Oops! Something went wrong". In copy it also reads "Click the button below to...", "No credit card required" on a line of its own, "Plan. Track. Ship." and em dashes.

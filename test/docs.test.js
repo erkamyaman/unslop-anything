@@ -230,6 +230,7 @@ test("the issue forms ask for the rule id, a snippet, expected, actual and the f
     for (const id of ["rule", "snippet", "expected", "actual", "framework"]) {
       assert.match(form, new RegExp(`\\n  - type: \\w+\\n    id: ${id}\\n`), `${name} has no ${id} field`);
     }
+    assert.match(form, /\r?\n  - type: \w+\r?\n    id: version\r?\n[\s\S]*scripts\/detect\.js --version/, `${name} version field does not ask for scripts/detect.js --version`);
   }
   assert.ok(readme.includes("/issues/new/choose"), "the README does not link the issue forms");
 });

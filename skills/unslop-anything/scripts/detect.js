@@ -4590,16 +4590,19 @@ const rules = [
       const value = String.raw`(?:\d[\d,.]*|\\\([^)\n]{1,40}\)|\$\{[^}\n]{1,40}\}|\{[^{}\n]{1,40}\})[-\s]?\p{L}{2,}`;
       const emoji = String.raw`(\p{Emoji_Presentation}|\p{Extended_Pictographic}️)`;
       const re = new RegExp(
-        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}`,
+        // The emoji often sits in its own span so it can be sized: <span>🚀</span> Fast deploys
+        // (issue #1323).
+        String.raw`(?<!\p{L})${emoji}\s?(?:\p{L}{2,}|${value})|\p{L}{2,}\s?${emoji}|<span\b[^<>]*>\s*${emoji}\s*</span>\s*(?:\p{L}{2,}|${value})|\p{L}\p{L}\s*<span\b[^<>]*>\s*${emoji}\s*</span>`,
         "u",
       );
       const hits = [];
       for (const m of matches(re, code)) {
-        if ((m[1] || m[2]) === "✨") continue; // reported by sparkle-icon
+        if ((m[1] || m[2] || m[3] || m[4]) === "✨") continue; // reported by sparkle-icon
         // Native and multiline log messages are not visible copy (issue #636).
         if (insideLogCall(code, m.index, stack)) continue;
         const lineStart = code.lastIndexOf("\n", m.index) + 1;
         if (/new Response\s*\(/.test(code.slice(lineStart, m.index))) continue;
+        if (m[4] && /Welcome to (?:SvelteKit|Astro|Remix|SolidStart|Solid|Qwik|Analog)$/.test(code.slice(lineStart, m.index + 2))) continue;
         hits.push(m.index);
       }
       // An emoji kept apart from its label, as a features array does (issue #1083):
@@ -7665,7 +7668,7 @@ const rules = [
       const spanOpen = `<span\\b(?:[^<>"']|"[^"]*"|'[^']*')*>`;
       const sep = `(?:\\s${dot}\\s|\\s{0,20}${spanOpen}\\s*${dot}\\s*</span>\\s{0,20})`;
       for (const m of matches(new RegExp(`(?:[\\p{L}\\p{N}]${piece}?|${expr}${part}{0,40}?)${sep}${piece}${sep}(?:[\\p{L}\\p{N}]|${expr})`, "u"), code)) hits.push(m.index);
-      const arrow = "(?:\\u2192|->|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;)";
+      const arrow = "(?:\\u2192|->|-&gt;|&rarr;|&#8594;|&#x2192;|\\u00bb|&raquo;|\\u2197|&nearr;|\\u203a|&rsaquo;|\\u279c)";
       // A non-breaking space written as a reference (&nbsp; &#160; &#xa0;) glues the arrow
       // too (issue #1153). The letters of such a reference are not a label: when the match
       // starts inside a reference, the label must still render something besides spaces.
@@ -8022,7 +8025,7 @@ const rules = [
     fix: "Delete the sentence and let the control's own label say what it does. If the step needs a word, put it in the label: \"Send message\", not \"Use the form below to contact us\".",
     find({ code, stack }) {
       const narrated = new RegExp([
-        String.raw`\b(?:click|tap|press|hit|use|select|choose|fill (?:out|in)|complete)\s+(?:on\s+)?the\s+(?:[\w-]+\s+){0,2}?(?:buttons?|links?|icons?|form|fields?|toggle|switch|menu|tabs?|options?|dropdown|slider|checkbox(?:es)?)\s+(?:below|above|here)\b`,
+        String.raw`\b(?:click|tap|press|hit|use|select|choose|check|toggle|fill (?:out|in)|complete)\s+(?:on\s+)?the\s+(?:(?:[\w-]+|\+)\s+){0,2}?(?:buttons?|links?|icons?|form|fields?|bars?|box(?:es)?|toggle|switch|menu|tabs?|options?|dropdown|slider|checkbox(?:es)?)\s+(?:below|above|here)\b`,
         String.raw`\b(?:click|tap|press)\s+(?:below|above)\s+to\b`,
         String.raw`\b(?:below|above),?\s+you(?:['’]ll|\s+will|\s+can)?\s+(?:find|see)\b`,
         String.raw`\bthis\s+(?:page|section|screen|panel|card|chart|graph|table|dashboard|form|widget|area)\s+(?:shows|displays|lists|contains|lets you|allows you to|helps you|is where)\b`,
@@ -8045,7 +8048,7 @@ const rules = [
     message: "Boilerplate reassurance on its own line (\"No credit card required\", \"Cancel anytime\", \"No spam\").",
     fix: "Delete it. If it is a real policy the user weighs, state it once where they decide, with the terms: \"Cancel from Settings, billing stops at the end of the month\".",
     find({ code, stack }) {
-      const reassurance = /\bno (?:credit )?card(?: (?:required|needed|necessary|details))?\b|\bcancel (?:any ?time|at any time)\b|\bno spam(?:,? ever)?\b|\bunsubscribe (?:any ?time|at any time)\b|\bno strings attached\b|\bno commitments?(?: required)?\b|\bno (?:long-term )?contracts?(?: required)?\b|\bno setup fees?\b|\bno hidden fees\b/gi;
+      const reassurance = /\bno (?:credit[- ])?card(?: (?:required|needed|necessary|details))?\b|\bno (?:sign[- ]?up|account) (?:required|needed|necessary)\b|\bcancel (?:any ?time|at any time)\b|\bno spam(?:,? ever)?\b|\bunsubscribe (?:any ?time|at any time)\b|\bno strings attached\b|\bno commitments?(?: required)?\b|\bno (?:long-term )?contracts?(?: required)?\b|\bno setup fees?\b|\bno hidden fees\b/gi;
       const hits = [];
       for (const run of uiTextRuns(code, stack)) {
         const text = run.text.trim();
@@ -8103,6 +8106,13 @@ const rules = [
         if (!isBadge || renderedConditionally(code, open, ownTag)) continue;
         hits.push(open);
       }
+      // MUI writes the same badge text in a prop: <Chip label="New" /> is self-closing and
+      // <Badge badgeContent="New"> wraps an icon, so the text-between-tags match above misses
+      // both (issue #1322).
+      for (const m of matches(/<([A-Za-z][\w.:-]*)(?![\w.:-])[^<>]*?\s(?:label|badgeContent)\s*=\s*(?:"|'|\{\s*["'`])\s*(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|Trending|TRENDING)!?\s*(?:"|'|["'`]\s*\})/, code)) {
+        if (!badgeName.test(m[1]) || renderedConditionally(code, m.index, m[0])) continue;
+        hits.push(m.index);
+      }
       return hits;
     },
   },
@@ -8125,7 +8135,7 @@ const rules = [
         for (const m of literal) if (headingAfter(m.index) && !sequenceAround(m.index)) hits.push(m.index + 1);
       }
       // Computed labels inside a map: String(i + 1).padStart(2, "0"), `0${i + 1}`.
-      const computed = /\bString\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\1\s*\)|\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.toString\(\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\2\s*\)|`0\$\{\s*[\w$]+\s*\+\s*1\s*\}`/;
+      const computed = /\bString\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\1\s*\)|\(\s*[\w$]+\s*\+\s*1\s*\)\s*\.toString\(\)\s*\.padStart\(\s*2\s*,\s*(["'`])0\2\s*\)|`\$\{\s*[\w$]+\s*\+\s*1\s*\}`\s*\.padStart\(\s*2\s*,\s*(["'`])0\3\s*\)|`0\$\{\s*[\w$]+\s*\+\s*1\s*\}`|>\s*0\{\s*[\w$]+\s*\+\s*1\s*\}/;
       for (const m of matches(computed, code)) {
         const map = [...code.slice(Math.max(0, m.index - 600), m.index).matchAll(/([\w$]+)\s*\??\.\s*map\s*\(/g)].pop();
         if (!map || SEQUENCE_SIGN.test(map[1]) || /question|round|level|place|position/i.test(map[1])) continue;
@@ -8145,8 +8155,8 @@ const rules = [
       const stem = path.basename(file).replace(/\.[^.]+$/, "");
       if (/logo|brand|wordmark/i.test(stem)) return [];
       const patterns = {
-        js: /(?<![\w-])(?:[\w-]+:)*font-black(?![\w-])|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])/,
-        web: /(?<![\w-])(?:[\w-]+:)*font-black(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b)/,
+        js: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
+        web: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
         css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\bfont-black\b/,
         swift: /\.fontWeight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\bFont\.Weight\.black\b/,
         kotlin: /\bFontWeight\.Black\b/,
@@ -8167,7 +8177,8 @@ const rules = [
     message: "Arbitrary spacing off any grid, like mt-[13px] (first one in this file).",
     fix: "Use a step from the spacing scale (mt-3, gap-2). If the design needs a new step, add it to the theme once instead of hard-coding it here.",
     find({ code }) {
-      const re = /(?<![\w-])(?:[\w-]+:)*-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[(\d+)px\](?![\w-])/g;
+      // #1321: the minus can also sit inside the brackets, mt-[-13px]
+      const re = /(?<![\w-])(?:[\w-]+:)*-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[-?(\d+)px\](?![\w-])/g;
       for (const m of matches(re, code)) {
         const n = Number(m[1]);
         if (n >= 5 && n % 2 === 1) return [m.index];
@@ -8206,13 +8217,18 @@ const rules = [
     find({ code, stack }) {
       const hits = [];
       const dash = /[\p{L}\p{N}%)]\s?(?:—|&mdash;|&#8212;|&#x2014;)\s?(?=\p{L}|\p{N})/u;
+      const endDash = /[\p{L}\p{N}%)]\s?(?:—|&mdash;|&#8212;|&#x2014;)\s?$/u;
       for (const run of uiTextRuns(code, stack)) {
         // An object key (description: "...") is as often page metadata or a server message as copy.
         if (run.kind === "key") continue;
         if (run.tag && /^(?:title|code|pre|kbd|samp|blockquote|q|cite|script|style)$/i.test(run.tag)) continue;
         const text = run.text.trim();
         if (text.length > 160 || /[;=]/.test(text.replace(/&#?\w+;/g, ""))) continue;
-        const m = dash.exec(run.text);
+        let m = dash.exec(run.text);
+        if (!m && run.kind === "markup") {
+          const after = code.slice(run.start + run.text.length);
+          if (/^(?:<(?!\/)|\{)/.test(after)) m = endDash.exec(run.text);
+        }
         if (m && shownRun(code, stack, run.start + m.index)) hits.push(run.start + m.index + 1);
       }
       return hits;
