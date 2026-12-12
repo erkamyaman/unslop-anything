@@ -595,6 +595,14 @@ test("oops-error reads the non-English dead ends", () => {
   assert.deepStrictEqual(rulesFor("<label>发生错误时通知我</label>\n"), []);
   assert.deepStrictEqual(rulesFor("<p>Etwas ist schiefgelaufen. Bitte lade die Seite neu.</p>\n"), []);
   assert.deepStrictEqual(rulesFor("<p>エラーが発生しました。接続を確認してください</p>\n"), []);
+  // Dutch, Polish, Turkish and Russian (issue #1437)
+  for(const line of ["Er is iets misgegaan.", "Coś poszło nie tak.", "Bir şeyler ters gitti.", "Что-то пошло не так."]) {
+    assert.deepStrictEqual(rulesFor(`<p>${line}</p>\n`), ["oops-error"], line);
+  }
+
+  for(const line of ["Er is iets misgegaan. Probeer het opnieuw.", "Coś poszło nie tak. Spróbuj ponownie.", "Bir şeyler ters gitti. Lütfen tekrar deneyin.", "Что-то пошло не так. Попробуйте снова."]) {
+    assert.deepStrictEqual(rulesFor(`<p>${line}</p>\n`), [], line);
+  }
 });
 
 test("oops-error reads a dead-end problem line in a UI string only", () => {
@@ -628,6 +636,37 @@ test("oops-error and welcome-back read Flutter .arb, iOS .strings and .xcstrings
   assert.deepStrictEqual(rulesFor('{"errorTitle": "Try again",\n "@title": {"description": "Oops! Something went wrong."}}\n', "lib/l10n/app_en.arb"), []);
   assert.deepStrictEqual(
     rulesFor('{"error.title": {"comment": "Oops! Something went wrong.", "stringUnit": {"value": "Try again"}}}\n', "Localizable.xcstrings"),
+    [],
+  );
+});
+
+test("no rule reads a translator note in an .arb or .xcstrings file as copy", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  for(const note of ["Seamlessly unlock the power of your data", "Trusted by 10,000+ teams", "Shown under John Doe avatar"]) {
+    assert.deepStrictEqual(rulesFor(`{"hero": "Ship faster",\n "@hero": {"description": "${note}"}}\n`, "lib/l10n/app_en.arb"), [], note);
+    assert.deepStrictEqual(rulesFor(`{"strings": {"hero": {"comment": "${note}", "localizations": {}}}}\n`, "Localizable.xcstrings"), [], note);
+  }
+
+  // The copy itself still reports
+  assert.deepStrictEqual(rulesFor('{"hero": "Seamlessly unlock the power of your data"}\n', "lib/l10n/app_en.arb"), ["buzzword-copy"]);
+  assert.deepStrictEqual(rulesFor('{"proof": "Trusted by 10,000+ teams"}\n', "lib/l10n/app_en.arb"), ["unverified-claim"]);
+});
+
+test("emoji-icon reads Flutter .arb, iOS .strings and .xcstrings", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('{"tagline": "\u{1F680} Fast deploys"}\n', "lib/l10n/app_en.arb"), ["emoji-icon"]);
+  assert.deepStrictEqual(rulesFor('"tagline" = "\u{1F680} Fast deploys";\n', "en.lproj/Localizable.strings"), ["emoji-icon"]);
+  assert.deepStrictEqual(
+    rulesFor('{"tagline": {"stringUnit": {"state": "translated", "value": "\u{1F680} Fast deploys"}}}\n', "Localizable.xcstrings"),
+    ["emoji-icon"],
+  );
+
+  // A lone emoji, a comment and a note for translators stay quiet
+  assert.deepStrictEqual(rulesFor('"reaction" = "\u{1F680}";\n', "en.lproj/Localizable.strings"), []);
+  assert.deepStrictEqual(rulesFor('/* \u{1F680} hero */\n"tagline" = "Fast deploys";\n', "en.lproj/Localizable.strings"), []);
+  assert.deepStrictEqual(rulesFor('{"tagline": "Fast deploys",\n "@tagline": {"description": "\u{1F680} hero line"}}\n', "lib/l10n/app_en.arb"), []);
+  assert.deepStrictEqual(
+    rulesFor('{"tagline": {"comment": "\u{1F680} hero line", "stringUnit": {"value": "Fast deploys"}}}\n', "Localizable.xcstrings"),
     [],
   );
 });
@@ -866,6 +905,26 @@ test("buzzword-copy flags game-changing and game-changers (issue #717)", () => {
     "const gameChangingFeature = true;",
     "<p>Gamechangers</p>",
   ].join("\n") + "\n", "Hero.tsx"), []);
+});
+
+test("buzzword-copy flags next-gen and next-generation (issue #1425)", () => {
+  const buzz = (src) => scanSource(src, "Hero.tsx").filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const hero = [
+    "<p>The next-generation platform for your team.</p>",
+    "<p>Next-gen analytics for modern apps.</p>",
+    "<p>The next generation platform.</p>",
+    "<p>A cutting-edge platform for your team.</p>",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(hero), [1, 2, 3, 4]);
+
+  // A plain noun phrase and identifiers stay quiet
+  for(const src of [
+    "<p>Teaching the next generation of students.</p>\n",
+    "const nextGenId = 1;\n",
+    '<div className="next-gen-banner">New</div>\n',
+  ]) {
+    assert.deepStrictEqual(buzz(src), [], src);
+  }
 });
 
 test("buzzword-copy flags every form of unleash and elevate your (issue #785)", () => {
@@ -1401,6 +1460,11 @@ test("--fail-on chooses which severity fails the scan", () => {
     assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on", "noticeable"]), 2);
     out = "";
     assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on", "minor"]), 2);
+    // the --flag=value form works the same (issue #1432)
+    out = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on=critical"]), 0);
+    out = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on=noticeable", "--platform=web", "--ignore=welcome-back,em-dash"]), 2);
   } finally {
     console.log = log;
   }
@@ -1413,6 +1477,12 @@ test("--fail-on chooses which severity fails the scan", () => {
     errOut = "";
     assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on"]), 1);
     assert.strictEqual(errOut, "Missing value for --fail-on. Choose from critical, noticeable, minor.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--fail-on="]), 1);
+    assert.strictEqual(errOut, "Missing value for --fail-on. Choose from critical, noticeable, minor.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--platform="]), 1);
+    assert.strictEqual(errOut, "Missing value for --platform. Choose from mobile, web, universal.");
   } finally {
     console.error = err;
   }
@@ -2859,6 +2929,15 @@ test("welcome-back fires with or without '!'", () => {
   assert.deepStrictEqual(scanSource("<Text>Welcome back, Sarah</Text>\n", "a.tsx").map((f) => f.rule), ["welcome-back"]);
   // Prose that only contains the words stays quiet.
   assert.deepStrictEqual(scanSource("<p>Welcome back to the team page</p>\n", "a.tsx"), []);
+  // "Nice to see you again" stands alone; "Nice to see you" needs a name (issue #1430)
+  for(const src of ["<h1>Good to see you again!</h1>\n", "<h1>Nice to see you again</h1>\n", "<h1>Nice to see you, {user.name}!</h1>\n", "<h1>Good to see you, {user.name}</h1>\n"]) {
+    assert.deepStrictEqual(scanSource(src, "a.tsx").map((f) => f.rule), ["welcome-back"], src);
+  }
+
+  for(const src of ["<h1>Nice to see you, everyone</h1>\n", "<p>It was nice to see you at the meetup</p>\n", "<p>Good to see you again at the meetup.</p>\n"]) {
+    assert.deepStrictEqual(scanSource(src, "a.tsx"), [], src);
+  }
+
   // A sentence after the comma is prose, not a name.
   assert.deepStrictEqual(scanSource("<p>Welcome back, we have updated the team page.</p>\n", "a.tsx"), []);
   // A closing backtick ends the greeting.
@@ -3526,6 +3605,13 @@ test("img-no-alt reads a React Native Image and keeps a hidden image quiet", () 
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessible={false} />\n'), []);
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} importantForAccessibility="no" />\n'), []);
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessibilityElementsHidden />\n'), []);
+  // expo-image's Image reads the same way (issue #1420)
+  const expo = 'import { Image } from "expo-image";\n';
+  assert.deepStrictEqual(lines(expo + '<Image source={{ uri }} style={{ width: 48, height: 48 }} />\n'), [2]);
+  for(const attr of ['accessibilityLabel="Avatar"', 'alt="Avatar"', "accessible={false}"]) {
+    assert.deepStrictEqual(lines(expo + `<Image source={{ uri }} ${attr} />\n`), [], attr);
+  }
+
   // alt={undefined} is no alt, and alt="" stays decoration.
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} alt={undefined} />\n'), [2]);
   assert.deepStrictEqual(lines('<img src={a} alt={undefined} />\n', "a.tsx", "web"), [1]);
@@ -9135,6 +9221,29 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
 });
 
+test("icon-tile reads Mantine's ThemeIcon", () => {
+  const tiles = (src) => scanSource(src, "Features.tsx", { kind: "web" }).filter((f) => f.rule === "icon-tile").length;
+  for(const src of [
+    '<ThemeIcon size="xl" radius="md" variant="light"><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon size={44} variant="gradient" gradient={{ from: "blue", to: "cyan" }}><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon variant="light"><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon size="lg" color="teal"><IconCheck /></ThemeIcon>\n',
+  ]) {
+    assert.strictEqual(tiles(src), 1, src);
+  }
+
+  // A small list bullet and the variants with no fill stay quiet
+  for(const src of [
+    '<ThemeIcon size={24} radius="xl"><IconCheck /></ThemeIcon>\n',
+    '<ThemeIcon size="sm"><IconCheck /></ThemeIcon>\n',
+    '<ThemeIcon variant="outline" size="xl"><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon variant="transparent"><IconBolt /></ThemeIcon>\n',
+    "<ThemeIconGroup />\n",
+  ]) {
+    assert.strictEqual(tiles(src), 0, src);
+  }
+});
+
 test("icon-tile flags a Flutter Container icon tile", () => {
   const tileLines = (src) =>
     scanSource(src, "row.dart", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
@@ -10094,6 +10203,28 @@ test("default-font reads a Sass variable and a preloaded gstatic file", () => {
   assert.deepStrictEqual(rulesFor("@import url(https://fonts.googleapis.com/css2?family=Inter&family=Roboto);\n", "a.css"), []);
 });
 
+test("default-font reads Inter set in Nuxt's font modules and Astro's fonts API", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-font").length;
+  for(const [src, file] of [
+    ["export default defineNuxtConfig({\n  googleFonts: { families: { Inter: true } },\n});\n", "nuxt.config.ts"],
+    ['export default defineNuxtConfig({\n  googleFonts: { display: "swap", families: { Inter: { wght: [400, 700] } } },\n});\n', "nuxt.config.ts"],
+    ['export default defineNuxtConfig({\n  fonts: { families: [{ name: "Inter", provider: "google" }] },\n});\n', "nuxt.config.ts"],
+    ['export default defineConfig({ experimental: { fonts: [{ provider: fontProviders.google(), name: "Inter", cssVariable: "--font-inter" }] } });\n', "astro.config.mjs"],
+  ]) {
+    assert.strictEqual(rulesFor(src, file), 1, src);
+  }
+
+  // A pairing, another family, or a name that is not a font stays quiet
+  for(const [src, file] of [
+    ['export default defineNuxtConfig({\n  googleFonts: { families: { Inter: true, "Playfair+Display": [700] } },\n});\n', "nuxt.config.ts"],
+    ['export default defineNuxtConfig({\n  fonts: { families: [{ name: "Inter", provider: "google" }, { name: "Fraunces", provider: "google" }] },\n});\n', "nuxt.config.ts"],
+    ["export default defineNuxtConfig({\n  googleFonts: { families: { Lato: true } },\n});\n", "nuxt.config.ts"],
+    ['const user = { name: "Inter", provider: "github" };\n', "session.ts"],
+  ]) {
+    assert.strictEqual(rulesFor(src, file), 0, src);
+  }
+});
+
 test("default-font counts a --font-* custom property as a second family (issue #477)", () => {
   const rulesFor = (src, file) => scanSource(src, file).map((f) => f.rule).filter((r) => r === "default-font");
   // A display face in a --font-* variable is a pairing with Inter.
@@ -10486,6 +10617,19 @@ test("entrance-everywhere flags the same entrance on three or more blocks", () =
     '<motion.section data-aos="fade-up" className="animate-in fade-in slide-in-from-left" initial={{ opacity: 0, y: 20 }}>b</motion.section>',
   ].join("\n");
   assert.deepStrictEqual(entrances(once, "a.tsx"), []);
+});
+
+test("entrance-everywhere reads Svelte's own transitions (issue #1436)", () => {
+  const lines = (src) => scanSource(src, "App.svelte", { kind: "web" }).filter((f) => f.rule === "entrance-everywhere").map((f) => f.line);
+  // in: and transition: both run on mount, on every block.
+  assert.deepStrictEqual(lines('<section in:fly={{ y: 20 }}>a</section>\n<section in:fly={{ y: 20 }}>b</section>\n<section in:fly={{ y: 20 }}>c</section>\n'), [1]);
+  assert.deepStrictEqual(lines('<section transition:fly={{ y: 20 }}>a</section>\n<section transition:fly={{ y: 20 }}>b</section>\n<section transition:slide>c</section>\n'), [1]);
+  // Two blocks are a choice, out: runs on the way out, and fade only changes opacity.
+  assert.deepStrictEqual(lines('<section in:fly={{ y: 20 }}>a</section>\n<section in:fly={{ y: 20 }}>b</section>\n'), []);
+  assert.deepStrictEqual(lines('<section out:fly={{ y: 20 }}>a</section>\n<section out:fly={{ y: 20 }}>b</section>\n<section out:fly={{ y: 20 }}>c</section>\n'), []);
+  assert.deepStrictEqual(lines('<section in:fade>a</section>\n<section in:fade>b</section>\n<section in:fade>c</section>\n'), []);
+  // A toast or a dialog in an {#if} block really appears, so it does not count.
+  assert.deepStrictEqual(lines("{#if saved}<div in:fly={{ y: 20 }}>Saved</div>{/if}\n{#if failed}<div in:fly={{ y: 20 }}>Failed</div>{/if}\n{#if open}<dialog transition:scale>Hi</dialog>{/if}\n"), []);
 });
 
 test("entrance-everywhere keys each hit to the tag it sits in, past a < in an attribute", () => {
@@ -11736,6 +11880,9 @@ test("zoom-disabled reads the iOS gesturestart preventDefault that blocks pinch 
   assert.deepStrictEqual(lines("window.addEventListener('gestureend', e => { e.preventDefault() }, { passive: false });\n"), [1]);
   assert.deepStrictEqual(lines("useEffect(() => {\n  document.body.addEventListener(`gesturestart`, (e) => e.preventDefault());\n}, []);\n", "App.tsx"), [2]);
   assert.deepStrictEqual(lines('<script>\n  document.addEventListener("gesturestart", (e) => e.preventDefault());\n</script>\n', "index.html"), [2]);
+  // The same snippet on the root element blocks pinch zoom too (issue #1438).
+  assert.deepStrictEqual(lines('document.documentElement.addEventListener("gesturestart", (e) => e.preventDefault());\n'), [1]);
+  assert.deepStrictEqual(lines("document.documentElement.addEventListener('gesturechange', (e) => { e.preventDefault(); }, { passive: false });\n"), [1]);
   // The viewport form still reports.
   assert.deepStrictEqual(lines('<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">\n', "index.html"), [1]);
   // A listener that watches the gesture without cancelling it, or another element's gesture, stays quiet.
@@ -12810,6 +12957,20 @@ test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue))',
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(Rectangle().fill(Color.blue.opacity(0.12)))',
   ].join("\n")), []);
+});
+
+test("icon-tile reports a SwiftUI tile drawn as a RoundedRectangle beside the icon in a ZStack", () => {
+  const lines = (src) => scanSource(src, "FeatureRow.swift", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+  const stack = (shape, after = "") => `ZStack {\n  RoundedRectangle(cornerRadius: 12)\n${shape}\n  Image(systemName: "bolt")\n}${after}\n`;
+
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue.opacity(0.1))\n    .frame(width: 48, height: 48)")), [5]);
+  assert.deepStrictEqual(lines(stack("    .fill(.quaternary)\n    .frame(width: 44, height: 44)")), [5]);
+  assert.deepStrictEqual(lines(stack("    .fill(Color.accentColor)\n    .opacity(0.12)\n    .frame(width: 40, height: 40)")), [6]);
+  // the frame on the whole stack, a full-size or solid shape, and an icon nested deeper are not this tile
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue.opacity(0.1))", "\n.frame(width: 48, height: 48)")), []);
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue.opacity(0.1))\n    .frame(width: 300, height: 200)")), []);
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue)\n    .frame(width: 48, height: 48)")), []);
+  assert.deepStrictEqual(lines('ZStack {\n  RoundedRectangle(cornerRadius: 12)\n    .fill(.quaternary)\n  VStack { Image(systemName: "bolt").frame(width: 32, height: 32) }\n}\n'), []);
 });
 
 const flutterKeyboardCover = (src, kind = "mobile") => scanSource(src, "lib/screens/login_screen.dart", { kind })
