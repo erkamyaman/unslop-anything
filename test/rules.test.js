@@ -295,6 +295,7 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["em-dash", "kotlin", 'Text("' + repeat("a \\u2014", 300000) + '")'],
   ["static-badge", "js", repeat("> Most" + " ".repeat(20), 300000)],
   ["static-badge", "js", repeat('<Chip label="Most  ', 300000)],
   ["narrated-ui", "js", "<p>" + repeat("select a b c d e from the ", 300000)],
