@@ -375,6 +375,7 @@ const hostile = [
   ["breadcrumbs-in-app", "web", repeat("<nz-breadcrumb-", 300000)],
   ["count-up", "js", repeat("<CountUp startVal={", 300000)],
   ["status-dot", "js", repeat("<el-badge is-dot <n-badge dot=\"tru ", 300000)],
+  ["emoji-icon", "js", repeat("icon={", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
