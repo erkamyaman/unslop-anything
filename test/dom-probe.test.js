@@ -12,13 +12,23 @@ test("the DOM probe loads outside a browser and exports one function", () => {
 
 test("a link that holds only an image with alt text is not listed as having no name", () => {
   const probe = require(probePath);
-  const makeEl = (tag, { attrs = {}, text = "", outerHTML = "", rect = { width: 32, height: 19, right: 32 }, children = [] } = {}) => {
+  const styles = new WeakMap();
+  const collectImgs = (node, withAlt) => {
+    const out = [];
+    for (const c of node.children || []) {
+      if (c.tagName === "IMG" && (!withAlt || c.getAttribute("alt") !== null)) out.push(c);
+      out.push(...collectImgs(c, withAlt));
+    }
+    return out;
+  };
+  const makeEl = (tag, { attrs = {}, text = "", outerHTML = "", rect = { width: 32, height: 19, right: 32 }, children = [], labels = null, style = {} } = {}) => {
     const el = {
       tagName: tag.toUpperCase(),
       className: "",
       textContent: text,
       outerHTML,
       children,
+      labels,
       scrollWidth: rect.width,
       clientWidth: rect.width,
       parentElement: null,
@@ -27,12 +37,25 @@ test("a link that holds only an image with alt text is not listed as having no n
       closest() { return null; },
       matches() { return false; },
       querySelectorAll(sel) {
-        if (sel === "img[alt]") return children.filter((c) => c.tagName === "IMG" && c.getAttribute("alt") !== null);
-        if (sel === "img") return children.filter((c) => c.tagName === "IMG");
+        if (sel === "img[alt]") return collectImgs(el, true);
+        if (sel === "img") return collectImgs(el, false);
         return [];
       }
     };
     children.forEach((c) => { c.parentElement = el; });
+    styles.set(el, Object.assign({
+      visibility: "visible",
+      display: "inline",
+      cursor: "auto",
+      textOverflow: "clip",
+      position: "static",
+      backgroundColor: "rgba(0, 0, 0, 0)",
+      backgroundImage: "none",
+      color: "rgb(0, 0, 0)",
+      fontSize: "16px",
+      fontWeight: "400",
+      opacity: "1"
+    }, style));
     return el;
   };
 
@@ -57,6 +80,28 @@ test("a link that holds only an image with alt text is not listed as having no n
     rect: { width: 32, height: 32, right: 32 },
     children: [noAltImg]
   });
+  const ariaHiddenImg = makeEl("img", { attrs: { src: "s.svg", alt: "Search" }, rect: { width: 16, height: 16, right: 16 } });
+  const ariaHiddenSpan = makeEl("span", { attrs: { "aria-hidden": "true" }, children: [ariaHiddenImg] });
+  const ariaHiddenLink = makeEl("a", {
+    attrs: { href: "/search" },
+    outerHTML: '<a href="/search"><span aria-hidden="true"><img src="s.svg" alt="Search"></span></a>',
+    rect: { width: 32, height: 32, right: 32 },
+    children: [ariaHiddenSpan]
+  });
+  const cssHiddenImg = makeEl("img", { attrs: { src: "h.svg", alt: "Hidden" }, style: { display: "none" }, rect: { width: 0, height: 0, right: 0 } });
+  const cssHiddenLink = makeEl("a", {
+    attrs: { href: "/hidden" },
+    outerHTML: '<a href="/hidden"><img src="h.svg" alt="Hidden" style="display:none"></a>',
+    rect: { width: 32, height: 32, right: 32 },
+    children: [cssHiddenImg]
+  });
+  const labeledBtnImg = makeEl("img", { attrs: { src: "disk.svg", alt: "disk" }, rect: { width: 16, height: 16, right: 16 } });
+  const labeledBtn = makeEl("button", {
+    outerHTML: '<button id="save"><img src="disk.svg" alt="disk"></button>',
+    rect: { width: 20, height: 20, right: 20 },
+    children: [labeledBtnImg],
+    labels: [{ textContent: "Save" }]
+  });
   const helpLink = makeEl("a", {
     attrs: { href: "/help" },
     text: "Help",
@@ -64,9 +109,9 @@ test("a link that holds only an image with alt text is not listed as having no n
     rect: { width: 31, height: 19, right: 31 }
   });
 
-  const controls = [logoLink, emptyAltLink, noAltLink, helpLink];
-  const imgs = [logoImg, emptyAltImg, noAltImg];
-  const allNodes = [...controls, ...imgs];
+  const controls = [logoLink, emptyAltLink, noAltLink, ariaHiddenLink, cssHiddenLink, labeledBtn, helpLink];
+  const imgs = [logoImg, emptyAltImg, noAltImg, ariaHiddenImg, cssHiddenImg, labeledBtnImg];
+  const allNodes = [...controls, ariaHiddenSpan, ...imgs];
   const body = {
     querySelectorAll(sel) {
       if (sel.indexOf("a[href]") >= 0) return controls;
@@ -89,7 +134,7 @@ test("a link that holds only an image with alt text is not listed as having no n
     getElementById() { return null; },
     createTreeWalker() { return { nextNode() { return null; } }; }
   };
-  globalThis.getComputedStyle = () => ({
+  globalThis.getComputedStyle = (el) => styles.get(el) || {
     visibility: "visible",
     display: "inline",
     cursor: "auto",
@@ -101,16 +146,18 @@ test("a link that holds only an image with alt text is not listed as having no n
     fontSize: "16px",
     fontWeight: "400",
     opacity: "1"
-  });
+  };
 
   try {
     const r = probe();
-    assert.strictEqual(r.controls, 4);
+    assert.strictEqual(r.controls, 7);
     assert.deepStrictEqual(r.noName, [
       '<a href="/empty"><img src="dot.svg" alt=""></a>',
-      '<a href="/noalt"><img src="raw.svg"></a>'
+      '<a href="/noalt"><img src="raw.svg"></a>',
+      '<a href="/search"><span aria-hidden="true"><img src="s.svg" alt="Search"></span></a>',
+      '<a href="/hidden"><img src="h.svg" alt="Hidden" style="display:none"></a>'
     ]);
-    assert.deepStrictEqual(r.small, ["Acme home 32x19", "Help 31x19"]);
+    assert.deepStrictEqual(r.small, ["Acme home 32x19", "Save 20x20", "Help 31x19"]);
   } finally {
     globalThis.document = prevDoc;
     globalThis.getComputedStyle = prevGcs;
