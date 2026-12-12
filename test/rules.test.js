@@ -976,9 +976,12 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
     "const rounded = useTransform(count, Math.round);",
     "const display = useTransform(count, (v) => Math.round(v));",
     "useEffect(() => { animate(0, total, { duration: 2, onUpdate: (v) => setShown(v) }); }, []);",
+    "<CountTo startVal={0} endVal={total} />",
   ]) assert.ok(flags("count-up", src, "Stats.tsx"), src);
   for (const src of [
     "<CountUp start={prev} end={total} />",
+    "<CountTo startVal={prev} endVal={total} />",
+    "<CountTo startVal={50} endVal={100} />",
     "<CountUp end={total} preserveValue />",
     'import CountUp from "react-countup";',
     "<Counter value={cart.length} />",
