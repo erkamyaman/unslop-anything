@@ -9538,6 +9538,30 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   assert.deepStrictEqual(pulse(".loader, .skeleton { animation: pulse 1s infinite; }\n", "a.css"), []);
 });
 
+test("decorative-pulse reads a Motion loop with repeat Infinity (issue #1427)", () => {
+  const lines = (src, file = "LiveDot.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
+  const dot = [
+    'import { motion } from "motion/react";',
+    "export const LiveDot = () => (",
+    "  <motion.span",
+    '    className="h-2 w-2 rounded-full bg-green-500"',
+    "    animate={{ scale: [1, 1.4, 1], opacity: [1, 0.6, 1] }}",
+    "    transition={{ repeat: Infinity, duration: 1.5 }}",
+    "  />",
+    ");",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(lines(dot), [3]);
+  assert.deepStrictEqual(lines('<motion.span animate={{ opacity: [1, 0.6, 1] }} transition={{ repeat: Infinity }} />\n'), [1]);
+  assert.deepStrictEqual(lines('<motion.span animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity }} />\n'), [1]);
+  assert.deepStrictEqual(lines('<motion.span transition={{ repeat: Infinity }} animate={{ scale: [1, 1.4, 1] }} />\n'), [1]);
+  // A spinner, a skeleton and a finite loop stay quiet, like the Tailwind branch.
+  assert.deepStrictEqual(lines('<motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity }} />\n'), []);
+  assert.deepStrictEqual(lines('<motion.div className="skeleton h-4 bg-gray-200" animate={{ opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity }} />\n'), []);
+  assert.deepStrictEqual(lines('<motion.div animate={{ opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity }} />\n', "Skeleton.tsx"), []);
+  assert.deepStrictEqual(lines('<motion.span animate={{ scale: [1, 1.4, 1] }} transition={{ repeat: 2 }} />\n'), []);
+  assert.deepStrictEqual(lines('<motion.span animate={{ scale: 1.4 }} transition={{ repeat: Infinity }} />\n'), []);
+});
+
 test("decorative-pulse reads a Tailwind arbitrary animate-[...] value that names a looping keyframe (issue #1202)", () => {
   const lines = (src, file = "Status.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
   // The keyframe named first in the arbitrary value is the same loop as the named class.

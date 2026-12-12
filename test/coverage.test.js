@@ -516,11 +516,18 @@ test("decorative-pulse flags pulse and ping unless it is a loading skeleton", ()
   const yes = [
     '<span className="animate-pulse bg-red-500" />', '<span className="animate-ping" />', '<span className="bg-gray-200 animate-ping" />',
     '<span className="animate-pulse" />', '<span className="animate-pulse bg-blue-500 rounded-full" />', '<span class="animate-pulse bg-grayish" />',
+    '<motion.span animate={{ scale: [1, 1.4, 1] }} transition={{ repeat: Infinity }} />',
+    '<motion.span animate={{ opacity: [1, 0.6, 1] }} transition={{ repeat: Infinity, duration: 1.5 }} />',
+    '<motion.span animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity }} />',
   ];
   const no = [
     ...["gray", "slate", "zinc", "neutral", "stone", "muted"].map((c) => `<div className="animate-pulse bg-${c}-200" />`),
     '<div className="animate-pulse bg-muted" />', '<div className="animate-pulse skeleton" />', '<div className="Skeleton animate-pulse" />',
     '<div className="animate-spin" />', '<div className="animate-pulsing" />', '<div className="pulse" />', "<div>animate-pulse</div>",
+    '<motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity }} />',
+    '<motion.div className="skeleton h-4 bg-gray-200" animate={{ opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity }} />',
+    '<motion.div className="h-4 bg-gray-200" animate={{ opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity }} />',
+    '<motion.span animate={{ scale: [1, 1.4, 1] }} transition={{ repeat: 2 }} />',
   ];
   expectRule("decorative-pulse", "a.tsx", yes, no);
   expectRule("decorative-pulse", "a.html", ['<span class="animate-ping"></span>'], ['<span class="animate-pulse bg-gray-200"></span>']);

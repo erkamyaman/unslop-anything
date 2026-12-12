@@ -6030,6 +6030,112 @@ const rules = [
           hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
         }
       }
+      // Motion (#1427): a <motion.*> tag looping a scale, opacity or y keyframe list
+      // forever (transition repeat: Infinity) is the same pulse as animate-ping.
+      // A rotate spinner and a loading skeleton stay quiet, like the branches above.
+      if (stack !== "css") {
+        const objectProps = (text) => {
+          const props = new Map();
+          const object = (text || "").trim();
+          if (!object.startsWith("{") || closeIndex(object, 0) !== object.length) return props;
+          for (const item of expressionItems(object, 1, object.length - 1)) {
+            const prop = /^\s*(?:(["'])([\w$-]+)\1|([\w$-]+))\s*:\s*(.*?)\s*$/s.exec(item);
+            if (prop) props.set(prop[2] ?? prop[3], prop[4]);
+          }
+          return props;
+        };
+        const isKeyframeList = (value) => {
+          const list = (value || "").trim();
+          if (!list.startsWith("[")) return false;
+          const close = closeIndex(list, 0);
+          if (close === -1) return false;
+          return [...expressionItems(list, 1, close - 1)].filter((item) => item.trim() !== "").length >= 2;
+        };
+        const motionBudget = { spent: 0 };
+        let previousEnd = -1;
+        let literalsMask = null;
+        for (const m of matches(/<(?:motion|m)\.\w+/, code)) {
+          if (motionBudget.spent > SCAN_BUDGET) break;
+          if (m.index <= previousEnd) continue;
+          const expressions = [];
+          const end = budgetedTagEnd(code, m.index + m[0].length, motionBudget, (a, b) => expressions.push([a, b]));
+          if (end === -1) continue;
+          previousEnd = end;
+          if (motionBudget.spent > SCAN_BUDGET) break;
+          const tag = code.slice(m.index, end);
+          const attrBefore = (at, name) => {
+            let i = at - 1;
+            while (i >= m.index && /\s/.test(code[i])) i--;
+            if (i < m.index || code[i] !== "=") return false;
+            i--;
+            while (i >= m.index && /\s/.test(code[i])) i--;
+            const nameStart = i - name.length + 1;
+            if (nameStart < m.index || code.slice(nameStart, i + 1) !== name) return false;
+            return nameStart === m.index || /\s/.test(code[nameStart - 1]);
+          };
+          let animateText;
+          let transitionText;
+          let announcedLoading = false;
+          const classParts = [];
+          for (const [a, b] of expressions) {
+            const expr = code.slice(a, b);
+            if (attrBefore(a - 1, "animate")) animateText = expr;
+            else if (attrBefore(a - 1, "transition")) transitionText = expr;
+            if (attrBefore(a - 1, "role") && /^\s*(["'])status\1\s*$/.test(expr)) announcedLoading = true;
+            if (attrBefore(a - 1, "aria-busy") && /^\s*(["'])true\1\s*$/.test(expr)) announcedLoading = true;
+            for (const name of ["className", "class", "data-slot"]) {
+              if (!attrBefore(a - 1, name)) continue;
+              for (const v of matches(/"[^"]*"|'[^']*'|`[^`]*`/, expr)) {
+                const before = expr.slice(0, v.index);
+                const after = expr.slice(v.index + v[0].length);
+                if (/[=!]==?\s*$/.test(before) || /^\s*[=!]==?/.test(after)) continue;
+                classParts.push(v[0].slice(1, -1));
+              }
+            }
+          }
+          {
+            const ownBound = ownTagAttributeScanner(tag, m[0].length);
+            for (const attr of matches(/(?<=\s)(?::|v-bind:)(animate|transition)\s*=\s*(?:"([^"]*)"|'([^']*)')/, tag)) {
+              if (!ownBound(attr.index)) continue;
+              if (attr[1] === "animate") animateText = attr[2] ?? attr[3];
+              else transitionText = attr[2] ?? attr[3];
+            }
+            const ownClass = ownTagAttributeScanner(tag, m[0].length);
+            for (const attr of matches(/(?<=\s)(?:data-slot|className|class|:class|v-bind:class)\s*=\s*(?:"([^"]*)"|'([^']*)')/, tag)) {
+              if (!ownClass(attr.index)) continue;
+              classParts.push(attr[1] ?? attr[2] ?? "");
+            }
+            const ownRole = ownTagAttributeScanner(tag, m[0].length);
+            for (const attr of matches(/(?<=\s)(role|aria-busy)\s*=\s*(?:"([^"]*)"|'([^']*)')/i, tag)) {
+              if (!ownRole(attr.index)) continue;
+              const value = (attr[2] ?? attr[3] ?? "").trim().toLowerCase();
+              if ((attr[1].toLowerCase() === "role" && value === "status") || (attr[1].toLowerCase() === "aria-busy" && value === "true")) announcedLoading = true;
+            }
+          }
+          if (animateText === undefined || transitionText === undefined) continue;
+          const animateProps = objectProps(animateText);
+          const keyframeProps = ["scale", "opacity", "y"].filter((key) => isKeyframeList(animateProps.get(key)));
+          if (!keyframeProps.length) continue;
+          const transitionProps = objectProps(transitionText);
+          const looping = new Set();
+          if ((transitionProps.get("repeat") || "").trim() === "Infinity") keyframeProps.forEach((key) => looping.add(key));
+          else for (const [key, value] of transitionProps) {
+            if ((objectProps(value).get("repeat") || "").trim() !== "Infinity") continue;
+            if (key === "default") keyframeProps.forEach((prop) => looping.add(prop));
+            else looping.add(key);
+          }
+          const loopingProps = keyframeProps.filter((key) => looping.has(key));
+          if (!loopingProps.length) continue;
+          const classText = classParts.join(" ");
+          if (/skeleton/i.test(m[0]) || /(?:^|[\\/])skeleton\.[\w.]+$/i.test(file || "")) continue;
+          if (/skeleton|shimmer/i.test(classText) || announcedLoading) continue;
+          if (loopingProps.length === 1 && loopingProps[0] === "opacity" && /\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+/i.test(classText)) continue;
+          if (animateProps.has("rotate") && /(?:spinner|loader|loading)/i.test(classText)) continue;
+          if (!literalsMask) literalsMask = blankLiterals(code, stack);
+          if (literalsMask[m.index] !== code[m.index]) continue;
+          hits.push(m.index);
+        }
+      }
       return hits;
     },
   },
