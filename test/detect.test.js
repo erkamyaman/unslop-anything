@@ -12779,6 +12779,17 @@ test("sparkle-icon catches Tabler Icons web font class ti-sparkles (issue #834)"
   assert.deepStrictEqual(lines('document.querySelector(".ti-sparkles, .ti-star");\n', "app.js"), [1]);
 });
 
+test("sparkle-icon reads a Lucide SVG copied with its lucide-sparkles class", () => {
+  const lines = (src, file = "index.html") => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  const svg = (name, attr = "class") => `<svg viewBox="0 0 24 24" stroke="currentColor" ${attr}="lucide lucide-${name}"><path d="M1 1"/></svg>`;
+
+  assert.deepStrictEqual(lines([svg("sparkles"), svg("wand-sparkles"), svg("sparkles", "className")].join("\n")), [1, 2, 3]);
+  assert.deepStrictEqual(lines([svg("zap"), svg("sparkles-x"), '<i class="my-lucide-sparkles"></i>'].join("\n")), []);
+  assert.deepStrictEqual(lines(".lucide-sparkles { color: red; }\n", "icons.css"), []);
+  assert.deepStrictEqual(lines("<style>.lucide-sparkles { color: red; }</style>\n"), []);
+});
+
 test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...).fill(...)) (issue #659)", () => {
   const lines = (src) => scanSource(src, "FeatureRow.swift", { kind: "mobile" })
     .filter((f) => f.rule === "icon-tile").map((f) => f.line);
