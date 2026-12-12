@@ -8312,7 +8312,7 @@ const rules = [
         }
       }
       // Only a literal image src is a shipped placeholder; a fallback can be intentional (#1031).
-      const placeholderPath = String.raw`\/placeholder(?:\.svg|\.jpg|-user\.jpg|-logo\.(?:svg|png))(?:\?[^"'\s]*)?`;
+      const placeholderPath = String.raw`\/placeholder(?:\.svg|\.(?:png|jpe?g|webp)|-user\.(?:png|jpe?g|webp)|-logo\.(?:svg|png))(?:\?[^"'\s]*)?`;
       const placeholderSrc = new RegExp(String.raw`\ssrc\s*=\s*(?:\{\s*(["'])${placeholderPath}\1\s*\}|(["'])${placeholderPath}\2)`, "g");
       for (const tag of matches(/<(?:img|Image|AvatarImage)(?=[\s/>])/, code)) {
         const start = tag.index + tag[0].length;

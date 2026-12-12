@@ -296,7 +296,7 @@ test("template-punctuation reads -&gt;, ›, &rsaquo; and ➜ at the end of a li
 test("placeholder-content reads literal v0 image sources but leaves fallbacks alone (issue #1031)", () => {
   const flagged = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).some((f) => f.rule === "placeholder-content");
   for (const tag of ["img", "Image", "AvatarImage"]) {
-    for (const path of ["/placeholder.svg?height=400&width=600", "/placeholder.svg", "/placeholder.jpg", "/placeholder-user.jpg", "/placeholder-logo.svg", "/placeholder-logo.png"]) {
+    for (const path of ["/placeholder.svg?height=400&width=600", "/placeholder.svg", "/placeholder.jpg", "/placeholder.png", "/placeholder.webp", "/placeholder-user.jpg", "/placeholder-user.png", "/placeholder-logo.svg", "/placeholder-logo.png"]) {
       assert.ok(flagged(`<${tag} src="${path}" />`));
       assert.ok(flagged(`<${tag} src={"${path}"} />`));
       assert.ok(flagged(`<${tag} src={'${path}'} />`));
