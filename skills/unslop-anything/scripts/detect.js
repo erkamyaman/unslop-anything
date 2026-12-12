@@ -6939,19 +6939,30 @@ const rules = [
       // Safari on iOS ignores those viewport keys, so the copied way to stop pinch zoom is to cancel
       // its gesture events on the page: document.addEventListener("gesturestart", (e) => e.preventDefault())
       // (issue #1148). A listener that only watches the gesture leaves zoom alone.
+      // The other copied snippet cancels touchmove while two fingers are down, behind a pinch check:
+      // if (event.scale !== 1) event.preventDefault() or if (e.touches.length > 1) ... (issue #1318).
+      // A touchmove listener that never cancels, or cancels without the check (a scroll lock), stays quiet.
       // The handler is read without string contents (a logged "e.preventDefault()" is not a call),
       // inline or as a function named in the same file: function stop(e) { e.preventDefault(); }.
       const gestures = [];
       const cancels = (text) => /\.\s*preventDefault\s*\(/.test(text);
+      const pinches = (text) => {
+        const check = /\.\s*(?:scale\s*(?:!==|!=|>)\s*1(?![\d.])|touches\s*\.\s*length\s*>\s*1(?!\d))/.exec(text);
+        if (!check) return false;
+        const cancel = /\.\s*preventDefault\s*\(/g;
+        cancel.lastIndex = check.index + check[0].length;
+        return cancel.test(text);
+      };
       let executable;
-      for (const m of matches(/(?<![\w$.])(?:document(?:\.body)?|window)\s*\.\s*addEventListener\s*\(\s*(["'`])gesture(?:start|change|end)\1\s*,/, code)) {
+      for (const m of matches(/(?<![\w$.])(?:document(?:\.body)?|window)\s*\.\s*addEventListener\s*\(\s*(["'`])(?:gesture(?:start|change|end)|touchmove)\1\s*,/, code)) {
         executable ??= blankLiterals(code, "js");
         const open = code.indexOf("(", m.index + m[0].indexOf("addEventListener"));
         const close = closeIndex(code, open, true);
         if (close < 0) continue;
         const call = executable.slice(open, close);
         const named = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(executable.slice(m.index + m[0].length, close + 1));
-        if (cancels(call) || (named && cancels(handlerBody(executable, named[1])))) gestures.push(m);
+        const handler = cancels(call) ? call : named ? handlerBody(executable, named[1]) : "";
+        if ((/touchmove/.test(m[0]) ? pinches : cancels)(handler)) gestures.push(m);
       }
       return hits.concat([...viewport, ...props, ...gestures].map((m) => m.index)).sort((a, b) => a - b);
     },

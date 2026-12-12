@@ -11632,6 +11632,25 @@ test("zoom-disabled reads the iOS gesturestart preventDefault that blocks pinch 
   assert.deepStrictEqual(lines('document.addEventListener("gesturestart", () => console.log("event.preventDefault()"));\n'), []);
 });
 
+test("zoom-disabled reads the touchmove pinch cancel that blocks zoom (issue #1318)", () => {
+  const lines = (src, file = "main.js") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "zoom-disabled").map((f) => f.line);
+  // The issue's repro: Safari's touch event carries a scale, and two fingers down is the pinch.
+  assert.deepStrictEqual(lines('document.addEventListener("touchmove", (event) => {\n  if (event.scale !== 1) event.preventDefault();\n}, { passive: false });\n'), [1]);
+  assert.deepStrictEqual(lines('document.addEventListener("touchmove", function (e) {\n  if (e.touches.length > 1) e.preventDefault();\n}, { passive: false });\n'), [1]);
+  assert.deepStrictEqual(lines("window.addEventListener('touchmove', (e) => { if (e.scale != 1) e.preventDefault(); }, { passive: false });\n"), [1]);
+  assert.deepStrictEqual(lines("useEffect(() => {\n  document.body.addEventListener(`touchmove`, (e) => { if (e.scale > 1) e.preventDefault(); }, { passive: false });\n}, []);\n", "App.tsx"), [2]);
+  // A named handler defined in the file is read too.
+  assert.deepStrictEqual(lines('function blockPinch(e) { if (e.touches.length > 1) e.preventDefault(); }\ndocument.addEventListener("touchmove", blockPinch, { passive: false });\n'), [2]);
+  // Another element's touchmove, a listener that never cancels, and a plain scroll lock stay quiet.
+  assert.deepStrictEqual(lines('canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });\n'), []);
+  assert.deepStrictEqual(lines('document.addEventListener("touchmove", (e) => setY(e.touches[0].clientY));\n'), []);
+  assert.deepStrictEqual(lines('document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });\n'), []);
+  // The cancel has to come behind the check, and still be a call, not a logged string.
+  assert.deepStrictEqual(lines('document.addEventListener("touchmove", (e) => { e.preventDefault(); if (e.scale !== 1) reset(); });\n'), []);
+  assert.deepStrictEqual(lines('const lock = (e) => e.preventDefault();\ndocument.addEventListener("touchmove", lock, { passive: false });\n'), []);
+  assert.deepStrictEqual(lines('document.addEventListener("touchmove", (e) => { if (e.scale !== 1) console.log("e.preventDefault()"); });\n'), []);
+});
+
 test("zoom-disabled reads page-level touch-action without pinch zoom (issue #1196)", () => {
   const hits = (source, file = "index.html") => scanSource(source, file, { kind: "web" }).filter((f) => f.rule === "zoom-disabled");
   for (const [source, file, line] of [
