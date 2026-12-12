@@ -7863,7 +7863,9 @@ const rules = [
     find({ code }) {
       const hits = [];
       const inPlaceholder = (index) => {
-        const before = code.slice(code.lastIndexOf("\n", index) + 1, index);
+        // #1418: only the last 300 characters of the line, so a long line with many hits is not quadratic
+        const tail = code.slice(Math.max(0, index - 300), index);
+        const before = tail.slice(tail.lastIndexOf("\n") + 1);
         // Vue and Angular bindings wrap a string literal in an attribute quote.
         return /placeholder\w*\s*[=:]\s*\{?\s*["'`][^"'`\n]*$/i.test(before) ||
           /(?:^|\s)(?::placeholder|v-bind:placeholder|\[(?:attr\.)?placeholder\])\s*=\s*(?:"\s*'[^"'\n]*|'\s*"[^"'\n]*)$/i.test(before) ||
