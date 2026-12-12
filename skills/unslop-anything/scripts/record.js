@@ -30,6 +30,12 @@ function callee(expression) {
     .replace(/^function\s*\w*\s*\([^()]*\)\s*\{\s*/, "")
     .replace(/^\{\s*/, "")
     .replace(/^(?:await|return|void)\s+/, "");
+  // #1412: a Kotlin method reference keeps its method, vm::save and ::logOut
+  const ref = /^((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*)/.exec(body);
+  if(ref) {
+    return ref[1];
+  }
+
   const m = /^[!]?\s*([A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)/.exec(body);
   return m ? m[1].replace(/\?\./g, ".") : null;
 }
@@ -47,7 +53,7 @@ function valueAfter(code, at) {
     }
     return null;
   }
-  const bare = /^\s*([A-Za-z_$][\w$.]*)/.exec(rest);
+  const bare = /^\s*((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*|[A-Za-z_$][\w$.]*)/.exec(rest);
   return bare ? bare[1] : null;
 }
 
@@ -59,6 +65,74 @@ function closureBody(code, at) {
   }
 
   return code.slice(at + head[0].length, at + 200);
+}
+
+function routeTagProps(code, from) {
+  let top = "";
+  let depth = 0;
+  let q = "";
+  let keepQ = false;
+  let keepBrace = false;
+
+  for(let i = from; i < code.length; i++) {
+    const ch = code[i];
+    if(q) {
+      if(keepQ) top += ch;
+      if(ch === "\\") {
+        if(keepQ && i + 1 < code.length) top += code[i + 1];
+        i++;
+        continue;
+      }
+
+      if(ch === q) {
+        q = "";
+        keepQ = false;
+      }
+
+      continue;
+    }
+
+    if(ch === '"' || ch === "'" || ch === "`") {
+      keepQ = (depth === 0 && /\bpath\s*=\s*$/.test(top)) || keepBrace;
+      if(keepQ) top += ch;
+      q = ch;
+      continue;
+    }
+
+    if(ch === "{") {
+      if(depth === 0) {
+        keepBrace = /\bpath\s*=\s*$/.test(top);
+      }
+
+      if(keepBrace) top += ch;
+      depth++;
+      continue;
+    }
+
+    if(ch === "}") {
+      if(depth > 0) {
+        depth--;
+        if(keepBrace) {
+          top += ch;
+          if(depth === 0) keepBrace = false;
+        }
+      }
+
+      continue;
+    }
+
+    if(depth === 0) {
+      if(ch === ">") {
+        return { top, end: i };
+      }
+
+      top += ch;
+    } else if(keepBrace) {
+      top += ch;
+    }
+  }
+
+  return null;
 }
 
 function extract(text, file) {
@@ -91,14 +165,20 @@ function extract(text, file) {
   };
 
   each(/(?<![\w:-])(?:href|to|routerLink|:href|:to|\[routerLink\])\s*=\s*\{?\s*["'`]([^"'`\s{}]+)["'`]/, (m) => add("link", m[1], m.index));
-  each(/(?:\b(?:navigate|navigateByUrl)|(?<![\w$])(?:\$?\w*[Rr]outer|navigation|history)\s*\??\.\s*(?:push|replace))\s*\(\s*\[?\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
+  each(/(?:\b(?:navigate|navigateByUrl|navigateTo)|(?<![\w$])(?:\$?\w*[Rr]outer|navigation|history)\s*\??\.\s*(?:push|replace))\s*\(\s*\[?\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
+
+  // SvelteKit's goto, only where it comes from $app/navigation
+  if(/["']\$app\/navigation["']/.test(code)) {
+    each(/(?<![\w$.])goto\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
+  }
 
   // Flutter's Navigator and go_router (issue #1354)
   if (stack === "dart") {
     each(/(?:\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:pushNamed|pushReplacementNamed|pushNamedAndRemoveUntil|popAndPushNamed|restorablePushNamed)\s*\(\s*(?:\w+\s*,\s*)?|(?<![\w$.])(?:context|GoRouter\s*\.\s*of\s*\(\s*\w+\s*\))\s*\.\s*(?:go|push|pushReplacement|replace)\s*\(\s*)["']([^"'\s]+)["']/, (m) => add("link", m[1], m.index));
   }
 
-  each(/<(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|Checkbox|Radio|Switch)\b[^<>]*?\bname\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("field", m[1], m.index));
+  // react-hook-form's Controller, shadcn's FormField, Formik's Field and Ant Design's Form.Item name the field too
+  each(/<(?:(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|Checkbox|Radio|Switch)\b|(?:FormField|Controller|Field|FastField|Form\.Item|a-form-item)\b(?![.-]))[^<>]*?\bname\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("field", m[1], m.index));
   each(/(?<![\w-])(?:formControlName|v-model(?:\.[\w]+)?|\[\(ngModel\)\]|bind:value|bind:checked)\s*=\s*\{?\s*["'`]?([\w$.[\]]+)/, (m) => add("field", m[1], m.index));
   each(/\bregister\(\s*["'`]([^"'`]+)["'`]/, (m) => add("field", m[1], m.index));
 
@@ -109,7 +189,8 @@ function extract(text, file) {
     if (name) add("handler", `${m[1]} ${name}`, m.index);
   });
   if (stack === "swift" || stack === "kotlin" || stack === "dart") {
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|action)\b\s*[:=]?\s*(?=[{A-Za-z_(])/, (m) => {
+    // #1433: Compose fields, switches and dialogs take onValueChange, onCheckedChange and onDismissRequest
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
       const at = m.index + m[0].length;
       const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
@@ -117,13 +198,46 @@ function extract(text, file) {
     });
   }
 
+  // #1411: SwiftUI's Button("Save") { ... } and Button { ... } label: pass the action as a trailing closure
+  if(stack === "swift") {
+    each(/\bButton\s*(\((?:[^()]|\([^()]*\))*\))?\s*(?=\{)/, (m) => {
+      if(m[1] && /\baction\s*:/.test(m[1])) {
+        return;
+      }
+
+      const value = valueAfter(code, m.index + m[0].length);
+      const name = value == null ? null : callee(value);
+      if(name) {
+        add("handler", `action ${name}`, m.index);
+      }
+    });
+  }
+
   each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|testID|testId)\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("testid", m[1], m.index));
   each(/\b(?:accessibilityIdentifier|testTag)\s*(?:\(\s*"([^"]+)"|=\s*"([^"]+)")/, (m) => add("testid", m[1] ?? m[2], m.index));
   each(/\b(?:Key|ValueKey)\(\s*["']([^"']+)["']\s*\)/, (m) => add("testid", m[1], m.index));
 
+  // where a form posts is wiring too: <form action="/login">, <button formAction="/save">
+  if(stack === "js" || stack === "web") {
+    each(/(?<![\w:.-])(?:action|formAction|formaction)\s*=\s*\{?\s*["'`]([^"'`\s{}#][^"'`\s{}]*)["'`]/, (m) => add("link", m[1], m.index));
+  }
+
   if (stack === "web" || stack === "js") each(/(?<![\w:.-])id\s*=\s*\{?\s*["'`]([^"'`\s{}$]+)["'`]/, (m) => add("id", m[1], m.index));
 
-  each(/<Route\b[^<>]*?\bpath\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
+  let routeUnclosed = false;
+  let routeEnd = -1;
+  each(/<Route\b(?=[\s/>])/, (m) => {
+    if(routeUnclosed || m.index < routeEnd) return;
+    const tag = routeTagProps(code, m.index + m[0].length);
+    if(!tag) {
+      routeUnclosed = true;
+      return;
+    }
+
+    routeEnd = tag.end;
+    const p = /(?:^|\s)path\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/.exec(tag.top);
+    if(p) add("route", p[1], m.index);
+  });
   each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 
