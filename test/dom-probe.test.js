@@ -42,7 +42,7 @@ test("the DOM probe reads each aria-labelledby reference in order (issue #1282)"
   assert.deepStrictEqual(small, ["Save draft 20x20", "Cancel 20x20", "Keep override 20x20"]);
 });
 
-test("a link that holds only an image with alt text is not listed as having no name", () => {
+test("a link that holds only an image with alt text is not listed as having no name (issue #1281)", () => {
   const probe = require(probePath);
   const styles = new WeakMap();
   const collectImgs = (node, withAlt) => {
