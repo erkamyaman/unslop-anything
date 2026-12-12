@@ -365,6 +365,7 @@ const hostile = [
   ["em-dash", "swift", repeat("Section(\"a\") NavigationLink(", 300000)],
   ["accent-word", "js", repeat("<Title order={2}><Text span c=\"blue\">a", 300000)],
   ["buzzword-copy", "swift", repeat("setTitle(\"\\\\", 300000)],
+  ["reassurance-note", "js", "<p>" + repeat("we will never share your ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
