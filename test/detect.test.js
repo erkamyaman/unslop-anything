@@ -4681,6 +4681,26 @@ test("placeholder-label reads Formik's Field", () => {
   assert.deepStrictEqual(rulesFor('<InputTextarea placeholder="Bio" label="Bio" />\n'), []);
 });
 
+test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () => {
+  const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" fullWidth />\n', "a.tsx"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<VTextField placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
+  for(const [src, file] of [
+    ['<TextField label="Email" placeholder="you@x.com" />\n', "a.tsx"],
+    ['<TextField label={t("email")} placeholder="you@x.com" />\n', "a.tsx"],
+    ['<label htmlFor="e">Email</label><TextField id="e" placeholder="you@x.com" />\n', "a.tsx"],
+    ['<FormControl><InputLabel>Email</InputLabel><TextField placeholder="you@x.com" /></FormControl>\n', "a.tsx"],
+    ['<TextFieldset placeholder="x" />\n', "a.tsx"],
+    ['<v-text-field label="Email" placeholder="you@x.com" />\n', "a.vue"],
+    [`<v-text-field :label="t('email')" placeholder="you@x.com" />\n`, "a.vue"],
+    ['<v-text-field v-bind:label="lbl" placeholder="you@x.com" />\n', "a.vue"],
+    [`<ion-input :label="t('email')" placeholder="you@x.com"></ion-input>\n`, "a.vue"],
+  ]) {
+    assert.deepStrictEqual(rulesFor(src, file), [], src);
+  }
+});
+
 test("placeholder-label reads a label carried by the form item", () => {
   const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Form.Item label="Email"><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), []);
