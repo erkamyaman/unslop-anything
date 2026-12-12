@@ -454,9 +454,12 @@ test("unverified-claim reads each social proof and speed claim form", () => {
   for (const amount of ["over 10", "more than 10", "10k", "10K", "10M", "10k+", "10+", "1,200", "2.5k"]) yes.push(`<p>Loved by ${amount} users</p>`, `<p>Join ${amount} developers</p>`);
   yes.push("<p>Trusted by 500 engineering teams</p>", "<p>Join 500 happy people</p>");
   for (const word of ["faster", "better", "more productive", "cheaper"]) yes.push(`<p>10x ${word}</p>`, `<p>3x ${word} than before</p>`);
+  // a bare 4.9/5 before stars, rating or reviews (issue #1426)
+  yes.push("<p>4.9/5 from 2,000+ reviews</p>", "<p>4.8/5 stars on G2</p>", "<p>4.7 / 5 average rating</p>");
   const no = [
     "<p>Trusted by teams</p>", "<p>Loved by our users</p>", "<p>Join the community</p>", "<p>Join us today</p>",
     "<p>Used by 500 lions</p>", "<p>Trusted by 500</p>", "<p>10x slower</p>", "<p>10 faster</p>", "<p>x faster</p>", "<p>Join 500 sheep</p>",
+    "<td>4.9/5</td>", "<p>{rating}/5 from {count} reviews</p>",
   ];
   expectRule("unverified-claim", "a.tsx", yes, no);
   expectRule("unverified-claim", "a.swift", ['Text("Trusted by 10,000 teams")'], ['Text("Trusted by teams")']);
