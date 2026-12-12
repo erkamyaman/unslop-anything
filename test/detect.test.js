@@ -2859,6 +2859,10 @@ test("gradient-text reads Mantine's variant=\"gradient\" (issue #1207)", () => {
   assert.deepStrictEqual(lines('<Text variant="gradient">Hi</Text>\n'), []);
   assert.deepStrictEqual(lines('<Text gradient={{ from: "blue", to: "cyan" }}>Hi</Text>\n'), []);
   assert.deepStrictEqual(lines('<Text variant="text" gradient={{ from: "blue" }}>Hi</Text>\n'), []);
+  // Mantine's <Title> takes the same variant and gradient props.
+  assert.deepStrictEqual(lines('<Title order={1} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>Hi</Title>\n'), [1]);
+  assert.deepStrictEqual(lines('<Title variant="gradient">Hi</Title>\n'), []);
+  assert.deepStrictEqual(lines('<Title gradient={{ from: "blue", to: "cyan" }}>Hi</Title>\n'), []);
 });
 
 test("gradient-text flags a SwiftUI gradient masked by text (issue #558)", () => {

@@ -3663,14 +3663,15 @@ const rules = [
       if (stack === "kotlin") {
         for (const m of matches(/(?<![\w$@]|\.\s*)(?:\w+(?:\?|!!)?\s*\.\s*)*?(?!this\b)\w+(?:\?|!!)?\s*\.\s*paint\s*\.\s*shader\s*=\s*(?:\w+\.)*(?:Linear|Radial|Sweep)Gradient\s*\(/, code)) hits.push(m.index);
       }
-      // Mantine fills text through a variant: <Text variant="gradient" gradient={{ from, to }}> (#1207).
+      // Mantine fills text through a variant: <Text variant="gradient" gradient={{ from, to }}> (#1207),
+      // and <Title> takes the same variant and gradient props.
       // Both props are needed: the variant alone renders the theme's color, and gradient alone is
       // ignored by Mantine.
       const mantineBudget = { spent: 0 };
       // The variant is written as a string or as a brace-wrapped static string (#1207 review).
-      for (const m of matches(/<Text\b[^<>]*\bvariant\s*=\s*(?:["'`]gradient["'`]|\{\s*["'`]gradient["'`]\s*\})/, code)) {
+      for (const m of matches(/<(?:Text|Title)\b[^<>]*\bvariant\s*=\s*(?:["'`]gradient["'`]|\{\s*["'`]gradient["'`]\s*\})/, code)) {
         if (mantineBudget.spent > SCAN_BUDGET) break;
-        const end = budgetedTagEnd(code, m.index + 5, mantineBudget, () => {});
+        const end = budgetedTagEnd(code, m.index + (m[0].startsWith("<Title") ? 6 : 5), mantineBudget, () => {});
         if (end === -1) continue;
         mantineBudget.spent += end - m.index;
         if (/\bgradient\s*=\s*\{\s*\{/.test(code.slice(m.index, end))) hits.push(m.index);
