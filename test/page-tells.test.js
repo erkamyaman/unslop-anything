@@ -200,6 +200,17 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", "<p>5 min &middot; 70k reads &middot; Tuesday</p>\n", "a.html"), [1]);
   assert.deepStrictEqual(linesFor("template-punctuation", '<a href="/docs">Read the docs →</a>\n', "a.html"), [1]);
   assert.deepStrictEqual(linesFor("template-punctuation", '<Button onClick={go}>\n  Get started →\n</Button>\n', "a.tsx"), [2]);
+  // The button components of the Vue and Ionic kits render a button or a link (issue #1435).
+  for (const tag of ["v-btn", "VBtn", "el-button", "ElButton", "ion-button", "IonButton", "q-btn", "UButton"]) {
+    assert.deepStrictEqual(linesFor("template-punctuation", `<${tag}>Read the docs →</${tag}>\n`, "Hero.vue"), [1], tag);
+  }
+  // The icon form reads the same tags through ARROW_LABEL_TAGS (issue #1435).
+  for (const tag of ["v-btn", "VBtn", "el-button", "ElButton", "ion-button", "IonButton", "q-btn", "UButton"]) {
+    assert.deepStrictEqual(linesFor("template-punctuation", `<${tag}>Read the docs <ArrowRight /></${tag}>\n`, "Hero.vue"), [1], tag);
+  }
+  // A direction word after the icon stays quiet, as it does for a plain button.
+  assert.deepStrictEqual(linesFor("template-punctuation", "<v-btn>Next <ChevronRight /></v-btn>\n", "Hero.vue"), []);
+  assert.deepStrictEqual(linesFor("template-punctuation", "<UButton>Continue <ArrowRight /></UButton>\n", "Hero.vue"), []);
   assert.deepStrictEqual(linesFor("template-punctuation", 'const cta = "Get started →";\n', "a.ts"), [1]);
   assert.deepStrictEqual(linesFor("template-punctuation", "<p>By Ana · 5 min read</p>\n", "a.html"), []);
   assert.deepStrictEqual(linesFor("template-punctuation", "<p>Lisbon → Porto in three hours</p>\n", "a.html"), []);
