@@ -370,6 +370,7 @@ const hostile = [
   ["default-lucide", "js", repeat("<svg class=\"lucide lucide-zap\" ", 300000)],
   ["slop-gradient", "js", repeat("<Box bgGradient=\"to-r\" gradientFrom=\"purple.5", 300000)],
   ["narrated-ui", "js", "<p>" + repeat("click the menu on the ", 300000)],
+  ["decorative-numbering", "js", repeat(">(0", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
