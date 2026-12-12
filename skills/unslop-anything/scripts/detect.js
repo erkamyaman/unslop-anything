@@ -5072,8 +5072,10 @@ const rules = [
       // `Breadcrumb(...)`, so in a file that imports Sentry that call shows nothing on screen (#1085).
       const sentry = /\bimport\s+io\.sentry\.|(?:^|\n)[ \t]*(?:@\w+[ \t]+)*import[ \t]+Sentry\b|\bimport\s+["']package:sentry(?:_flutter)?\//.test(code);
       // Ionic's own crumbs (issue #1193): <IonBreadcrumbs> in React, <ion-breadcrumbs> in
-      // Angular and Vue templates, which is why the rule also reads the web stack.
-      for (const m of matches(/<(?:Ion)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<ion-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
+      // Angular and Vue templates, which is why the rule also reads the web stack. The Vue
+      // kits a Capacitor app ships (issue #1362): Quasar's <q-breadcrumbs>, Vuetify's
+      // <v-breadcrumbs> and Element Plus's <el-breadcrumb>, and their PascalCase forms.
+      for (const m of matches(/<(?:Ion|Q|V|El)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
         const before = code.slice(Math.max(0, m.index - 80), m.index);
         if (decl.test(before)) continue;
         if (sentry && /^Breadcrumb\s*\($/.test(m[0])) continue;
