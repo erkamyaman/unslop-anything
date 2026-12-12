@@ -322,6 +322,8 @@ const hostile = [
   ["count-up", "js", '<count-to :startVal="' + repeat(" ", 300000)],
   ["edge-stripe", "js", '"' + repeat("card border-start border-4 border-primary ", 300000)],
   ["edge-stripe", "js", repeat('"border-start border-4 border-primary card" ', 100000)],
+  ["edge-stripe", "js", repeat('<Box borderLeft="4px solid" ', 300000)],
+  ["edge-stripe", "js", "<Box " + repeat('borderLeft="4px solid" borderColor="purple.500" ', 100000)],
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
 ];
@@ -580,9 +582,17 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     ['<div class="card border-start border-4 border-primary rounded p-3">Fast sync</div>', "feature.html"],
     ['<div class="card border-start border-primary border-5 shadow-sm">Revenue</div>', "stat.html"],
     ['<div className="border-end border-3 border-success-subtle bg-light p-3">x</div>', "Card.tsx"],
+    // Chakra UI style props (issue #1413)
+    ['<Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">x</Box>', "Card.tsx"],
+    ['<Flex borderStart="4px solid #7c3aed" borderRadius="md">x</Flex>', "Card.tsx"],
+    ['<Stack borderLeftWidth="3px" borderLeftColor="teal.400" p={4}>x</Stack>', "Card.tsx"],
+    ['<Card borderLeftWidth={4} borderColor="blue.500" borderRadius="xl">x</Card>', "Card.tsx"],
+    ["<Box\n  borderLeft='5px solid'\n  borderLeftColor='#10b981'\n  padding={4}\n>x</Box>", "Card.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
   assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
+  const chakra = 'import { Box, Text } from "@chakra-ui/react";\nexport const Card = () => (\n  <Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">\n    <Text>Ship faster</Text>\n  </Box>\n);\nexport const Plain = () => (\n  <div style={{ borderLeft: "4px solid #7c3aed", borderRadius: 12, padding: 24, background: "white" }}>\n    Ship faster\n  </div>\n);\n';
+  assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
 });
 
 test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, alerts and hairlines", () => {
@@ -621,6 +631,14 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     ['<div class="alert border-start border-4 border-warning rounded p-3" role="alert">Payment failed</div>', "page.html"],
     ['<div class="alert alert-info border-start border-4 border-info rounded p-3">x</div>', "page.html"],
     ['<div class="border-start border-4 border-danger rounded p-3" role="alert">Payment failed</div>', "page.html"],
+    // Chakra UI style props (issue #1413)
+    ['<Box borderLeft="1px solid" borderColor="purple.500" borderRadius="lg" p={6}>x</Box>', "Card.tsx"],
+    ['<Box borderWidth="4px" borderColor="purple.500" borderRadius="lg" p={6}>x</Box>', "Card.tsx"],
+    ['<Box borderLeft="4px solid" borderColor="gray.200" borderRadius="lg" p={6}>x</Box>', "Card.tsx"],
+    ['<Flex borderStart="4px solid" borderColor="blackAlpha.300" borderRadius="md">x</Flex>', "Card.tsx"],
+    ['<Box borderLeft="4px solid" borderColor="purple.500" ml={3}>x</Box>', "Card.tsx"],
+    ['<Box borderLeft="4px solid" borderColor="blue.500" pl={6} ml={3}>x</Box>', "History.tsx"],
+    ['<Box borderLeftWidth="4px" borderLeftColor="teal.400" borderRadius="lg" p={4} role="alert">x</Box>', "Card.tsx"],
   ];
   for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
 });
