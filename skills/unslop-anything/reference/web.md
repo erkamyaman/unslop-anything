@@ -41,7 +41,7 @@ These break the web for real people. They are Critical or Noticeable, whatever t
 - A sidebar with an icon in a tinted square beside every item [`icon-tile`], or uneven row heights and gaps
 - Tables that are cards on desktop, or cards that should have been a table
 - `transition-all` [`transition-all`], cards that grow on hover [`hover-scale`], dots and badges that pulse or bounce forever (loading skeletons are fine) [`decorative-pulse`]
-- Panels and notices marked by a thick colored stripe down one side [`edge-stripe`], and "Hover over a bar to see the value" under a chart [`narrated-ui`]
+- Panels marked by a thick colored stripe down one side [`edge-stripe`], and "Hover over a bar to see the value" under a chart [`narrated-ui`]
 - Modals for things that should be a page or an inline edit; toasts for errors the user has to act on
 
 ### Sites

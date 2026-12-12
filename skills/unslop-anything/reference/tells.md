@@ -83,7 +83,7 @@ The look that replaced the purple one. It reads as tasteful and calm, and it is 
 - Everything on white or off-white, every group in a rounded card with a 1px gray border and a soft shadow, one radius everywhere
 - One blue or black accent, with nothing else in the palette carrying meaning
 - An icon in a tinted rounded square at the start of every row [`icon-tile`]
-- A thick colored stripe down one side of a card, panel or notice, with a hairline or nothing on the other sides [`edge-stripe`]. A quote, a table cell, a focus ring, the current item in a menu and a timeline rail are not this tell.
+- A thick colored stripe down one side of a card or panel, with a hairline or nothing on the other sides [`edge-stripe`]. A quote, a table cell, a focus ring, the current item in a menu, a timeline rail, an alert, a callout, a notice and a toast are not this tell.
 - "01", "02", "03" over feature cards that are not steps [`decorative-numbering`]. Real steps a user follows in order keep their numbers, in an ordered list.
 - A small colored dot beside labels that carries no status the user acts on [`status-dot`]. A dot that marks unread or online, has a text or shape backup, and is consistent across the app is a status, not a tell.
 - Section headers like "Overview", "Quick actions", "Recent activity", in small gray caps or with letter spacing, whether the capitals come from a style or are typed in [`tracked-caps-label`]
