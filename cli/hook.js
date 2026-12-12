@@ -11,8 +11,8 @@ const usage = `Usage:
   npx unslop-anything hook --project   the same for this project only, on every UI file
   npx unslop-anything hook --remove    take the hook out again (add --project for this project)`;
 
-const ours = (entry) =>
-  Array.isArray(entry && entry.hooks) && entry.hooks.some((h) => typeof h.command === "string" && /unslop-anything/.test(h.command) && /hook\.js/.test(h.command));
+const ours = (hook) =>
+  hook && typeof hook.command === "string" && /unslop-anything/.test(hook.command) && /hook\.js/.test(hook.command);
 
 module.exports = function hook(args) {
   if (args.includes("--help") || args.includes("-h")) {
@@ -51,10 +51,17 @@ module.exports = function hook(args) {
 
   const hooks = settings.hooks && typeof settings.hooks === "object" ? settings.hooks : {};
   const list = Array.isArray(hooks.PostToolUse) ? hooks.PostToolUse : [];
-  const others = list.filter((entry) => !ours(entry));
+  let removed = false;
+  const others = list.flatMap((entry) => {
+    if (!Array.isArray(entry && entry.hooks)) return [entry];
+    const remaining = entry.hooks.filter((hook) => !ours(hook));
+    if (remaining.length === entry.hooks.length) return [entry];
+    removed = true;
+    return remaining.length ? [{ ...entry, hooks: remaining }] : [];
+  });
 
   if (remove) {
-    if (others.length === list.length) {
+    if (!removed) {
       console.log(`No unslop-anything hook in ${settingsPath}.`);
       return 0;
     }

@@ -21,8 +21,12 @@
     var all = function (sel) { return [].slice.call(root.querySelectorAll(sel)).filter(vis); };
     var label = function (e) { return e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/)[0] : ""); };
     var name = function (e) {
-      var l = e.getAttribute("aria-labelledby"), t = l && doc.getElementById(l.split(" ")[0]);
-      return (e.getAttribute("aria-label") || (t && t.textContent) || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
+      var ids = (e.getAttribute("aria-labelledby") || "").match(/\S+/g) || [];
+      var referencedName = ids.map(function (id) {
+        var target = doc.getElementById(id);
+        return target ? (target.textContent || "").trim() : "";
+      }).filter(Boolean).join(" ");
+      return (e.getAttribute("aria-label") || referencedName || e.textContent || e.value || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
     };
 
     var controls = all(CONTROLS);

@@ -70,20 +70,30 @@ test("hook adds one entry to the global settings, keeps other hooks, and --remov
     assert.strictEqual(cli(["--agent", "claude"], { cwd: home, home }).status, 0);
     const settingsPath = path.join(home, ".claude", "settings.json");
     const other = { matcher: "Bash", hooks: [{ type: "command", command: "echo hi" }] };
-    fs.writeFileSync(settingsPath, JSON.stringify({ model: "x", hooks: { PostToolUse: [other] } }));
+    const command = `node "${path.join(home, ".claude", "skills", "unslop-anything", "scripts", "hook.js")}"`;
+    const shared = { matcher: "Write|Edit|MultiEdit", hooks: [{ type: "command", command: "echo format" }] };
+    const before = { model: "x", hooks: { PostToolUse: [other, shared] } };
+    const installed = { ...before, hooks: { PostToolUse: [other, { ...shared, hooks: [{ type: "command", command }, ...shared.hooks] }] } };
+    const seed = () => fs.writeFileSync(settingsPath, JSON.stringify(installed));
 
+    seed();
+    assert.strictEqual(cli(["hook", "--remove"], { cwd: home, home }).status, 0);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(settingsPath, "utf8")), before);
+
+    seed();
     const added = cli(["hook"], { cwd: home, home });
     assert.strictEqual(added.status, 0, added.stderr);
     assert.strictEqual(cli(["hook"], { cwd: home, home }).status, 0);
     const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
     assert.strictEqual(settings.model, "x");
-    assert.strictEqual(settings.hooks.PostToolUse.length, 2);
-    const ours = settings.hooks.PostToolUse[1];
+    assert.deepStrictEqual(settings.hooks.PostToolUse.slice(0, 2), [other, shared]);
+    assert.strictEqual(settings.hooks.PostToolUse.length, 3);
+    const ours = settings.hooks.PostToolUse[2];
     assert.strictEqual(ours.matcher, "Write|Edit|MultiEdit");
-    assert.strictEqual(ours.hooks[0].command, `node "${path.join(home, ".claude", "skills", "unslop-anything", "scripts", "hook.js")}"`);
+    assert.deepStrictEqual(ours.hooks.map((h) => h.command), [command]);
 
     assert.strictEqual(cli(["hook", "--remove"], { cwd: home, home }).status, 0);
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(settingsPath, "utf8")), { model: "x", hooks: { PostToolUse: [other] } });
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(settingsPath, "utf8")), before);
     assert.match(cli(["hook", "--remove"], { cwd: home, home }).stdout, /No unslop-anything hook/);
   });
 });

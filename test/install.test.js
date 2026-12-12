@@ -149,6 +149,9 @@ test("--agent with a repeated or missing flag value is rejected before anything 
       const run = install(args, { home, cwd });
       assert.strictEqual(run.status, 1, args.join(" "));
       assert.match(run.stderr, /Usage:/, args.join(" "));
+      if (args.at(-1) === "--agent") {
+        assert.match(run.stderr, /^Missing value for --agent\. Choose from /, args.join(" "));
+      }
       assert.deepStrictEqual(fs.readdirSync(home), [], args.join(" "));
       assert.deepStrictEqual(fs.readdirSync(cwd), [], args.join(" "));
     }
@@ -160,9 +163,13 @@ test("--agent with a repeated or missing flag value is rejected before anything 
 test("--agent followed by another flag prints usage, not Unknown command", () => {
   const home = tmp("unslop-home-");
   try {
-    for (const args of [["--agent", "--dir", "x"], ["--dir", "--project"]]) {
+    for (const [args, pattern] of [
+      [["--agent", "--dir", "x"], /^Missing value for --agent\. Choose from /],
+      [["--dir", "--project"], /^Missing value for --dir\. Pass the skills folder to install into\./],
+    ]) {
       const run = install(args, { home });
       assert.strictEqual(run.status, 1);
+      assert.match(run.stderr, pattern);
       assert.match(run.stderr, /Usage:/);
       assert.ok(!/Unknown command/.test(run.stderr), run.stderr);
     }
@@ -180,6 +187,35 @@ test("--agent rejects names that only exist on the object prototype", () => {
       assert.match(run.stderr, /Unknown agent/, name);
       assert.deepStrictEqual(fs.readdirSync(home), [], name);
     }
+  } finally {
+    rmAll(home);
+  }
+});
+
+test("Installer: --agent \"claude,\" drops empty entries, --agent claude,claude deduplicates, and --agent \",\" fails", () => {
+  const home = tmp("unslop-home-");
+  try {
+    const trailing = install(["--agent", "claude,"], { home });
+    assert.strictEqual(trailing.status, 0, trailing.stderr);
+    assert.match(trailing.stdout, /Claude Code/);
+
+    const extra = install(["--agent", "claude, ,codex"], { home });
+    assert.strictEqual(extra.status, 0, extra.stderr);
+    assert.match(extra.stdout, /Claude Code/);
+    assert.match(extra.stdout, /Codex/);
+
+    const dup = install(["--agent", "claude,claude"], { home });
+    assert.strictEqual(dup.status, 0, dup.stderr);
+    assert.strictEqual(dup.stdout.match(/^Claude Code$/gm)?.length, 1, dup.stdout);
+    assert.strictEqual(dup.stdout.match(/in Claude Code:/g)?.length, 1, dup.stdout);
+
+    const shared = install(["--agent", "codex,cursor"], { home });
+    assert.strictEqual(shared.status, 0, shared.stderr);
+    assert.match(shared.stdout, /Codex, Cursor/);
+
+    const empty = install(["--agent", ","], { home });
+    assert.strictEqual(empty.status, 1);
+    assert.match(empty.stderr, /No agent named/);
   } finally {
     rmAll(home);
   }
