@@ -9014,8 +9014,18 @@ Exit code: 0 clean, 2 findings at or above --fail-on (default minor), 1 error.
 Silence one line with a comment: unslop-anything-ignore <rule-id>
 Project config: .unslop-anything/config.json  { "ignoreRules": [], "ignorePaths": [] }`;
 
+// #1432: --fail-on=noticeable is the same as --fail-on noticeable
+function splitFlagValue(arg) {
+  const m = /^(--(?:platform|fail-on|ignore))=([\s\S]*)$/.exec(arg);
+  if(!m) {
+    return [arg];
+  }
+
+  return [m[1], m[2]];
+}
+
 function main(argv) {
-  const args = argv.slice();
+  const args = argv.flatMap(splitFlagValue);
   if (args.includes("--help") || args.includes("-h")) {
     console.log(USAGE);
     return 0;
@@ -9046,7 +9056,7 @@ function main(argv) {
     const a = args[i];
     if (a === "--platform") {
       platform = args[++i];
-      if (platform === undefined || platform.startsWith("--")) {
+      if (!platform || platform.startsWith("--")) {
         console.error("Missing value for --platform. Choose from mobile, web, universal.");
         return 1;
       }
@@ -9056,7 +9066,7 @@ function main(argv) {
       }
     } else if (a === "--fail-on") {
       failOn = args[++i];
-      if (failOn === undefined || failOn.startsWith("--")) {
+      if (!failOn || failOn.startsWith("--")) {
         console.error("Missing value for --fail-on. Choose from critical, noticeable, minor.");
         return 1;
       }
