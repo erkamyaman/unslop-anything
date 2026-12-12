@@ -33,6 +33,7 @@ test("hover-no-focus counts opacity and background-image on a control (issue #12
   assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { opacity: 0.8; }\n", "buttons.css"), [1]);
   assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { background-image: linear-gradient(#4f46e5, #4338ca); }\n", "buttons.css"), [1]);
   assert.deepStrictEqual(linesFor("hover-no-focus", "a:hover { opacity: .7; }\n", "buttons.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", "button:hover { stroke: #4f46e5; }\n", "buttons.css"), [1]);
   assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { opacity: 0.8; }\n.btn:focus-visible { outline: 2px solid #4338ca; }\n", "buttons.css"), []);
   assert.deepStrictEqual(linesFor("hover-no-focus", ".card:hover { opacity: 0.8; }\n", "buttons.css"), []);
 });
@@ -797,7 +798,9 @@ test("rtl-physical reads an inline style attribute and Vue's bound :style", () =
     ['<html dir="rtl"><div style="margin-left: 16px">x</div></html>\n', "index.html"],
     ['<template><div dir="rtl"><p style="text-align: left">x</p></div></template>\n', "Card.vue"],
     [`<template><div dir="rtl"><p :style="{ marginLeft: '16px' }">x</p></div></template>\n`, "Card.vue"],
+    [`<template><div dir="rtl"><p :style='{ marginLeft: "16px" }'>x</p></div></template>\n`, "Card.vue"],
     [`<template><div dir="rtl"><p v-bind:style="{ textAlign: 'right' }">x</p></div></template>\n`, "Card.vue"],
+    [`<template><div dir="rtl"><p v-bind:style='{ textAlign: "right" }'>x</p></div></template>\n`, "Card.vue"],
     ['<div dir="rtl"><p style="padding-right: 8px">x</p></div>\n', "Card.svelte"],
   ]) {
     assert.strictEqual(physical(src, file), 1, src);

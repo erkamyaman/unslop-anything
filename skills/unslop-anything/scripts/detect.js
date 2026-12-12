@@ -4601,7 +4601,7 @@ const rules = [
       // Compose gets the look from the Haze library (dev.chrisbanes.haze): each
       // .hazeEffect( and .hazeChild( is one glass surface, while .hazeSource(
       // is the content under it (#573).
-      const base = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|(?<![\w$])<GlassView\b|\bUIBlurEffect\(|\bUIGlassEffect\(|(?<![\w$])<VibrancyView\b|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\.hazeEffect\(|\.hazeChild\(|\bbackdrop-blur(?!-none\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
+      const base = [...matches(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|(?<![\w$])<GlassView\b|\bUIBlurEffect\(|\bUIGlassEffect\(|(?<![\w$])<VibrancyView\b|backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\.hazeEffect\(|\.hazeChild\(|\bbackdrop-blur(?!-(?:none|0)\b)|\bbackdropFilter\b(?!\s*:\s*["'`]none["'`])/, code)];
       let all = base;
       if (stack === "swift") {
         const blanked = blankLiterals(code, stack);
@@ -6299,7 +6299,7 @@ const rules = [
       // `_?` covers Tailwind's underscore-for-space escape, as in
       // `transition-[color,_all]`. Every step is bounded by the 500-character
       // value, so an unclosed `transition-[` cannot scan to the end of the file.
-      const first = matches(/\btransition-all\b|(?<![\w-])transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|transition(?:-property|Property)?\s*(?:=\s*["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\1(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\2(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
+      const first = matches(/\btransition-all\b|(?<![\w-])transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|transition(?:-property|Property)?\s*(?:=\s*(?:\{\s*)?["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\1(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\2(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
       return first.done ? [] : [first.value.index];
     },
   },
@@ -6454,7 +6454,7 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*[^;{}]+/, code)) {
+      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
@@ -7083,7 +7083,7 @@ const rules = [
       let tag = null;
       // Tailwind's `outline-0` sets `outline-width: 0px`, which hides the ring
       // like `outline-none` does (#283).
-      for (const m of matches(/["'`][^"'`\n]*\b(?:focus:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
+      for (const m of matches(/["'`][^"'`\n]*\b(?:focus(?:-visible)?:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
         // Focus styles often sit in another string of the same cn(...) call,
         // but a replacement on a different element is not one (#398).
         // No distance cap: a long cn(...) call may start far before the matched string. A call closed before
@@ -7295,6 +7295,7 @@ const rules = [
         // Only JSX, Svelte and Astro evaluate a brace expression: in plain HTML alt={undefined}
         // is the literal text, and in Svelte a glued suffix (alt={undefined}Chart) makes a string.
         const altUndefined = (evaluatesBraceAttrs && /[\s:]alt\s*=\s*\{\s*(?:undefined|null)\s*\}(?![\w])/.test(tag))
+          || (stack === "web" && /\s(?:v-bind)?:alt\s*=\s*(?:"\s*(?:undefined|null)\s*"|'\s*(?:undefined|null)\s*')/.test(tag))
           || /[\s:]alt\s*=\s*["']\s+["']/.test(tag);
         const hasAlt = (!altUndefined && /[\s:\[.]alt\]?\s*=/.test(stripped))
           || hasAltShorthand
@@ -7359,7 +7360,7 @@ const rules = [
       // Ranges wrapped in a <label>...</label> (or <Label>...</Label>) pair.
       const wrapped = [];
       // The opening tag is read to its real end, so `className={n < 1 ? ...}` does not cut it.
-      for (const m of matches(/<([lL]abel)(?=[\s/>])/, code)) {
+      for (const m of matches(/<([lL]abel|FieldLabel|FormLabel|InputLabel)(?=[\s/>])/, code)) {
         const tagClose = tagEnd(code, m.index + m[0].length);
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
         const close = code.indexOf(`</${m[1]}>`, tagClose + 1);
@@ -8108,7 +8109,7 @@ const rules = [
           const selector = nestedSelector(rule);
           if (!/:hover(?![\w-])/.test(selector) || !(control.test(selector) || tabClass.test(words(selector)))) continue;
           // opacity and background-image are common control hovers too (issue #1201).
-          if (!/(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
+          if (!/(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|stroke|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
           // The :hover may live in an enclosing rule rather than the
           // leaf, so report the innermost prelude that mentions it
           // (issue #1180): the leaf's own line when it carries the
@@ -8548,7 +8549,9 @@ const rules = [
         }
       }
       // an inline style attribute in HTML, Vue, Svelte or Angular, and Vue's bound :style object
-      const inline = firstHit(code, /(?<![\w:.-])style\s*=\s*(["'])([^"'\n]*)\1/, physicalCss) ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(")(\{[^"]*\})"/, styleKey);
+      const inline = firstHit(code, /(?<![\w:.-])style\s*=\s*(["'])([^"'\n]*)\1/, physicalCss)
+        ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(")(\{[^"]*\})"/, styleKey)
+        ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(')(\{[^']*\})'/, styleKey);
       if(inline !== null) {
         hits.push(inline);
       }
@@ -8687,7 +8690,7 @@ const rules = [
         // "Enter your email below", "Type your question in the box below" (#1424)
         String.raw`\b(?:enter|type)\s+(?:[\w'-]+\s+){1,4}?(?:in(?:to)?\s+the\s+(?:[\w-]+\s+)?${control}\s+)?(?:below|above)\b`,
         String.raw`\b(?:below|above),?\s+you(?:['’]ll|\s+will|\s+can)?\s+(?:find|see)\b`,
-        String.raw`\bthis\s+(?:page|section|screen|panel|card|chart|graph|table|dashboard|form|widget|area)\s+(?:shows|displays|lists|contains|lets you|allows you to|helps you|is where)\b`,
+        String.raw`\bthis\s+(?:page|section|screen|panel|card|chart|graph|table|dashboard|form|widget|area|view|tab|modal|dialog)\s+(?:shows|displays|lists|contains|lets you|allows you to|helps you|is where)\b`,
         String.raw`\bhover\s+(?:over\s+)?(?:a|an|any|each|the)\s+[\w-]+\s+(?:to\s+(?:see|view|reveal|show)|for\s+(?:more\s+)?(?:details|info))\b`,
         String.raw`\bscroll\s+down\s+to\s+(?:see|learn|find|explore|discover|read)\b`,
       ].join("|"), "i");
@@ -8792,7 +8795,7 @@ const rules = [
       // MUI writes the same badge text in a prop: <Chip label="New" /> is self-closing and
       // <Badge badgeContent="New"> wraps an icon, so the text-between-tags match above misses
       // both (issue #1322).
-      for (const m of matches(new RegExp(String.raw`<([A-Za-z][\w.:-]*)(?![\w.:-])[^<>]*?\s(?:label|badgeContent)\s*=\s*(?:"|'|\{\s*["'\`])\s*${word}\s*(?:"|'|["'\`]\s*\})`), code)) {
+      for (const m of matches(new RegExp(String.raw`<([A-Za-z][\w.:-]*)(?![\w.:-])[^<>]*?\s(?:label|badgeContent|text|content|value)\s*=\s*(?:"|'|\{\s*["'\`])\s*${word}\s*(?:"|'|["'\`]\s*\})`), code)) {
         if (!badgeName.test(m[1]) || renderedConditionally(code, m.index, m[0])) continue;
         hits.push(m.index);
       }
@@ -8852,7 +8855,7 @@ const rules = [
       const patterns = {
         js: markupWeight,
         web: markupWeight,
-        css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\bfont-black\b/,
+        css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\b(?:font-black|font-\[9[05]0\])(?![\w-])/,
         swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
         kotlin: /\bFontWeight\.(?:Black|W900)\b/,
         dart: /\bFontWeight\.w900\b/,
