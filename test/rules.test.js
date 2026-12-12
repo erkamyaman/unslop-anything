@@ -345,6 +345,7 @@ const hostile = [
   ["unverified-claim", "js", "<p>4.9/5" + repeat(" ", 300000) + "reviews"],
   ["static-badge", "js", repeat('<Badge>{"New" ', 300000)],
   ["static-badge", "js", '<Badge>{"' + repeat(' ', 300000)],
+  ["img-no-alt", "js", repeat('from "expo-imag <Image source={x} ', 150000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
