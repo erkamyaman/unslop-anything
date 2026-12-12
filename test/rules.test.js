@@ -293,6 +293,11 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>Plan.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["count-up", "js", repeat("<count-to ", 300000)],
+  ["count-up", "js", repeat('<CountTo :start-val="', 300000)],
+  ["count-up", "js", '<count-to :startVal="' + repeat(" ", 300000)],
+  ["edge-stripe", "js", '"' + repeat("card border-start border-4 border-primary ", 300000)],
+  ["edge-stripe", "js", repeat('"border-start border-4 border-primary card" ', 100000)],
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
 ];
@@ -547,6 +552,10 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     [".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"],
     [".card { padding: 1rem; background: #fff; border-left-width: 0.25rem; border-left-color: var(--accent); }\n", "card.css"],
     ['<style>.note { border-radius: 6px; border-inline-start: 5px solid tomato; }</style>', "Card.vue"],
+    // Bootstrap 5 (issue #1364)
+    ['<div class="card border-start border-4 border-primary rounded p-3">Fast sync</div>', "feature.html"],
+    ['<div class="card border-start border-primary border-5 shadow-sm">Revenue</div>', "stat.html"],
+    ['<div className="border-end border-3 border-success-subtle bg-light p-3">x</div>', "Card.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
   assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
@@ -580,6 +589,14 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     [".card {\n  padding: 16px; border-radius: 8px;\n  border-left: 4px solid #e5e7eb;\n}\n", "card.css"],
     [".rail { border-left: 4px solid #6366f1; margin-left: 12px; }\n", "card.css"],
     [".card { padding: 16px; border-radius: 8px; border: 4px solid #6366f1; }\n", "card.css"],
+    // Bootstrap 5 (issue #1364)
+    ['<div class="card border-start border-primary rounded p-3">Fast sync</div>', "feature.html"],
+    ['<div class="card border-start border-2 border-primary rounded p-3">x</div>', "feature.html"],
+    ['<div class="card border border-4 border-primary rounded p-3">x</div>', "feature.html"],
+    ['<div class="card border-start border-4 border-secondary rounded p-3">x</div>', "feature.html"],
+    ['<div class="alert border-start border-4 border-warning rounded p-3" role="alert">Payment failed</div>', "page.html"],
+    ['<div class="alert alert-info border-start border-4 border-info rounded p-3">x</div>', "page.html"],
+    ['<div class="border-start border-4 border-danger rounded p-3" role="alert">Payment failed</div>', "page.html"],
   ];
   for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
 });
@@ -808,6 +825,22 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
     "<Counter value={cart.length} />",
     "const x = useTransform(scrollY, [0, 100], [1, 0]);",
   ]) assert.ok(!flags("count-up", src, "Stats.tsx"), src);
+  // vue-count-to (issue #1361)
+  const vue = (tag) => `<template>\n  ${tag}\n</template>\n`;
+  for (const tag of [
+    '<count-to :startVal="0" :endVal="12000" :duration="2000" />',
+    '<CountTo :start-val="0" :end-val="12000" />',
+    '<count-to :endVal="500" />',
+  ]) {
+    assert.ok(flags("count-up", vue(tag), "Stats.vue"), tag);
+  }
+
+  for (const tag of [
+    '<count-to :startVal="previous" :endVal="current" />',
+    '<CountTo :start-val="last" :end-val="total" />',
+  ]) {
+    assert.ok(!flags("count-up", vue(tag), "Stats.vue"), tag);
+  }
 });
 
 test("count-up skips useCountUp with preserveValue or non-zero start and new CountUp with non-zero startVal (issue #1313)", () => {
