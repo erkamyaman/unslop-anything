@@ -295,6 +295,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["count-up", "js", repeat("gsap.from(el, { textContent: ", 300000)],
+  ["count-up", "js", repeat("anime({ innerHTML: [", 300000)],
   ["placeholder-label", "js", '<InputBase placeholder="Search" inputProps={{ ' + repeat("'aria-label'   ", 300000) + "}} />"],
   ["placeholder-label", "js", repeat('<TextField placeholder="Email" ', 300000)],
   ["placeholder-label", "web", repeat('<v-text-field placeholder="Email">', 300000)],
@@ -898,7 +900,7 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
 });
 
 test("count-up flags a GSAP or anime.js tween of the text up from zero", () => {
-  for(const src of [
+  for (const src of [
     'gsap.from(".stat", { textContent: 0, duration: 2, snap: { textContent: 1 }, stagger: 0.2 });',
     "gsap.fromTo(el, { innerText: 0 }, { innerText: 1200, duration: 2, snap: { innerText: 1 } });",
     'anime({ targets: el, innerHTML: [0, 1200], round: 1, easing: "linear" });',
@@ -907,7 +909,7 @@ test("count-up flags a GSAP or anime.js tween of the text up from zero", () => {
     assert.ok(flags("count-up", src, "Stats.tsx"), src);
   }
 
-  for(const src of [
+  for (const src of [
     "gsap.to(el, { innerText: 1200, duration: 2, snap: { innerText: 1 } });",
     "gsap.from(el, { innerText: prev, snap: { innerText: 1 } });",
     "gsap.fromTo(el, { innerText: 40 }, { innerText: 80, snap: { innerText: 1 } });",
