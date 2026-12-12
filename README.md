@@ -32,6 +32,9 @@ Works in Claude Code, Codex, Cursor, OpenCode, Gemini CLI and GitHub Copilot ([i
 
 ![Before: a purple gradient dashboard with sparkles, an AI promo, invented stats and an ad in the middle of the screen. After: the same app as a native Android zone list with search, swipe actions for purge cache and DNS, a pending zone labeled in words, and one Add site button](docs/before-after.png)
 
+> [!IMPORTANT]
+> **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.
+
 ## A real run
 
 We ran it on [QuizHub](https://github.com/ramkrishnajha5/QuizHub), an open-source quiz app, and changed nothing by hand:

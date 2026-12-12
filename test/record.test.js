@@ -97,6 +97,19 @@ test("record --check without a record, an unknown option, and a missing target a
   });
 });
 
+test("record --check reports invalid JSON without replacing it (issue #1278)", () => {
+  const file = ".unslop-anything/wiring.json";
+  const invalid = '{"version": 1, "items": [';
+  withProject({ [file]: invalid }, (root) => {
+    const result = run(root, ["--check"]);
+    assert.strictEqual(result.status, 1);
+    assert.strictEqual(result.stdout, "");
+    assert.match(result.stderr, /wiring\.json is not valid JSON/);
+    assert.match(result.stderr, /Fix it or restore it/);
+    assert.strictEqual(fs.readFileSync(path.join(root, file), "utf8"), invalid);
+  });
+});
+
 test("record runs from the CLI and honours --file", () => {
   withProject({ "a.html": '<a href="/x">x</a>\n' }, (root) => {
     const out = run(root, ["record", "--file", "w.json", "."], cliPath);

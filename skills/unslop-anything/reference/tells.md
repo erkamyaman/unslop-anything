@@ -40,7 +40,8 @@ The app says something that is not so.
 
 - Hamburger menu in place of tabs for the few top destinations [`drawer-nav`]
 - Marketing hero, feature grid, or footer inside the app
-- Breadcrumbs, wide tables, or hover-dependent controls [`hover-only`]
+- Breadcrumb navigation inside the app [`breadcrumbs-in-app`]
+- Wide tables or hover-dependent controls [`hover-only`]
 - Hand-built back buttons or navigation bars that lose native gestures [`back-gesture`]. Judge custom tab bars on hierarchy, labels, and pressed states, not on being custom.
 - Centered modals for tasks that belong in a sheet or a pushed screen
 - Tiny text links as the main way to act
