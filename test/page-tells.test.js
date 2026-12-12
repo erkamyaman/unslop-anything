@@ -704,6 +704,9 @@ test("animate-layout flags transitions and keyframes on width, height, position 
   assert.deepStrictEqual(linesFor("animate-layout", ".a { transition: opacity .2s, margin-top .2s; }\n", "a.css"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", '<div className="transition-[height] duration-200" />\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", 'const style = { transition: "height .2s ease" };\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<Box transition="height .2s ease" />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<Box transitionProperty={"width"} />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<Box transition="opacity .2s ease" />\n', "a.tsx"), []);
   assert.deepStrictEqual(linesFor("animate-layout", "@keyframes grow {\n  from { width: 0 }\n  to { width: 100% }\n}\n", "a.css"), [1]);
   // The keyframe branch reads the same layout properties as the transition branch (#1109).
   assert.deepStrictEqual(linesFor("animate-layout", "@keyframes slide {\n  from { inset: 0 }\n  to { inset: 100% }\n}\n", "a.css"), [1]);

@@ -86,6 +86,7 @@ test("glass-everywhere counts a prefixed and standard pair once inside an inline
   assert.deepStrictEqual(rule(pair.repeat(2), "a.html"), []);
   assert.deepStrictEqual(rule('<header className="sticky backdrop-blur supports-[backdrop-filter]:bg-background/60"/>\n<div className="backdrop-blur-sm"/>'), []);
   assert.deepStrictEqual(rule('<header className="sticky backdrop-blur supports-[backdrop-filter]:bg-background/60"/>\n<div className="backdrop-blur-sm"/>\n<div className="backdrop-blur-md"/>'), [1]);
+  assert.deepStrictEqual(rule('<div className="backdrop-blur-sm"/>\n<div className="backdrop-blur-md"/>\n<div className="backdrop-blur-0"/>'), []);
   const css = ".a { background: white }\n@supports (backdrop-filter: blur(1px)) {\n.a { backdrop-filter: blur(8px) }\n}\n.b { backdrop-filter: blur(8px) }\n";
   assert.deepStrictEqual(rule(css, "a.css"), []);
   assert.deepStrictEqual(rule(css + ".c { backdrop-filter: blur(8px) }\n", "a.css"), [3]);
@@ -397,6 +398,10 @@ const hostile = [
   ["focus-removed", "js", "\"" + repeat("focus-visible:outline-x ", 300000)],
   ["hover-no-focus", "web", repeat("button:hover { stroke: red } ", 300000), "a.css"],
   ["placeholder-label", "js", "<input placeholder=\"a\" />" + repeat("<FormLabel>", 300000)],
+  ["glass-everywhere", "js", repeat("backdrop-blur-0 ", 300000)],
+  ["narrated-ui", "js", "<p>" + repeat("this modal ", 300000)],
+  ["heavy-weight", "web", repeat("@apply font-[9", 300000), "a.css"],
+  ["animate-layout", "js", "transition=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -948,6 +953,8 @@ test("the copy rules read a string literal written as a child", () => {
     ["staccato-slogan", 'Section("Plan. Track. Ship.") {\n  Text("Hi")\n}', "SettingsView.swift"],
     ["reassurance-note", 'Toggle("No spam, ever", isOn: $newsletter)', "SettingsView.swift"],
     ["narrated-ui", 'NavigationLink("Tap the link below to see plans", destination: PlansView())', "SettingsView.swift"],
+    ["narrated-ui", '<p>This view shows your recent activity.</p>', "Activity.tsx"],
+    ["narrated-ui", '<p>This modal lets you edit your profile.</p>', "ProfileModal.tsx"],
     ["reassurance-note", 'Link("Cancel anytime", destination: billingURL)', "SettingsView.swift"],
     ["em-dash", 'Menu("Sync your notes \u2014 even offline") {}', "NotesView.swift"],
     ["em-dash", 'Picker("Sync your notes \u2014 even offline", selection: $mode) {}', "NotesView.swift"],
@@ -1047,6 +1054,8 @@ test("heavy-weight flags a 900 weight passed as a component prop or arbitrary cl
     ["<Typography fontWeight={950}>Orders</Typography>", "Orders.tsx"],
     ["<Title fw={950}>Orders</Title>", "Orders.tsx"],
     ["const style = { fontWeight: 950 };", "Orders.tsx"],
+    [".title { @apply font-[900]; }", "Orders.css"],
+    [".title { @apply font-[950]; }", "Orders.css"],
   ]) assert.ok(flags("heavy-weight", src, file), src);
   for (const [src, file] of [
     ['<Heading fontWeight="bold">Orders</Heading>', "Orders.tsx"],
