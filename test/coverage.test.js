@@ -538,6 +538,15 @@ test("decorative-pulse flags pulse and ping unless it is a loading skeleton", ()
   expectRule("decorative-pulse", "a.tsx", yes, no);
   expectRule("decorative-pulse", "a.html", ['<span class="animate-ping"></span>'], ['<span class="animate-pulse bg-gray-200"></span>']);
   expectRule("decorative-pulse", "a.css", [], ['.a { class: "animate-ping" }']);
+  // Motion's forever loop, but not a spinner or a skeleton (issue #1427)
+  expectRule("decorative-pulse", "a.tsx", [
+    '<motion.span animate={{ scale: [1, 1.4, 1], opacity: [1, 0.6, 1] }} transition={{ repeat: Infinity, duration: 1.5 }} />',
+    "<motion.div animate={{ y: [0, -8, 0] }} transition={{ repeat: Infinity }} />",
+  ], [
+    '<motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, ease: "linear" }} />',
+    '<motion.div className="h-4 bg-gray-200" animate={{ opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity }} />',
+    "<motion.div animate={{ scale: [1, 1.1] }} transition={{ duration: 0.3 }} />",
+  ]);
 });
 
 test("reduced-motion reads each animation form, each fallback, and reports once per file", () => {

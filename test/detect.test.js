@@ -93,6 +93,12 @@ test("breadcrumbs-in-app reads Ionic breadcrumbs (issue #1193)", () => {
   assert.deepStrictEqual(rules('<template>\n <QBreadcrumbs><QBreadcrumbsEl label="Orders" /></QBreadcrumbs>\n</template>\n', "Order.vue"), ["breadcrumbs-in-app:2"]);
   assert.deepStrictEqual(rules("<template>\n <VBreadcrumbs :items=\"items\" />\n</template>\n", "Invoice.vue"), ["breadcrumbs-in-app:2"]);
   assert.deepStrictEqual(rules("<template>\n <ElBreadcrumb><ElBreadcrumbItem>Account</ElBreadcrumbItem></ElBreadcrumb>\n</template>\n", "Profile.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <n-breadcrumb><n-breadcrumb-item>Home</n-breadcrumb-item></n-breadcrumb>\n</template>\n", "Nav.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <a-breadcrumb><a-breadcrumb-item>Home</a-breadcrumb-item></a-breadcrumb>\n</template>\n", "Nav.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <UBreadcrumb :links=\"links\" />\n</template>\n", "Nav.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<p-breadcrumb [model]=\"items\"></p-breadcrumb>\n", "nav.component.html"), ["breadcrumbs-in-app:1"]);
+  assert.deepStrictEqual(rules("<nz-breadcrumb><nz-breadcrumb-item>Home</nz-breadcrumb-item></nz-breadcrumb>\n", "nav.component.html"), ["breadcrumbs-in-app:1"]);
+  assert.deepStrictEqual(rules("<sl-breadcrumb><sl-breadcrumb-item>Home</sl-breadcrumb-item></sl-breadcrumb>\n", "nav.html"), ["breadcrumbs-in-app:1"]);
   // Only the kit tags: another tag that only contains breadcrumbs in its name is not one of them.
   assert.deepStrictEqual(rules("<template>\n <app-breadcrumbs-hint />\n <x-q-breadcrumbs />\n <VBreadcrumbsHint />\n</template>\n", "Hint.vue"), []);
   // Still mobile only: a website keeps its breadcrumbs.
@@ -1205,6 +1211,11 @@ test("emoji-icon reports an emoji stored as an icon field (issue #1083)", () => 
   assert.deepStrictEqual(lines('const items = [{ icon: "✨", title: "Magic" }];\n'), []);
   assert.deepStrictEqual(lines('const items = [{ icon: "rocket", title: "Fast" }, { icon: Rocket, title: "Fast" }];\n'), []);
   assert.deepStrictEqual(lines('const items = [{ myicon: "🚀", title: "Fast" }];\n'), []);
+  // JSX / HTML icon attributes work the same way as object icon keys.
+  assert.deepStrictEqual(lines('<FeatureCard icon="🚀" title="Fast" />\n', "Features.tsx"), [1]);
+  assert.deepStrictEqual(lines('<FeatureCard icon={"🔒"} title="Secure" />\n', "Features.tsx"), [1]);
+  assert.deepStrictEqual(lines('<FeatureCard emoji="🚀" title="Fast" />\n', "Features.tsx"), []);
+  assert.deepStrictEqual(lines('<FeatureCard icon="✨" title="Magic" />\n', "Features.tsx"), []);
 });
 
 test("emoji-icon ignores native logs while still reporting UI copy (issue #636)", () => {
@@ -1685,6 +1696,10 @@ test("vague-button leaves Submit in headings and plain text alone (issue #501)",
   assert.deepStrictEqual(rulesFor("<Pressable><Pressable><Text>Cancel</Text></Pressable><Text>Submit</Text></Pressable>\n", "mobile"), ["vague-button"]);
   // Still flagged inside a button or link, including a nested label.
   assert.deepStrictEqual(rulesFor("<button>Submit</button>\n"), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor('<button>{"Submit"}</button>\n'), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor("<Button>{'Click here'}</Button>\n"), ["vague-button"]);
+  assert.deepStrictEqual(rulesFor('<h2>{"Submit"}</h2>\n'), []);
+  assert.deepStrictEqual(rulesFor("<button>{submitLabel}</button>\n"), []);
   assert.deepStrictEqual(rulesFor("<Button>Submit</Button>\n"), ["vague-button"]);
   assert.deepStrictEqual(rulesFor("<Pressable onPress={send}><Text>Submit</Text></Pressable>\n", "mobile"), ["vague-button"]);
   assert.deepStrictEqual(rulesFor('<a href="/docs">Click here</a>\n'), ["vague-button"]);
@@ -2489,6 +2504,22 @@ test("slop-gradient reads Tailwind gradients inside @apply (issue #707)", () => 
   assert.deepStrictEqual(lines(`${style}\n`, "AppLogo.css"), []);
 });
 
+test("slop-gradient reads Chakra UI's bgGradient and gradientFrom/To props", () => {
+  const lines = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "slop-gradient").map((f) => f.line);
+  for(const src of [
+    '<Box bgGradient="linear(to-r, purple.500, pink.500)" />\n',
+    '<Box bgGradient="radial(violet.400, purple.700)" />\n',
+    '<Box bgGradient="linear(to-r, #7928CA, #FF0080)" />\n',
+    '<Box bgGradient="to-r" gradientFrom="purple.500" gradientTo="pink.500" />\n',
+  ]) {
+    assert.deepStrictEqual(lines(src), [1], src);
+  }
+
+  assert.deepStrictEqual(lines('<Box bgGradient="linear(to-r, blue.500, cyan.400)" />\n'), []);
+  assert.deepStrictEqual(lines('<Box bgGradient="to-r" gradientFrom="teal.400" gradientTo="green.500" />\n'), []);
+  assert.deepStrictEqual(lines('<Box bg="purple.500" />\n'), []);
+});
+
 test("slop-gradient reads conic gradients (issue #373)", () => {
   const rulesFor = (src, file = "a.css") => scanSource(src, file).map((f) => f.rule).filter((r) => r === "slop-gradient");
   const flagged = [
@@ -2859,6 +2890,10 @@ test("gradient-text reads Mantine's variant=\"gradient\" (issue #1207)", () => {
   assert.deepStrictEqual(lines('<Text variant="gradient">Hi</Text>\n'), []);
   assert.deepStrictEqual(lines('<Text gradient={{ from: "blue", to: "cyan" }}>Hi</Text>\n'), []);
   assert.deepStrictEqual(lines('<Text variant="text" gradient={{ from: "blue" }}>Hi</Text>\n'), []);
+  // Mantine's <Title> takes the same variant and gradient props.
+  assert.deepStrictEqual(lines('<Title order={1} variant="gradient" gradient={{ from: "blue", to: "cyan" }}>Hi</Title>\n'), [1]);
+  assert.deepStrictEqual(lines('<Title variant="gradient">Hi</Title>\n'), []);
+  assert.deepStrictEqual(lines('<Title gradient={{ from: "blue", to: "cyan" }}>Hi</Title>\n'), []);
 });
 
 test("gradient-text flags a SwiftUI gradient masked by text (issue #558)", () => {
@@ -2886,6 +2921,19 @@ test("decorative-pulse reads a long stylesheet line with no braces in linear tim
   const rule = ".dot { animation: pulse 2s infinite; }\n@keyframes pulse { 0% { opacity: 1; } 50% { opacity: .5; } }\n";
   assert.strictEqual(find(rule).length, 1);
   assert.strictEqual(find(`a { color: red; }\n${rule}`).length, 1);
+});
+
+test("em-dash reads many dashes on one long line in linear time (issue #1417)", () => {
+  const src = "export const A = () => <ul>" + "<li>Fast &mdash; and free</li>".repeat(10000) + "</ul>;\n";
+  const started = Date.now();
+  const found = scanSource(src, "One.tsx").filter((f) => f.rule === "em-dash");
+  const took = Date.now() - started;
+
+  assert.strictEqual(found.length, 1);
+  assert.ok(took < 1000, `took ${took} ms`);
+  // a dash inside a log call on the same long line is still not copy
+  const logged = 'console.log("Fast \u2014 and free" + "x".repeat(1)); const a = <p>Fast &mdash; and free</p>;\n';
+  assert.deepStrictEqual(scanSource(logged, "a.tsx").filter((f) => f.rule === "em-dash").map((f) => f.line), [1]);
 });
 
 test("0xRRGGBB colors are read alongside 0xFFRRGGBB", () => {
@@ -5816,6 +5864,12 @@ test("hover-scale flags a CSS scale written as a percentage (issue #1157)", () =
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 101%; }\n"), []);
   assert.deepStrictEqual(rulesFor(".button:hover { scale: 98%; }\n"), []);
   assert.deepStrictEqual(rulesFor(".card:hover { custom-scale: 105%; }\n"), []);
+  const jsxRules = (src) => scanSource(src, "Card.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[105%]" />\n'), ["hover-scale"]);
+  assert.deepStrictEqual(jsxRules('<div className="group-hover:scale-[110%]" />\n'), ["hover-scale"]);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[100%]" />\n'), []);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[101%]" />\n'), []);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[98%]" />\n'), []);
 });
 
 test("hover-scale flags CSS transform translateY lift, but not zero or downward presses", () => {
@@ -9717,6 +9771,13 @@ test("status-dot reads antd's Badge status dot", () => {
   assert.deepStrictEqual(rulesFor('<v-badge content="3" />\n'), []);
   // Mantine spells it <Indicator dot />.
   assert.deepStrictEqual(rulesFor('<Indicator dot color="green" />\n'), ["status-dot"]);
+  // Ant Design, Naive UI and Element Plus spell the dot prop directly on Badge / el-badge.
+  assert.deepStrictEqual(rulesFor('<Badge dot><BellOutlined /></Badge>\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<n-badge dot processing />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<a-badge dot />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<el-badge is-dot><span>Notifications</span></el-badge>\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Badge dot={false} />\n'), []);
+  assert.deepStrictEqual(rulesFor('<el-badge :is-dot="false" />\n'), []);
   // Mantine also writes the dot with a size (issue #1056 follow-up).
   assert.deepStrictEqual(rulesFor('<Indicator size={8} />\n'), ["status-dot"]);
   // A label, children or a large size make it a count bubble, not a dot.
@@ -10128,6 +10189,17 @@ test("default-lucide counts Lucide icons named in data-lucide attributes (issue 
   assert.deepStrictEqual(lucideLines(`</div>${"data-lucide ".repeat(1000)}`), []);
   const unrelatedImport = 'import { Menu } from "lucide-react";\n<i data-lucide="zap"></i>\n<i data-lucide="rocket"></i>\n<i data-lucide="shield-check"></i>\n';
   assert.deepStrictEqual(lucideLines(unrelatedImport), [2]);
+});
+
+test("default-lucide counts Lucide SVGs copied with their lucide-<name> class", () => {
+  const lines = (src, file = "index.html") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-lucide").map((f) => f.line);
+  const svg = (name, width = "2", attr = "class") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" ${attr}="lucide lucide-${name}"><path d="M1 1"/></svg>`;
+
+  assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("shield-check")].join("\n")), [1]);
+  assert.deepStrictEqual(lines([svg("zap", "2", "className"), svg("target", "2", "className"), svg("cpu", "2", "className")].join("\n"), "Features.tsx"), [1]);
+  // a stroke width of its own is a house style, and other icons are not the stock set
+  assert.deepStrictEqual(lines([svg("zap", "1.5"), svg("rocket", "1.5"), svg("shield", "1.5")].join("\n")), []);
+  assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("bell")].join("\n")), []);
 });
 
 test("default-lucide flags a Vue SFC importing from lucide-vue-next", () => {
@@ -11635,6 +11707,9 @@ test("fixed-text-size reads text-size-adjust: none in a stylesheet", () => {
   assert.deepStrictEqual(rulesFor("html { -webkit-text-size-adjust: none; }\n"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor("html { text-size-adjust: none; }\n"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor("html { text-size-adjust: 100%; }\n"), []);
+  assert.deepStrictEqual(rulesFor('<div style={{ WebkitTextSizeAdjust: "none" }} />\n', "App.tsx"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor('const Box = styled.div`-webkit-text-size-adjust: none;`;\n', "App.tsx"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor('<div style={{ WebkitTextSizeAdjust: "100%" }} />\n', "App.tsx"), []);
   assert.deepStrictEqual(scanSource('Text("Hi").font(.system(size: 12))\n', "a.swift", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
 });
 
@@ -12067,6 +12142,9 @@ test("decorative-blob flags blurred colored blobs and stays quiet otherwise (iss
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full blur-3xl bg-zinc-200" />\n`), []);
   assert.deepStrictEqual(blobLines(`<img className="absolute inset-0 blur-2xl" src="a.jpg" />\n`), []);
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-white bg-opacity-50 blur-3xl" />\n`), []);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[3rem]" />\n`), [1]);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[2.5rem]" />\n`), [1]);
+  assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[2rem]" />\n`), []);
 });
 
 test("decorative-blob reads shadcn theme colors like bg-primary/20 (issue #712)", () => {
@@ -12161,6 +12239,8 @@ test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (iss
 }
 `;
   assert.deepStrictEqual(blob(cssBlob, "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "3rem"), "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "2rem"), "hero.css"), []);
   assert.deepStrictEqual(blob(cssBlob, "hero.scss"), ["decorative-blob"]);
   assert.deepStrictEqual(blob(cssBlob, "hero.less"), ["decorative-blob"]);
   assert.deepStrictEqual(
@@ -12930,6 +13010,17 @@ test("sparkle-icon catches Tabler Icons web font class ti-sparkles (issue #834)"
   assert.deepStrictEqual(lines('document.querySelector(".ti-sparkles, .ti-star");\n', "app.js"), [1]);
 });
 
+test("sparkle-icon reads a Lucide SVG copied with its lucide-sparkles class", () => {
+  const lines = (src, file = "index.html") => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
+  const svg = (name, attr = "class") => `<svg viewBox="0 0 24 24" stroke="currentColor" ${attr}="lucide lucide-${name}"><path d="M1 1"/></svg>`;
+
+  assert.deepStrictEqual(lines([svg("sparkles"), svg("wand-sparkles"), svg("sparkles", "className")].join("\n")), [1, 2, 3]);
+  assert.deepStrictEqual(lines([svg("zap"), svg("sparkles-x"), '<i class="my-lucide-sparkles"></i>'].join("\n")), []);
+  assert.deepStrictEqual(lines(".lucide-sparkles { color: red; }\n", "icons.css"), []);
+  assert.deepStrictEqual(lines("<style>.lucide-sparkles { color: red; }</style>\n"), []);
+});
+
 test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...).fill(...)) (issue #659)", () => {
   const lines = (src) => scanSource(src, "FeatureRow.swift", { kind: "mobile" })
     .filter((f) => f.rule === "icon-tile").map((f) => f.line);
@@ -12961,6 +13052,20 @@ test("icon-tile reports a SwiftUI tile drawn as .background(RoundedRectangle(...
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 10).fill(Color.blue))',
     'Image(systemName: "bolt.fill").frame(width: 44, height: 44).background(Rectangle().fill(Color.blue.opacity(0.12)))',
   ].join("\n")), []);
+});
+
+test("icon-tile reports a SwiftUI tile drawn as a RoundedRectangle beside the icon in a ZStack", () => {
+  const lines = (src) => scanSource(src, "FeatureRow.swift", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+  const stack = (shape, after = "") => `ZStack {\n  RoundedRectangle(cornerRadius: 12)\n${shape}\n  Image(systemName: "bolt")\n}${after}\n`;
+
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue.opacity(0.1))\n    .frame(width: 48, height: 48)")), [5]);
+  assert.deepStrictEqual(lines(stack("    .fill(.quaternary)\n    .frame(width: 44, height: 44)")), [5]);
+  assert.deepStrictEqual(lines(stack("    .fill(Color.accentColor)\n    .opacity(0.12)\n    .frame(width: 40, height: 40)")), [6]);
+  // the frame on the whole stack, a full-size or solid shape, and an icon nested deeper are not this tile
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue.opacity(0.1))", "\n.frame(width: 48, height: 48)")), []);
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue.opacity(0.1))\n    .frame(width: 300, height: 200)")), []);
+  assert.deepStrictEqual(lines(stack("    .fill(Color.blue)\n    .frame(width: 48, height: 48)")), []);
+  assert.deepStrictEqual(lines('ZStack {\n  RoundedRectangle(cornerRadius: 12)\n    .fill(.quaternary)\n  VStack { Image(systemName: "bolt").frame(width: 32, height: 32) }\n}\n'), []);
 });
 
 const flutterKeyboardCover = (src, kind = "mobile") => scanSource(src, "lib/screens/login_screen.dart", { kind })
