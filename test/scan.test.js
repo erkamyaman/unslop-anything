@@ -184,6 +184,17 @@ test("config shape errors name the config file", () => {
       assert.doesNotMatch(run.stderr, /TypeError|is not a function|Cannot read properties/, config);
     });
   }
+  // a misspelled key is an error, not a silent no-op (issue #1421)
+  withTree({ ".unslop-anything/config.json": '{"ignoreRule":["clickable-div"]}', "a.html": DIV + "\n" }, (root) => {
+    const run = detect([".", "--json"], root);
+    assert.strictEqual(run.status, 1);
+    assert.match(run.stderr, /Config .*config\.json: unknown key "ignoreRule"\. Use ignoreRules and ignorePaths\./);
+  });
+  for(const config of ["{}", '{"ignoreRules":["clickable-div"],"ignorePaths":[]}', '{"$schema":"x","ignoreRules":["clickable-div"]}']) {
+    withTree({ ".unslop-anything/config.json": config, "a.html": DIV + "\n" }, (root) => {
+      assert.notStrictEqual(detect([".", "--json"], root).status, 1, config);
+    });
+  }
 });
 
 test("a file named .unslop-anything above the target is not a config", () => {
