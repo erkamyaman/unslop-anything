@@ -142,7 +142,7 @@ npx unslop-anything detect --sarif out.sarif src/ # for GitHub code scanning
 npx unslop-anything detect --list-rules           # every rule and its fix
 npx unslop-anything record src/                   # save every link, field and handler before a redesign
 npx unslop-anything record --check                # and list any that went missing after it
-npx unslop-anything hook                          # Claude Code runs the detector after every edit
+npx unslop-anything hook                          # Claude Code runs the detector after each edit, in projects with a .unslop-anything folder
 ```
 
 Exit code `2` means findings, so it can gate a pull request. It reads code, not screens: a moved button, a popup in the way or a slow list only shows up in the running app, which is why the skill looks at that first.
