@@ -761,6 +761,15 @@ test("off-grid-spacing flags odd arbitrary pixel spacing once per file", () => {
   // the minus inside the brackets is the same negative margin (issue #1321)
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[-13px]">x</div>\n', "Card.tsx"), [1]);
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="md:ml-[-7px]">x</div>\n', "Card.tsx"), [1]);
+  // a fractional pixel value of 5 or more is off the grid too (issue #1360)
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[13.5px]">a</div>\n<div className="gap-[6.5px]">b</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="gap-[6.5px]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="-mt-[7.5px]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[-13.5px]">x</div>\n', "Card.tsx"), [1]);
+  for (const src of [
+    '<div className="mt-[14px] p-[0.5px] mt-[2.5px] gap-[4.5px]">x</div>',
+    '<div className="top-[13.5px] w-[6.5px]">x</div>',
+  ]) assert.ok(!flags("off-grid-spacing", src, "Card.tsx"), src);
   for (const src of [
     '<div className="mt-[12px] gap-[2px] -mt-[1px] p-[3px]">x</div>',
     '<div className="top-[13px] left-[7px] w-[13px] max-w-[13px] translate-y-[1px]">x</div>',
