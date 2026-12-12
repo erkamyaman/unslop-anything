@@ -45,17 +45,26 @@ Score 10 to 18 out of 24. Detector findings on this screen 39 to 0. It also foun
 
 <sub>The sandbox blocked the app's database, so both sides show the same sample data.</sub>
 
-## Same doctor, three patients
+## Same doctor, a healthier patient
 
-The purple gradient is the easy case. The harder one is the calm default today's models reach for: white cards, gray borders, one blue accent, a stat row, an AI banner. It looks fine, and it looks like every other app. The doctor treats that too, and the result should look like *your* app, whatever your style is.
+Today's models rarely reach for the purple gradient anymore. So we asked Claude Opus 5.5, with no skill, to build four apps three times each from plain briefs with no style words in them. Then we ran `treat` on all twelve and changed nothing by hand.
 
-![A plant care app. Before: a white card layout with an AI insights banner, three stat tiles, emoji plant icons and colored status dots. After: a deep green Fernly screen that leads with "3 plants are thirsty today" and a Water button for each one](docs/examples/plant.png)
+The doctor called all twelve light cases, so it didn't redesign them. Most of what it fixed doesn't show in a screenshot:
 
-![A freight dispatch web app. Before: a welcome message, four KPI tiles, a chart, an AI insights card and two recent shipments. After: Dockline's Today page, which says 3 loads are late and 3 may miss their window, lists each late load with the reason and a Call driver button, and keeps the on-time loads in a quiet list on the side](docs/examples/dash.png)
+![Zones, an Android DNS app, before and after. The layout is the same. After: the colored letter tiles, the green dot and the "Active" label on every row are gone, the section labels are in sentence case instead of tracked capitals, and the DNS and Purge buttons have 48dp touch targets](docs/examples/opus-zones.png)
 
-![A bakery website. Before: a centered hero with gradient text, an eyebrow label, "trusted by 10,000+" and three feature cards. After: Nine Loaves' page in a warm serif, with today's bake as a menu of times and prices, a sold-out loaf grayed out, and a card to reserve a Saturday sourdough](docs/examples/bakery.png)
+![Dockline, a freight dispatch web app, before and after. The layout is the same. After: the detail panel's four bordered cards are plain sections, the labels are in sentence case, and an unknown arrival time says "Unknown" instead of "?"](docs/examples/opus-dockline.png)
 
-<sub>Illustrations of what a treatment aims for, built from the skill's rules. The apps are made up. The pages behind these pictures are in [docs/examples/src](docs/examples/src/).</sub>
+| App | Score of 24, before to after | Detector findings |
+|---|---|---|
+| Zones, a DNS app (Android) | 15→20, 14→19, 14→18 | 5→0, 6→0, 7→0 |
+| Fernly, plant care (iPhone) | 16→19, 13→20, 16→21 | 3→1, 1→0, 4→0 |
+| Dockline, freight dispatch (web app) | 15→19, 15→18, 15→19 | 4→1, 12→0, 8→2 |
+| Nine Loaves, a bakery (website) | 14→20, 14→18, 14→19 | 4→0, 5→1, 5→0 |
+
+What it caught that a screenshot hides: in one Fernly run the floating Add button sat on top of a plant's Water button. In one Dockline run the page couldn't scroll below 1200px, so at 200% zoom the Call and Text buttons were cut off, the load rows couldn't be reached with Tab, and a once-a-minute clock refresh threw keyboard focus away. Across the runs: text below 4.5:1 contrast, touch targets under 44pt, no focus ring, icon buttons with no label, and closed sheets still in the focus order.
+
+<sub>No browser or simulator ran during these treatments, so the scores marked ~ in each report come from the code. Every brief, before, after and report is in [docs/examples/opus-5.5](docs/examples/opus-5.5/).</sub>
 
 ## Pick a style
 

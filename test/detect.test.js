@@ -2513,6 +2513,8 @@ test("slop-gradient reads Chakra UI's bgGradient and gradientFrom/To props", () 
     '<Box bgGradient="radial(violet.400, purple.700)" />\n',
     '<Box bgGradient="linear(to-r, #7928CA, #FF0080)" />\n',
     '<Box bgGradient="to-r" gradientFrom="purple.500" gradientTo="pink.500" />\n',
+    '<Box bgGradient={"linear(to-r, purple.500, pink.500)"} />\n',
+    '<Box bgGradient={"to-r"} gradientFrom={"purple.500"} gradientTo={`pink.500`} />\n',
   ]) {
     assert.deepStrictEqual(lines(src), [1], src);
   }
@@ -4998,6 +5000,14 @@ test("placeholder-label accepts Angular Material mat-label inside mat-form-field
   assert.deepStrictEqual(rulesFor('<input matInput placeholder="you@example.com" formControlName="email">\n'), ["placeholder-label"]);
   // Two placeholder fields in one mat-form-field: same rule as FormItem (only a single field counts).
   assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Contact</mat-label>\n  <input matInput placeholder="Email">\n  <input matInput placeholder="Phone">\n</mat-form-field>\n'), ["placeholder-label", "placeholder-label"]);
+});
+
+test("placeholder-label accepts FieldLabel, FormLabel and InputLabel wrapping an input", () => {
+  const rulesFor = (src) => scanSource(src, "Form.tsx", { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<FormLabel>Email <Input placeholder="you@example.com" /></FormLabel>\n'), []);
+  assert.deepStrictEqual(rulesFor('<FieldLabel>Email <Input placeholder="you@example.com" /></FieldLabel>\n'), []);
+  assert.deepStrictEqual(rulesFor('<InputLabel>Email <Input placeholder="you@example.com" /></InputLabel>\n'), []);
+  assert.deepStrictEqual(rulesFor('<FormLabel>Email</FormLabel>\n<Input placeholder="you@example.com" />\n'), ["placeholder-label"]);
 });
 
 test("placeholder-label reads Angular [placeholder] and [attr.placeholder] bindings (issue #710)", () => {
@@ -13252,6 +13262,9 @@ test("focus-removed reads a long cn() call or tag once and keeps each verdict (i
   // Outside a call and a closed tag, each string keeps its own nearby window.
   const far = " ".repeat(500);
   assert.deepStrictEqual(lines(`const a = "outline-none";${far}const b = "outline-none";\nconst c = "focus-visible:ring-2";\n`), [1]);
+  assert.deepStrictEqual(lines('<button className="focus-visible:outline-none">Go</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<button className="focus-visible:outline-hidden">Go</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<button className="focus-visible:outline-none focus-visible:ring-2">Go</button>\n'), []);
 });
 
 test("tracked-caps-label still flags a class-based TableCell under TableHead (issue #500)", () => {
