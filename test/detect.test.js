@@ -9135,6 +9135,29 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
 });
 
+test("icon-tile reads Mantine's ThemeIcon", () => {
+  const tiles = (src) => scanSource(src, "Features.tsx", { kind: "web" }).filter((f) => f.rule === "icon-tile").length;
+  for(const src of [
+    '<ThemeIcon size="xl" radius="md" variant="light"><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon size={44} variant="gradient" gradient={{ from: "blue", to: "cyan" }}><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon variant="light"><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon size="lg" color="teal"><IconCheck /></ThemeIcon>\n',
+  ]) {
+    assert.strictEqual(tiles(src), 1, src);
+  }
+
+  // A small list bullet and the variants with no fill stay quiet
+  for(const src of [
+    '<ThemeIcon size={24} radius="xl"><IconCheck /></ThemeIcon>\n',
+    '<ThemeIcon size="sm"><IconCheck /></ThemeIcon>\n',
+    '<ThemeIcon variant="outline" size="xl"><IconBolt /></ThemeIcon>\n',
+    '<ThemeIcon variant="transparent"><IconBolt /></ThemeIcon>\n',
+    "<ThemeIconGroup />\n",
+  ]) {
+    assert.strictEqual(tiles(src), 0, src);
+  }
+});
+
 test("icon-tile flags a Flutter Container icon tile", () => {
   const tileLines = (src) =>
     scanSource(src, "row.dart", { kind: "mobile" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
