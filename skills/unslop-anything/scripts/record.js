@@ -30,6 +30,12 @@ function callee(expression) {
     .replace(/^function\s*\w*\s*\([^()]*\)\s*\{\s*/, "")
     .replace(/^\{\s*/, "")
     .replace(/^(?:await|return|void)\s+/, "");
+  // #1412: a Kotlin method reference keeps its method, vm::save and ::logOut
+  const ref = /^((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*)/.exec(body);
+  if(ref) {
+    return ref[1];
+  }
+
   const m = /^[!]?\s*([A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)/.exec(body);
   return m ? m[1].replace(/\?\./g, ".") : null;
 }
@@ -47,7 +53,7 @@ function valueAfter(code, at) {
     }
     return null;
   }
-  const bare = /^\s*([A-Za-z_$][\w$.]*)/.exec(rest);
+  const bare = /^\s*((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*|[A-Za-z_$][\w$.]*)/.exec(rest);
   return bare ? bare[1] : null;
 }
 
@@ -109,7 +115,7 @@ function extract(text, file) {
     if (name) add("handler", `${m[1]} ${name}`, m.index);
   });
   if (stack === "swift" || stack === "kotlin" || stack === "dart") {
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|action)\b\s*[:=]?\s*(?=[{A-Za-z_(])/, (m) => {
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
       const at = m.index + m[0].length;
       const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
