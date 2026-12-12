@@ -8085,28 +8085,49 @@ const rules = [
         const after = expr.slice(end).replace(/^[\s)]+/, "");
         return /(?:===|!==|==|!=)$/.test(before) || /^(?:===|!==|==|!=)/.test(after);
       };
-      // Each literal keeps its own source offset, so a hit points at the literal it came
-      // from even in a multiline call (joining the literals would lose that).
+      // Each literal is read through its matching delimiter (and escapes), so an
+      // apostrophe inside "it's" or a " inside 'say "hi"' does not end it early and
+      // swallow the literals after it. Each keeps its own source offset, so a hit
+      // points at the literal it came from even in a multiline call.
+      const classLiterals = (expr) => {
+        const literals = [];
+        for (let i = 0; i < expr.length; i++) {
+          const quote = expr[i];
+          if (quote !== '"' && quote !== "'" && quote !== "`") continue;
+          if (quote === "'" && proseApostrophe(expr, i)) continue;
+          let end = -1;
+          for (let j = i + 1; j < expr.length; j++) {
+            if (expr[j] === "\\") j++;
+            else if (quote !== "`" && expr[j] === "\n") break;
+            else if (expr[j] === quote) { end = j; break; }
+          }
+          if (end === -1) continue;
+          literals.push({ index: i, end: end + 1, value: expr.slice(i + 1, end) });
+          i = end;
+        }
+        return literals;
+      };
       const literalHitIndex = (expr, lit, base) => {
-        if (isComparisonOperand(expr, lit.index, lit.index + lit[0].length)) return -1;
-        const hit = physical.exec(lit[1]);
+        if (isComparisonOperand(expr, lit.index, lit.end)) return -1;
+        const hit = physical.exec(lit.value);
         return hit ? base + lit.index + 1 + hit.index : -1;
       };
       // The quoted and helper-call forms are one detection, so only the earliest class
       // hit across both is reported (scanSource only dedupes within a line).
       const classHits = [];
-      for (const m of matches(/(?:class|className)\s*=\s*(?:\{\s*)?(["'`])([^"'`\n]*)\1/, code)) {
-        const valueStart = m.index + m[0].length - 1 - m[2].length;
-        if (/^\s*\w+\s*\(/.test(m[2])) {
-          for (const lit of matches(/["'`]([^"'`\n]*)["'`]/g, m[2])) {
-            const at = literalHitIndex(m[2], lit, valueStart);
+      for (const m of matches(/(?:class|className)\s*=\s*(?:\{\s*)?(?:"((?:\\.|[^"\\\n])*)"|'((?:\\.|[^'\\\n])*)'|`((?:\\.|[^`\\])*)`)/, code)) {
+        const value = m[1] ?? m[2] ?? m[3];
+        const valueStart = m.index + m[0].length - 1 - value.length;
+        if (/^\s*\w+\s*\(/.test(value)) {
+          for (const lit of classLiterals(value)) {
+            const at = literalHitIndex(value, lit, valueStart);
             if (at !== -1) {
               classHits.push(at);
               break;
             }
           }
         } else {
-          const hit = physical.exec(m[2]);
+          const hit = physical.exec(value);
           if (hit) classHits.push(valueStart + hit.index);
         }
         if (classHits.length) break;
@@ -8122,7 +8143,7 @@ const rules = [
         const inner = code.slice(brace + 1, end === -1 ? undefined : end - 1);
         if (!/^\s*\w+\s*\(/.test(inner)) continue;
         let found = false;
-        for (const lit of matches(/["'`]([^"'`\n]*)["'`]/g, inner)) {
+        for (const lit of classLiterals(inner)) {
           const at = literalHitIndex(inner, lit, brace + 1);
           if (at !== -1) {
             classHits.push(at);

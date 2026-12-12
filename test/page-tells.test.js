@@ -752,7 +752,7 @@ test("rtl-physical flags left and right sides on a right-to-left screen with cn/
   );
 });
 
-test("rtl-physical reads a cn() call past a nested object, whitespace and a comparison operand (issue #1434)", () => {
+test("rtl-physical reads a cn() call past a nested object, whitespace and a comparison operand, apostrophe included (issue #1434)", () => {
   // A nested object argument does not truncate the call before "ml-4".
   assert.deepStrictEqual(
     linesFor("rtl-physical", '<html dir="rtl"><p className={cn({ "font-bold": active }, "ml-4")}>x</p></html>\n', "a.tsx"),
@@ -777,11 +777,41 @@ test("rtl-physical reads a cn() call past a nested object, whitespace and a comp
     linesFor("rtl-physical", '<html dir="rtl"><p className={cn(variant === "x" && "ml-4")}>x</p></html>\n', "a.tsx"),
     [1]
   );
+  // An apostrophe inside another delimiter does not end that literal early, so the
+  // classes after it are still read (and a comparison operand stays excluded).
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn(label === "it\'s" && "ms-4", "ml-4")}>x</p></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn(variant === "it\'s text-right" && "ms-4", "text-start")}>x</p></html>\n', "a.tsx"),
+    []
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", "<html dir=\"rtl\"><p className={cn(label === 'it\\'s' && \"ms-4\", \"ml-4\")}>x</p></html>\n", "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn(label === \'say "hi"\' && "ms-4", "ml-4")}>x</p></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn(label === `it\'s` && "ms-4", "ml-4")}>x</p></html>\n', "a.tsx"),
+    [1]
+  );
+  // The same matching-delimiter read applies to a plain quoted class value.
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className="it\'s ml-4">x</p></html>\n', "a.tsx"),
+    [1]
+  );
 });
 
 test("rtl-physical reports the line of the literal inside a multiline cn() call (issue #1434)", () => {
   const src = '<html dir="rtl">\n<p className={cn(\n' + '  "font-bold",\n'.repeat(10) + '  "ml-4"\n)}>x</p></html>\n';
   assert.deepStrictEqual(linesFor("rtl-physical", src, "a.tsx"), [13]);
+  // ...also when an earlier literal holds an apostrophe.
+  const withApostrophe = '<html dir="rtl">\n<p className={cn(label === "it\'s" && "ms-4",\n' + '  "font-bold",\n'.repeat(3) + '  "ml-4"\n)}>x</p></html>\n';
+  assert.deepStrictEqual(linesFor("rtl-physical", withApostrophe, "a.tsx"), [6]);
 });
 
 test("rtl-physical reports one class finding per file across quoted and cn() forms (issue #1434)", () => {
