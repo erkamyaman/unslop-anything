@@ -943,6 +943,8 @@ test("the copy rules read a string literal written as a child", () => {
     ["staccato-slogan", 'Section("Plan. Track. Ship.") {\n  Text("Hi")\n}', "SettingsView.swift"],
     ["reassurance-note", 'Toggle("No spam, ever", isOn: $newsletter)', "SettingsView.swift"],
     ["narrated-ui", 'NavigationLink("Tap the link below to see plans", destination: PlansView())', "SettingsView.swift"],
+    ["narrated-ui", '<p>This view shows your recent activity.</p>', "Activity.tsx"],
+    ["narrated-ui", '<p>This modal lets you edit your profile.</p>', "ProfileModal.tsx"],
     ["reassurance-note", 'Link("Cancel anytime", destination: billingURL)', "SettingsView.swift"],
     ["em-dash", 'Menu("Sync your notes \u2014 even offline") {}', "NotesView.swift"],
     ["em-dash", 'Picker("Sync your notes \u2014 even offline", selection: $mode) {}', "NotesView.swift"],
