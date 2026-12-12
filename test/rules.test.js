@@ -880,6 +880,10 @@ test("off-grid-spacing flags odd arbitrary pixel spacing once per file", () => {
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="gap-[6.5px]">x</div>\n', "Card.tsx"), [1]);
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="-mt-[7.5px]">x</div>\n', "Card.tsx"), [1]);
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[-13.5px]">x</div>\n', "Card.tsx"), [1]);
+  // a rem value is read at 16px per rem (issue #1431)
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[0.8125rem]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="gap-[0.4375rem]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[0.75rem] p-[1.5rem]">x</div>\n', "Card.tsx"), []);
   for (const src of [
     '<div className="mt-[14px] p-[0.5px] mt-[2.5px] gap-[4.5px]">x</div>',
     '<div className="top-[13.5px] w-[6.5px]">x</div>',
