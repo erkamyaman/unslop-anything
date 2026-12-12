@@ -75,8 +75,11 @@ const known = [...withValue, "--project", "--help", "-h"];
 const seen = new Set();
 for (let i = 0; i < args.length; i++) {
   if (withValue.includes(args[i])) {
-    if (!args[i + 1] || args[i + 1].startsWith("--")) {
-      console.error(usage);
+    if (!args[i + 1] || args[i + 1].startsWith("-")) {
+      const reason = args[i] === "--agent"
+        ? `Missing value for --agent. Choose from ${Object.keys(AGENTS).join(", ")}.`
+        : "Missing value for --dir. Pass the skills folder to install into.";
+      console.error(`${reason}\n\n${usage}`);
       process.exit(1);
     }
     if (seen.has(args[i])) {
@@ -225,8 +228,12 @@ if (dir) {
 const project = args.includes("--project");
 const requested = option("--agent");
 let agents;
-if (requested) {
-  agents = requested.split(",").map((a) => a.trim().toLowerCase());
+if (requested !== null) {
+  agents = [...new Set(requested.split(",").map((a) => a.trim().toLowerCase()).filter(Boolean))];
+  if (!agents.length) {
+    console.error(`No agent named. Choose from ${Object.keys(AGENTS).join(", ")}.`);
+    process.exit(1);
+  }
   const unknown = agents.filter((a) => !Object.hasOwn(AGENTS, a));
   if (unknown.length) {
     console.error(`Unknown agent: ${unknown.join(", ")}. Choose from ${Object.keys(AGENTS).join(", ")}.`);
