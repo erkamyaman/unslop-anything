@@ -6480,7 +6480,11 @@ const rules = [
               return [...hexColors(stop, "css"), ...cssFunctionColors(stop)].some(isSaturated);
             }));
         const arbitraryColor = [...matches(/(?<![\w-])bg-\[([^\]\s"'`]+)\](?:\/\d+)?(?![\w-])/g, c)]
-          .some((m) => hexColors(m[1].replace(/_/g, " "), "css").some(isSaturated));
+          .some((m) => {
+            const bg = m[1].replace(/_/g, " ");
+
+            return [...hexColors(bg, "css"), ...cssFunctionColors(bg)].some(isSaturated);
+          });
         if (!solidColor && !gradientColor && !arbitraryColor) continue;
         hits.push(m.index);
       }
