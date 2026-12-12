@@ -147,6 +147,12 @@ test("QuizHub findings keep the report shape and name the old command only besid
   }
 });
 
+test("the README hook line says where the global hook runs (issue #1358)", () => {
+  const line = readme.split("\n").find((l) => l.startsWith("npx unslop-anything hook "));
+  assert.ok(line, "the README has no hook line");
+  assert.match(line, /\.unslop-anything|--project/);
+});
+
 test("the README and the skill explain the unknown project kind and the exit codes", () => {
   assert.match(detectorMd, /plain HTML and CSS site with no `package\.json` that names a framework gets every rule/);
   assert.match(skillMd, /runs every rule, phone-only ones such as hover-only included, so pass `--platform web` there/);
