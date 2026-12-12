@@ -253,9 +253,21 @@ test("real test and preview files are still skipped", () => {
 });
 
 test("bare Story, Preview and Mock files are scanned, dotted test files still skipped (issue #453)", () => {
-  const scanned = ["Story.tsx", "Preview.tsx", "Mock.ts", "Spec.tsx", "Privacy.tsx", "Policy.tsx"];
-  const skipped = ["a.stories.tsx", "a.test.tsx", "home_test.dart", "Tests.swift", "a.cy.tsx"];
-  const files = Object.fromEntries([...scanned, ...skipped].map((n) => [n, DIV + "\n"]));
+  const dart = "Widget build(BuildContext c) => Text(\"x\", textScaleFactor: 1.0);";
+  const scanned = [
+    "Story.tsx", "Preview.tsx", "Mock.ts", "Spec.tsx", "Privacy.tsx", "Policy.tsx",
+    "link-preview.tsx", "user-story.tsx", "phone-mock.tsx", "image_preview.dart",
+    "card-fixture.tsx",
+  ];
+  const skipped = [
+    "a.stories.tsx", "a.test.tsx", "home_test.dart", "Tests.swift", "a.cy.tsx",
+    "a.story.tsx", "a.preview.tsx", "a.mock.ts", "a.fixture.tsx",
+    "a.spec.tsx", "a.tests.tsx",
+    "CardPreviews.swift", "CardTest.kt", "CardPreviews.kt",
+    "CardPreviewParameterProvider.kt",
+  ];
+  const content = (n) => (n.endsWith(".dart") ? dart : DIV) + "\n";
+  const files = Object.fromEntries([...scanned, ...skipped].map((n) => [n, content(n)]));
   withTree(files, (root) => {
     const result = scannedNames(root);
     assert.strictEqual(result.count, scanned.length);
