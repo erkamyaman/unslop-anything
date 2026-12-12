@@ -85,7 +85,19 @@ test("breadcrumbs-in-app reads Ionic breadcrumbs (issue #1193)", () => {
   assert.deepStrictEqual(rules('<ion-breadcrumbs>\n <ion-breadcrumb href="/home">Home</ion-breadcrumb>\n</ion-breadcrumbs>\n', "order.page.html"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<template><ion-breadcrumbs><ion-breadcrumb>Home</ion-breadcrumb></ion-breadcrumbs></template>\n", "OrderPage.vue"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<Breadcrumbs />\n", "OrderPage.tsx"), ["breadcrumbs-in-app:1"]);
+  // Vue kits a Capacitor app uses (issue #1362): Quasar, Vuetify and Element Plus, in
+  // kebab-case and PascalCase, once per file.
+  assert.deepStrictEqual(rules('<template>\n <q-breadcrumbs><q-breadcrumbs-el label="Orders" /><q-breadcrumbs-el label="#1042" /></q-breadcrumbs>\n</template>\n', "Order.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <v-breadcrumbs :items=\"['Billing', 'Invoices']\" />\n</template>\n", "Invoice.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <el-breadcrumb><el-breadcrumb-item>Account</el-breadcrumb-item></el-breadcrumb>\n</template>\n", "Profile.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules('<template>\n <QBreadcrumbs><QBreadcrumbsEl label="Orders" /></QBreadcrumbs>\n</template>\n', "Order.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <VBreadcrumbs :items=\"items\" />\n</template>\n", "Invoice.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <ElBreadcrumb><ElBreadcrumbItem>Account</ElBreadcrumbItem></ElBreadcrumb>\n</template>\n", "Profile.vue"), ["breadcrumbs-in-app:2"]);
+  // Only the kit tags: another tag that only contains breadcrumbs in its name is not one of them.
+  assert.deepStrictEqual(rules("<template>\n <app-breadcrumbs-hint />\n <x-q-breadcrumbs />\n <VBreadcrumbsHint />\n</template>\n", "Hint.vue"), []);
   // Still mobile only: a website keeps its breadcrumbs.
+  assert.deepStrictEqual(rules('<template>\n <q-breadcrumbs><q-breadcrumbs-el label="Orders" /></q-breadcrumbs>\n</template>\n', "Order.vue", "web"), []);
+  assert.deepStrictEqual(rules("<template>\n <el-breadcrumb><el-breadcrumb-item>Account</el-breadcrumb-item></el-breadcrumb>\n</template>\n", "Profile.vue", "web"), []);
   assert.deepStrictEqual(rules('<ion-breadcrumbs>\n <ion-breadcrumb href="/home">Home</ion-breadcrumb>\n</ion-breadcrumbs>\n', "order.page.html", "web"), []);
   assert.deepStrictEqual(rules('<nav aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li></ol></nav>\n', "index.html", "web"), []);
 });
@@ -3755,6 +3767,24 @@ test("clickable-div flags a href-less anchor with onClick", () => {
   // ...but role alone or tabIndex alone does not excuse it.
   assert.deepStrictEqual(findingsFor('<a onClick={go} role="button">Go</a>\n').map((f) => f.rule), ["clickable-div"]);
   assert.deepStrictEqual(findingsFor('<a onClick={go} tabIndex={0}>Go</a>\n').map((f) => f.rule), ["clickable-div"]);
+});
+
+test("clickable-div leaves an empty aria-hidden modal backdrop alone (issue #1363)", () => {
+  const lines = (src, file = "a.tsx") => scanSource(src, file).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+  const src = [
+    '<div className="fixed inset-0" aria-hidden="true" onClick={onClose} />',
+    "<div aria-hidden={true} onClick={onClose}></div>",
+    "<div aria-hidden onClick={onClose} />",
+    '<div aria-hidden="true" onClick={open}>Open order</div>',
+    "<div onClick={open} />",
+    '<div aria-hidden="false" onClick={onClose} />',
+    "<div aria-hidden={hide} onClick={onClose} />",
+    '<div title=\'aria-hidden="true"\' onClick={onClose} />',
+    '<div aria-hidden="true" onClick={onClose}><span /></div>',
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(lines(src), [4, 5, 6, 7, 8, 9]);
+  assert.deepStrictEqual(lines('<template>\n  <div class="backdrop" aria-hidden="true" @click="close"></div>\n</template>\n', "Drawer.vue"), []);
 });
 
 test("clickable-div treats an Angular anchor with routerLink like one with href (issue #464)", () => {

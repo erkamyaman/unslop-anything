@@ -23,12 +23,19 @@ function projectRootFor(file) {
   }
 }
 
-function isTestOrStory(file, root, { TEST_FILE, TEST_FILE_NATIVE, TEST_DIR }) {
+// Same files `detect` leaves out when it walks the project (issue #1367).
+function isSkipped(file, root, { SKIP_DIRS, SKIP_FILE, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR }) {
   const name = path.basename(file);
-  if (TEST_FILE.test(name) || TEST_FILE_NATIVE.test(name)) return true;
+  if (SKIP_FILE.test(name) || TEST_FILE.test(name) || TEST_FILE_NATIVE.test(name)) {
+    return true;
+  }
+
   const rel = path.relative(path.resolve(root), path.dirname(path.resolve(file)));
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return false;
-  return rel.split(path.sep).some((part) => TEST_DIR.test(part));
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+    return false;
+  }
+
+  return rel.split(path.sep).some((dir) => SKIP_DIRS.has(dir) || dir.startsWith(".") || TEST_DIR.test(dir));
 }
 
 // Why the config that applies to file cannot be used, or null if it can. A
@@ -58,7 +65,7 @@ function run() {
   const always = process.argv.includes("--always");
   const projectRoot = projectRootFor(file);
   if (!always && !projectRoot) return finish();
-  if (isTestOrStory(file, projectRoot || process.cwd(), detect)) return finish();
+  if (isSkipped(file, projectRoot || process.cwd(), detect)) return finish();
   const name = path.basename(file);
   let findings;
   try {
