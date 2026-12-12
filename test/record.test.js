@@ -89,6 +89,24 @@ test("record reads native handlers, test tags and routes", () => {
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");
 });
 
+test("record reads the fields form libraries name: Controller, FormField, Field and Form.Item", () => {
+  const fields = (src, file = "Signup.tsx") => extract(src, file).filter((i) => i.kind === "field").map((i) => i.value);
+  for(const src of [
+    '<FormField control={form.control} name="email" render={({ field }) => <Input {...field} />} />\n',
+    '<Controller name="email" control={control} render={({ field }) => <input {...field} />} />\n',
+    '<Field name="email" type="email" />\n',
+    '<FastField name="email" />\n',
+    '<Form.Item name="email" label="Email"><Input /></Form.Item>\n',
+  ]) {
+    assert.deepStrictEqual(fields(src), ["email"], src);
+  }
+
+  assert.deepStrictEqual(fields('<a-form-item name="email" label="Email"><a-input /></a-form-item>\n', "Signup.vue"), ["email"]);
+  // A label component whose name starts the same way is not a field
+  assert.deepStrictEqual(fields('<FieldLabel name="x">Email</FieldLabel>\n'), []);
+  assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);
+});
+
 test("record skips comments and interpolated values", () => {
   assert.deepStrictEqual(values('// <a href="/old">x</a>\n<a href={`/u/${id}`}>u</a>\n', "a.tsx"), []);
 });
