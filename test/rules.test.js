@@ -843,6 +843,9 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<a href="/reports">Reports <Badge>{"New"}</Badge></a>', "Nav.tsx"],
     ["<Badge>{'Beta'}</Badge>", "Nav.tsx"],
     ["<Badge>{`Hot`}</Badge>", "Nav.tsx"],
+    ['<Badge text="New" />', "Nav.tsx"],
+    ['<v-badge content="Beta"><BellIcon /></v-badge>', "Nav.vue"],
+    ['<el-badge value="Hot" />', "Nav.vue"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
