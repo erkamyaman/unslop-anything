@@ -859,9 +859,13 @@ function trailingArrowSpans(code, stack, file, arrow) {
       const open = arrowSpan ? openers.get(arrowSpan[1]) : undefined;
       if (open !== undefined) {
         const label = code.slice(open + 1, at);
-        budget.spent += label.length;
-        const letter = shownText(label, budget).search(/\p{L}/u);
-        if (letter !== -1) hits.push(open + 1 + letter);
+        if (/^(?:next|continue|forward|go|older|newer|more|see all|view all)$/i.test(label.trim())) {
+          // direction word stays quiet
+        } else {
+          budget.spent += label.length;
+          const letter = shownText(label, budget).search(/\p{L}/u);
+          if (letter !== -1) hits.push(open + 1 + letter);
+        }
       }
     }
     return end + 1;
@@ -7833,6 +7837,12 @@ const rules = [
       const spaceRef = /&(?:nbsp|#160|#[xX]0*[aA]0);/g;
       const gluedEnd = new RegExp(`${space}${arrow}\\s*</`, "u");
       for (const m of matches(new RegExp(`\\p{L}[^<>{}\\n]{0,60}?${space}${arrow}\\s*</(?:${ARROW_LABEL_TAGS.join("|")})\\s*>`, "u"), code)) {
+        // A direction word before the arrow stays quiet, as in the icon form.
+        const arrowPos = m[0].search(new RegExp(`^(${space})?(${arrow})`));
+        if (arrowPos >= 0) {
+          const beforeArrow = m[0].slice(0, arrowPos).trim();
+          if (/^(?:next|continue|forward|go|older|newer|more|see all|view all)$/i.test(beforeArrow)) continue;
+        }
         const ref = /&[#\dA-Za-z]{0,10}$/.exec(code.slice(Math.max(0, m.index - 11), m.index));
         if (ref) {
           const label = (ref[0] + m[0].slice(0, m[0].search(gluedEnd))).replace(spaceRef, "");
