@@ -426,6 +426,7 @@ const hostile = [
   ["welcome-back", "js", repeat("\"Bentornato, \" + ", 300000)],
   ["token-sprawl", "css", repeat("a { font-weight: 750 ! ", 300000)],
   ["unverified-claim", "js", "<p>" + repeat("1.1 times ", 300000)],
+  ["accent-word", "js", repeat("<span className={`font-semibold ${", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
