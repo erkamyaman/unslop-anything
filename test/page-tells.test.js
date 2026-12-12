@@ -206,6 +206,14 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", '<input type="password" value="••••">\n', "a.html"), []);
 });
 
+test("template-punctuation reads an arrow glued to a Vuetify, Element Plus or Ionic button label (issue #1435)", () => {
+  const lines = (src) => linesFor("template-punctuation", src, "Hero.vue");
+  assert.deepStrictEqual(lines('<template>\n  <v-btn to="/docs">Read the docs →</v-btn>\n  <el-button>Get started →</el-button>\n  <ion-button>See plans →</ion-button>\n  <q-btn>Go →</q-btn>\n  <UButton>Open →</UButton>\n</template>\n'), [2, 3, 4, 5, 6]);
+  assert.deepStrictEqual(lines('<template>\n  <VBtn>Read the docs →</VBtn>\n  <ElButton>Get started →</ElButton>\n  <IonButton>See plans →</IonButton>\n</template>\n'), [2, 3, 4]);
+  // The icon form reads the same tags, and a direction word stays quiet.
+  assert.deepStrictEqual(lines('<template>\n  <v-btn>Read the docs <ArrowRight /></v-btn>\n  <el-button>Next <ArrowRight /></el-button>\n</template>\n'), [2]);
+});
+
 test("template-punctuation reads meta pieces written as expressions (issue #1101)", () => {
   for (const [src, file, line] of [
     ["<p>{post.date} · {post.readTime} · {post.author}</p>\n", "PostCard.tsx", 1],

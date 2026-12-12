@@ -750,7 +750,8 @@ function shownText(html, budget) {
   return out;
 }
 
-const ARROW_LABEL_TAGS = ["a", "Link", "NuxtLink", "RouterLink", "router-link", "button", "Button"];
+// Vuetify, Element Plus, Ionic, Quasar and Nuxt UI buttons render a button or a link (issue #1435).
+const ARROW_LABEL_TAGS = ["a", "Link", "NuxtLink", "RouterLink", "router-link", "button", "Button", "v-btn", "VBtn", "el-button", "ElButton", "ion-button", "IonButton", "q-btn", "QBtn", "UButton"];
 
 // Where a link or button label ends in an arrow alone in its own span, like Tailwind UI's
 // Learn more <span aria-hidden="true">&rarr;</span>: the index of the first letter the
@@ -7830,7 +7831,7 @@ const rules = [
       const space = "(?:\\s|&nbsp;|&#160;|&#[xX]0*[aA]0;)";
       const spaceRef = /&(?:nbsp|#160|#[xX]0*[aA]0);/g;
       const gluedEnd = new RegExp(`${space}${arrow}\\s*</`, "u");
-      for (const m of matches(new RegExp(`\\p{L}[^<>{}\\n]{0,60}?${space}${arrow}\\s*</(?:a|Link|NuxtLink|RouterLink|router-link|button|Button)\\s*>`, "u"), code)) {
+      for (const m of matches(new RegExp(`\\p{L}[^<>{}\\n]{0,60}?${space}${arrow}\\s*</(?:${ARROW_LABEL_TAGS.join("|")})\\s*>`, "u"), code)) {
         const ref = /&[#\dA-Za-z]{0,10}$/.exec(code.slice(Math.max(0, m.index - 11), m.index));
         if (ref) {
           const label = (ref[0] + m[0].slice(0, m[0].search(gluedEnd))).replace(spaceRef, "");
