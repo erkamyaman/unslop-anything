@@ -10244,6 +10244,11 @@ test("default-lucide counts Lucide SVGs copied with their lucide-<name> class", 
 
   assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("shield-check")].join("\n")), [1]);
   assert.deepStrictEqual(lines([svg("zap", "2", "className"), svg("target", "2", "className"), svg("cpu", "2", "className")].join("\n"), "Features.tsx"), [1]);
+  assert.deepStrictEqual(lines([
+    '<svg onClick={() => ping()} className={"lucide lucide-zap"}><path d="M1 1"/></svg>',
+    '<svg onClick={() => ping()} className={`lucide lucide-rocket`}><path d="M1 1"/></svg>',
+    '<svg onClick={() => ping()} className="lucide lucide-shield"><path d="M1 1"/></svg>',
+  ].join("\n"), "Features.tsx"), [1]);
   // a stroke width of its own is a house style, and other icons are not the stock set
   assert.deepStrictEqual(lines([svg("zap", "1.5"), svg("rocket", "1.5"), svg("shield", "1.5")].join("\n")), []);
   assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("bell")].join("\n")), []);
@@ -12216,6 +12221,8 @@ test("decorative-blob reads an arbitrary Tailwind background color", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#8b5cf6] blur-3xl" />\n'), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#8b5cf6]/30 blur-3xl" />\n'), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[rgb(139,92,246)]/30 blur-3xl" />\n'), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[oklch(0.6_0.2_270)]/30 blur-3xl" />\n'), ["decorative-blob"]);
   // A gray or near-white hex is a neutral surface, and the other parts are still required.
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#9ca3af]/30 blur-3xl" />\n'), []);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#ffffff]/10 blur-3xl" />\n'), []);
