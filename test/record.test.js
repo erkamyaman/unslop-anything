@@ -86,6 +86,9 @@ test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
   // A goto that is not SvelteKit's, and a longer name, stay out
   assert.deepStrictEqual(links('const go = () => goto("/checkout");\n', "cart.ts"), []);
   assert.deepStrictEqual(links('vm.navigateToPage("/x");\n', "cart.ts"), []);
+  const started = Date.now();
+  for (const src of ["navigateTo(".repeat(100000), '"$app/navigation" ' + "goto(".repeat(100000), '"$app/navigation" goto(' + "a".repeat(500000)]) extract(src, "a.ts");
+  assert.ok(Date.now() - started < 2000, "hostile navigation calls should not stall record");
 });
 
 test("record reads native handlers, test tags and routes", () => {
