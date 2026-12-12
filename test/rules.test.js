@@ -442,6 +442,7 @@ test("hover-scale, transition-all and the fixed rules still answer the same on n
   assert.deepStrictEqual(rule("transition-all", ".a { transition-property: all }", "a.css"), [1]);
   assert.deepStrictEqual(rule("transition-all", ".a { transition: .3s ease }", "a.css"), [1]);
   assert.deepStrictEqual(rule("reduced-motion", ".a { animation: spin 1s linear infinite }", "a.css"), [1]);
+  assert.deepStrictEqual(rule("reduced-motion", ".a { animation-name: none; }", "a.css"), []);
   assert.deepStrictEqual(rule("reduced-motion", "const a = 'x'; const m = useReducedMotion(); .a { animation: spin 1s }", "a.tsx"), []);
 });
 
