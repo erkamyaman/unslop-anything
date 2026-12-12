@@ -113,6 +113,26 @@ test("accent-word reads MUI's Typography h1 with a colored Box span (issue #1365
   for (const src of quiet) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
 });
 
+test("accent-word reads Mantine's Title with a colored Text span (issue #1414)", () => {
+  const flagged = [
+    '<Title order={1}>Plan your week <Text span c="blue" inherit>faster</Text></Title>\n',
+    '<Title>Plan your week <Text span c="blue">faster</Text></Title>\n',
+    '<Title order={3}>Plan your week <Text component="span" c="blue">faster</Text></Title>\n',
+  ];
+  for(const src of flagged) {
+    assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
+  }
+
+  const quiet = [
+    '<Title order={4}>Plan your week <Text span c="blue">faster</Text></Title>\n',
+    '<Title order={1}>Plan your week <Text span inherit>faster</Text></Title>\n',
+    '<Title order={1} c="blue">Plan your week faster</Title>\n',
+  ];
+  for(const src of quiet) {
+    assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
+  }
+});
+
 test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #1194)", () => {
   const flagged = [
     '<Heading fontSize="5xl">Meditation for the <Text as="span" color="green.400">sleepless</Text></Heading>\n',
@@ -204,6 +224,14 @@ test("template-punctuation flags meta joined by middle dots and arrows glued to 
   assert.deepStrictEqual(linesFor("template-punctuation", "<p>By Ana · 5 min read</p>\n", "a.html"), []);
   assert.deepStrictEqual(linesFor("template-punctuation", "<p>Lisbon → Porto in three hours</p>\n", "a.html"), []);
   assert.deepStrictEqual(linesFor("template-punctuation", '<input type="password" value="••••">\n', "a.html"), []);
+});
+
+test("template-punctuation reads an arrow glued to a Vuetify, Element Plus or Ionic button label (issue #1435)", () => {
+  const lines = (src) => linesFor("template-punctuation", src, "Hero.vue");
+  assert.deepStrictEqual(lines('<template>\n  <v-btn to="/docs">Read the docs →</v-btn>\n  <el-button>Get started →</el-button>\n  <ion-button>See plans →</ion-button>\n  <q-btn>Go →</q-btn>\n  <UButton>Open →</UButton>\n</template>\n'), [2, 3, 4, 5, 6]);
+  assert.deepStrictEqual(lines('<template>\n  <VBtn>Read the docs →</VBtn>\n  <ElButton>Get started →</ElButton>\n  <IonButton>See plans →</IonButton>\n</template>\n'), [2, 3, 4]);
+  // The icon form reads the same tags, and a direction word stays quiet.
+  assert.deepStrictEqual(lines('<template>\n  <v-btn>Read the docs <ArrowRight /></v-btn>\n  <el-button>Next <ArrowRight /></el-button>\n</template>\n'), [2]);
 });
 
 test("template-punctuation reads meta pieces written as expressions (issue #1101)", () => {
@@ -529,6 +557,16 @@ test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone 
   assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as Jane Doe")\n', "ProfileScreen.kt"), [1]);
 });
 
+test("placeholder-content stays fast on a long line with many placeholder names (issue #1418)", () => {
+  const src = "export const A = () => <ul>" + "<li>John Doe</li>".repeat(20000) + "</ul>;\n";
+  const started = Date.now();
+  const lines = linesFor("placeholder-content", src, "One.tsx");
+  const took = Date.now() - started;
+
+  assert.deepStrictEqual(lines, [1]);
+  assert.ok(took < 1000, `took ${took} ms`);
+});
+
 test("hidden-at-rest reads AOS's two-class pair", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
@@ -619,6 +657,27 @@ test("animate-layout reads inset, gap and grid-template transitions", () => {
   assert.deepStrictEqual(rulesFor('<div className="transition-transform" />\n'), []);
 });
 
+test("animate-layout reads a layout property in Motion's animation props", () => {
+  const moves = (src) => scanSource(src, "Panel.tsx", { kind: "web" }).filter((f) => f.rule === "animate-layout").length;
+  for(const src of [
+    '<motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }}>x</motion.div>\n',
+    "<motion.div animate={{ width: open ? 240 : 64 }}>x</motion.div>\n",
+    "<motion.div whileHover={{ marginTop: -4 }}>x</motion.div>\n",
+    '<motion.ul variants={{ open: { height: "auto" }, closed: { height: 0 } }}>x</motion.ul>\n',
+  ]) {
+    assert.strictEqual(moves(src), 1, src);
+  }
+
+  // Transform and opacity are the fix, and a style prop is not animated
+  for(const src of [
+    "<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>x</motion.div>\n",
+    '<motion.div animate={{ scaleX: progress }} style={{ width: "100%" }}>x</motion.div>\n',
+    "<motion.div whileHover={{ scale: 1.05 }} transition={{ duration: 0.2 }}>x</motion.div>\n",
+  ]) {
+    assert.strictEqual(moves(src), 0, src);
+  }
+});
+
 test("animate-layout lets a 0fr to 1fr grid accordion through, as its fix suggests (issue #1098)", () => {
   const { rules } = require("../skills/unslop-anything/scripts/detect.js");
   assert.match(rules.find((r) => r.id === "animate-layout").fix, /grid-template-rows from 0fr to 1fr for an accordion/);
@@ -685,6 +744,16 @@ test("rtl-physical flags bare border-l, border-r and one-sided rounded corners (
   for (const cls of ["border-red-500", "border-lime-500", "rounded-lg", "md:rounded-lg", "border-s", "rounded-e", "rounded-ss", "border", "rounded"]) {
     assert.strictEqual(rtl(cls), 0, cls);
   }
+});
+
+test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
+  const lines = (src) => linesFor("rtl-physical", src, "a.tsx");
+  // The call stands between the brace and the class string, and either argument may hold it.
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ml-4 text-left", active && "font-bold")}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("flex", active && "ml-4")}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={clsx("pr-2")}>x</div>\n</div>;\n'), [2]);
+  // Logical classes inside the same call stay quiet.
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ms-4 text-start")}>x</div>\n</div>;\n'), []);
 });
 
 test("rtl-physical flags left and right sides on a right-to-left screen", () => {
