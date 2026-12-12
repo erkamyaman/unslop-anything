@@ -69,6 +69,7 @@ The 2023 look. Easy to spot, and most models have learned to avoid it unless tol
 
 - Purple, indigo, or blue-to-pink gradients on heroes, buttons, or backgrounds [`slop-gradient`]
 - The project template's color left as the theme: Flutter's `Colors.deepPurple` seed, Android Studio's `Purple40` [`template-theme`]
+- Tailwind's indigo or violet (`#4f46e5`, `#7c3aed`, `bg-indigo-600`), or a color a few steps from it, as the accent: the `--primary` token, the buttons, the browser's theme color [`default-accent`]. If it really is the brand, record it under Brand in the chart.
 - Gradient text [`gradient-text`], glow shadows [`glow-shadow`], decorative blobs [`decorative-blob`], glass on everything [`glass-everywhere`]
 - Sparkle icons [`sparkle-icon`], or emoji standing in for icons [`emoji-icon`]
 - Lucide's stock feature icons (`Zap`, `Rocket`, `Shield`, `TrendingUp`) at the default size and stroke, standing in for "a feature" [`default-lucide`]
@@ -95,6 +96,7 @@ The look that replaced the purple one. It reads as tasteful and calm, and it is 
 - One font size and weight doing every job, or a web font replacing good system type for no brand reason, most often Inter loaded as the only font [`default-font`]
 - Black (900) weight on headings and labels in app screens [`heavy-weight`]
 - Identical spacing everywhere, so nothing is grouped, or spacing picked by eye off any grid (`mt-[13px]`, `gap-[7px]`) [`off-grid-spacing`]
+- Corner radii and font weights picked one rule at a time (9, 10, 11, 12, 14px corners; 550, 650, 750 weights) instead of a few steps from a scale [`token-sprawl`]
 - Centered text where a left-aligned list would read faster
 - Low-contrast gray text on tinted backgrounds
 - Filler captions, annotations, and callouts that add nothing

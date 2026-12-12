@@ -1939,6 +1939,8 @@ test("vague-button leaves a title tooltip on an HTML element alone (issue #779)"
   assert.deepStrictEqual(lines('<Button disabled={count <limit && ready} title="Submit" />\n'), [1]);
   assert.deepStrictEqual(lines('<button disabled={count < 1} title="Submit">Save address</button>\n'), []);
   assert.deepStrictEqual(lines('<div onClick={() => { buttons[0].title = "Submit"; }}>Save</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<Button label={`Submit`} onPress={save} />\n'), [1]);
+  assert.deepStrictEqual(lines('navigation.setOptions({ title: `Click here` });\n'), [1]);
 });
 
 test("vague-button flags repeated vague link labels, counted per family (issue #407)", () => {
@@ -2511,6 +2513,8 @@ test("slop-gradient reads Chakra UI's bgGradient and gradientFrom/To props", () 
     '<Box bgGradient="radial(violet.400, purple.700)" />\n',
     '<Box bgGradient="linear(to-r, #7928CA, #FF0080)" />\n',
     '<Box bgGradient="to-r" gradientFrom="purple.500" gradientTo="pink.500" />\n',
+    '<Box bgGradient={"linear(to-r, purple.500, pink.500)"} />\n',
+    '<Box bgGradient={"to-r"} gradientFrom={"purple.500"} gradientTo={`pink.500`} />\n',
   ]) {
     assert.deepStrictEqual(lines(src), [1], src);
   }

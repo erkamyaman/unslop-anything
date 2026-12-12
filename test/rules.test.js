@@ -400,6 +400,26 @@ const hostile = [
   ["placeholder-label", "js", "<input placeholder=\"a\" />" + repeat("<FormLabel>", 300000)],
   ["glass-everywhere", "js", repeat("backdrop-blur-0 ", 300000)],
   ["narrated-ui", "js", "<p>" + repeat("this modal ", 300000)],
+  ["heavy-weight", "web", repeat("@apply font-[9", 300000), "a.css"],
+  ["animate-layout", "js", "transition=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
+  ["slop-gradient", "js", repeat("<Box bgGradient={\"to-r\" ", 300000)],
+  ["placeholder-content", "js", repeat("<img src=\"/placeholder.webp?a\" >", 300000)],
+  ["unverified-claim", "js", "<p>" + repeat("5/5 ", 300000)],
+  ["vague-button", "js", "label=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
+  ["default-accent", "css", repeat("--primary: #4f46e5 ", 300000)],
+  ["default-accent", "css", ":root { --a: var(--b); --b: var(--a) var(--a) var(--a); }\n" + repeat(".btn{background:var(--a)} ", 300000)],
+  ["default-accent", "js", repeat("<button \"bg-indigo-600 ", 300000)],
+  ["default-accent", "js", repeat("primary: \"#4f46e", 300000)],
+  ["default-accent", "web", repeat("<meta name=\"theme-color\" content=\"#4f46e", 300000)],
+  ["token-sprawl", "css", repeat("border-radius: 1px ", 300000)],
+  ["token-sprawl", "css", repeat("@font-face { font-weight: 1; ", 300000)],
+  ["icon-tile", "css", repeat(".feature-icon,", 300000) + "{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;background:var(--a)}"],
+  ["icon-tile", "css", repeat("a", 300000) + " i{}" + repeat(" b", 300000) + "{}"],
+  ["icon-tile", "css", repeat(".ic{background:rgba(1,", 300000)],
+  ["decorative-blob", "css", repeat(".a::before{position:absolute;border-radius:50%;filter:blur(60px)} ", 300000)],
+  ["decorative-blob", "css", repeat(".a,", 300000) + "{position:absolute;border-radius:50%;filter:blur(60px)}"],
+  ["edge-stripe", "css", ".a{border-radius:8px}" + repeat(".a:first-child", 300000) + "x::before{position:absolute;left:0;top:0;bottom:0;width:4px;background:#f00}"],
+  ["edge-stripe", "css", repeat(".a::before{position:absolute;left:0;top:0;bottom:0;width:4px} ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -1052,6 +1072,8 @@ test("heavy-weight flags a 900 weight passed as a component prop or arbitrary cl
     ["<Typography fontWeight={950}>Orders</Typography>", "Orders.tsx"],
     ["<Title fw={950}>Orders</Title>", "Orders.tsx"],
     ["const style = { fontWeight: 950 };", "Orders.tsx"],
+    [".title { @apply font-[900]; }", "Orders.css"],
+    [".title { @apply font-[950]; }", "Orders.css"],
   ]) assert.ok(flags("heavy-weight", src, file), src);
   for (const [src, file] of [
     ['<Heading fontWeight="bold">Orders</Heading>', "Orders.tsx"],
@@ -1231,4 +1253,152 @@ test("em-dash flags a dash right before an inline tag or expression (issue #1315
     ["<td>&mdash;</td>", "Table.tsx"],
     ["<p>Ship faster &mdash;</p>", "Hero.tsx"],
   ]) assert.ok(!flags("em-dash", src, file), src);
+});
+
+test("default-accent flags Tailwind's indigo or violet as the accent, once per file", () => {
+  const yes = [
+    [":root {\n  --primary: #4f46e5;\n}\n", "theme.css", 2],
+    [":root { --accent: #4b3ff0; }\n", "theme.css"],
+    [":root { --color-primary: #7c3aed; }\n", "app.css"],
+    [":root { --primary: 243 75% 59%; }\n", "globals.css"],
+    ["@theme { --color-brand: oklch(0.511 0.262 276.966); }\n", "app.css"],
+    [":root { --primary-600: #6d28d9; }\n", "tokens.scss"],
+    [".btn-primary { background: #7c3aed; color: #fff; }\n", "site.css"],
+    [":root { --x: #6366f1; }\n.cta { background-color: var(--x); }\n", "site.css", 2],
+    ['<html><head><meta name="theme-color" content="#4f46e5"></head></html>\n', "index.html"],
+    ['<meta content="#9333ea" name="theme-color" />\n', "index.html"],
+    ['<button className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
+    ['<a href="/signup" class="rounded-lg bg-violet-600 px-5 py-3 text-white">Start</a>\n', "index.html"],
+    ['<span className="btn bg-[#4f46e5] text-white">Go</span>\n', "Hero.tsx"],
+    ['export const viewport = { themeColor: "#4f46e5" };\n', "layout.tsx"],
+    ['module.exports = { theme: { extend: { colors: { primary: "#6366f1" } } } };\n', "tailwind.config.js"],
+    ["const GlobalStyle = createGlobalStyle`:root { --brand: #8b5cf6; }`;\n", "GlobalStyle.ts"],
+  ];
+  for (const [src, file, line = 1] of yes) assert.deepStrictEqual(linesFor("default-accent", src, file), [line], src);
+  const page = '<meta name="theme-color" content="#4b3ff0">\n<style>\n:root { --primary: #4b3ff0; }\n.btn { background: var(--primary); }\n</style>\n<button class="btn bg-indigo-600">Go</button>\n';
+  assert.deepStrictEqual(linesFor("default-accent", page, "index.html"), [1]);
+});
+
+test("default-accent stays quiet on gradients, blobs, other blues, one-off colors, brand files and template themes", () => {
+  const no = [
+    [".hero { background: linear-gradient(90deg, #4f46e5, #ec4899); }\n", "site.css"],
+    [":root { --primary: linear-gradient(90deg, #4f46e5, #7c3aed); }\n", "site.css"],
+    [":root { --primary: #2563eb; --accent: #0f766e; }\n", "theme.css"],
+    [":root { --primary: #312e81; }\n", "theme.css"],
+    [":root { --accent-soft: #6366f1; --primary-foreground: #4f46e5; --brand-pink: #7c3aed; }\n", "theme.css"],
+    [".chart-series-3 { fill: #4f46e5; }\n.badge { color: #7c3aed; }\n", "charts.css"],
+    [".hero-title { background: #4f46e5; }\n", "site.css"],
+    ['<span className="text-indigo-600 font-medium">New</span>\n', "Badge.tsx"],
+    ['<div className="h-2 w-full rounded bg-indigo-600" />\n', "Progress.tsx"],
+    ['<button className="bg-gradient-to-r from-indigo-600 to-violet-600 px-4">Go</button>\n', "Hero.tsx"],
+    ['<button className="absolute rounded-full bg-violet-500 blur-3xl" />\n', "Hero.tsx"],
+    ['<button className="rounded-md bg-indigo-900 px-4">Save</button>\n', "Form.tsx"],
+    ['<meta name="theme-color" content="#0f172a">\n', "index.html"],
+    [":root { --brand: #4f46e5; }\n", "brand.css"],
+    ['export const Logo = () => <a className="bg-indigo-600" href="/" />;\n', "Logo.tsx"],
+    [":root { --primary: #646cff; }\na { color: #646cff; }\n", "style.css"],
+  ];
+  for (const [src, file] of no) assert.deepStrictEqual(linesFor("default-accent", src, file), [], src);
+  assert.deepStrictEqual(linesFor("template-theme", ":root { --primary: #646cff; }\na { color: #646cff; }\n", "style.css"), [1]);
+});
+
+test("token-sprawl flags many radii or weights in one stylesheet, once per file", () => {
+  const radii = [4, 6, 7, 9, 10, 11, 13, 15, 18].map((r, i) => `.r${i} { border-radius: ${r}px; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", radii, "site.css"), [9]);
+  const weights = [400, 500, 550, 600, 650, 700, 750].map((w, i) => `.w${i} { font-weight: ${w}; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", weights, "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", `<template><p /></template>\n<style>\n${radii}${weights}</style>\n`, "Page.vue"), [11]);
+  const corners = ".a { border-radius: 4px 6px; }\n.b { border-radius: 7px / 9px; }\n.c { border-top-left-radius: .625rem; border-bottom-right-radius: 11px; }\n.d { border-radius: 13px 15px 18px; }\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", corners, "site.css"), [4]);
+});
+
+test("token-sprawl stays quiet on a real scale, pills, font files and repeats", () => {
+  const scale = ["2px", "4px", "6px", "8px", "12px", "16px", "24px", "9999px", "50%", "100%", "var(--radius)", "0"].map((r, i) => `.r${i} { border-radius: ${r}; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", scale, "site.css"), []);
+  const weights = ["300", "400", "500", "600", "700", "800", "bold", "normal", "bolder", "var(--w)"].map((w, i) => `.w${i} { font-weight: ${w}; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", weights, "site.css"), []);
+  const faces = '@font-face { font-family: X; font-weight: 100 900; }\n@font-face { font-family: Y; font-weight: 350; }\n' + weights;
+  assert.deepStrictEqual(linesFor("token-sprawl", faces, "site.css"), []);
+  const same = ".a { border-radius: 8px; }\n.b { border-radius: .5rem; }\n.c { border-radius: 0.5rem; }\n".repeat(20);
+  assert.deepStrictEqual(linesFor("token-sprawl", same, "site.css"), []);
+  assert.deepStrictEqual(linesFor("token-sprawl", '<div className="rounded-[9px] rounded-[10px] rounded-[11px]" />\n', "Card.tsx"), []);
+});
+
+test("icon-tile reads a tinted rounded square written in plain CSS", () => {
+  const tile = (selector, background, extra = "") => `${selector} {\n  width: 40px; height: 40px; border-radius: 10px;\n  display: flex; align-items: center; justify-content: center;\n  background: ${background};\n}\n${extra}`;
+  const yes = [
+    [tile(".feature-icon", "#eef2ff"), "site.css"],
+    [tile(".card .ic", "var(--accent-soft)", ".card .ic svg { width: 20px; }\n").replace(".card .ic {", ":root { --accent-soft: #edecfe; }\n.card .ic {"), "site.css"],
+    [tile(".tile", "rgba(99, 102, 241, .12)", ".tile svg { width: 20px; }\n"), "site.css"],
+    [tile(".step-icon", "color-mix(in srgb, var(--accent) 12%, transparent)"), "site.css"],
+    [tile(".hub-ic", "linear-gradient(135deg, #eef0ff, #e0e3ff)"), "site.css"],
+    [tile(".badge-glyph", "#6366f11f"), "site.css"],
+    [`<style>\n${tile(".nav-icon", "#ecfdf5")}</style>\n<a href="/"><span class="nav-icon"><svg></svg></span>Home</a>\n`, "index.html"],
+  ];
+  for (const [src, file] of yes) assert.ok(flags("icon-tile", src, file), src);
+  assert.deepStrictEqual(linesFor("icon-tile", tile(".feature-icon", "#eef2ff"), "site.css"), [1]);
+});
+
+test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fills and other sizes", () => {
+  const tile = (selector, background, size = "40px", radius = "10px", display = "display: flex; align-items: center; justify-content: center;") =>
+    `${selector} { width: ${size}; height: ${size}; border-radius: ${radius}; ${display} background: ${background}; }\n`;
+  const no = [
+    tile(".feature-icon", "#eef2ff", "40px", "50%"),
+    tile(".feature-icon", "#eef2ff", "40px", "20px"),
+    tile(".avatar", "#eef2ff"),
+    tile(".feature-icon", "#4f46e5"),
+    tile(".feature-icon", "#fff"),
+    tile(".feature-icon", "#f3f4f6"),
+    tile(".feature-icon", "rgba(99, 102, 241, .6)"),
+    tile(".feature-icon", "#eef2ff", "72px"),
+    tile(".feature-icon", "#eef2ff", "20px", "6px"),
+    tile(".feature-icon", "#eef2ff", "40px", "10px", "display: block;"),
+    tile(".topic", "#eef2ff"),
+    ".feature-icon { width: 40px; height: 56px; border-radius: 10px; display: flex; align-items: center; background: #eef2ff; }\n",
+  ];
+  for (const src of no) assert.ok(!flags("icon-tile", src, "site.css"), src);
+});
+
+test("decorative-blob reads a blob shaped in one rule and colored in the next", () => {
+  const shape = ".hero::before, .hero::after {\n  content: \"\"; position: absolute; border-radius: 50%; filter: blur(60px);\n}\n";
+  assert.deepStrictEqual(linesFor("decorative-blob", shape + ".hero::before { background: radial-gradient(circle, #a78bfa, transparent 70%); }\n.hero::after { background: #f9a8d4; }\n", "hero.css"), [4, 5]);
+  assert.deepStrictEqual(linesFor("decorative-blob", shape.replace(/::/g, ":") + ".hero::before { background: #a78bfa; }\n", "hero.css"), [4]);
+  assert.deepStrictEqual(linesFor("decorative-blob", `<style>\n${shape}.hero::after { background-color: #38bdf8; }\n</style>\n`, "index.html"), [5]);
+  const whole = ".blob { position: absolute; border-radius: 50%; filter: blur(60px); background: #a78bfa; }\n.blob { background: #f9a8d4; }\n";
+  assert.deepStrictEqual(linesFor("decorative-blob", whole, "hero.css"), [1]);
+});
+
+test("decorative-blob keeps a split blob quiet when it is gray, small or never colored", () => {
+  const shape = ".hero::before { position: absolute; border-radius: 50%; filter: blur(60px); }\n";
+  for (const src of [
+    shape + ".hero::before { background: #e5e7eb; }\n",
+    shape + ".hero::after { background: #a78bfa; }\n",
+    shape.replace("60px", "8px") + ".hero::before { background: #a78bfa; }\n",
+    shape.replace("50%", "12px") + ".hero::before { background: #a78bfa; }\n",
+    shape + "@media (min-width: 640px) { .hero::before { background: #a78bfa; } }\n",
+    shape + ".hero::before { backdrop-filter: blur(60px); }\n",
+  ]) assert.deepStrictEqual(linesFor("decorative-blob", src, "hero.css"), [], src);
+});
+
+test("edge-stripe reads a stripe drawn by a ::before or ::after bar on a card", () => {
+  const bar = "content: \"\"; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;";
+  assert.deepStrictEqual(linesFor("edge-stripe", `.card { border-radius: 12px; padding: 20px; position: relative; }\n.card::before { ${bar} background: #6366f1; }\n`, "site.css"), [2]);
+  const split = `.grid a { border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px; }\n.grid a:first-child:before, .grid a:last-child:before { ${bar} }\n.grid a:first-child:before { background: linear-gradient(#4f46e5, #7c3aed); }\n.grid a:last-child:before { background: linear-gradient(#e11d48, #f97316); }\n`;
+  assert.deepStrictEqual(linesFor("edge-stripe", split, "home.css"), [3, 4]);
+  assert.deepStrictEqual(linesFor("edge-stripe", `.panel { background: #fff; padding: 16px; }\n.panel::after { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); }\n`, "site.css"), [2]);
+  assert.deepStrictEqual(linesFor("edge-stripe", `<style>\n.tip { border-radius: 8px; }\n.tip::before { position: absolute; inset: 0 auto 0 0; width: 5px; background: tomato; }\n</style>\n`, "Tip.vue"), [3]);
+});
+
+test("edge-stripe keeps quiet on centered bars, hairlines, gray bars, overlays, plain hosts, rails and active items", () => {
+  const card = ".card { border-radius: 12px; padding: 20px; }\n";
+  for (const src of [
+    card + ".card::before { position: absolute; top: 0; left: 50%; width: 56px; height: 4px; background: #6366f1; }\n",
+    card + ".card::before { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: #6366f1; }\n",
+    card + ".card::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #e5e7eb; }\n",
+    card + ".card::before { position: absolute; inset: 0; background: rgba(99, 102, 241, .1); }\n",
+    card + ".card::before { position: absolute; left: 0; top: 0; bottom: 0; width: 24px; background: #6366f1; }\n",
+    ".rail { position: relative; }\n.rail::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }\n",
+    ".timeline-item { border-radius: 8px; padding: 12px; }\n.timeline-item::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }\n",
+    ".side a { border-radius: 8px; padding: 8px; }\n.side a.active::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }\n",
+  ]) assert.deepStrictEqual(linesFor("edge-stripe", src, "site.css"), [], src);
 });
