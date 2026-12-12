@@ -295,6 +295,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["off-grid-spacing", "js", repeat(" mt-[13.", 300000)],
+  ["off-grid-spacing", "js", " md:mt-[" + repeat("9", 900000) + "." + repeat("9", 900000) + "p"],
   ["glow-shadow", "js", repeat('shadow-primar shadow-destructiv ', 300000)],
   ["img-no-alt", "js", repeat('<CldImageX <LazyLoadImag ', 300000)],
   ["placeholder-content", "js", repeat("robohash.or avatar.vercel.s boringavatars.co ", 300000)],
@@ -324,6 +326,14 @@ const hostile = [
   ["edge-stripe", "js", repeat('"border-start border-4 border-primary card" ', 100000)],
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
+  ["heavy-weight", "js", repeat("styled.h1`font-weight:  9", 300000)],
+  ["heavy-weight", "css", "h1 { font: " + repeat("italic ", 300000)],
+  ["heavy-weight", "web", repeat("<h1 style=\"font: normal 900", 300000)],
+  ["rtl-physical", "web", '<html dir="rtl">' + repeat('style="', 300000)],
+  ["rtl-physical", "web", '<html dir="rtl">' + repeat(':style="{ marginInlineStart: 1, ', 300000)],
+  ["buzzword-copy", "js", "<p>" + repeat("next-generation of next-gen  ", 300000)],
+  ["oops-error", "js", "<p>" + repeat("что-то пошло не er is iets misgegaa coś poszło nie ", 300000)],
+  ["zoom-disabled", "js", repeat("document.documentElement.addEventListener(", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -819,6 +829,19 @@ test("the copy rules read a string literal written as a child", () => {
   }
 });
 
+test("heavy-weight reads a 900 weight in a styled-components, emotion or styled-jsx template", () => {
+  for(const src of [
+    "const Title = styled.h1`\n  font-size: 48px;\n  font-weight: 900;\n`;\n",
+    "const title = css`font-weight: 900;`;\n",
+    "<style jsx>{`h1 { font-weight: 900; }`}</style>\n",
+  ]) {
+    assert.ok(flags("heavy-weight", src, "Hero.tsx"), src);
+  }
+
+  assert.ok(!flags("heavy-weight", "const Title = styled.h1`font-weight: 700;`;\n", "Hero.tsx"));
+  assert.ok(!flags("heavy-weight", "const Mark = styled.h1`font-weight: 900;`;\n", "Logo.tsx"));
+});
+
 test("heavy-weight flags the first black weight in a file, on every stack", () => {
   assert.deepStrictEqual(linesFor("heavy-weight", '<h1 className="font-black">A</h1>\n<h2 className="font-black">B</h2>\n', "Orders.tsx"), [1]);
   for (const [src, file] of [
@@ -836,6 +859,26 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
     ["h1 { font-weight: 700; }", "app.css"],
     ["Text('x', style: TextStyle(fontWeight: FontWeight.w700))", "orders.dart"],
   ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
+test("heavy-weight reads a 900 weight in the font shorthand", () => {
+  for(const [src, file] of [
+    ["h1 { font: 900 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font: italic 900 48px Inter; }\n", "hero.css"],
+    ['<h1 style="font: 900 48px Inter">A</h1>\n', "index.html"],
+    ["<style>h1 { font: 900 3rem Inter }</style>\n", "Hero.vue"],
+    ['<h1 style={{ font: "900 48px Inter" }}>A</h1>\n', "Hero.tsx"],
+  ]) {
+    assert.ok(flags("heavy-weight", src, file), src);
+  }
+
+  for(const [src, file] of [
+    ["h1 { font: 700 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font-size: 900px; }\n", "hero.css"],
+    ["h1 { font: 900 48px Inter; }\n", "Logo.css"],
+  ]) {
+    assert.ok(!flags("heavy-weight", src, file), src);
+  }
 });
 
 test("heavy-weight flags SwiftUI .weight(.black), UIKit UIFont.Weight.black, and Compose FontWeight.W900 (issue #1312)", () => {
