@@ -7862,8 +7862,15 @@ const rules = [
     fix: "Use the real person, picture, or number, or mark the slot as a placeholder for the owner to fill. Never put a made-up face beside a quote.",
     find({ code }) {
       const hits = [];
+      // The checks only need the attribute or call around the hit, which is short. Reading the
+      // whole line before each hit made a long line with many hits (minified markup, a seeded
+      // list) take time that grows with the square of the hits (#1418), so read the last 300
+      // characters of the line at most.
       const inPlaceholder = (index) => {
-        const before = code.slice(code.lastIndexOf("\n", index) + 1, index);
+        // Search for the line start inside the window only: `lastIndexOf` from the hit would walk
+        // back to the start of a one-line file on every hit.
+        const window = code.slice(Math.max(0, index - 300), index);
+        const before = window.slice(window.lastIndexOf("\n") + 1);
         // Vue and Angular bindings wrap a string literal in an attribute quote.
         return /placeholder\w*\s*[=:]\s*\{?\s*["'`][^"'`\n]*$/i.test(before) ||
           /(?:^|\s)(?::placeholder|v-bind:placeholder|\[(?:attr\.)?placeholder\])\s*=\s*(?:"\s*'[^"'\n]*|'\s*"[^"'\n]*)$/i.test(before) ||

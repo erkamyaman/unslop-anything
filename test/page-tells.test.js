@@ -529,6 +529,17 @@ test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone 
   assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as Jane Doe")\n', "ProfileScreen.kt"), [1]);
 });
 
+test("placeholder-content scans a long line with many names in linear time (issue #1418)", () => {
+  const src = "export const A = () => <ul>" + "<li>John Doe</li>".repeat(20000) + "</ul>;\n";
+  const started = Date.now();
+  const lines = linesFor("placeholder-content", src, "One.tsx");
+  assert.ok(Date.now() - started < 1000, "20,000 names on one line should scan in under a second");
+  assert.ok(lines.length > 0 && lines.every((line) => line === 1));
+  // A placeholder attribute far into a long line is still read as one.
+  const padded = "<div>" + "<span>x</span>".repeat(500) + '<input placeholder="John Doe">' + "</div>\n";
+  assert.deepStrictEqual(linesFor("placeholder-content", padded, "a.html"), []);
+});
+
 test("hidden-at-rest reads AOS's two-class pair", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
