@@ -362,6 +362,7 @@ const hostile = [
   ["decorative-pulse", "js", repeat("<motion.div animate={{ scale: [", 300000)],
   ["icon-tile", "swift", repeat("ZStack {", 300000)],
   ["icon-tile", "swift", "ZStack { Image(systemName: \"a\") " + "(".repeat(300000) + " }"],
+  ["em-dash", "swift", repeat("Section(\"a\") NavigationLink(", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -888,7 +889,11 @@ test("the copy rules read a string literal written as a child", () => {
     ["em-dash", '<code>{"a \u2014 b"}</code>'],
     ["em-dash", "<p>{`Hi ${name} \u2014 welcome`}</p>"],
     ["reassurance-note", '<p>{cond ? "No credit card required" : plan.note}</p>'],
-    // no string title, so nothing to read (issue #1428)
+  ]) {
+    assert.ok(!flags(rule, src, "Hero.tsx"), src);
+  }
+  // no string title, so nothing to read (issue #1428)
+  for (const [rule, src] of [
     ["em-dash", "Link(destination: url) { Label(title, systemImage: icon) }"],
     ["em-dash", "Toggle(isOn: $on) { Text(headline) }"],
   ]) {
