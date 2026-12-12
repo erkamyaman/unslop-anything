@@ -5836,9 +5836,12 @@ const rules = [
       }
 
       // Mantine's <ThemeIcon> draws the same tile; its default size md is 28px
+      let readTo = -1;
       for (const m of matches(/<ThemeIcon(?=[\s/>])/, code)) {
+        if (m.index < readTo) continue;
         const end = tagEnd(code, m.index + m[0].length);
-        const tag = code.slice(m.index, end === -1 ? undefined : end);
+        readTo = end === -1 ? code.length : end;
+        const tag = code.slice(m.index, readTo);
         if(themeIconTile(tag)) {
           hits.push(m.index);
         }
