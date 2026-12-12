@@ -5222,6 +5222,8 @@ test("unverified-claim flags a speed claim written as \"3 times faster\" (issue 
 
   for (const src of [
     "<p>Builds run 3 times faster</p>\n",
+    "<p>Builds run 2.5x faster</p>\n",
+    "<p>1.5 times cheaper than the big clouds</p>\n",
     "<p>10 times cheaper than the big clouds</p>\n",
     "<p>Teams are 2 times more productive</p>\n",
     "<p>5 times better accuracy out of the box</p>\n",
