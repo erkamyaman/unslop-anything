@@ -786,6 +786,29 @@ test("android:text in a layout reaches the copy rules (issue #1352)", () => {
   assert.deepStrictEqual(linesFor("staccato-slogan", strings, "res/values/strings.xml"), [2]);
 });
 
+test("the copy rules read a string literal written as a child", () => {
+  for(const [rule, src, file] of [
+    ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.tsx"],
+    ["narrated-ui", '<p>{"Tap the button below to start"}</p>', "Signup.tsx"],
+    ["em-dash", '<p>{"Sync your notes \u2014 even offline"}</p>', "Hero.tsx"],
+    ["staccato-slogan", "<h1>{`Plan. Track. Ship.`}</h1>", "Hero.tsx"],
+    ["em-dash", '<p>{"Sync your notes \\u2014 even offline"}</p>', "Hero.tsx"],
+    ["reassurance-note", '<p>{{ "No credit card required" }}</p>', "Pricing.vue"],
+    ["reassurance-note", "<p>{{ 'Cancel anytime' }}</p>", "pricing.component.html"],
+    ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.svelte"],
+  ]) {
+    assert.ok(flags(rule, src, file), src);
+  }
+
+  for(const [rule, src] of [
+    ["em-dash", '<code>{"a \u2014 b"}</code>'],
+    ["em-dash", "<p>{`Hi ${name} \u2014 welcome`}</p>"],
+    ["reassurance-note", '<p>{cond ? "No credit card required" : plan.note}</p>'],
+  ]) {
+    assert.ok(!flags(rule, src, "Hero.tsx"), src);
+  }
+});
+
 test("heavy-weight flags the first black weight in a file, on every stack", () => {
   assert.deepStrictEqual(linesFor("heavy-weight", '<h1 className="font-black">A</h1>\n<h2 className="font-black">B</h2>\n', "Orders.tsx"), [1]);
   for (const [src, file] of [

@@ -3378,6 +3378,17 @@ function uiTextRuns(code, stack) {
   return runs;
 }
 
+// The tag that opens the text after the ">" at index, "/name" for a closing tag
+function tagBefore(markup, idx) {
+  const open = markup.lastIndexOf("<", idx);
+  const name = open === -1 ? null : /^<(\/?)([A-Za-z][\w:.-]*)/.exec(markup.slice(open, open + 60));
+  if(!name) {
+    return null;
+  }
+
+  return name[1] ? `/${name[2]}` : name[2];
+}
+
 function readUiTextRuns(code, stack) {
   const runs = [];
   if (stack === "css") return runs;
@@ -3393,16 +3404,20 @@ function readUiTextRuns(code, stack) {
   for (const m of matches(/(?<![=-])>([^<>{}]+)(?=[<{])|\}([^<>{}]+)(?=<)/, markup)) {
     const text = m[1] ?? m[2];
     if (!/\p{L}/u.test(text)) continue;
-    let tag = null;
-    if (m[1] !== undefined) {
-      const open = markup.lastIndexOf("<", m.index);
-      const name = open === -1 ? null : /^<(\/?)([A-Za-z][\w:.-]*)/.exec(markup.slice(open, open + 60));
-      tag = name ? (name[1] ? `/${name[2]}` : name[2]) : null;
-    }
+    const tag = m[1] !== undefined ? tagBefore(markup, m.index) : null;
     runs.push({ start: m.index + 1, text, tag, kind: "markup" });
   }
   if (stack === "xml") {
     return [...runs, ...androidTextRuns(code)].sort((a, b) => a.start - b.start);
+  }
+
+  // a string literal written as a child: <p>{"..."}</p>, or {{ "..." }} in Vue and Angular
+  for (const m of matches(/>\s*\{\{?\s*(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\}\}?\s*</, markup)) {
+    if(!/\p{L}/u.test(m[2]) || m[2].includes("${")) {
+      continue;
+    }
+
+    runs.push({ start: m.index + m[0].indexOf(m[1]) + 1, text: m[2], tag: tagBefore(markup, m.index), kind: "literal", escapes: true });
   }
 
   for (const re of [UI_TEXT_ATTRIBUTE, UI_TEXT_KEY, UI_TEXT_CALL]) {
