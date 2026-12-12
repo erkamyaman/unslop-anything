@@ -220,14 +220,16 @@ function extract(text, file) {
   if (stack === "web" || stack === "js") each(/(?<![\w:.-])id\s*=\s*\{?\s*["'`]([^"'`\s{}$]+)["'`]/, (m) => add("id", m[1], m.index));
 
   let routeUnclosed = false;
+  let routeEnd = -1;
   each(/<Route\b(?=[\s/>])/, (m) => {
-    if(routeUnclosed) return;
+    if(routeUnclosed || m.index < routeEnd) return;
     const tag = routeTagProps(code, m.index + m[0].length);
     if(!tag) {
       routeUnclosed = true;
       return;
     }
 
+    routeEnd = tag.end;
     const p = /(?:^|\s)path\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/.exec(tag.top);
     if(p) add("route", p[1], m.index);
   });

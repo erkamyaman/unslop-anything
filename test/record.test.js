@@ -42,7 +42,7 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
     ["route /billing", "route /orders", "route /settings"],
   );
   const started = Date.now();
-  extract("<Route ".repeat(100000), "a.tsx");
+  for (const src of ["<Route ".repeat(100000), "<Route x ".repeat(60000) + ">"]) extract(src, "a.tsx");
   assert.ok(Date.now() - started < 2000, "hostile Route tags should not stall record");
 });
 
