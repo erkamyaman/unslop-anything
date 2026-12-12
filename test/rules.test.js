@@ -144,13 +144,13 @@ test("keyboard-cover classifies app/ by the project, not by the working director
   }
 });
 
-const runRule = (ruleId, stack, source, ms) => {
+const runRule = (ruleId, stack, source, ms, file = "a.x") => {
   const script = [
     `const D = require(${JSON.stringify(detectPath)});`,
     `const rule = D.rules.find((r) => r.id === ${JSON.stringify(ruleId)});`,
     `const text = require("fs").readFileSync(0, "utf8");`,
     `const code = D.blankComments(text, ${JSON.stringify(stack)});`,
-    `process.stdout.write(String(rule.find({ code, stack: ${JSON.stringify(stack)}, file: "a.x" }).length));`,
+    `process.stdout.write(String(rule.find({ code, stack: ${JSON.stringify(stack)}, file: ${JSON.stringify(file)} }).length));`,
   ].join("\n");
   return spawnSync(process.execPath, ["-e", script], { input: source, timeout: ms, encoding: "utf8", maxBuffer: 1 << 26 });
 };
@@ -175,6 +175,9 @@ const hostile = [
   ["reduced-motion", "js", repeat("cn(\n", 200000) + '"animate-bounce"'],
   ["reduced-motion", "js", "cn(" + repeat('"animate-bounce", ', 900000) + '"motion-reduce:animate-none")'],
   ["reduced-motion", "js", repeat('cn("motion-safe:animate-bounce");\n', 3400000)],
+  ["reduced-motion", "web", repeat("<a ", 300000), "a.svelte"],
+  ["reduced-motion", "web", repeat('<a "', 300000), "a.svelte"],
+  ["reduced-motion", "web", repeat("<a transition:flyx>", 300000), "a.svelte"],
   ["transition-all", "css", repeat("transition: ", 400000)],
   ["default-lucide", "js", repeat("<svg ", 100000)],
   ["default-lucide", "js", repeat('<svg "', 200000)],
@@ -289,9 +292,9 @@ const hostile = [
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
 ];
-for (const [ruleId, stack, source] of hostile) {
+for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
-    const r = runRule(ruleId, stack, source, 4000);
+    const r = runRule(ruleId, stack, source, 4000, file);
     assert.ifError(r.error);
     assert.strictEqual(r.status, 0);
   });
@@ -761,6 +764,15 @@ test("off-grid-spacing flags odd arbitrary pixel spacing once per file", () => {
   // the minus inside the brackets is the same negative margin (issue #1321)
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[-13px]">x</div>\n', "Card.tsx"), [1]);
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="md:ml-[-7px]">x</div>\n', "Card.tsx"), [1]);
+  // a fractional pixel value of 5 or more is off the grid too (issue #1360)
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[13.5px]">a</div>\n<div className="gap-[6.5px]">b</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="gap-[6.5px]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="-mt-[7.5px]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[-13.5px]">x</div>\n', "Card.tsx"), [1]);
+  for (const src of [
+    '<div className="mt-[14px] p-[0.5px] mt-[2.5px] gap-[4.5px]">x</div>',
+    '<div className="top-[13.5px] w-[6.5px]">x</div>',
+  ]) assert.ok(!flags("off-grid-spacing", src, "Card.tsx"), src);
   for (const src of [
     '<div className="mt-[12px] gap-[2px] -mt-[1px] p-[3px]">x</div>',
     '<div className="top-[13px] left-[7px] w-[13px] max-w-[13px] translate-y-[1px]">x</div>',

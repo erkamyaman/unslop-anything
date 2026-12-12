@@ -66,9 +66,20 @@ test("the hook stays quiet outside such a project unless told --always, and on c
     fs.mkdirSync(path.join(root, "__tests__"));
     const story = path.join(root, "Card.stories.tsx");
     const testInDir = path.join(root, "__tests__", "Card.tsx");
-    fs.writeFileSync(story, SLOP);
-    fs.writeFileSync(testInDir, SLOP);
-    for (const f of [story, testInDir]) {
+    fs.mkdirSync(path.join(root, "dist"));
+    fs.mkdirSync(path.join(root, "src", "__generated__"), { recursive: true });
+    const skipped = [
+      story,
+      testInDir,
+      path.join(root, "dist", "Card.js"),
+      path.join(root, "src", "__generated__", "Card.tsx"),
+      path.join(root, "src", "Card.min.js"),
+    ];
+    for (const f of skipped) {
+      fs.writeFileSync(f, SLOP);
+    }
+
+    for (const f of skipped) {
       for (const args of [[], ["--always"]]) {
         const out = runHook({ tool_input: { file_path: f } }, args, { cwd: root });
         assert.strictEqual(out.status, 0, `${f} ${args}`);
@@ -76,13 +87,62 @@ test("the hook stays quiet outside such a project unless told --always, and on c
       }
     }
     fs.mkdirSync(path.join(root, ".unslop-anything"));
-    for (const f of [story, testInDir]) {
+    for (const f of skipped) {
       for (const args of [[], ["--always"]]) {
         const out = runHook({ tool_input: { file_path: f } }, args, { cwd: root });
         assert.strictEqual(out.status, 0, `${f} ${args}`);
         assert.strictEqual(out.stdout, "", `${f} ${args}`);
       }
     }
+    const card = path.join(root, "src", "Card.tsx");
+    fs.writeFileSync(card, SLOP);
+    for (const args of [[], ["--always"]]) {
+      const out = runHook({ tool_input: { file_path: card } }, args, { cwd: root });
+      assert.match(JSON.parse(out.stdout).hookSpecificOutput.additionalContext, /Card\.tsx after the edit: 1 finding\./, `${args}`);
+    }
+  });
+});
+
+test("the hook says the config is broken instead of going quiet, and other failures stay quiet (issue #1357)", () => {
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    const config = path.join(root, ".unslop-anything", "config.json");
+    const file = path.join(root, "Error.html");
+    fs.writeFileSync(file, SLOP);
+    const context = () => {
+      const out = runHook({ tool_input: { file_path: file } });
+      assert.strictEqual(out.status, 0);
+      assert.notStrictEqual(out.stdout, "", "the hook printed nothing");
+      const output = JSON.parse(out.stdout).hookSpecificOutput;
+      assert.strictEqual(output.hookEventName, "PostToolUse");
+      return output.additionalContext;
+    };
+    const broken = (json, expected) => {
+      fs.writeFileSync(config, json);
+      const text = context();
+      assert.doesNotMatch(text, /\n/, "one line");
+      assert.match(text, expected);
+    };
+
+    const parse = /^unslop-anything could not check Error\.html: Could not parse config .+config\.json: .+[^.]\. Fix the file to turn the check back on\.$/;
+    broken('{ "ignoreRules": ["status-dot"], }\n', parse);
+    // The parse error quotes the file, line breaks included.
+    broken('{\n  "ignoreRules": [\n    "status-dot",\n  ]\n}\n', parse);
+    broken('{ "ignoreRules": ["no-such-rule"] }\n', /^unslop-anything could not check Error\.html: Config .+config\.json: Unknown rule: no-such-rule\. See --list-rules\. Fix the file to turn the check back on\.$/);
+
+    fs.writeFileSync(config, JSON.stringify({ ignoreRules: [" ".repeat(200000) + "x"] }));
+    const hostile = runHook({ tool_input: { file_path: file } }, [], { timeout: 4000 });
+    assert.ifError(hostile.error);
+    assert.match(JSON.parse(hostile.stdout).hookSpecificOutput.additionalContext, /^unslop-anything could not check Error\.html: Config .+config\.json: Unknown rule: x\. See --list-rules\. Fix the file to turn the check back on\.$/);
+
+    for (const payload of ["not json", { tool_input: { file_path: path.join(root, "gone.html") } }]) {
+      const out = runHook(payload);
+      assert.strictEqual(out.status, 0);
+      assert.strictEqual(out.stdout, "");
+    }
+
+    fs.writeFileSync(config, '{ "ignoreRules": ["status-dot"] }\n');
+    assert.match(context(), /^unslop-anything checked Error\.html after the edit: 1 finding\./);
   });
 });
 
