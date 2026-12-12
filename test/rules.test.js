@@ -295,6 +295,7 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["glow-shadow", "js", repeat('shadow-primar shadow-destructiv ', 300000)],
   ["img-no-alt", "js", repeat('<CldImageX <LazyLoadImag ', 300000)],
   ["placeholder-content", "js", repeat("robohash.or avatar.vercel.s boringavatars.co ", 300000)],
   ["em-dash", "js", repeat('>{{ "a \u2014', 300000)],
