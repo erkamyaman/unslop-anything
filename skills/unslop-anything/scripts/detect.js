@@ -8267,8 +8267,9 @@ const rules = [
       // "Most popular" is the pricing card's version of Popular (issue #1351)
       const word = String.raw`(?:New|NEW|Beta|BETA|Hot|HOT|AI|Popular|POPULAR|[Mm]ost\s+[Pp]opular|MOST\s+POPULAR|Trending|TRENDING)!?`;
       const pillClass = /\b(?:badge|pill|chip|tag)\b|(?=.*\brounded(?:-full|-md|-sm)?\b)(?=.*\b(?:text-xs|text-\[1[01]px\]|text-\[0\.\d+rem\])\b)(?=.*\bp[xy]?-)/;
-      for (const m of matches(new RegExp(String.raw`>\s*${word}\s*<\/([A-Za-z][\w.:-]*)\s*>`), code)) {
-        const name = m[1];
+      // #1415: a string literal child, <Badge>{"New"}</Badge>, is the same badge
+      for (const m of matches(new RegExp(String.raw`>\s*(?:${word}|\{\s*(["'\`])${word}\1\s*\})\s*<\/(?<tag>[A-Za-z][\w.:-]*)\s*>`), code)) {
+        const name = m.groups.tag;
         const open = code.lastIndexOf(`<${name}`, m.index);
         if (open === -1) continue;
         const end = walkTag(code, open + name.length + 1);
