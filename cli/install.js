@@ -56,7 +56,7 @@ const usage = `Usage:
   npx unslop-anything --dir <folder>       install into any skills folder
   npx unslop-anything detect [paths...]    scan mobile and web source for slop
   npx unslop-anything record [--check]     record links, fields and handlers before a treatment, then check none went missing
-  npx unslop-anything hook [--project]     run the detector after each edit Claude Code makes (--remove takes it out)
+  npx unslop-anything hook [--project]     run the detector after each edit Claude Code makes, in projects with a .unslop-anything folder (--remove takes it out)
   npx unslop-anything --version            print the package version`;
 
 function option(name) {

@@ -295,6 +295,13 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["decorative-numbering", "web", repeat('<div v-for="f in features"><span>{{ String(i + 1).padStart(2, "0") }}</span>', 200000)],
+  ["accent-word", "js", repeat('<Typography variant="h1">', 300000)],
+  ["accent-word", "js", repeat("<Typography ", 300000)],
+  ["accent-word", "js", repeat("<h1 ", 300000)],
+  ["em-dash", "kotlin", 'Text("' + repeat("a \\u2014", 300000) + '")'],
+  ["static-badge", "js", repeat("> Most" + " ".repeat(20), 300000)],
+  ["static-badge", "js", repeat('<Chip label="Most  ', 300000)],
   ["narrated-ui", "js", "<p>" + repeat("select a b c d e from the ", 300000)],
   ["narrated-ui", "js", "<p>pick" + repeat(" ", 300000) + "a from the list"],
   ["narrated-ui", "js", "<p>" + repeat("choose from the card ", 300000)],
@@ -704,6 +711,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<Chip label="New" />', "Nav.tsx"],
     ['<Badge badgeContent="New"><BellIcon /></Badge>', "Nav.tsx"],
     ["<Chip label={'Beta'} />", "Nav.tsx"],
+    // a pricing card's "Most popular" (issue #1351)
+    ['<span className="badge">Most popular</span>', "Pricing.tsx"],
+    ["<Badge>Most Popular</Badge>", "Pricing.tsx"],
+    ['<Chip label="Most popular" />', "Pricing.tsx"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
@@ -719,6 +730,8 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     // A prop that carries state is not a hard-coded badge.
     ["<Chip label={status} />", "Nav.tsx"],
     ['<Chip label="Stable" />', "Nav.tsx"],
+    ["<p>Most popular questions</p>", "Faq.tsx"],
+    ["{plan.featured && <Badge>Most popular</Badge>}", "Pricing.tsx"],
     ['{item.isNew && <Chip label="New" size="small" />}', "Nav.tsx"],
     ['<Chip label="Paid" size="small" />', "Nav.tsx"],
     ['<input label="New" />', "Nav.tsx"],
@@ -731,7 +744,14 @@ test("decorative-numbering flags 01 and 02 labels on feature cards, not real ste
   assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
   assert.ok(flags("decorative-numbering", "features.map((f, i) => <div><span>0{i + 1}</span><h3>{f.name}</h3></div>)", "Features.tsx"));
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{`${i + 1}`.padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
+  // issue #1353: template loops in Vue, Svelte and Angular
+  assert.ok(flags("decorative-numbering", '<template>\n  <div v-for="(f, i) in features" :key="f.title">\n    <span>{{ String(i + 1).padStart(2, "0") }}</span>\n    <h3>{{ f.title }}</h3>\n  </div>\n</template>\n', "Features.vue"));
+  assert.ok(flags("decorative-numbering", '{#each features as f, i}\n  <div>\n    <span>{String(i + 1).padStart(2, "0")}</span>\n    <h3>{f.title}</h3>\n  </div>\n{/each}\n', "Features.svelte"));
+  assert.ok(flags("decorative-numbering", '<div *ngFor="let f of features; let i = index">\n  <span>{{ (i + 1).toString().padStart(2, "0") }}</span>\n  <h3>{{ f.title }}</h3>\n</div>\n', "features.component.html"));
   for (const [src, file] of [
+    ['<template>\n  <div v-for="(s, i) in steps" :key="s.title">\n    <span>{{ String(i + 1).padStart(2, "0") }}</span>\n    <h3>{{ s.title }}</h3>\n  </div>\n</template>\n', "Features.vue"],
+    ['{#each lessons as l, i}\n  <div>\n    <span>{String(i + 1).padStart(2, "0")}</span>\n    <h3>{l.title}</h3>\n  </div>\n{/each}\n', "Features.svelte"],
+    ['<div *ngFor="let c of chapters; let i = index">\n  <span>{{ (i + 1).toString().padStart(2, "0") }}</span>\n  <h3>{{ c.title }}</h3>\n</div>\n', "features.component.html"],
     ['steps.map((s, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3></div>)', "Features.tsx"],
     ["steps.map((s, i) => <div><span>0{i + 1}</span><h3>{s.title}</h3></div>)", "Features.tsx"],
     ["<h2>How it works</h2><div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "Landing.tsx"],
@@ -922,6 +942,25 @@ test("em-dash flags an em dash between words in short interface copy", () => {
     ["<blockquote>Good tools stay out of the way — mostly.</blockquote>", "Post.tsx"],
     [`<p>${"Long article prose that runs on and on, ".repeat(5)}and then — at last — it ends.</p>`, "Post.tsx"],
   ]) assert.ok(!flags("em-dash", src, file), src);
+
+  // an escaped dash in a string literal (issue #1349)
+  const esc = "\\u" + "2014";
+  for (const [src, file] of [
+    ['Text("Sync your notes \\u{2014} even offline")', "Sync.swift"],
+    [`Text("Sync your notes ${esc} even offline")`, "Sync.kt"],
+    [`Text('Sync your notes ${esc} even offline')`, "sync.dart"],
+    [`<Button title={"Sync your notes ${esc} even offline"} onPress={sync} />`, "Sync.tsx"],
+  ]) {
+    assert.ok(flags("em-dash", src, file), src);
+  }
+
+  for (const [src, file] of [
+    [`Text("${esc}")`, "Lone.kt"],
+    [`<p>Sync ${esc} offline</p>`, "Sync.tsx"],
+    [`<Button title="Sync ${esc} offline" />`, "Sync.tsx"],
+  ]) {
+    assert.ok(!flags("em-dash", src, file), src);
+  }
 });
 
 test("em-dash flags a dash right before an inline tag or expression (issue #1315)", () => {
