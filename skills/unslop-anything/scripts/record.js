@@ -121,6 +121,11 @@ function extract(text, file) {
   each(/\b(?:accessibilityIdentifier|testTag)\(\s*"([^"]+)"/, (m) => add("testid", m[1], m.index));
   each(/\b(?:Key|ValueKey)\(\s*["']([^"']+)["']\s*\)/, (m) => add("testid", m[1], m.index));
 
+  // where a form posts is wiring too: <form action="/login">, <button formAction="/save">
+  if(stack === "js" || stack === "web") {
+    each(/(?<![\w:.-])(?:action|formAction|formaction)\s*=\s*\{?\s*["'`]([^"'`\s{}#][^"'`\s{}]*)["'`]/, (m) => add("link", m[1], m.index));
+  }
+
   if (stack === "web" || stack === "js") each(/(?<![\w:.-])id\s*=\s*\{?\s*["'`]([^"'`\s{}$]+)["'`]/, (m) => add("id", m[1], m.index));
 
   each(/<Route\b[^<>]*?\bpath\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));

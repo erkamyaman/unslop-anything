@@ -39,6 +39,12 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
 });
 
+test("record reads where a form posts as a link", () => {
+  const forms = '<form method="post" action="/login">\n<button formAction="/drafts">Save draft</button>\n</form>\n<form action={save}></form>\n<form action="#"></form>\n<div data-action="open"></div>\n';
+  assert.deepStrictEqual(values(forms, "a.tsx"), ["link /drafts", "link /login"]);
+  assert.deepStrictEqual(values('<form action="/api/subscribe" method="POST"></form>\n', "a.html"), ["link /api/subscribe"]);
+});
+
 test("record reads router calls without picking up ordinary push and replace calls (issue #1279)", () => {
   const source = [
     'name.replace("-", "_");',
