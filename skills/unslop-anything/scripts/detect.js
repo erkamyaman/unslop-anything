@@ -5468,7 +5468,7 @@ const rules = [
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
-        web: /\bswipeBackEnabled\s*:\s*false\b/,
+        web: /(?:(["'])swipeBackEnabled\1|\bswipeBackEnabled)\s*:\s*false\b/,
       }[stack];
       const hits = [...matches(re, code)].map((m) => m.index);
       // Issue #720: catching KEYCODE_BACK in onKeyDown/onKeyUp is the same deprecated Back takeover.

@@ -12745,6 +12745,7 @@ test("back-gesture reports Ionic's swipeBackEnabled: false and swipeGesture fals
   ].join("\n"), "App.tsx"), [1, 3]);
   assert.deepStrictEqual(lines("app.use(IonicVue, { swipeBackEnabled: false });\n", "main.ts"), [1]);
   assert.deepStrictEqual(lines("IonicModule.forRoot({ swipeBackEnabled: false })\n", "app.module.js"), [1]);
+  assert.deepStrictEqual(lines('<script setup>\napp.use(IonicVue, { "swipeBackEnabled": false });\n</script>\n', "App.vue"), [2]);
   assert.deepStrictEqual(lines([
     "<ion-app>",
     '  <ion-router-outlet [swipeGesture]="false"></ion-router-outlet>',
