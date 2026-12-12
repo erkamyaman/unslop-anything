@@ -5203,15 +5203,28 @@ const rules = [
       // A hover reveal is as often a transform as an opacity: the card lifts (translate-y-0),
       // grows (scale-100) or straightens (rotate-0) back into place (#499).
       const revealed = /(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?:(?:opacity-100|block|flex|visible|translate-[xy]-0(?:\.0+)?|scale-100|rotate-0)(?=\s|$)/;
-      for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
-        const classes = m[1] ?? m[2];
-        if (!hidden.test(classes) || !revealed.test(classes)) continue;
+      // A class expression is read as one scope: the strings of a quoted attribute, or the whole
+      // `{...}` expression, so `className={cn("opacity-0", "group-hover:opacity-100")}` and a template
+      // literal `className={`opacity-0 group-hover:opacity-100`}` report too (#1423). Quotes are
+      // dropped so `hidden` and `revealed` see plain classes, and a class split across two strings
+      // of one call still pairs up.
+      const reveals = (scope) => {
+        const classes = scope.replace(/["'`]/g, " ");
+        if (!hidden.test(classes) || !revealed.test(classes)) return false;
         // A translate on one axis is not reset by the other: translate-y-2 with
         // group-hover:translate-x-0 still sits low (#499 review).
         const hiddenAxes = [...classes.matchAll(/(?:^|\s)translate-([xy])-(?!0(?:\.0+)?(?:\s|$))/g)].map((a) => a[1]);
         const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?::[\w./-]+)*?:translate-([xy])-0/g)].map((a) => a[1]);
-        if (hiddenAxes.length && !hiddenAxes.every((axis) => shownAxes.includes(axis))) continue;
-        found.push(m.index);
+        return !hiddenAxes.length || hiddenAxes.every((axis) => shownAxes.includes(axis));
+      };
+      for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
+        if (m[1] !== undefined || m[2] !== undefined) {
+          if (reveals(m[1] ?? m[2])) found.push(m.index);
+          continue;
+        }
+        const open = m.index + m[0].length - 1;
+        const end = closeIndex(code, open);
+        if (end !== -1 && reveals(code.slice(open, end))) found.push(m.index);
       }
       return found;
     },

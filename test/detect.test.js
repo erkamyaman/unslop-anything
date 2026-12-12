@@ -3302,6 +3302,10 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
     '<span className="translate-y-2 group-hover:translate-y-0">Lift</span>',
     '<span className="scale-95 group-hover:scale-100">Grow</span>',
     '<span className="rotate-6 group-hover:rotate-0">Straighten</span>',
+    // The pair may sit in different strings of one cn() / clsx() call, or in a template literal (#1423).
+    '<span className={cn("opacity-0", "group-hover:opacity-100")}>Delete</span>',
+    '<span className={clsx("translate-y-2", "group-hover:translate-y-0")}>Lift</span>',
+    '<span className={`opacity-0 group-hover:opacity-100`}>Delete</span>',
   ];
 
   for (const src of samples) {
@@ -3327,6 +3331,11 @@ test("hover-only ignores ordinary Tailwind hover styles", () => {
   // A translate on one axis is not reset by the other (#499 review).
   assert.deepStrictEqual(
     scanSource('<span className="translate-y-2 group-hover:translate-x-0">x</span>', "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.rule),
+    [],
+  );
+  // The same holds across the strings of one call (#1423).
+  assert.deepStrictEqual(
+    scanSource('<span className={cn("translate-y-2", "group-hover:translate-x-0")}>x</span>', "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.rule),
     [],
   );
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
