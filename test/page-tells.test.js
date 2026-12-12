@@ -95,6 +95,24 @@ test("accent-word flags one colored, italic or highlighted phrase inside a headi
   assert.deepStrictEqual(linesFor("accent-word", '<h4>Ship <span class="text-indigo-600">faster</span></h4>\n', "a.html"), []);
 });
 
+test("accent-word reads MUI's Typography h1 with a colored Box span (issue #1365)", () => {
+  const flagged = [
+    '<Typography variant="h1">Ship <Box component="span" color="primary.main">faster</Box></Typography>\n',
+    '<Typography variant="h2">Ship <Box component={"span"} color={"secondary.main"}>faster</Box></Typography>\n',
+    '<Typography variant={"h3"}>Ship <Box component="span" color="primary.main">faster</Box> today</Typography>\n',
+    '<Typography component="h1" variant="h4">Ship <Box component="span" color="primary.main">faster</Box></Typography>\n',
+    '<Typography variant="h1">Ship <Box component="span" sx={{ color: "primary.main" }}>faster</Box></Typography>\n',
+  ];
+  for (const src of flagged) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
+  const quiet = [
+    // body1 and h4 to h6 are not this heading, and a Box with no colour is not an accent.
+    '<Typography variant="body1">Ship <Box component="span" color="primary.main">faster</Box></Typography>\n',
+    '<Typography variant="h4">Ship <Box component="span" color="primary.main">faster</Box></Typography>\n',
+    '<Typography variant="h1">Ship <Box component="span">faster</Box></Typography>\n',
+  ];
+  for (const src of quiet) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
+});
+
 test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #1194)", () => {
   const flagged = [
     '<Heading fontSize="5xl">Meditation for the <Text as="span" color="green.400">sleepless</Text></Heading>\n',
