@@ -293,6 +293,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>Plan.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["edge-stripe", "js", '"' + repeat("card border-start border-4 border-primary ", 300000)],
+  ["edge-stripe", "js", repeat('"border-start border-4 border-primary card" ', 100000)],
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
 ];
@@ -591,6 +593,7 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     ['<div class="card border-start border-4 border-secondary rounded p-3">x</div>', "feature.html"],
     ['<div class="alert border-start border-4 border-warning rounded p-3" role="alert">Payment failed</div>', "page.html"],
     ['<div class="alert alert-info border-start border-4 border-info rounded p-3">x</div>', "page.html"],
+    ['<div class="border-start border-4 border-danger rounded p-3" role="alert">Payment failed</div>', "page.html"],
   ];
   for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
 });

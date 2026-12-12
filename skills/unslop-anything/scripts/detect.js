@@ -3231,14 +3231,14 @@ const EDGE_QUIET_TAG = /^(?:blockquote|q|td|th|tr|thead|tbody|table|li|ol|ul|a|L
 // The Tailwind width class of a thick, hued one-side border, or null.
 function tailwindStripe(tokens) {
   const widths = tokens.map((t) => TW_SIDE_WIDTH.exec(t)).filter((w) => w && (w[2] ? Number(w[2]) >= 3 : cssPixels(w[3] + w[4]) >= 3));
-  if(widths.length !== 1) {
+  if (widths.length !== 1) {
     return null;
   }
 
   const side = widths[0][1];
   const colored = tokens.some((t) => {
     const c = TW_SIDE_COLOR.exec(t);
-    if(!c || (c[1] && c[1] !== side)) {
+    if (!c || (c[1] && c[1] !== side)) {
       return false;
     }
 
@@ -3251,7 +3251,7 @@ function tailwindStripe(tokens) {
 // Bootstrap's border-start or border-end with border-3..5 and a hued theme color, or null.
 function bootstrapStripe(tokens) {
   const sides = tokens.filter((t) => /^border-(?:start|end)$/.test(t));
-  if(sides.length !== 1 || tokens.includes("border")) {
+  if (sides.length !== 1 || tokens.includes("border")) {
     return null;
   }
 
