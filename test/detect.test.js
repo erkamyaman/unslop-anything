@@ -5352,6 +5352,17 @@ test("glow-shadow catches every chromatic Tailwind shadow color (issue #708)", (
   }
 });
 
+test("glow-shadow catches a shadow in shadcn's primary or destructive token", () => {
+  const glow = (cls) => scanSource(`<Button className="${cls}">Get started</Button>\n`, "Hero.tsx").filter((f) => f.rule === "glow-shadow").map((f) => f.line);
+  for(const cls of ["shadow-lg shadow-primary/50", "shadow-xl shadow-primary/25", "shadow-primary", "shadow-md shadow-destructive/40", "hover:shadow-primary/40"]) {
+    assert.deepStrictEqual(glow(cls), [1], cls);
+  }
+
+  for(const cls of ["shadow-primary-foreground", "shadow-muted/50", "shadow-border", "shadow-background/80", "text-primary"]) {
+    assert.deepStrictEqual(glow(cls), [], cls);
+  }
+});
+
 test("glow-shadow reads a shadow color after an arbitrary shadow property (issue #741)", () => {
   const glow = (cls) =>
     scanSource(`<div className="${cls}" />\n`, "Card.tsx", { kind: "web" })
