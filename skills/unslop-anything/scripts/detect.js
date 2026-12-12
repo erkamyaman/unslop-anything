@@ -4133,9 +4133,18 @@ const rules = [
           const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8})\])(?![\w-])/.exec(m[0]);
           if (!tw || (tw[1] && !accent(tw[1]))) continue;
           if (/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(m[0])) continue;
-          const before = code.slice(Math.max(0, m.index - 300), m.index);
-          const tag = before.slice(before.lastIndexOf("<"));
-          if (/(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]) || /^<(?:button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])[^<>]*$/.test(tag)) {
+          let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
+          if(!isAction) {
+            const winStart = Math.max(0, m.index - 300);
+            const before = code.slice(winStart, m.index);
+            const owner = [...matches(/<(button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])/, before)].pop();
+            if(owner) {
+              const end = jsxTagEnd(code, winStart + owner.index + 1);
+              isAction = end === -1 || end >= m.index;
+            }
+          }
+
+          if(isAction) {
             hits.push(m.index + 1 + tw.index);
             break;
           }
