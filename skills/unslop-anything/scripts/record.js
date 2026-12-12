@@ -61,6 +61,74 @@ function closureBody(code, at) {
   return code.slice(at + head[0].length, at + 200);
 }
 
+function routeTagProps(code, from) {
+  let top = "";
+  let depth = 0;
+  let q = "";
+  let keepQ = false;
+  let keepBrace = false;
+
+  for(let i = from; i < code.length; i++) {
+    const ch = code[i];
+    if(q) {
+      if(keepQ) top += ch;
+      if(ch === "\\") {
+        if(keepQ && i + 1 < code.length) top += code[i + 1];
+        i++;
+        continue;
+      }
+
+      if(ch === q) {
+        q = "";
+        keepQ = false;
+      }
+
+      continue;
+    }
+
+    if(ch === '"' || ch === "'" || ch === "`") {
+      keepQ = (depth === 0 && /\bpath\s*=\s*$/.test(top)) || keepBrace;
+      if(keepQ) top += ch;
+      q = ch;
+      continue;
+    }
+
+    if(ch === "{") {
+      if(depth === 0) {
+        keepBrace = /\bpath\s*=\s*$/.test(top);
+      }
+
+      if(keepBrace) top += ch;
+      depth++;
+      continue;
+    }
+
+    if(ch === "}") {
+      if(depth > 0) {
+        depth--;
+        if(keepBrace) {
+          top += ch;
+          if(depth === 0) keepBrace = false;
+        }
+      }
+
+      continue;
+    }
+
+    if(depth === 0) {
+      if(ch === ">") {
+        return { top, end: i };
+      }
+
+      top += ch;
+    } else if(keepBrace) {
+      top += ch;
+    }
+  }
+
+  return null;
+}
+
 function extract(text, file) {
   const stack = stackForFile(file);
   if (!stack) return [];
@@ -123,7 +191,18 @@ function extract(text, file) {
 
   if (stack === "web" || stack === "js") each(/(?<![\w:.-])id\s*=\s*\{?\s*["'`]([^"'`\s{}$]+)["'`]/, (m) => add("id", m[1], m.index));
 
-  each(/<Route\b[^<>]*?\bpath\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
+  let routeUnclosed = false;
+  each(/<Route\b(?=[\s/>])/, (m) => {
+    if(routeUnclosed) return;
+    const tag = routeTagProps(code, m.index + m[0].length);
+    if(!tag) {
+      routeUnclosed = true;
+      return;
+    }
+
+    const p = /(?:^|\s)path\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/.exec(tag.top);
+    if(p) add("route", p[1], m.index);
+  });
   each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 
