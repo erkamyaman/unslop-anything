@@ -51,9 +51,11 @@ test("record reads router calls without picking up ordinary push and replace cal
     'this.router.navigate(["/y"]);',
     'navigation.navigate("Profile");',
     'history.push("/settings");',
+    'Router.push("/a");',
+    'router?.push("/b");',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
+    "link /a", "link /b", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
   ]);
 });
 
