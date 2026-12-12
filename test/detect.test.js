@@ -4686,7 +4686,7 @@ test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () =>
   assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" fullWidth />\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<VTextField placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
-  for(const [src, file] of [
+  for (const [src, file] of [
     ['<TextField label="Email" placeholder="you@x.com" />\n', "a.tsx"],
     ['<TextField label={t("email")} placeholder="you@x.com" />\n', "a.tsx"],
     ['<label htmlFor="e">Email</label><TextField id="e" placeholder="you@x.com" />\n', "a.tsx"],

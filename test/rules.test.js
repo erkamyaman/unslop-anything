@@ -295,6 +295,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["placeholder-label", "js", repeat('<TextField placeholder="Email" ', 300000)],
+  ["placeholder-label", "web", repeat('<v-text-field placeholder="Email">', 300000)],
   ["staccato-slogan", "xml", repeat('<TextView android:text="Plan. Track. Ship." />', 100000)],
   ["em-dash", "xml", repeat('android:text="', 300000)],
   ["decorative-numbering", "web", repeat('<div v-for="f in features"><span>{{ String(i + 1).padStart(2, "0") }}</span>', 200000)],
