@@ -3151,6 +3151,18 @@ function blankResourceMetadata(text) {
   );
 }
 
+// Where re first matches inside the value (group 2) of an attribute that attr finds, or null
+function firstHit(code, attr, re) {
+  for (const m of matches(attr, code)) {
+    const hit = re.exec(m[2]);
+    if(hit) {
+      return m.index + m[0].indexOf(m[2]) + hit.index;
+    }
+  }
+
+  return null;
+}
+
 function skipSpaces(text, i) {
   while (i < text.length && /\s/.test(text[i])) i++;
   return i;
@@ -3394,7 +3406,7 @@ function readUiTextRuns(code, stack) {
   const runs = [];
   if (stack === "css") return runs;
   if (stack === "localized") {
-    for (const lit of stringLiterals(blankResourceMetadata(code), "js")) runs.push({ start: lit.from, text: lit.contents, tag: null, kind: "resource" });
+    for (const lit of stringLiterals(code, "js")) runs.push({ start: lit.from, text: lit.contents, tag: null, kind: "resource" });
     return runs;
   }
   let markup = code;
@@ -4675,7 +4687,7 @@ const rules = [
     id: "emoji-icon",
     family: "looks-generated",
     severity: "minor",
-    stacks: ["swift", "kotlin", "dart", "js", "web", "xml"],
+    stacks: ["swift", "kotlin", "dart", "js", "web", "xml", "localized"],
     message: "Emoji in interface text, often standing in for an icon.",
     fix: "Use the platform icon set (SF Symbols, Material Symbols) with an accessibility label, or drop it.",
     find({ code, stack }) {
@@ -7089,7 +7101,7 @@ const rules = [
         return cancel.test(text);
       };
       let executable;
-      for (const m of matches(/(?<![\w$.])(?:document(?:\.body)?|window)\s*\.\s*addEventListener\s*\(\s*(["'`])(?:gesture(?:start|change|end)|touchmove)\1\s*,/, code)) {
+      for (const m of matches(/(?<![\w$.])(?:document(?:\.(?:body|documentElement))?|window)\s*\.\s*addEventListener\s*\(\s*(["'`])(?:gesture(?:start|change|end)|touchmove)\1\s*,/, code)) {
         executable ??= blankLiterals(code, "js");
         const open = code.indexOf("(", m.index + m[0].indexOf("addEventListener"));
         const close = closeIndex(code, open, true);
@@ -7109,22 +7121,20 @@ const rules = [
     stacks: null,
     message: "\"Oops\" or \"Something went wrong\": no cause, no next step.",
     fix: "Say what failed in the product's words and what the user can do: retry, check the connection, contact support.",
-    find({ code: raw, stack }) {
-      // A resource file keeps metadata next to the copy: an ARB "@title"/"@description" key or an
-      // xcstrings "comment" is a note for translators, not a user-facing string (#1158 review).
-      const code = stack === "localized" ? blankResourceMetadata(raw) : raw;
+    find({ code, stack }) {
       const hits = [];
       const edge = (i) => /[<>"`{}]/.test(code[i]) || (code[i] === "'" && !proseApostrophe(code, i));
       const answered = /\b(?:check(?:ing)?|contact|reach out|reload|refresh|restart|reconnect|(?:sign|log) (?:back in|in again)|go back|your (?:changes|work|data|draft|files?|progress) (?:is|are|was|were|has|have|will)|nothing (?:was|is|has been) lost|because|server|connection|offline|network|internet|timed out|expired|maintenance)\b/i;
       // The same answer in the languages the dead-end lines are read in; \b does not sit
       // in front of an umlaut or an accent, so these carry no word boundary.
-      const answeredOther = /revisa|inténtalo|intenta|recarga|neu lad|lade[^.]{0,20}\bneu\b|aktualisier|recharg|actualis|contacta|kontaktier|überprüf|versuch|vérifi|réessay|contactez|请重试|重试|检查|联系|再試行|確認|接続/i;
+      const answeredOther = /revisa|inténtalo|intenta|recarga|neu lad|lade[^.]{0,20}\bneu\b|aktualisier|recharg|actualis|contacta|kontaktier|überprüf|versuch|vérifi|réessay|contactez|probeer (?:het )?opnieuw|spróbuj ponownie|tekrar dene|попробуйте|повторите|请重试|重试|检查|联系|再試行|確認|接続/i;
       // "There was a problem" and "Something odd happened" are the same dead end, but only as a
       // UI string: the lookbehind keeps a sentence in prose ("If there was a problem, we log it")
       // out of it.
       // Include "Something has gone wrong" and "Something's gone wrong" (#822), and one adverb
       // before "wrong": "went terribly wrong", "has gone very wrong" (#1188).
-      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone)(?: (?:very|so|[a-z]+ly))? wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\balgo deu errado\b|\bqualcosa è andato storto\b|\bune erreur est survenue\b|\bquelque chose s[’']est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There (?:was a problem|was an error|has been an error)\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
+      // Dutch, Polish, Turkish and Russian too; \b does not know Cyrillic, so that one uses lookarounds (#1437).
+      for (const m of matches(/\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone)(?: (?:very|so|[a-z]+ly))? wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\balgo deu errado\b|\bqualcosa è andato storto\b|\bune erreur est survenue\b|\ber is iets misgegaan\b|\bcoś poszło nie tak\b|\bbir şeyler ters gitti\b|(?<![а-яё])что-то пошло не так(?![а-яё])|\bquelque chose s[’']est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There (?:was a problem|was an error|has been an error)\b|(?<=[>"'`{]\s{0,3})Something odd happened\b/i, code)) {
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
         // "oops" glued to a path, file name, class name or selector is not shown text:
@@ -7159,9 +7169,10 @@ const rules = [
       // So are harness the power, streamline your, transform the way you and boost your
       // productivity: harnessing the power, streamlines your, boosted your productivity (#821).
       // blazing(ly) fast and lightning-fast too (#848).
+      // next-gen and next-generation, but not "the next generation of" (#1425).
       // unlock (the full) potential and unlock the (full) power of, in every form, also when
       // JSX wraps the phrase across source lines (#1106).
-      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\bbest[- ]in[- ]class\b|\bworld[- ]class\b|\bstate[- ]of[- ]the[- ]art\b|\bfuture[- ]proof\b|\bindustry[- ]leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\brevolutionary\s+(?:platform|app|tool|tools?|experience|approach|solution|technology|product|way|new)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamlin(?:e|es|ed|ing) your\b|\bcutting[- ]edge\b|\bharness(?:es|ed|ing)? the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost(?:s|ed|ing)? your productivity\b|\btransform(?:s|ed|ing)? the way you\b|\bblazing(?:ly)?[- ]fast\b|\blightning[- ]fast\b/i;
+      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\bnext[- ]gen(?:eration)?\b(?!\s+of\b)|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\bbest[- ]in[- ]class\b|\bworld[- ]class\b|\bstate[- ]of[- ]the[- ]art\b|\bfuture[- ]proof\b|\bindustry[- ]leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\brevolutionary\s+(?:platform|app|tool|tools?|experience|approach|solution|technology|product|way|new)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamlin(?:e|es|ed|ing) your\b|\bcutting[- ]edge\b|\bharness(?:es|ed|ing)? the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost(?:s|ed|ing)? your productivity\b|\btransform(?:s|ed|ing)? the way you\b|\bblazing(?:ly)?[- ]fast\b|\blightning[- ]fast\b/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // The line up to the match, at most 300 characters back.
@@ -7215,9 +7226,7 @@ const rules = [
     stacks: null,
     message: "A greeting spending prime screen space.",
     fix: "Use that space for what a returning user came to do.",
-    find({ code: raw, file, stack }) {
-      // Same rule as oops-error: labels for translators are not copy (#1158 review).
-      const code = stack === "localized" ? blankResourceMetadata(raw) : raw;
+    find({ code, file, stack }) {
       // Flag the greeting with or without "!": "Welcome back", "Welcome back,
       // Sarah", "Welcome back, {name}", "Welcome back!". Time-of-day greetings
       // ("Good morning", "Good afternoon", "Good evening", "Good ${timeOfDay}")
@@ -7240,10 +7249,11 @@ const rules = [
       // The name may also be an ERB or EJS output tag, or a name in any
       // script: a letter class that reads only A-Z leaves "Welcome back,
       // José" and "Welcome back, 田中" quiet.
+      // "Nice to see you again" stands alone like "Welcome back"; "Nice to see you" needs a name (#1430).
       // A name wrapped in one inline element ("Welcome back, <strong>{name}</strong>",
       // "<b>{{ name }}</b>", #828) is allowed right after the comma.
       const hits = [];
-      const prefixPattern = /\b(?:welcome back|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,\s*$/iu;
+      const prefixPattern = /\b(?:welcome back|(?:nice|good) to see you(?: again)?|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,\s*$/iu;
       const wrappedEndBoundary = /^(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$)/iu;
       let greetingCode;
       // Canonicalize supported opening tags after a greeting comma using the quote- and
@@ -7262,7 +7272,7 @@ const rules = [
         }
       }
       const matchCode = greetingCode ? greetingCode.join("") : code;
-      const welcomeMatches = [...matches(/\b(?:welcome back\s*(?:,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?))?|(?:welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?)|(?:welcome back|welcome|hello|hi|hey|good (?:morning|afternoon|evening)|good \$\{\w+\}|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, matchCode)];
+      const welcomeMatches = [...matches(/\b(?:(?:welcome back|(?:nice|good) to see you again)\s*(?:,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?))?|(?:welcome|(?:nice|good) to see you|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?)|(?:welcome back|welcome|hello|hi|hey|good (?:morning|afternoon|evening)|good \$\{\w+\}|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, matchCode)];
       // A comma-ending string literal concatenated with a variable/member name is
       // equivalent to an interpolated greeting; string literals after `+` are not names.
       const concatenatedNamePattern = /(["'])((?:welcome back|welcome|good (?:morning|afternoon|evening)|hello|hi|hey|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,)\s*\1[ \t]*\+[ \t]*([A-Za-z_$][\w$]*(?:(?:\?\.|\.)[A-Za-z_$][\w$]*)*)(?=[ \t]*(?:\+[ \t]*["'][!?.,;:]+["']|[;),}\]]|[!?.]|\r?\n|$))/giu;
@@ -7274,7 +7284,7 @@ const rules = [
       for (const m of welcomeMatches) {
         // "World", "there", "everyone" and "all" after the comma are not names,
         // and neither is a self-introduction ("Hi, I'm ...", "Hi, I am ...") (#474).
-        const commaGreeting = /^(?:welcome back|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,/i.test(m[0]);
+        const commaGreeting = /^(?:welcome back|(?:nice|good) to see you(?: again)?|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,/i.test(m[0]);
         const comma = commaGreeting ? m[0].indexOf(",") : -1;
         if (comma !== -1) {
           const originalMatch = code.slice(m.index, m.index + m[0].length);
@@ -8055,12 +8065,13 @@ const rules = [
           break;
         }
       }
+      // The physical offsets and corner radii are the same tell as the
+      // margins (reference/rtl.md); the logical inset-inline-*, inset and
+      // border-start-start-radius forms do not match (issue #1033).
+      const physicalCss = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/;
       const sheets = stylesheets(code, stack);
       for (const sheet of sheets) {
-        // The physical offsets and corner radii are the same tell as the
-        // margins (reference/rtl.md); the logical inset-inline-*, inset and
-        // border-start-start-radius forms do not match (issue #1033).
-        const hit = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/.exec(sheet.text);
+        const hit = physicalCss.exec(sheet.text);
         if (hit) {
           hits.push(sheet.offset + hit.index);
           break;
@@ -8084,6 +8095,12 @@ const rules = [
           break;
         }
       }
+      // an inline style attribute in HTML, Vue, Svelte or Angular, and Vue's bound :style object
+      const inline = firstHit(code, /(?<![\w:.-])style\s*=\s*(["'])([^"'\n]*)\1/, physicalCss) ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(")(\{[^"]*\})"/, styleKey);
+      if(inline !== null) {
+        hits.push(inline);
+      }
+
       if (rtlScript.test(code)) {
         const spaced = /(?<![\w:-])tracking-(?:wide|wider|widest|\[(?:0?\.\d*[1-9]|[1-9])[^\]]*\])|(?<![\w-])letter-spacing\s*:\s*(?:0?\.\d*[1-9]|[1-9])/.exec(code);
         if (spaced) hits.push(spaced.index);
@@ -8213,6 +8230,8 @@ const rules = [
         String.raw`\b(?:click|tap|press|hit|use|select|choose|check|toggle|fill (?:out|in)|complete)\s+(?:on\s+)?the\s+(?:(?:[\w-]+|\+)\s+){0,2}?${control}\s+(?:below|above|here)\b`,
         String.raw`\b(?:select|choose|pick)\s+(?:[\w'-]+\s+){0,5}?from\s+the\s+(?:[\w-]+\s+)?${control}\s+(?:below|above)\b`,
         String.raw`\b(?:click|tap|press)\s+(?:below|above)\s+to\b`,
+        // "Enter your email below", "Type your question in the box below" (#1424)
+        String.raw`\b(?:enter|type)\s+(?:[\w'-]+\s+){1,4}?(?:in(?:to)?\s+the\s+(?:[\w-]+\s+)?${control}\s+)?(?:below|above)\b`,
         String.raw`\b(?:below|above),?\s+you(?:['’]ll|\s+will|\s+can)?\s+(?:find|see)\b`,
         String.raw`\bthis\s+(?:page|section|screen|panel|card|chart|graph|table|dashboard|form|widget|area)\s+(?:shows|displays|lists|contains|lets you|allows you to|helps you|is where)\b`,
         String.raw`\bhover\s+(?:over\s+)?(?:a|an|any|each|the)\s+[\w-]+\s+(?:to\s+(?:see|view|reveal|show)|for\s+(?:more\s+)?(?:details|info))\b`,
@@ -8372,9 +8391,11 @@ const rules = [
     find({ code, stack, file }) {
       const stem = path.basename(file).replace(/\.[^.]+$/, "");
       if (/logo|brand|wordmark/i.test(stem)) return [];
+      // styled-components, emotion and styled-jsx write CSS in a template string, so js reads font-weight too
+      const markupWeight = /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/;
       const patterns = {
-        js: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
-        web: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
+        js: markupWeight,
+        web: markupWeight,
         css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\bfont-black\b/,
         swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
         kotlin: /\bFontWeight\.(?:Black|W900)\b/,
@@ -8383,8 +8404,11 @@ const rules = [
       };
       const re = patterns[stack];
       if (!re) return [];
-      const m = re.exec(code);
-      return m ? [m.index] : [];
+      // the font shorthand puts the weight before the size: font: 900 48px/1.1 Inter
+      const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
+      const found = [re.exec(code), shorthand?.exec(code)].filter(Boolean).map((m) => m.index);
+
+      return found.length ? [Math.min(...found)] : [];
     },
   },
   {
@@ -8794,6 +8818,11 @@ function scanSource(text, file, options = {}) {
   // Android's tools: attributes exist only in the layout preview; the build strips them and the
   // user never sees the value. Keep the offsets, blank the value (issue #1041).
   if (stack === "xml") code = code.replace(/(\s)tools:[\w-]+\s*=\s*(?:"[^"]*"|'[^']*')/g, (m) => m.replace(/[^\n]/g, " "));
+  // an ARB "@key" description or an xcstrings "comment" is a note for translators, not copy (#1158)
+  if(stack === "localized") {
+    code = blankResourceMetadata(code);
+  }
+
   // Issue #752: a file that declares the android namespace is Android whatever its root tag, read with comments blanked.
   if (stack === "xml" && !/<(?:LinearLayout|ConstraintLayout|TextView|FrameLayout|RelativeLayout|MaterialCardView|CardView|manifest|application|shape|gradient|resources|androidx\.|android\.support\.|com\.google\.android\.material\.)/.test(text) && !/xmlns:android\s*=\s*["']http:\/\/schemas\.android\.com\/apk\/res\/android["']/.test(code)) return [];
   const starts = lineStarts(text);
