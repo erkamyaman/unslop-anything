@@ -8349,8 +8349,11 @@ const rules = [
       };
       const re = patterns[stack];
       if (!re) return [];
-      const m = re.exec(code);
-      return m ? [m.index] : [];
+      // the font shorthand puts the weight before the size: font: 900 48px/1.1 Inter
+      const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
+      const found = [re.exec(code), shorthand?.exec(code)].filter(Boolean).map((m) => m.index);
+
+      return found.length ? [Math.min(...found)] : [];
     },
   },
   {

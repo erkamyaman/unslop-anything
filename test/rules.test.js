@@ -838,6 +838,26 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
   ]) assert.ok(!flags("heavy-weight", src, file), src);
 });
 
+test("heavy-weight reads a 900 weight in the font shorthand", () => {
+  for(const [src, file] of [
+    ["h1 { font: 900 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font: italic 900 48px Inter; }\n", "hero.css"],
+    ['<h1 style="font: 900 48px Inter">A</h1>\n', "index.html"],
+    ["<style>h1 { font: 900 3rem Inter }</style>\n", "Hero.vue"],
+    ['<h1 style={{ font: "900 48px Inter" }}>A</h1>\n', "Hero.tsx"],
+  ]) {
+    assert.ok(flags("heavy-weight", src, file), src);
+  }
+
+  for(const [src, file] of [
+    ["h1 { font: 700 48px/1.1 system-ui; }\n", "hero.css"],
+    ["h1 { font-size: 900px; }\n", "hero.css"],
+    ["h1 { font: 900 48px Inter; }\n", "Logo.css"],
+  ]) {
+    assert.ok(!flags("heavy-weight", src, file), src);
+  }
+});
+
 test("heavy-weight flags SwiftUI .weight(.black), UIKit UIFont.Weight.black, and Compose FontWeight.W900 (issue #1312)", () => {
   for (const [src, file] of [
     ['Text("Orders").font(.largeTitle.weight(.black))', "Orders.swift"],
