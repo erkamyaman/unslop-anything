@@ -1739,7 +1739,7 @@ function styleRules(css, includeOuter = false) {
         const enclosing = open.filter((block) => !block.prelude.startsWith("@"));
         const parents = enclosing.map((block) => block.prelude);
         const parentAt = enclosing.map((block) => block.at);
-        const entry = { prelude: rule.prelude, start: rule.start, end: m.index, conditions, parents, parentAt };
+        const entry = { prelude: rule.prelude, at: rule.at, start: rule.start, end: m.index, conditions, parents, parentAt };
         if (includeOuter) entry.ranges = [...(rule.segments ?? []), [rule.segmentStart ?? rule.start, m.index]];
         rules.push(entry);
       }
@@ -3533,6 +3533,153 @@ function jsStyleDeclarations(body) {
   return out;
 }
 
+// ---------- helpers for default-accent and the plain CSS forms of icon-tile, decorative-blob and edge-stripe ----------
+
+// Tailwind's indigo, violet and purple at 500, 600 and 700: the v3 hex values, then v4's oklch ones in hex.
+const TAILWIND_DEFAULT_ACCENTS = [
+  "6366F1", "4F46E5", "4338CA", "8B5CF6", "7C3AED", "6D28D9", "A855F7", "9333EA", "7E22CE",
+  "615FFF", "4F39F6", "432DD7", "8E51FF", "7F22FE", "7008E7", "AD46FF", "9810FA", "8200DB",
+];
+
+// One of those accents, or a color within a small RGB distance of one: #4b3ff0 is indigo-600 nudged.
+function isDefaultAccent(hex) {
+  const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(hex);
+  return TAILWIND_DEFAULT_ACCENTS.some((t) => {
+    const [tr, tg, tb] = rgb(t);
+    return Math.hypot(r - tr, g - tg, b - tb) <= 20;
+  });
+}
+
+// A value that is one flat color, as uppercase hex, or null: a hex, a color function, or shadcn's
+// bare "243 75% 59%" HSL triplet. A gradient, a var() or a list of colors is not one flat color.
+function flatCssColor(value) {
+  const v = value.replace(/!important/i, "").trim();
+  if (/^#[\da-f]{3,8}$/i.test(v)) return hexColors(v, "css")[0] ?? null;
+  if (/^(?:rgba?|hsla?|oklch|oklab)\([^()]*\)$/i.test(v)) return cssFunctionColors(v)[0] ?? null;
+  if (/^\d+(?:\.\d+)?(?:deg)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%$/.test(v)) return cssFunctionColors(`hsl(${v})`)[0] ?? null;
+  return null;
+}
+
+// The custom properties a stylesheet defines, the first definition of each name.
+function cssCustomProperties(css) {
+  const props = new Map();
+  for (const m of matches(/(?<![\w-])--([\w-]+)\s*:\s*([^;{}]*)/, css)) {
+    if (!props.has(m[1])) props.set(m[1], m[2].trim());
+  }
+  return props;
+}
+
+// A value with its var(--x) references replaced by the stylesheet's own definitions, three levels deep.
+function resolveCssVars(value, props) {
+  let v = value;
+  for (let depth = 0; depth < 3 && v.length < 2000 && v.includes("var("); depth++) {
+    v = v.replace(/var\(\s*--([\w-]+)\s*(?:,\s*([^()]*))?\)/g, (all, name, fallback) => props.get(name) ?? fallback ?? all);
+  }
+  return v;
+}
+
+function lastDeclaration(decls, prop) {
+  for (let i = decls.length - 1; i >= 0; i--) {
+    if (decls[i][0] === prop) return decls[i][1];
+  }
+  return undefined;
+}
+
+// Every selector of a stylesheet's plain rules, outside @media and other conditions, with the
+// declarations of each rule that names it so far: `.hero::before, .hero::after { ... }` draws two
+// blobs and `.hero::before { background: ... }` paints one. onRule(selector, decls, rule) runs after
+// each rule adds to a selector. A selector is read for its first 32 rules and a stylesheet up to a
+// budget, which can only lose a finding in a pathological file. Returns the selectors with their declarations.
+function eachSelectorRule(css, onRule) {
+  const seen = new Map();
+  let spent = 0;
+  for (const rule of styleRules(css)) {
+    if (rule.prelude.startsWith("@") || rule.conditions.length) continue;
+    const decls = cssDeclarations(css.slice(rule.start, rule.end));
+    if (!decls.length) continue;
+    for (const raw of splitCssValue(nestedSelector(rule), ",")) {
+      const selector = raw.replace(/::?(before|after)\b/gi, "::$1").replace(/\s+/g, " ").trim();
+      let all = seen.get(selector);
+      if (!all) seen.set(selector, (all = { decls: [], rules: 0 }));
+      if (all.rules++ >= 32) continue;
+      all.decls.push(...decls);
+      spent += all.decls.length;
+      if (spent > 1_000_000) return seen;
+      onRule(selector, all.decls, rule);
+    }
+  }
+  return seen;
+}
+
+// A pale tint or a faint wash of a color, what an icon tile sits on: a light hued color, a hued
+// color at 4-25% alpha, or color-mix() of a hued color at 4-25% into transparent or white.
+function paleTint(value) {
+  for (const m of matches(/#[\da-f]{6}([\da-f]{2})\b|\b(?:rgba?|hsla?)\([^()]*?[,/]\s*(\d*\.?\d+)(%?)\s*\)/i, value)) {
+    const alpha = m[1] ? parseInt(m[1], 16) / 255 : Number(m[2]) / (m[3] ? 100 : 1);
+    const color = [...hexColors(m[0], "css"), ...cssFunctionColors(m[0])][0];
+    if (alpha >= 0.04 && alpha <= 0.25 && color && isSaturated(color)) return true;
+  }
+  const mix = /color-mix\(\s*in\s+[\w-]+\s*,\s*([^,()]+(?:\([^()]*\))?)\s+(\d{1,3}(?:\.\d+)?)%\s*,\s*(?:transparent|white|#fff(?:fff)?)\s*\)/i.exec(value);
+  if (mix && +mix[2] >= 4 && +mix[2] <= 25 && huedCssColor(mix[1])) return true;
+  return [...hexColors(value, "css"), ...cssFunctionColors(value)].some((hex) => {
+    const { s, l } = hexToHsl(hex);
+    return s >= 0.25 && l >= 0.85 && l < 0.985;
+  });
+}
+
+// A rule that draws a 28-56px square icon tile: rounded but not round, its content centered with
+// flex or grid, on a pale tint. var() values are read from the stylesheet's own definitions.
+function cssIconTile(decls, props) {
+  const get = (prop) => resolveCssVars(lastDeclaration(decls, prop) ?? "", props).trim().toLowerCase();
+  const width = cssPixels(get("width"));
+  if (!(width >= 28 && width <= 56) || cssPixels(get("height")) !== width) return false;
+  const radius = cssPixels(get("border-radius").split(/\s+/)[0]);
+  if (!(radius >= 4 && radius < width / 2)) return false;
+  if (!/^(?:inline-)?(?:flex|grid)$/.test(get("display"))) return false;
+  if (get("align-items") !== "center" && get("justify-content") !== "center" && get("place-items") !== "center") return false;
+  return ["background", "background-color", "background-image"].some((prop) => paleTint(get(prop)));
+}
+
+// The plain CSS blob of decorative-blob: absolute or fixed, fully rounded, blurred 40px or more,
+// on a colored background (#574, #1144).
+function cssBlob(body) {
+  if (!/(?<![\w-])position\s*:\s*(?:absolute|fixed)\b/i.test(body)) return false;
+  // Full circle: 50%/100%, or a large px radius (Tailwind rounded-full is 9999px).
+  if (!/(?<![\w-])border-radius\s*:\s*(?:50%|100%|(?:\d{3,}(?:\.\d+)?px)\b)/i.test(body)) return false;
+  const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(\d+(?:\.\d+)?)(px|rem|em)\s*\)/i.exec(body);
+  const blurPx = blur ? +blur[1] * (blur[2].toLowerCase() === "px" ? 1 : 16) : 0;
+  if (!blur || blurPx < 40) return false;
+  const bgs = [...matches(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;{}]+)/gi, body)].map((b) => b[1]);
+  const tinted = (v) => [...hexColors(v, "css"), ...cssFunctionColors(v)].some(isSaturated) || SLOP_COLOR_NAME.test(v);
+  return bgs.some(tinted);
+}
+
+// A ::before or ::after drawn as a hued bar 3-8px thick along one whole side of its box:
+// absolute, pinned to that side and to both ends (or 100% long).
+function pseudoStripe(decls) {
+  const get = (prop) => lastDeclaration(decls, prop)?.trim().toLowerCase();
+  if (get("position") !== "absolute") return false;
+  const side = { top: get("top") ?? get("inset-block-start"), right: get("right") ?? get("inset-inline-end"), bottom: get("bottom") ?? get("inset-block-end"), left: get("left") ?? get("inset-inline-start") };
+  const inset = get("inset")?.split(/\s+/);
+  if (inset) {
+    const [t, r = t, b = t, l = r] = inset;
+    side.top ??= t;
+    side.right ??= r;
+    side.bottom ??= b;
+    side.left ??= l;
+  }
+  const zero = (v) => v !== undefined && /^0(?:px|rem|em|%)?$/.test(v);
+  const thick = (v) => cssPixels(v ?? "") >= 3 && cssPixels(v ?? "") <= 8;
+  const vertical = zero(side.left) !== zero(side.right) && ((zero(side.top) && zero(side.bottom)) || get("height") === "100%") && thick(get("width"));
+  const horizontal = zero(side.top) !== zero(side.bottom) && ((zero(side.left) && zero(side.right)) || get("width") === "100%") && thick(get("height"));
+  if (!vertical && !horizontal) return false;
+  return ["background", "background-color", "background-image"].some((prop) => {
+    const value = lastDeclaration(decls, prop);
+    return value !== undefined && huedCssColor(value);
+  });
+}
+
 // #1416: UIKit's setTitle("...", for:) and Android's setText("...") hand the string to the screen too
 const UI_TEXT_SETTER = /\b(?:setTitle|setText)\s*\(\s*(["'])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
 const UI_TEXT_ATTRIBUTE = /(?<![\w-])(?<!\b(?:const|let|var|this\.)\s*)(?:title|label|description|subtitle|caption|helperText|helper-text|hint|message|tagline|heading|subheading|eyebrow|footnote|cta|text|aria-label)\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(["'`])((?:(?!\3)[^\\\n]|\\.)*)\3\s*\})/g;
@@ -3925,6 +4072,75 @@ const rules = [
       const hits = [matches(re, code).next(), cra && matches(cra, code).next(), flutterSeed && matches(flutterSeed, code).next()]
         .filter((h) => h && !h.done)
         .map((h) => h.value.index);
+      return hits.length ? [Math.min(...hits)] : [];
+    },
+  },
+  {
+    // Tailwind's indigo or violet as the accent role, once per file like template-theme. A file
+    // template-theme already reports stays quiet, gradients are slop-gradient's and blobs decorative-blob's.
+    id: "default-accent",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["js", "web", "css"],
+    message: "The accent is Tailwind's indigo or violet, the default color of generated pages (first use in this file).",
+    fix: "Pick the product's own accent. If that indigo really is the brand, record it as a Keep line under Brand in .unslop-anything/chart.md.",
+    find({ code, stack, file }) {
+      const stem = path.basename(file).replace(/\.[^.]+$/, "");
+      const lastWord = stem.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z\d]+/).filter(Boolean).pop();
+      if (/^(?:icons?|logos?|brands?)$/i.test(lastWord || "")) return [];
+      if (rules.find((r) => r.id === "template-theme").find({ code, stack, file }).length) return [];
+      const accent = (value) => {
+        const hex = flatCssColor(value);
+        return hex !== null && isDefaultAccent(hex);
+      };
+      const hits = [];
+      // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...
+      const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}\n]+)/i;
+      const sheets = stack === "js" ? [{ text: code, offset: 0 }] : stylesheets(code, stack);
+      for (const sheet of sheets) {
+        const found = [...matches(token, sheet.text)].find((m) => accent(m[1]));
+        if (found) hits.push(sheet.offset + found.index);
+        if (stack === "js") continue;
+        // A button or call to action painted with it, directly or through a var().
+        const props = cssCustomProperties(sheet.text);
+        for (const rule of styleRules(sheet.text)) {
+          if (!/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(rule.prelude)) continue;
+          const decls = cssDeclarations(sheet.text.slice(rule.start, rule.end));
+          if (decls.some(([prop, value]) => /^background(?:-color)?$/.test(prop) && accent(resolveCssVars(value, props)))) {
+            hits.push(sheet.offset + rule.at);
+            break;
+          }
+        }
+      }
+      // The browser's theme color: <meta name="theme-color">, Next.js themeColor, a PWA manifest's theme_color.
+      if (stack === "web") {
+        for (const m of matches(/<meta\b[^<>]*>/i, code)) {
+          const content = /\scontent\s*=\s*["']([^"']*)["']/i.exec(m[0]);
+          if (/\sname\s*=\s*["']theme-color["']/i.test(m[0]) && content && accent(content[1])) {
+            hits.push(m.index);
+            break;
+          }
+        }
+      }
+      if (stack === "js") {
+        const key = /(?<![\w$-])["']?(?:themeColor|theme_color|primary|accent|brand|main)["']?\s*:\s*["'`]([^"'`\n]{3,40})["'`]/;
+        const found = [...matches(key, code)].find((m) => accent(m[1]));
+        if (found) hits.push(found.index);
+      }
+      // Tailwind on a button or link: bg-indigo-600, bg-violet-500, bg-[#4f46e5].
+      if (stack !== "css") {
+        for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+          const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8})\])(?![\w-])/.exec(m[0]);
+          if (!tw || (tw[1] && !accent(tw[1]))) continue;
+          if (/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(m[0])) continue;
+          const before = code.slice(Math.max(0, m.index - 300), m.index);
+          const tag = before.slice(before.lastIndexOf("<"));
+          if (/(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]) || /^<(?:button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])[^<>]*$/.test(tag)) {
+            hits.push(m.index + 1 + tw.index);
+            break;
+          }
+        }
+      }
       return hits.length ? [Math.min(...hits)] : [];
     },
   },
@@ -5992,7 +6208,7 @@ const rules = [
     id: "icon-tile",
     family: "looks-generated",
     severity: "minor",
-    stacks: ["js", "web", "swift", "kotlin", "dart"],
+    stacks: ["js", "web", "css", "swift", "kotlin", "dart"],
     message: "Icon in a tinted rounded square, the generated default for every row and feature card.",
     fix: "Put the icon inline in the text color, or drop it. Keep a tile only where the shape carries meaning, like an app icon.",
     find({ code, stack }) {
@@ -6168,6 +6384,26 @@ const rules = [
         }
       }
 
+      // Plain CSS: the same tile as one rule, named as an icon (.feature-icon, .card .ic) or holding an svg, img or i.
+      for (const sheet of stylesheets(code, stack)) {
+        const props = cssCustomProperties(sheet.text);
+        const sheetRules = styleRules(sheet.text);
+        const holders = new Set();
+        for (const rule of sheetRules) {
+          for (const selector of splitCssValue(nestedSelector(rule), ",")) {
+            const child = /[\s>](?:svg|img|i)$/.exec(selector);
+            if (child) holders.add(selector.slice(0, child.index).replace(/[\s>]+$/, "").replace(/\s+/g, " "));
+          }
+        }
+        for (const rule of sheetRules) {
+          if (rule.prelude.startsWith("@")) continue;
+          const selectors = splitCssValue(nestedSelector(rule), ",").map((s) => s.replace(/\s+/g, " "));
+          const compound = (s) => s.slice(Math.max(s.lastIndexOf(" "), s.lastIndexOf(">"), s.lastIndexOf("+"), s.lastIndexOf("~")) + 1);
+          const iconLike = selectors.some((s) => holders.has(s) || /(?:^|[.#_-])(?:ic|icon|ico|glyph|symbol)(?:$|[-_:[])/i.test(compound(s)));
+          if (iconLike && cssIconTile(cssDeclarations(sheet.text.slice(rule.start, rule.end)), props)) hits.push(sheet.offset + rule.at);
+        }
+      }
+
       return hits;
     },
   },
@@ -6175,7 +6411,7 @@ const rules = [
     // Blurred colored blob behind a hero (#393). A Tailwind class string with
     // an absolute or fixed, fully rounded, heavily blurred, colored element.
     // backdrop-blur-* is glass-everywhere, and gray-family blobs are neutral.
-    // Plain CSS (#574): the same four parts in one stylesheet rule.
+    // Plain CSS (#574): the same four parts in one stylesheet rule, or in rules that name the same selector.
     id: "decorative-blob",
     family: "looks-generated",
     severity: "minor",
@@ -6252,20 +6488,15 @@ const rules = [
       // and a non-gray background. backdrop-filter is glass-everywhere.
       for (const sheet of stylesheets(code, stack)) {
         for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
-          const body = m[1];
-          if (!/(?<![\w-])position\s*:\s*(?:absolute|fixed)\b/i.test(body)) continue;
-          // Full circle: 50%/100%, or a large px radius (Tailwind rounded-full is 9999px).
-          if (!/(?<![\w-])border-radius\s*:\s*(?:50%|100%|(?:\d{3,}(?:\.\d+)?px)\b)/i.test(body)) continue;
-          const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(\d+(?:\.\d+)?)(px|rem|em)\s*\)/i.exec(body);
-          const blurPx = blur ? +blur[1] * (blur[2].toLowerCase() === "px" ? 1 : 16) : 0;
-          if (!blur || blurPx < 40) continue;
-          // A gradient blob is usually written as background-image: radial-gradient(...) (#1144).
-          const bgs = [...matches(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;{}]+)/gi, body)].map((b) => b[1]);
-          if (!bgs.length) continue;
-          const tinted = (v) => [...hexColors(v, "css"), ...cssFunctionColors(v)].some(isSaturated) || SLOP_COLOR_NAME.test(v);
-          if (!bgs.some(tinted)) continue;
-          hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
+          if (cssBlob(m[1])) hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
         }
+        // One rule shapes and blurs .hero::before and .hero::after, and the next colors each one.
+        const done = new Set();
+        eachSelectorRule(sheet.text, (selector, decls, rule) => {
+          if (done.has(selector) || !cssBlob(decls.map(([prop, value]) => `${prop}:${value}`).join(";"))) return;
+          done.add(selector);
+          if (!cssBlob(sheet.text.slice(rule.start, rule.end))) hits.push(sheet.offset + rule.at);
+        });
       }
       return hits;
     },
@@ -8670,6 +8901,23 @@ const rules = [
           const at = sheet.text.slice(rule.start, rule.end).search(new RegExp(`border-${sides[0]}`));
           hits.push(sheet.offset + rule.start + Math.max(0, at));
         }
+        // The same stripe drawn by a ::before or ::after bar along one side of a card, often
+        // shaped in one rule and colored per card in the next.
+        const stripes = new Map();
+        const boxes = eachSelectorRule(sheet.text, (selector, decls, rule) => {
+          if (stripes.has(selector) || !selector.endsWith("::before") && !selector.endsWith("::after") || EDGE_QUIET_SELECTOR.test(selector)) return;
+          if (pseudoStripe(decls)) stripes.set(selector, sheet.offset + rule.at);
+        });
+        for (const [selector, at] of stripes) {
+          const own = selector.replace(/::(?:before|after)$/, "");
+          let end = own.length;
+          for (let m; (m = /(?::(?:first|last|only)-(?:child|of-type)|:nth-(?:last-)?(?:child|of-type)\([^()]{0,40}\))$/.exec(own.slice(Math.max(0, end - 64), end))); ) {
+            end -= m[0].length;
+          }
+          const host = own.slice(0, end);
+          const box = boxes.get(host)?.decls ?? boxes.get(own)?.decls;
+          if (box && cssCardBox(box)) hits.push(at);
+        }
       }
       return hits.sort((a, b) => a - b);
     },
@@ -8890,6 +9138,46 @@ const rules = [
         if (n >= 5 && n % 2 !== 0) return [m.index];
       }
       return [];
+    },
+  },
+  {
+    // Radii and weights picked one rule at a time: 9 or more corner radii (pills and circles of
+    // 99px or more, percentages and var() aside), or 7 or more font weights, in one file's CSS.
+    // Tailwind's whole radius scale is 7 values and a usual type scale 4 to 6 weights.
+    id: "token-sprawl",
+    family: "looks-generated",
+    severity: "minor",
+    stacks: ["web", "css"],
+    message: "Many one-off corner radii or font weights in one stylesheet instead of a few steps from a scale (where the count passes the limit).",
+    fix: "Pick a short scale, such as three radii and four weights, keep it in custom properties, and use only those. Merge values a pixel or fifty weight apart.",
+    find({ code, stack }) {
+      const radii = new Set();
+      const weights = new Set();
+      const hits = [];
+      for (const sheet of stylesheets(code, stack)) {
+        // A weight in @font-face names the font file's range, not a choice of weight.
+        const faces = [...matches(/@font-face\s*\{[^{}]*\}/i, sheet.text)].map((m) => [m.index, m.index + m[0].length]);
+        let face = 0;
+        for (const m of matches(/(?<![\w-])(border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius|font-weight)\s*:\s*([^;{}]*)/i, sheet.text)) {
+          while (face < faces.length && faces[face][1] <= m.index) face++;
+          if (face < faces.length && faces[face][0] <= m.index) continue;
+          if (/weight/i.test(m[1])) {
+            const value = m[2].trim().toLowerCase();
+            const weight = { bold: 700, normal: 400 }[value] ?? (/^\d{1,4}(?:\.\d+)?$/.test(value) ? Number(value) : NaN);
+            if (!(weight >= 1 && weight <= 1000)) continue;
+            weights.add(weight);
+            if (weights.size === 7) hits.push(sheet.offset + m.index);
+            continue;
+          }
+          for (const part of m[2].trim().split(/[\s/]+/)) {
+            const px = cssPixels(part);
+            if (!(px > 0 && px < 99)) continue;
+            radii.add(Math.round(px * 100) / 100);
+            if (radii.size === 9) hits.push(sheet.offset + m.index);
+          }
+        }
+      }
+      return hits.length ? [Math.min(...hits)] : [];
     },
   },
   {
