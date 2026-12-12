@@ -8452,7 +8452,7 @@ const rules = [
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
           if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
           const lower = tag.toLowerCase();
-          const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(attrs);
+          const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/.exec(attrs);
           // A CSS module member names the same class: className={styles.accent},
           // className={styles["accent"]} or Vue's :class="$style.accent" (issue #1152).
           // Only the tag's own className / :class attribute counts, not data-className or
@@ -8460,7 +8460,15 @@ const rules = [
           const ownAttr = ownTagAttributeScanner(attrs, 0);
           const moduleClass = [...matches(/(?<=\s)(?:className\s*=\s*\{|:class\s*=\s*["'])\s*(?:\$style|\w*[sS]tyles|classes|css|cls|s)\s*(?:\.\s*([\w$]+)|\[\s*["'`]([\w-]+)["'`]\s*\])\s*(?:\}|["'])/, attrs)]
             .find((m) => ownAttr(m.index));
-          const staticClass = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+          let staticClass = classes ? (classes[1] ?? classes[2] ?? "") : "";
+          if(classes && classes[1] === undefined && classes[2] === undefined) {
+            const braceAt = classes.index + classes[0].length - 1;
+            const end = closeIndex(attrs, braceAt);
+            const expr = attrs.slice(braceAt + 1, end === -1 ? attrs.length : end - 1);
+            staticClass = [...expr.matchAll(/(["'])([^"']*)\1|`([^`]*)`/g)]
+              .map((s) => s[2] ?? s[3].replace(/\$\{[^}]*\}/g, " "))
+              .join(" ");
+          }
           const classText = moduleClass ? `${staticClass} ${moduleClass[1] ?? moduleClass[2]}` : staticClass;
           const styled = /\bstyle\s*=\s*(?:["'][^"']*\bcolor\s*:|\{\{[^}]*\bcolor\s*:)/i.test(attrs);
           if (lower === "em" || lower === "i" || lower === "mark" || lower === "u" || styled || colorClass.test(` ${classText}`)) accents.push(c);
