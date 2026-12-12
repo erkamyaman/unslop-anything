@@ -868,6 +868,26 @@ test("buzzword-copy flags game-changing and game-changers (issue #717)", () => {
   ].join("\n") + "\n", "Hero.tsx"), []);
 });
 
+test("buzzword-copy flags next-gen and next-generation (issue #1425)", () => {
+  const buzz = (src) => scanSource(src, "Hero.tsx").filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  const hero = [
+    "<p>The next-generation platform for your team.</p>",
+    "<p>Next-gen analytics for modern apps.</p>",
+    "<p>The next generation platform.</p>",
+    "<p>A cutting-edge platform for your team.</p>",
+  ].join("\n") + "\n";
+  assert.deepStrictEqual(buzz(hero), [1, 2, 3, 4]);
+
+  // A plain noun phrase and identifiers stay quiet
+  for(const src of [
+    "<p>Teaching the next generation of students.</p>\n",
+    "const nextGenId = 1;\n",
+    '<div className="next-gen-banner">New</div>\n',
+  ]) {
+    assert.deepStrictEqual(buzz(src), [], src);
+  }
+});
+
 test("buzzword-copy flags every form of unleash and elevate your (issue #785)", () => {
   const buzz = (src, file = "Hero.tsx") => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
   const hero = [
