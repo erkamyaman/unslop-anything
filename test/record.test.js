@@ -57,6 +57,21 @@ test("record reads router calls without picking up ordinary push and replace cal
   assert.deepStrictEqual(values(source, "a.tsx"), [
     "link /a", "link /b", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
   ]);
+
+  // Flutter's Navigator and go_router (issue #1354)
+  const dart = [
+    "Navigator.pushNamed(context, '/settings');",
+    "Navigator.of(context).pushNamed('/billing');",
+    "Navigator.pushReplacementNamed(context, '/login');",
+    "context.go('/profile');",
+    "context.push('/orders');",
+    "GoRouter.of(context).go('/cart');",
+    "items.push('featured');",
+    "stream.go('/nope');",
+  ].join("\n");
+  assert.deepStrictEqual(values(dart, "a.dart"), [
+    "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings",
+  ]);
 });
 
 test("record reads native handlers, test tags and routes", () => {
