@@ -653,8 +653,11 @@ test("staccato-slogan flags one-word sentences in a row and leaves real sentence
     ['const hero = { title: "Fast. Private. Yours." };', "copy.ts"],
     ["<h2>\n  Write.\n  Review.\n  Publish.\n</h2>", "Hero.vue"],
     ['{ "heroTitle": "Plan. Track. Ship." }', "app_en.arb"],
+    // capitals (issue #1350)
+    ["<h1>PLAN. TRACK. SHIP.</h1>", "Hero.tsx"],
+    ["<h1>FAST. SIMPLE. SECURE.</h1>", "Hero.tsx"],
   ]) assert.ok(flags("staccato-slogan", src, file), src);
-  for (const src of ["<h1>Plan your week.</h1>", "<p>Invalid email. Try again.</p>", "<h1>Build faster. Ship smarter.</h1>", "<p>Done. Saved.</p>", "<p>Step 1. Step 2. Step 3.</p>"]) {
+  for (const src of ["<h1>Plan your week.</h1>", "<p>Invalid email. Try again.</p>", "<h1>Build faster. Ship smarter.</h1>", "<p>Done. Saved.</p>", "<p>Step 1. Step 2. Step 3.</p>", "<h1>FAQ. API. SDK.</h1>", "<h1>PLAN YOUR WEEK. TRACK IT.</h1>"]) {
     assert.ok(!flags("staccato-slogan", src, "Hero.tsx"), src);
   }
 });

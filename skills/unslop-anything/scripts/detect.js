@@ -1072,6 +1072,18 @@ function isEmptyBackdrop(code, name, end, own) {
   return closing.test(code.slice(end + 1));
 }
 
+const STACCATO_SLOGAN = /^(?:\p{Lu}[\p{Ll}'’-]+[.!]\s+){2,4}\p{Lu}[\p{Ll}'’-]+[.!]$/u;
+const STACCATO_CAPS = /^(?:\p{Lu}[\p{Lu}'’-]+[.!]\s+){2,4}\p{Lu}[\p{Lu}'’-]+[.!]$/u;
+
+// "Plan. Track. Ship.", or the same in capitals unless every word is a short acronym (issue #1350)
+function isStaccatoSlogan(text) {
+  if(STACCATO_SLOGAN.test(text)) {
+    return true;
+  }
+
+  return STACCATO_CAPS.test(text) && /\p{Lu}{4}/u.test(text);
+}
+
 // Walks an opening tag from `from` and returns the index of its closing ">", or -1. A > inside a
 // quoted attribute value (title="a > b") does not end the tag, and a brace inside a string or a
 // regex literal in an expression (onLoad={() => f("}")}) does not close it. `own(i, quote)`
@@ -8140,7 +8152,6 @@ const rules = [
     message: "A slogan of one-word sentences (\"Plan. Track. Ship.\"): the generated tagline.",
     fix: "Say what the product does for the user in one plain sentence, or let the product name and a screenshot carry it.",
     find({ code, stack }) {
-      const slogan = /^(?:\p{Lu}[\p{Ll}'’-]+[.!]\s+){2,4}\p{Lu}[\p{Ll}'’-]+[.!]$/u;
       const inlineGap = /^\s*(?:<\/?(?:span|em|strong|b|i|mark|br)(?=[\s/>])[^<>]*>\s*)+$/i;
       const hits = [];
       const markupRuns = [];
@@ -8150,7 +8161,7 @@ const rules = [
           continue;
         }
         const text = run.text.trim();
-        if (!slogan.test(text)) continue;
+        if (!isStaccatoSlogan(text)) continue;
         const at = run.start + run.text.indexOf(text);
         if (shownRun(code, stack, at)) hits.push(at);
       }
@@ -8165,7 +8176,7 @@ const rules = [
           j++;
         }
         i = j - 1;
-        if (!slogan.test(combined)) continue;
+        if (!isStaccatoSlogan(combined)) continue;
         const at = first.start + (first.text.length - first.text.trimStart().length);
         if (shownRun(code, stack, at)) hits.push(at);
       }
