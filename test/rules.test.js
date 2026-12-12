@@ -291,6 +291,8 @@ const hostile = [
   ["emoji-icon", "js", "<span" + repeat(" a", 300000)],
   ["staccato-slogan", "js", "<h1>Plan." + repeat("<b>  ", 300000) + "<div>Track.</div></h1>"],
   ["staccato-slogan", "js", repeat("<h1>Plan.<b>  <b> ", 300000)],
+  ["staccato-slogan", "js", "<h1>" + repeat("PLAN. ", 300000) + "</h1>"],
+  ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
   ["narrated-ui", "js", "<p>" + repeat("select a b c d e from the ", 300000)],

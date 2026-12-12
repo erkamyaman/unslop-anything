@@ -1077,7 +1077,7 @@ const STACCATO_CAPS = /^(?:\p{Lu}[\p{Lu}'’-]+[.!]\s+){2,4}\p{Lu}[\p{Lu}'’-]+
 
 // "Plan. Track. Ship.", or the same in capitals unless every word is a short acronym (issue #1350)
 function isStaccatoSlogan(text) {
-  if(STACCATO_SLOGAN.test(text)) {
+  if (STACCATO_SLOGAN.test(text)) {
     return true;
   }
 
