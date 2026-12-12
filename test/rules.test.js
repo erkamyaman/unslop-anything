@@ -851,6 +851,28 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
   }
 });
 
+test("count-up flags a GSAP or anime.js tween of the text up from zero", () => {
+  for(const src of [
+    'gsap.from(".stat", { textContent: 0, duration: 2, snap: { textContent: 1 }, stagger: 0.2 });',
+    "gsap.fromTo(el, { innerText: 0 }, { innerText: 1200, duration: 2, snap: { innerText: 1 } });",
+    'anime({ targets: el, innerHTML: [0, 1200], round: 1, easing: "linear" });',
+    "animate(el, { innerHTML: [0, 1200], modifier: utils.round(0) });",
+  ]) {
+    assert.ok(flags("count-up", src, "Stats.tsx"), src);
+  }
+
+  for(const src of [
+    "gsap.to(el, { innerText: 1200, duration: 2, snap: { innerText: 1 } });",
+    "gsap.from(el, { innerText: prev, snap: { innerText: 1 } });",
+    "gsap.fromTo(el, { innerText: 40 }, { innerText: 80, snap: { innerText: 1 } });",
+    "gsap.from(card, { opacity: 0, y: 20 });",
+    "anime({ targets: el, translateX: [0, 250] });",
+    "const t = { textContent: [0, 1] };",
+  ]) {
+    assert.ok(!flags("count-up", src, "Stats.tsx"), src);
+  }
+});
+
 test("count-up skips useCountUp with preserveValue or non-zero start and new CountUp with non-zero startVal (issue #1313)", () => {
   for (const src of [
     "useCountUp({ ref, end: 1234 });",

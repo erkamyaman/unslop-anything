@@ -8325,6 +8325,23 @@ const rules = [
         }
         hits.push(m.index);
       }
+
+      // GSAP and anime.js tween the element's text up from 0
+      const textProp = String.raw`\b(?:innerText|textContent|innerHTML)\s*:\s*`;
+      const fromZero = (callRe, startRe) => [...matches(callRe, code)].filter((m) => {
+        const open = m.index + m[0].length - 1;
+        const call = code.slice(open, open + 1000);
+
+        return startRe.test(call.slice(1, closeOf(call, 0)));
+      });
+      const tweens = [
+        ...fromZero(/\b(?:gsap|TweenMax|TweenLite)\s*\.\s*(?:from|fromTo)\s*\(/, new RegExp(textProp + String.raw`["']?0["']?\s*[,}]`)),
+        ...fromZero(/\b(?:anime|animate)\s*\(/, new RegExp(textProp + String.raw`\[\s*["']?0["']?\s*,`)),
+      ];
+      for (const m of tweens) {
+        hits.push(m.index);
+      }
+
       return hits.sort((a, b) => a - b);
     },
   },
