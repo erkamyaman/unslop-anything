@@ -1264,6 +1264,17 @@ test("exit codes and json shape", () => {
     errOut = "";
     assert.strictEqual(main(["--platform"]), 1);
     assert.strictEqual(errOut, "Missing value for --platform. Choose from mobile, web, universal.");
+    // A following flag is not a value (issue #1368), same as --ignore.
+    errOut = "";
+    assert.strictEqual(main(["--platform", "--json", path.join(fixtures, "clean")]), 1);
+    assert.strictEqual(errOut, "Missing value for --platform. Choose from mobile, web, universal.");
+    errOut = "";
+    assert.strictEqual(main(["--fail-on", "--json", path.join(fixtures, "clean")]), 1);
+    assert.strictEqual(errOut, "Missing value for --fail-on. Choose from critical, noticeable, minor.");
+    // A short option still counts as an unknown value (issue #478).
+    errOut = "";
+    assert.strictEqual(main(["--fail-on", "-v"]), 1);
+    assert.strictEqual(errOut, "Unknown severity: -v. Choose from critical, noticeable, minor.");
   } finally {
     console.error = err;
   }

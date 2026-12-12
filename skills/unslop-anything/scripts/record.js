@@ -192,6 +192,10 @@ function main(argv) {
       console.error(e.message);
       return 1;
     }
+    if (!items.some((i) => i.kind === "file")) {
+      console.error(`No supported source files under ${(targets.length ? targets : ["."]).join(", ")}. Nothing was recorded.`);
+      return 1;
+    }
     const record = { version: 1, targets: targets.length ? targets : ["."], items };
     fs.mkdirSync(path.dirname(path.resolve(recordFile)), { recursive: true });
     fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);

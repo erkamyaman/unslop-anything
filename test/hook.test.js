@@ -86,6 +86,49 @@ test("the hook stays quiet outside such a project unless told --always, and on c
   });
 });
 
+test("the hook says the config is broken instead of going quiet, and other failures stay quiet (issue #1357)", () => {
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    const config = path.join(root, ".unslop-anything", "config.json");
+    const file = path.join(root, "Error.html");
+    fs.writeFileSync(file, SLOP);
+    const context = () => {
+      const out = runHook({ tool_input: { file_path: file } });
+      assert.strictEqual(out.status, 0);
+      assert.notStrictEqual(out.stdout, "", "the hook printed nothing");
+      const output = JSON.parse(out.stdout).hookSpecificOutput;
+      assert.strictEqual(output.hookEventName, "PostToolUse");
+      return output.additionalContext;
+    };
+    const broken = (json, expected) => {
+      fs.writeFileSync(config, json);
+      const text = context();
+      assert.doesNotMatch(text, /\n/, "one line");
+      assert.match(text, expected);
+    };
+
+    const parse = /^unslop-anything could not check Error\.html: Could not parse config .+config\.json: .+[^.]\. Fix the file to turn the check back on\.$/;
+    broken('{ "ignoreRules": ["status-dot"], }\n', parse);
+    // The parse error quotes the file, line breaks included.
+    broken('{\n  "ignoreRules": [\n    "status-dot",\n  ]\n}\n', parse);
+    broken('{ "ignoreRules": ["no-such-rule"] }\n', /^unslop-anything could not check Error\.html: Config .+config\.json: Unknown rule: no-such-rule\. See --list-rules\. Fix the file to turn the check back on\.$/);
+
+    fs.writeFileSync(config, JSON.stringify({ ignoreRules: [" ".repeat(200000) + "x"] }));
+    const hostile = runHook({ tool_input: { file_path: file } }, [], { timeout: 4000 });
+    assert.ifError(hostile.error);
+    assert.match(JSON.parse(hostile.stdout).hookSpecificOutput.additionalContext, /^unslop-anything could not check Error\.html: Config .+config\.json: Unknown rule: x\. See --list-rules\. Fix the file to turn the check back on\.$/);
+
+    for (const payload of ["not json", { tool_input: { file_path: path.join(root, "gone.html") } }]) {
+      const out = runHook(payload);
+      assert.strictEqual(out.status, 0);
+      assert.strictEqual(out.stdout, "");
+    }
+
+    fs.writeFileSync(config, '{ "ignoreRules": ["status-dot"] }\n');
+    assert.match(context(), /^unslop-anything checked Error\.html after the edit: 1 finding\./);
+  });
+});
+
 test("hook adds one entry to the global settings, keeps other hooks, and --remove takes only it out", () => {
   withDir((home) => {
     assert.strictEqual(cli(["--agent", "claude"], { cwd: home, home }).status, 0);

@@ -31,6 +31,19 @@ function isTestOrStory(file, root, { TEST_FILE, TEST_FILE_NATIVE, TEST_DIR }) {
   return rel.split(path.sep).some((part) => TEST_DIR.test(part));
 }
 
+// Why the config that applies to file cannot be used, or null if it can. A
+// broken config makes every scan throw, so the hook says so instead of going
+// quiet (issue #1357).
+function configProblem(file, detect) {
+  try {
+    detect.loadConfig(path.dirname(path.resolve(file)));
+    return null;
+  } catch (err) {
+    // A JSON parse error quotes the file, line breaks included.
+    return err.message.replace(/\s+/g, " ").replace(/\.$/, "");
+  }
+}
+
 function run() {
   let payload;
   try {
@@ -46,14 +59,17 @@ function run() {
   const projectRoot = projectRootFor(file);
   if (!always && !projectRoot) return finish();
   if (isTestOrStory(file, projectRoot || process.cwd(), detect)) return finish();
+  const name = path.basename(file);
   let findings;
   try {
     findings = detect.scan([file]).findings;
   } catch {
-    return finish();
+    const problem = configProblem(file, detect);
+    if (!problem) return finish();
+    const context = `unslop-anything could not check ${name}: ${problem}. Fix the file to turn the check back on.`;
+    return finish({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } });
   }
   if (!findings.length) return finish();
-  const name = path.basename(file);
   const shown = findings.slice(0, 10).map((f) => `- line ${f.line}, ${f.rule} (${f.severity}): ${f.message} Fix: ${f.fix}`);
   const more = findings.length > 10 ? `\n(${findings.length - 10} more: run the detector on the file to see them.)` : "";
   const context = `unslop-anything checked ${name} after the edit: ${findings.length} finding${findings.length === 1 ? "" : "s"}.\n${shown.join("\n")}${more}\nEach is a lead, not a verdict: confirm it in context, fix it now, or silence a false positive with an unslop-anything-ignore comment naming the rule.`;
