@@ -2818,6 +2818,19 @@ test("decorative-pulse reads a long stylesheet line with no braces in linear tim
   assert.strictEqual(find(`a { color: red; }\n${rule}`).length, 1);
 });
 
+test("em-dash reads many dashes on one long line in linear time (issue #1417)", () => {
+  const src = "export const A = () => <ul>" + "<li>Fast &mdash; and free</li>".repeat(10000) + "</ul>;\n";
+  const started = Date.now();
+  const found = scanSource(src, "One.tsx").filter((f) => f.rule === "em-dash");
+  const took = Date.now() - started;
+
+  assert.strictEqual(found.length, 1);
+  assert.ok(took < 1000, `took ${took} ms`);
+  // a dash inside a log call on the same long line is still not copy
+  const logged = 'console.log("Fast \u2014 and free" + "x".repeat(1)); const a = <p>Fast &mdash; and free</p>;\n';
+  assert.deepStrictEqual(scanSource(logged, "a.tsx").filter((f) => f.rule === "em-dash").map((f) => f.line), [1]);
+});
+
 test("0xRRGGBB colors are read alongside 0xFFRRGGBB", () => {
   // Issue #42: the common Swift form Color(hex: 0x7C3AED) was missed.
   const shadow = 'Text("x").shadow(color: Color(hex: 0x7C3AED), radius: 20)\n';

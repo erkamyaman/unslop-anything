@@ -2198,16 +2198,30 @@ const STACK_LOG_CALLS = {
   kotlin: /(?<![\w$.])error\s*$/,
   dart: /(?<![\w$.])(?:developer\.)?log\s*$/,
 };
+// #1417: hits on one long line come in order, so the scan picks up where the last hit stopped
+// instead of rereading the line from its start each time. The result is the same as a fresh scan.
+let logCallScan = null;
+function cachedLineStart(code, index, prev) {
+  if(prev && prev.code === code && prev.index <= index && !code.slice(prev.index, index + 1).includes("\n")) {
+    return prev.lineStart;
+  }
+
+  return code.lastIndexOf("\n", index) + 1;
+}
+
 function insideLogCall(code, index, stack) {
-  const lineStart = code.lastIndexOf("\n", index) + 1;
+  const prev = logCallScan;
+  const lineStart = cachedLineStart(code, index, prev);
   let start = lineStart;
   for (let lines = 0; lines < 20 && start > 0; lines++) start = code.lastIndexOf("\n", start - 2) + 1;
   start = Math.max(start, Math.min(lineStart, index - 4000));
   const calls = /(?:\b(?:console|logger|log|Log|Timber)\.\w+|\b(?:print|println|debugPrint|NSLog|fatalError|preconditionFailure|assertionFailure)|throw\s+(?:new\s+)?[\w$]+(?:\.[\w$]+)*|\bnew\s+[\w$]*Error)\s*$/;
-  const open = [];
-  let quote = null;
-  let escapes = true;
-  for (let i = start; i < index; i++) {
+  const resume = prev && prev.code === code && prev.stack === stack && prev.start === start && prev.pos <= index;
+  const open = resume ? prev.open : [];
+  let quote = resume ? prev.quote : null;
+  let escapes = resume ? prev.escapes : true;
+  let i = resume ? prev.pos : start;
+  for (; i < index; i++) {
     const c = code[i];
     if (quote) {
       if (escapes && c === "\\") i++;
@@ -2227,6 +2241,9 @@ function insideLogCall(code, index, stack) {
     }
     else if (c === ")") open.pop();
   }
+
+  logCallScan = { code, stack, start, pos: i, open, quote, escapes, index, lineStart };
+
   return open.includes(true);
 }
 
