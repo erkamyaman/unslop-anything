@@ -752,6 +752,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
 
 test("decorative-numbering flags 01 and 02 labels on feature cards, not real steps", () => {
   assert.deepStrictEqual(linesFor("decorative-numbering", '<div><span className="font-mono">01</span><h3>Fast</h3></div>\n<div><span className="font-mono">02.</span><h3>Private</h3></div>\n', "Features.tsx"), [1, 2]);
+  // a single slash or parentheses around the number, /01 and (01)
+  assert.deepStrictEqual(linesFor("decorative-numbering", "<div><span>/01</span><h3>Fast</h3></div>\n<div><span>/02</span><h3>Private</h3></div>\n", "Features.tsx"), [1, 2]);
+  assert.deepStrictEqual(linesFor("decorative-numbering", "<div><span>(01)</span><h3>Fast</h3></div>\n<div><span>(02)</span><h3>Private</h3></div>\n", "Features.tsx"), [1, 2]);
+  assert.deepStrictEqual(linesFor("decorative-numbering", "<div><span>/01</span><h3>Install</h3></div>\n<div><span>/02</span><h3>Run</h3></div>\n", "HowItWorks.tsx"), []);
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
   assert.ok(flags("decorative-numbering", "features.map((f, i) => <div><span>0{i + 1}</span><h3>{f.name}</h3></div>)", "Features.tsx"));
