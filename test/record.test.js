@@ -109,8 +109,12 @@ test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
 
 test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
+  assert.deepStrictEqual(values('saveButton.accessibilityIdentifier = "loginButton"\n', "a.swift"), ["testid loginButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
-  assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay"]);
+  assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\nBox(Modifier.semantics { testTag = "summary" })\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay", "testid summary"]);
+  const testTagStarted = Date.now();
+  for (const src of ['testTag = "'.repeat(100000), "accessibilityIdentifier = " + "a".repeat(500000)]) extract(src, "a.kt");
+  assert.ok(Date.now() - testTagStarted < 2000, "hostile test tag assignments should not stall record");
   // a Kotlin method reference keeps its method (issue #1412)
   const refs = "Button(onClick = vm::save) { }\nButton(onClick = ::logOut) { }\nButton(onClick = { vm.reset() }) { }\n";
   assert.deepStrictEqual(values(refs, "a.kt"), ["handler onClick ::logOut", "handler onClick vm.reset", "handler onClick vm::save"]);

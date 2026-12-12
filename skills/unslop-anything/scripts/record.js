@@ -214,7 +214,7 @@ function extract(text, file) {
   }
 
   each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|testID|testId)\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("testid", m[1], m.index));
-  each(/\b(?:accessibilityIdentifier|testTag)\(\s*"([^"]+)"/, (m) => add("testid", m[1], m.index));
+  each(/\b(?:accessibilityIdentifier|testTag)\s*(?:\(\s*"([^"]+)"|=\s*"([^"]+)")/, (m) => add("testid", m[1] ?? m[2], m.index));
   each(/\b(?:Key|ValueKey)\(\s*["']([^"']+)["']\s*\)/, (m) => add("testid", m[1], m.index));
 
   // where a form posts is wiring too: <form action="/login">, <button formAction="/save">
