@@ -71,10 +71,11 @@ const SKIP_DIRS = new Set([
   "DerivedData", ".gradle", ".idea", ".vscode", "coverage", "vendor", ".next",
   "www", ".unslop-anything", ".unslopovich", "Carthage", ".build", "generated", "__generated__",
 ]);
+const SKIP_FILE = /\.(?:min|d)\.[cm]?[jt]s$/i; // .d.mts, .min.cjs, .MIN.JS, ... too (issue #416)
 
 // A bare name such as Story.tsx or Mock.ts is a real component, so a separator is required (issue #453).
 // Cypress names its component tests *.cy.tsx, so `cy` counts as a separator-delimited test marker (issue #853).
-const TEST_FILE = /[./_-](test|tests|spec|stories|story|preview|previews|fixture|fixtures|mock|mocks)\.[a-z]+$|\.cy\.[a-z]+$|_test\.dart$|PreviewParameterProvider\.kt$/i;
+const TEST_FILE = /[./_-](test|tests|spec)\.[a-z]+$|\.(stories|story|preview|previews|fixture|fixtures|mock|mocks)\.[a-z]+$|\.cy\.[a-z]+$|_test\.dart$|PreviewParameterProvider\.kt$/i;
 const TEST_FILE_NATIVE = /(?:Tests?|Previews)\.(?:swift|kt)$/;
 // A Swift package keeps its tests in Tests/ next to Sources/, and Xcode names the targets after
 // the app (MyAppTests/, MyAppUITests/), so a capitalised *Test(s) or *UITests folder is a test
@@ -5087,8 +5088,10 @@ const rules = [
       // `Breadcrumb(...)`, so in a file that imports Sentry that call shows nothing on screen (#1085).
       const sentry = /\bimport\s+io\.sentry\.|(?:^|\n)[ \t]*(?:@\w+[ \t]+)*import[ \t]+Sentry\b|\bimport\s+["']package:sentry(?:_flutter)?\//.test(code);
       // Ionic's own crumbs (issue #1193): <IonBreadcrumbs> in React, <ion-breadcrumbs> in
-      // Angular and Vue templates, which is why the rule also reads the web stack.
-      for (const m of matches(/<(?:Ion)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<ion-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
+      // Angular and Vue templates, which is why the rule also reads the web stack. The Vue
+      // kits a Capacitor app ships (issue #1362): Quasar's <q-breadcrumbs>, Vuetify's
+      // <v-breadcrumbs> and Element Plus's <el-breadcrumb>, and their PascalCase forms.
+      for (const m of matches(/<(?:Ion|Q|V|El)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
         const before = code.slice(Math.max(0, m.index - 80), m.index);
         if (decl.test(before)) continue;
         if (sentry && /^Breadcrumb\s*\($/.test(m[0])) continue;
@@ -5966,6 +5969,26 @@ const rules = [
       // prefersReducedMotion.current are the same guard under other names (#1096).
       if (/\buseReducedMotion(?:Config)?\s*\(|\busePrefer(?:s|red)ReducedMotion\s*\(|\bprefersReducedMotion\.current\b|\bAccessibilityInfo\.isReduceMotionEnabled\b|\bReduceMotion\./.test(unquoted)) return [];
       const hits = [];
+      // Svelte's built-in motion directives need a fallback too (#1369).
+      if (/\.svelte$/i.test(file)) {
+        const directive = /\s(?:transition|in|out):(?:fly|slide|scale|blur|fade|draw)(?=[\s=|/>])/y;
+        let resume = 0;
+        for (const tag of matches(/<[A-Za-z][\w.:-]*(?=[\s/>])/, unquoted)) {
+          if (tag.index < resume) continue;
+          let hit;
+          const end = walkTag(code, tag.index + tag[0].length, (index, quote) => {
+            if (quote || hit !== undefined) return;
+            directive.lastIndex = index;
+            if (directive.test(code)) hit = index + 1;
+          });
+          if (end === -1) break;
+          if (hit !== undefined) {
+            hits.push(hit);
+            break;
+          }
+          resume = end + 1;
+        }
+      }
       // Plain CSS: the first @keyframes block or animation: declaration.
       // Loading spinners are skipped like Tailwind animate-spin (#580): a rule
       // whose selectors all look like loading, and the @keyframes it names.
@@ -8459,7 +8482,7 @@ function walk(target, opts, out = [], unreadableDirs = []) {
     } else if (entry.isFile()) {
       if (!stackForFile(entry.name)) continue;
       if (!opts.includeTests && (TEST_FILE.test(entry.name) || TEST_FILE_NATIVE.test(entry.name))) continue;
-      if (/\.(?:min|d)\.[cm]?[jt]s$/i.test(entry.name)) continue; // .d.mts, .min.cjs, .MIN.JS, ... too (issue #416)
+      if (SKIP_FILE.test(entry.name)) continue;
       out.push(full);
     }
   }
@@ -8971,6 +8994,6 @@ function main(argv) {
   return failing ? 2 : 0;
 }
 
-module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
+module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, SKIP_DIRS, SKIP_FILE, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

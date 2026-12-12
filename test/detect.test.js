@@ -85,7 +85,19 @@ test("breadcrumbs-in-app reads Ionic breadcrumbs (issue #1193)", () => {
   assert.deepStrictEqual(rules('<ion-breadcrumbs>\n <ion-breadcrumb href="/home">Home</ion-breadcrumb>\n</ion-breadcrumbs>\n', "order.page.html"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<template><ion-breadcrumbs><ion-breadcrumb>Home</ion-breadcrumb></ion-breadcrumbs></template>\n", "OrderPage.vue"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<Breadcrumbs />\n", "OrderPage.tsx"), ["breadcrumbs-in-app:1"]);
+  // Vue kits a Capacitor app uses (issue #1362): Quasar, Vuetify and Element Plus, in
+  // kebab-case and PascalCase, once per file.
+  assert.deepStrictEqual(rules('<template>\n <q-breadcrumbs><q-breadcrumbs-el label="Orders" /><q-breadcrumbs-el label="#1042" /></q-breadcrumbs>\n</template>\n', "Order.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <v-breadcrumbs :items=\"['Billing', 'Invoices']\" />\n</template>\n", "Invoice.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <el-breadcrumb><el-breadcrumb-item>Account</el-breadcrumb-item></el-breadcrumb>\n</template>\n", "Profile.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules('<template>\n <QBreadcrumbs><QBreadcrumbsEl label="Orders" /></QBreadcrumbs>\n</template>\n', "Order.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <VBreadcrumbs :items=\"items\" />\n</template>\n", "Invoice.vue"), ["breadcrumbs-in-app:2"]);
+  assert.deepStrictEqual(rules("<template>\n <ElBreadcrumb><ElBreadcrumbItem>Account</ElBreadcrumbItem></ElBreadcrumb>\n</template>\n", "Profile.vue"), ["breadcrumbs-in-app:2"]);
+  // Only the kit tags: another tag that only contains breadcrumbs in its name is not one of them.
+  assert.deepStrictEqual(rules("<template>\n <app-breadcrumbs-hint />\n <x-q-breadcrumbs />\n <VBreadcrumbsHint />\n</template>\n", "Hint.vue"), []);
   // Still mobile only: a website keeps its breadcrumbs.
+  assert.deepStrictEqual(rules('<template>\n <q-breadcrumbs><q-breadcrumbs-el label="Orders" /></q-breadcrumbs>\n</template>\n', "Order.vue", "web"), []);
+  assert.deepStrictEqual(rules("<template>\n <el-breadcrumb><el-breadcrumb-item>Account</el-breadcrumb-item></el-breadcrumb>\n</template>\n", "Profile.vue", "web"), []);
   assert.deepStrictEqual(rules('<ion-breadcrumbs>\n <ion-breadcrumb href="/home">Home</ion-breadcrumb>\n</ion-breadcrumbs>\n', "order.page.html", "web"), []);
   assert.deepStrictEqual(rules('<nav aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li></ol></nav>\n', "index.html", "web"), []);
 });
@@ -2046,6 +2058,12 @@ test("reduced-motion reads the reduced-motion hooks of Chakra UI, VueUse and Sve
   assert.deepStrictEqual(rm(chakra, "Hero.tsx"), []);
   assert.deepStrictEqual(rm(vue, "Hero.vue"), []);
   assert.deepStrictEqual(rm(svelte, "Hero.svelte"), []);
+  // Built-in Svelte transitions need the same fallback (issue #1369).
+  assert.deepStrictEqual(rm('<div transition:fly={{ y: 40 }}>Saved</div>', "Toast.svelte"), [1]);
+  assert.deepStrictEqual(rm('<section in:slide out:scale>Details</section>', "Panel.svelte"), [1]);
+  assert.deepStrictEqual(rm('<div transition:fly={{ y: prefersReducedMotion.current ? 0 : 40 }}>Saved</div>', "Toast.svelte"), []);
+  assert.deepStrictEqual(rm('<div transition:fade>Saved</div>\n<style>\n@media (prefers-reduced-motion: reduce) { div { opacity: 1; } }\n</style>\n', "Guarded.svelte"), []);
+  assert.deepStrictEqual(rm('<div on:fade={handleFade} class:fly={visible} title=" transition:fly">Saved</div>', "Toast.svelte"), []);
   // The names only count as code: in a comment or a string they guard nothing.
   assert.deepStrictEqual(rm('// TODO: usePrefersReducedMotion()\nexport const Hero = () => <div className="animate-bounce" />;\n', "Hero.tsx"), [2]);
   assert.deepStrictEqual(rm('const note = "prefersReducedMotion.current";\nexport const Hero = () => <div className="animate-bounce" />;\n', "Hero.tsx"), [2]);

@@ -6,7 +6,7 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const { spawnSync } = require("child_process");
-const { scan, scanSource, main } = require("../skills/unslop-anything/scripts/detect.js");
+const { scan, scanSource, main, TEST_FILE } = require("../skills/unslop-anything/scripts/detect.js");
 
 const cli = path.join(__dirname, "..", "cli", "install.js");
 const DIV = '<div onclick="go()">x</div>';
@@ -253,14 +253,31 @@ test("real test and preview files are still skipped", () => {
 });
 
 test("bare Story, Preview and Mock files are scanned, dotted test files still skipped (issue #453)", () => {
-  const scanned = ["Story.tsx", "Preview.tsx", "Mock.ts", "Spec.tsx", "Privacy.tsx", "Policy.tsx"];
-  const skipped = ["a.stories.tsx", "a.test.tsx", "home_test.dart", "Tests.swift", "a.cy.tsx"];
-  const files = Object.fromEntries([...scanned, ...skipped].map((n) => [n, DIV + "\n"]));
+  const dart = "Widget build(BuildContext c) => Text(\"x\", textScaleFactor: 1.0);";
+  const scanned = [
+    "Story.tsx", "Preview.tsx", "Mock.ts", "Spec.tsx", "Privacy.tsx", "Policy.tsx",
+    "link-preview.tsx", "user-story.tsx", "phone-mock.tsx", "image_preview.dart",
+    "card-fixture.tsx",
+  ];
+  const skipped = [
+    "a.stories.tsx", "a.test.tsx", "home_test.dart", "Tests.swift", "a.cy.tsx",
+    "a.story.tsx", "a.preview.tsx", "a.mock.ts", "a.fixture.tsx",
+    "a.spec.tsx", "a.tests.tsx",
+    "CardPreviews.swift", "CardTest.kt", "CardPreviews.kt",
+    "CardPreviewParameterProvider.kt",
+  ];
+  const content = (n) => (n.endsWith(".dart") ? dart : DIV) + "\n";
+  const files = Object.fromEntries([...scanned, ...skipped].map((n) => [n, content(n)]));
   withTree(files, (root) => {
     const result = scannedNames(root);
     assert.strictEqual(result.count, scanned.length);
     assert.deepStrictEqual(result.files, scanned.slice().sort());
   });
+  const started = Date.now();
+  for (const name of ["a" + ".mock".repeat(200000) + "-x", "a.mock." + "a".repeat(1000000) + "1", "a" + "_preview-mock".repeat(100000) + ".tsx"]) {
+    TEST_FILE.test(name);
+  }
+  assert.ok(Date.now() - started < 1000, "hostile file names should not stall TEST_FILE");
 });
 
 const BIG = DIV + "\n" + "<p>a</p>\n".repeat(120000);

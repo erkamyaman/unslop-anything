@@ -144,13 +144,13 @@ test("keyboard-cover classifies app/ by the project, not by the working director
   }
 });
 
-const runRule = (ruleId, stack, source, ms) => {
+const runRule = (ruleId, stack, source, ms, file = "a.x") => {
   const script = [
     `const D = require(${JSON.stringify(detectPath)});`,
     `const rule = D.rules.find((r) => r.id === ${JSON.stringify(ruleId)});`,
     `const text = require("fs").readFileSync(0, "utf8");`,
     `const code = D.blankComments(text, ${JSON.stringify(stack)});`,
-    `process.stdout.write(String(rule.find({ code, stack: ${JSON.stringify(stack)}, file: "a.x" }).length));`,
+    `process.stdout.write(String(rule.find({ code, stack: ${JSON.stringify(stack)}, file: ${JSON.stringify(file)} }).length));`,
   ].join("\n");
   return spawnSync(process.execPath, ["-e", script], { input: source, timeout: ms, encoding: "utf8", maxBuffer: 1 << 26 });
 };
@@ -175,6 +175,9 @@ const hostile = [
   ["reduced-motion", "js", repeat("cn(\n", 200000) + '"animate-bounce"'],
   ["reduced-motion", "js", "cn(" + repeat('"animate-bounce", ', 900000) + '"motion-reduce:animate-none")'],
   ["reduced-motion", "js", repeat('cn("motion-safe:animate-bounce");\n', 3400000)],
+  ["reduced-motion", "web", repeat("<a ", 300000), "a.svelte"],
+  ["reduced-motion", "web", repeat('<a "', 300000), "a.svelte"],
+  ["reduced-motion", "web", repeat("<a transition:flyx>", 300000), "a.svelte"],
   ["transition-all", "css", repeat("transition: ", 400000)],
   ["default-lucide", "js", repeat("<svg ", 100000)],
   ["default-lucide", "js", repeat('<svg "', 200000)],
@@ -288,10 +291,12 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>Plan.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
+  ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
 ];
-for (const [ruleId, stack, source] of hostile) {
+for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
-    const r = runRule(ruleId, stack, source, 4000);
+    const r = runRule(ruleId, stack, source, 4000, file);
     assert.ifError(r.error);
     assert.strictEqual(r.status, 0);
   });
