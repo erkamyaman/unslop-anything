@@ -358,6 +358,8 @@ const hostile = [
   ["icon-tile", "js", repeat("<ThemeIcon size={ ", 300000)],
   ["default-font", "js", "{ " + repeat("provider: \"google\" ", 300000)],
   ["default-font", "js", repeat("googleFonts: { families: { ", 300000)],
+  ["decorative-pulse", "js", repeat("<motion.div ", 300000)],
+  ["decorative-pulse", "js", repeat("<motion.div animate={{ scale: [", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
