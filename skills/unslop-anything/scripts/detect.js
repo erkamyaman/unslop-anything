@@ -6919,6 +6919,8 @@ const rules = [
     find({ code }) {
       // Angular binds the placeholder as [placeholder] or [attr.placeholder] (issue #710).
       const placeholderAttr = /(?:[\s:]placeholder|\[(?:attr\.)?placeholder\])\s*=/;
+      // MUI and Fluent UI's TextField and Vuetify's v-text-field render a bare <input> too
+      const fieldNames = String.raw`input|textarea|Input|Textarea|Field(?:\.Input)?|FastField|NumberInput|PasswordInput|DateInput|TimeInput|Input\.(?:TextArea|Search)|TextareaAutosize|InputBase|OutlinedInput|FilledInput|InputTextarea|TextField|v-text-field|VTextField`;
       // Ids a <label for/htmlFor> in this file points to (static strings only).
       const labelledBy = new Set();
       const attrValue = (v) => v.replace(/^[{"'\s]+|[}"'\s]+$/g, "");
@@ -6967,7 +6969,7 @@ const rules = [
         if (close === -1) continue;
         const body = code.slice(tagClose, close);
         if (!/<(?:FormLabel|Field\.Label|mat-label|InputLabel)(?=[\s/>])/.test(body)) continue;
-        const fields = [...matches(/<(?:input|textarea|Input|Textarea|Field(?:\.Input)?|FastField|NumberInput|PasswordInput|DateInput|TimeInput|Input\.(?:TextArea|Search)|TextareaAutosize|InputBase|OutlinedInput|FilledInput|InputTextarea)(?=[\s/>])/, body)].filter((f) => placeholderAttr.test(body.slice(f.index, tagEnd(body, f.index + f[0].length))));
+        const fields = [...matches(new RegExp(`<(?:${fieldNames})(?=[\\s/>])`), body)].filter((f) => placeholderAttr.test(body.slice(f.index, tagEnd(body, f.index + f[0].length))));
         if (fields.length === 1) wrapped.push([m.index, close]);
       }
       // Ionic's older form labels a field with an <ion-label> in the same <ion-item> (issue #1199).
@@ -6995,16 +6997,16 @@ const rules = [
       const hits = [];
       const budget = { spent: 0 };
       // Include Angular ARIA bindings (issue #638) and label props on UI components.
-      const labelAttr = /(?:(?:v-bind:|:)?aria-label(?:ledby)?|\[attr\.aria-label(?:ledby)?\]|(label))\s*=/y;
+      const labelAttr = /(?:(?:v-bind:|:)?aria-label(?:ledby)?|\[attr\.aria-label(?:ledby)?\]|((?:v-bind:|:)?label))\s*=/y;
       // shadcn/ui's <Input> and <Textarea> render a bare <input>/<textarea> (issue #495).
       // Ionic 7+ inputs take a label prop, so a placeholder alone is the same tell (issue #1199).
-      for (const m of matches(/<(?:input|textarea|Input|Textarea|Field(?:\.Input)?|FastField|NumberInput|PasswordInput|DateInput|TimeInput|Input\.(?:TextArea|Search)|TextareaAutosize|InputBase|OutlinedInput|FilledInput|InputTextarea|IonInput|IonTextarea|ion-input|ion-textarea)(?=[\s/>])/, code)) {
+      for (const m of matches(new RegExp(`<(?:${fieldNames}|IonInput|IonTextarea|ion-input|ion-textarea)(?=[\\s/>])`), code)) {
         if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
         if (!placeholderAttr.test(tag)) continue;
         // Formik's <Field> / <FastField> render a real input and take a label prop.
-        const component = /^<[IT]/.test(tag) || /^<(?:Field(?:\.Input)?|FastField|NumberInput|PasswordInput|DateInput|TimeInput|Input\.(?:TextArea|Search)|TextareaAutosize|InputBase|OutlinedInput|FilledInput|InputTextarea|ion-input|ion-textarea)(?=[\s/>])/.test(tag);
+        const component = /^<[IT]/.test(tag) || /^<(?:Field(?:\.Input)?|FastField|NumberInput|PasswordInput|DateInput|TimeInput|Input\.(?:TextArea|Search)|TextareaAutosize|InputBase|OutlinedInput|FilledInput|InputTextarea|ion-input|ion-textarea|v-text-field|VTextField)(?=[\s/>])/.test(tag);
         let labelled = false;
         let previous = "";
         walkTag(tag, m[0].length, (i, quote) => {
@@ -7017,6 +7019,11 @@ const rules = [
           if (attr && (!attr[1] || component)) labelled = true;
         });
         if (labelled) continue;
+        // MUI hands the inner input its aria-label through inputProps or slotProps
+        if (component && /["']aria-label(?:ledby)?["']\s*:/.test(tag)) {
+          continue;
+        }
+
         const type = /[\s:]type\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*"([^"]*)"\s*\}|\{\s*'([^']*)'\s*\})/.exec(tag);
         const typeVal = (type?.[1] ?? type?.[2] ?? type?.[3] ?? type?.[4] ?? "").toLowerCase();
         // Hidden and submit inputs need no label; a search input with
@@ -8396,6 +8403,23 @@ const rules = [
         }
         hits.push(m.index);
       }
+
+      // GSAP and anime.js tween the element's text up from 0
+      const textProp = String.raw`\b(?:innerText|textContent|innerHTML)\s*:\s*`;
+      const fromZero = (callRe, startRe) => [...matches(callRe, code)].filter((m) => {
+        const open = m.index + m[0].length - 1;
+        const call = code.slice(open, open + 1000);
+
+        return startRe.test(call.slice(1, closeOf(call, 0)));
+      });
+      const tweens = [
+        ...fromZero(/\b(?:gsap|TweenMax|TweenLite)\s*\.\s*(?:from|fromTo)\s*\(/, new RegExp(textProp + String.raw`["']?0["']?\s*[,}]`)),
+        ...fromZero(/\b(?:anime|animate)\s*\(/, new RegExp(textProp + String.raw`\[\s*["']?0["']?\s*,`)),
+      ];
+      for (const m of tweens) {
+        hits.push(m.index);
+      }
+
       return hits.sort((a, b) => a - b);
     },
   },
