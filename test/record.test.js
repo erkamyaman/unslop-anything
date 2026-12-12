@@ -72,6 +72,9 @@ test("record reads router calls without picking up ordinary push and replace cal
   assert.deepStrictEqual(values(dart, "a.dart"), [
     "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings",
   ]);
+  const started = Date.now();
+  for (const src of ["Navigator.of(".repeat(100000), "Navigator.of(" + "a".repeat(500000), "context.go(".repeat(100000), "Navigator . of ( x ) . pushNamed ( a , ".repeat(30000)]) extract(src, "a.dart");
+  assert.ok(Date.now() - started < 2000, "hostile router calls should not stall record");
 });
 
 test("record reads native handlers, test tags and routes", () => {
