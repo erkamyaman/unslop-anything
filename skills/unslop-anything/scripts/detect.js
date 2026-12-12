@@ -6921,8 +6921,10 @@ const rules = [
     find({ code }) {
       // Angular binds the placeholder as [placeholder] or [attr.placeholder] (issue #710).
       const placeholderAttr = /(?:[\s:]placeholder|\[(?:attr\.)?placeholder\])\s*=/;
+      // #1429: Mantine's TextInput, only from its import since React Native has a TextInput too
+      const mantineText = /import\s*\{[^}]*\bTextInput\b[^}]*\}\s*from\s*["']@mantine\/core["']/.test(code);
       // MUI and Fluent UI's TextField and Vuetify's v-text-field render a bare <input> too
-      const fieldNames = String.raw`input|textarea|Input|Textarea|Field(?:\.Input)?|FastField|NumberInput|PasswordInput|DateInput|TimeInput|Input\.(?:TextArea|Search)|TextareaAutosize|InputBase|OutlinedInput|FilledInput|InputTextarea|TextField|v-text-field|VTextField`;
+      const fieldNames = String.raw`input|textarea|Input|Textarea|Field(?:\.Input)?|FastField|NumberInput|PasswordInput|DateInput|TimeInput|Input\.(?:TextArea|Search)|TextareaAutosize|InputBase|OutlinedInput|FilledInput|InputTextarea|TextField|v-text-field|VTextField${mantineText ? "|TextInput" : ""}`;
       // Ids a <label for/htmlFor> in this file points to (static strings only).
       const labelledBy = new Set();
       const attrValue = (v) => v.replace(/^[{"'\s]+|[}"'\s]+$/g, "");

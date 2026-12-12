@@ -593,6 +593,11 @@ test("placeholder-label accepts each way of labelling an input", () => {
     '<template><input placeholder="E" :aria-label="l"></template>',
   ]);
   expectRule("placeholder-label", "a.html", ['<input placeholder="Email">'], ['<label for="a">E</label><input id="a" placeholder="Email">']);
+  // Mantine's TextInput, only where it is imported from @mantine/core (issue #1429)
+  const mantine = 'import { TextInput } from "@mantine/core";\n';
+  expectRule("placeholder-label", "a.tsx", [mantine + '<TextInput placeholder="Email" />'], [
+    mantine + '<TextInput label="Name" placeholder="Ada Lovelace" />', 'import { TextInput } from "react-native";\n<TextInput placeholder="Email" />',
+  ]);
 });
 
 test("buzzword-copy reads each filler phrase and leaves look-alike words alone", () => {
