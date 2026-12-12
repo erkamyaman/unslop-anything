@@ -8272,12 +8272,12 @@ const rules = [
       const loop = /([\w$]+)\s*\??\.\s*map\s*\(|\bv-for\s*=\s*["'][^"']*?\s(?:in|of)\s+([\w$.]+)|\{#each\s+([\w$.]+)\s+as\b|\*ngFor\s*=\s*["']\s*let\s+[\w$]+\s+of\s+([\w$.]+)/g;
       for (const m of matches(computed, code)) {
         const found = [...code.slice(Math.max(0, m.index - 600), m.index).matchAll(loop)].pop();
-        if(!found) {
+        if (!found) {
           continue;
         }
 
         const list = found[1] ?? found[2] ?? found[3] ?? found[4];
-        if(SEQUENCE_SIGN.test(list) || /question|round|level|place|position/i.test(list)) {
+        if (SEQUENCE_SIGN.test(list) || /question|round|level|place|position/i.test(list)) {
           continue;
         }
 

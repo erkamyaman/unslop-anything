@@ -295,6 +295,7 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["decorative-numbering", "web", repeat('<div v-for="f in features"><span>{{ String(i + 1).padStart(2, "0") }}</span>', 200000)],
   ["accent-word", "js", repeat('<Typography variant="h1">', 300000)],
   ["accent-word", "js", repeat("<Typography ", 300000)],
   ["accent-word", "js", repeat("<h1 ", 300000)],
