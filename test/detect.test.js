@@ -3526,6 +3526,13 @@ test("img-no-alt reads a React Native Image and keeps a hidden image quiet", () 
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessible={false} />\n'), []);
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} importantForAccessibility="no" />\n'), []);
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} accessibilityElementsHidden />\n'), []);
+  // expo-image's Image reads the same way (issue #1420)
+  const expo = 'import { Image } from "expo-image";\n';
+  assert.deepStrictEqual(lines(expo + '<Image source={{ uri }} style={{ width: 48, height: 48 }} />\n'), [2]);
+  for(const attr of ['accessibilityLabel="Avatar"', 'alt="Avatar"', "accessible={false}"]) {
+    assert.deepStrictEqual(lines(expo + `<Image source={{ uri }} ${attr} />\n`), [], attr);
+  }
+
   // alt={undefined} is no alt, and alt="" stays decoration.
   assert.deepStrictEqual(lines(rn + '<Image source={{ uri: u }} alt={undefined} />\n'), [2]);
   assert.deepStrictEqual(lines('<img src={a} alt={undefined} />\n', "a.tsx", "web"), [1]);
