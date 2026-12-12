@@ -3178,6 +3178,11 @@ test("welcome-back catches a name concatenated after the comma", () => {
     ['Text("Welcome back, " + user.name)\n', "HomeView.swift"],
     ['const title = "Hi, " + name;\n', "Home.tsx"],
     ['const title = "Good morning, " + user.firstName;\n', "Home.tsx"],
+    ['const title = "Nice to see you, " + user.name;\n', "Home.tsx"],
+    ['const title = "Good to see you again, " + user.name;\n', "Home.tsx"],
+    ['const title = "Hola, " + user.name;\n', "Home.tsx"],
+    ['const title = "Bentornato, " + user.name;\n', "Home.tsx"],
+    ['const title = "Bem-vindo de volta, " + user.name;\n', "Home.tsx"],
     ['val title = "Hi, " + name\nText(title)\n', "HomeScreen.kt"],
   ]) {
     assert.deepStrictEqual(lines(src, file), [1], src);
