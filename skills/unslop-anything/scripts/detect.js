@@ -5658,7 +5658,7 @@ const rules = [
       // <v-breadcrumbs> and Element Plus's <el-breadcrumb>, and their PascalCase forms.
       // Naive UI, Ant Design Vue, Nuxt UI, BootstrapVue, TDesign, PrimeNG, NG-ZORRO and Shoelace
       // use the same prefixed breadcrumb tags.
-      for (const m of matches(/<(?:Ion|Q|V|El|N|A|U|B|T)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el|n|a|u|b|t|p|nz|sl)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
+      for (const m of matches(/<(?:Ion|Q|V|El|N|A|U|B|T|P|Nz|Sl)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el|n|a|u|b|t|p|nz|sl)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
         const before = code.slice(Math.max(0, m.index - 80), m.index);
         if (decl.test(before)) continue;
         if (sentry && /^Breadcrumb\s*\($/.test(m[0])) continue;

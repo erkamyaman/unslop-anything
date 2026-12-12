@@ -99,6 +99,8 @@ test("breadcrumbs-in-app reads Ionic breadcrumbs (issue #1193)", () => {
   assert.deepStrictEqual(rules("<p-breadcrumb [model]=\"items\"></p-breadcrumb>\n", "nav.component.html"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<nz-breadcrumb><nz-breadcrumb-item>Home</nz-breadcrumb-item></nz-breadcrumb>\n", "nav.component.html"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<sl-breadcrumb><sl-breadcrumb-item>Home</sl-breadcrumb-item></sl-breadcrumb>\n", "nav.html"), ["breadcrumbs-in-app:1"]);
+  assert.deepStrictEqual(rules("<SlBreadcrumb><SlBreadcrumbItem>Home</SlBreadcrumbItem></SlBreadcrumb>\n", "Nav.tsx"), ["breadcrumbs-in-app:1"]);
+  assert.deepStrictEqual(rules("<PBreadcrumb :model=\"items\" />\n", "Nav.vue"), ["breadcrumbs-in-app:1"]);
   // Only the kit tags: another tag that only contains breadcrumbs in its name is not one of them.
   assert.deepStrictEqual(rules("<template>\n <app-breadcrumbs-hint />\n <x-q-breadcrumbs />\n <VBreadcrumbsHint />\n</template>\n", "Hint.vue"), []);
   // Still mobile only: a website keeps its breadcrumbs.
