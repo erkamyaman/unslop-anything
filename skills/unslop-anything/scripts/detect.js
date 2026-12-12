@@ -8287,13 +8287,15 @@ const rules = [
     find({ code }) {
       const hits = [];
       const tag = /<((?:[\w.]*CountUp[\w]*)|NumberTicker|AnimatedCounter|vue3-autocounter|Vue3Autocounter|count-up|countup|count-to|CountTo)(?=[\s/>])/g;
+      let unclosed = false;
       for (const m of matches(tag, code)) {
-        const end = walkTag(code, m.index + m[0].length);
+        const end = unclosed ? -1 : walkTag(code, m.index + m[0].length);
+        if (end === -1) unclosed = true;
         const own = end === -1 ? "" : code.slice(m.index, end + 1);
         // Moving from the last value to the next is a change the user watches, not a load effect.
         if (/\s(?:preserveValue|preserve-value)(?=[\s=/>])/.test(own) || /\sstart\s*=\s*\{(?!\s*0\s*\})/.test(own)) continue;
         // vue-count-to's :startVal / :start-val (issue #1361)
-        if(/\s(?::|v-bind:)?(?:startVal|start-val)\s*=\s*(["'])(?!\s*0(?:\.0+)?\s*\1)/.test(own)) {
+        if (/\s(?::|v-bind:)?(?:startVal|start-val)\s*=\s*(["'])(?!\s*0(?:\.0+)?\s*\1)/.test(own)) {
           continue;
         }
 
