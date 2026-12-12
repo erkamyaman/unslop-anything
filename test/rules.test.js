@@ -423,6 +423,7 @@ const hostile = [
   ["template-theme", "js", "src=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
   ["decorative-blob", "js", repeat("<div className=\"absolute rounded-full blur-3xl bg-[oklch(", 300000)],
   ["default-lucide", "js", repeat("<svg onClick={() => a} className={\"lucide lucide-zap", 300000)],
+  ["welcome-back", "js", repeat("\"Bentornato, \" + ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
