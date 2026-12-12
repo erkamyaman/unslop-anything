@@ -293,6 +293,12 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>Plan.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["narrated-ui", "js", "<p>" + repeat("select a b c d e from the ", 300000)],
+  ["narrated-ui", "js", "<p>pick" + repeat(" ", 300000) + "a from the list"],
+  ["narrated-ui", "js", "<p>" + repeat("choose from the card ", 300000)],
+  ["count-up", "js", repeat("<count-to ", 300000)],
+  ["count-up", "js", repeat('<CountTo :start-val="', 300000)],
+  ["count-up", "js", '<count-to :startVal="' + repeat(" ", 300000)],
   ["edge-stripe", "js", '"' + repeat("card border-start border-4 border-primary ", 300000)],
   ["edge-stripe", "js", repeat('"border-start border-4 border-primary card" ', 100000)],
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
@@ -612,6 +618,10 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<p>Check the box below to accept the terms.</p>", "Signup.tsx"],
     ["<p>Tap the + button below to add a task.</p>", "Tasks.tsx"],
     ["<p>Toggle the switch below to turn on alerts.</p>", "Settings.tsx"],
+    // issue #1359
+    ["<p>Select a plan from the dropdown below.</p>", "Plan.tsx"],
+    ["<p>Pick a time from the list below.</p>", "Time.tsx"],
+    ["<p>Tap the card above to see the details.</p>", "Card.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
   const no = [
@@ -621,6 +631,8 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ["<button>Send message</button>", "Contact.tsx"],
     ["// Click the button below to start\nconst a = 1;", "a.ts"],
     ["<code>Click the button below to start</code>", "Docs.tsx"],
+    ["<p>Pick a time that suits you, from 9 to 5.</p>", "Time.tsx"],
+    ["<p>Choose from three plans.</p>", "Plan.tsx"],
   ];
   for (const [src, file] of no) assert.ok(!flags("narrated-ui", src, file), src);
 });
@@ -819,6 +831,22 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
     "<Counter value={cart.length} />",
     "const x = useTransform(scrollY, [0, 100], [1, 0]);",
   ]) assert.ok(!flags("count-up", src, "Stats.tsx"), src);
+  // vue-count-to (issue #1361)
+  const vue = (tag) => `<template>\n  ${tag}\n</template>\n`;
+  for (const tag of [
+    '<count-to :startVal="0" :endVal="12000" :duration="2000" />',
+    '<CountTo :start-val="0" :end-val="12000" />',
+    '<count-to :endVal="500" />',
+  ]) {
+    assert.ok(flags("count-up", vue(tag), "Stats.vue"), tag);
+  }
+
+  for (const tag of [
+    '<count-to :startVal="previous" :endVal="current" />',
+    '<CountTo :start-val="last" :end-val="total" />',
+  ]) {
+    assert.ok(!flags("count-up", vue(tag), "Stats.vue"), tag);
+  }
 });
 
 test("count-up skips useCountUp with preserveValue or non-zero start and new CountUp with non-zero startVal (issue #1313)", () => {
