@@ -113,6 +113,26 @@ test("accent-word reads MUI's Typography h1 with a colored Box span (issue #1365
   for (const src of quiet) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
 });
 
+test("accent-word reads Mantine's Title with a colored Text span (issue #1414)", () => {
+  const flagged = [
+    '<Title order={1}>Plan your week <Text span c="blue" inherit>faster</Text></Title>\n',
+    '<Title>Plan your week <Text span c="blue">faster</Text></Title>\n',
+    '<Title order={3}>Plan your week <Text component="span" c="blue">faster</Text></Title>\n',
+  ];
+  for(const src of flagged) {
+    assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
+  }
+
+  const quiet = [
+    '<Title order={4}>Plan your week <Text span c="blue">faster</Text></Title>\n',
+    '<Title order={1}>Plan your week <Text span inherit>faster</Text></Title>\n',
+    '<Title order={1} c="blue">Plan your week faster</Title>\n',
+  ];
+  for(const src of quiet) {
+    assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
+  }
+});
+
 test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #1194)", () => {
   const flagged = [
     '<Heading fontSize="5xl">Meditation for the <Text as="span" color="green.400">sleepless</Text></Heading>\n',
@@ -535,6 +555,16 @@ test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone 
   assert.deepStrictEqual(linesFor(rule, "Text('Signed in as John Doe')\n", "profile_card.dart"), [1]);
   assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as John Doe")\n', "ProfileView.swift"), [1]);
   assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as Jane Doe")\n', "ProfileScreen.kt"), [1]);
+});
+
+test("placeholder-content stays fast on a long line with many placeholder names (issue #1418)", () => {
+  const src = "export const A = () => <ul>" + "<li>John Doe</li>".repeat(20000) + "</ul>;\n";
+  const started = Date.now();
+  const lines = linesFor("placeholder-content", src, "One.tsx");
+  const took = Date.now() - started;
+
+  assert.deepStrictEqual(lines, [1]);
+  assert.ok(took < 1000, `took ${took} ms`);
 });
 
 test("hidden-at-rest reads AOS's two-class pair", () => {
