@@ -7178,8 +7178,8 @@ const rules = [
       }
       if (stack === "css") return hits;
       // Viewport keys and values ignore case, and browsers read user-scalable=false as no (issue #514).
-      const viewport = matches(/(?<![\w-])(?:user-scalable\s*=\s*(?:no|false|0(?!\d))|maximum-scale\s*=\s*1(?:\.0+)?(?![\d.e]))/i, code);
-      const props = matches(/userScalable:\s*false|maximumScale:\s*1(?:\.0+)?(?![\d.])/, code);
+      const viewport = matches(/(?<![\w-])(?:user-scalable\s*=\s*(?:no|false|0(?!\d))|maximum-scale\s*=\s*(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)(?![\d.e]))/i, code);
+      const props = matches(/userScalable:\s*false|maximumScale:\s*(?:(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)(?![\d.e])|["'](?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)["'])/, code);
       // Safari on iOS ignores those viewport keys, so the copied way to stop pinch zoom is to cancel
       // its gesture events on the page: document.addEventListener("gesturestart", (e) => e.preventDefault())
       // (issue #1148). A listener that only watches the gesture leaves zoom alone.
