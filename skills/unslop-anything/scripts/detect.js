@@ -8434,7 +8434,7 @@ const rules = [
         if (moves(m[1])) hits.push(m.index);
       }
       if (stack === "js") {
-        for (const m of matches(/\btransition(?:Property)?\s*:\s*(["'`])([^"'`\n]*)\1/, code)) {
+        for (const m of matches(/\btransition(?:Property)?\s*(?:=\s*\{?\s*|:\s*)(["'`])([^"'`\n]*)\1/, code)) {
           if (moves(m[2].replace(/(?<![\w-])(?:min|max)-(?:width|height|block-size|inline-size)/g, ""))) hits.push(m.index);
         }
       }
