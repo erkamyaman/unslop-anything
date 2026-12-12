@@ -400,6 +400,10 @@ const hostile = [
   ["placeholder-label", "js", "<input placeholder=\"a\" />" + repeat("<FormLabel>", 300000)],
   ["glass-everywhere", "js", repeat("backdrop-blur-0 ", 300000)],
   ["narrated-ui", "js", "<p>" + repeat("this modal ", 300000)],
+  ["heavy-weight", "web", repeat("@apply font-[9", 300000), "a.css"],
+  ["animate-layout", "js", "transition=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
+  ["slop-gradient", "js", repeat("<Box bgGradient={\"to-r\" ", 300000)],
+  ["placeholder-content", "js", repeat("<img src=\"/placeholder.webp?a\" >", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -1052,6 +1056,8 @@ test("heavy-weight flags a 900 weight passed as a component prop or arbitrary cl
     ["<Typography fontWeight={950}>Orders</Typography>", "Orders.tsx"],
     ["<Title fw={950}>Orders</Title>", "Orders.tsx"],
     ["const style = { fontWeight: 950 };", "Orders.tsx"],
+    [".title { @apply font-[900]; }", "Orders.css"],
+    [".title { @apply font-[950]; }", "Orders.css"],
   ]) assert.ok(flags("heavy-weight", src, file), src);
   for (const [src, file] of [
     ['<Heading fontWeight="bold">Orders</Heading>', "Orders.tsx"],
