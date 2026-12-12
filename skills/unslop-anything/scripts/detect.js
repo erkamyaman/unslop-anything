@@ -6299,7 +6299,7 @@ const rules = [
       // `_?` covers Tailwind's underscore-for-space escape, as in
       // `transition-[color,_all]`. Every step is bounded by the 500-character
       // value, so an unclosed `transition-[` cannot scan to the end of the file.
-      const first = matches(/\btransition-all\b|(?<![\w-])transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|transition(?:-property|Property)?\s*(?:=\s*["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\1(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\2(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
+      const first = matches(/\btransition-all\b|(?<![\w-])transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|transition(?:-property|Property)?\s*(?:=\s*(?:\{\s*)?["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w-])transition:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\1(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\2(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
       return first.done ? [] : [first.value.index];
     },
   },
@@ -7360,7 +7360,7 @@ const rules = [
       // Ranges wrapped in a <label>...</label> (or <Label>...</Label>) pair.
       const wrapped = [];
       // The opening tag is read to its real end, so `className={n < 1 ? ...}` does not cut it.
-      for (const m of matches(/<([lL]abel)(?=[\s/>])/, code)) {
+      for (const m of matches(/<([lL]abel|FieldLabel|FormLabel|InputLabel)(?=[\s/>])/, code)) {
         const tagClose = tagEnd(code, m.index + m[0].length);
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
         const close = code.indexOf(`</${m[1]}>`, tagClose + 1);
@@ -8109,7 +8109,7 @@ const rules = [
           const selector = nestedSelector(rule);
           if (!/:hover(?![\w-])/.test(selector) || !(control.test(selector) || tabClass.test(words(selector)))) continue;
           // opacity and background-image are common control hovers too (issue #1201).
-          if (!/(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
+          if (!/(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|stroke|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
           // The :hover may live in an enclosing rule rather than the
           // leaf, so report the innermost prelude that mentions it
           // (issue #1180): the leaf's own line when it carries the

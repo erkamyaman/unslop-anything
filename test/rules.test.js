@@ -393,8 +393,11 @@ const hostile = [
   ["reduced-motion", "web", repeat("animation-name: \"", 300000), "a.css"],
   ["img-no-alt", "web", repeat("<img :alt=\" ", 300000), "a.vue"],
   ["rtl-physical", "web", "<html dir=\"rtl\">" + repeat(":style='{ a: 1 ", 300000), "a.vue"],
+  ["transition-all", "js", "transition=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
   ["static-badge", "js", repeat("<Badge value=\"New ", 300000)],
   ["focus-removed", "js", "\"" + repeat("focus-visible:outline-x ", 300000)],
+  ["hover-no-focus", "web", repeat("button:hover { stroke: red } ", 300000), "a.css"],
+  ["placeholder-label", "js", "<input placeholder=\"a\" />" + repeat("<FormLabel>", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -447,6 +450,9 @@ test("hover-scale, transition-all and the fixed rules still answer the same on n
   assert.deepStrictEqual(rule("transition-all", ".a { transition: opacity .2s }", "a.css"), []);
   assert.deepStrictEqual(rule("transition-all", ".a { transition-property: all }", "a.css"), [1]);
   assert.deepStrictEqual(rule("transition-all", ".a { transition: .3s ease }", "a.css"), [1]);
+  assert.deepStrictEqual(rule("transition-all", '<Box transitionProperty={"all"} />', "a.tsx"), [1]);
+  assert.deepStrictEqual(rule("transition-all", '<Box transition={"all 0.2s"} />', "a.tsx"), [1]);
+  assert.deepStrictEqual(rule("transition-all", '<Box transitionProperty={"opacity"} />', "a.tsx"), []);
   assert.deepStrictEqual(rule("reduced-motion", ".a { animation: spin 1s linear infinite }", "a.css"), [1]);
   assert.deepStrictEqual(rule("reduced-motion", ".a { animation-name: none; }", "a.css"), []);
   assert.deepStrictEqual(rule("reduced-motion", "const a = 'x'; const m = useReducedMotion(); .a { animation: spin 1s }", "a.tsx"), []);
