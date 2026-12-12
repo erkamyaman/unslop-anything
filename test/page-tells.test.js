@@ -752,6 +752,49 @@ test("rtl-physical flags left and right sides on a right-to-left screen with cn/
   );
 });
 
+test("rtl-physical reads a cn() call past a nested object, whitespace and a comparison operand (issue #1434)", () => {
+  // A nested object argument does not truncate the call before "ml-4".
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn({ "font-bold": active }, "ml-4")}>x</p></html>\n', "a.tsx"),
+    [1]
+  );
+  // Whitespace inside the braces and before the parenthesis is the same call.
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={ cn("ml-4") }>x</p></html>\n', "a.tsx"),
+    [1]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn ("ml-4")}>x</p></html>\n', "a.tsx"),
+    [1]
+  );
+  // A comparison operand is not applied as a class, so only logical classes remain.
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn(variant === "text-right" && "ms-4", "text-start")}>x</p></html>\n', "a.tsx"),
+    []
+  );
+  // The conditional result of that comparison still counts.
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl"><p className={cn(variant === "x" && "ml-4")}>x</p></html>\n', "a.tsx"),
+    [1]
+  );
+});
+
+test("rtl-physical reports the line of the literal inside a multiline cn() call (issue #1434)", () => {
+  const src = '<html dir="rtl">\n<p className={cn(\n' + '  "font-bold",\n'.repeat(10) + '  "ml-4"\n)}>x</p></html>\n';
+  assert.deepStrictEqual(linesFor("rtl-physical", src, "a.tsx"), [13]);
+});
+
+test("rtl-physical reports one class finding per file across quoted and cn() forms (issue #1434)", () => {
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl">\n<p className="ml-4">a</p>\n<p className={cn("mr-4")}>b</p></html>\n', "a.tsx"),
+    [2]
+  );
+  assert.deepStrictEqual(
+    linesFor("rtl-physical", '<html dir="rtl">\n<p className={cn("mr-4")}>b</p>\n<p className="ml-4">a</p></html>\n', "a.tsx"),
+    [2]
+  );
+});
+
 test("rtl-physical reads left and right in a React inline style (issue #1198)", () => {
   const rules = (s) => scanSource(s, "Card.tsx", { kind: "web" }).filter((f) => f.rule === "rtl-physical").map((f) => f.rule + ":" + f.line);
   assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ marginLeft: 16 }}>مرحبا</div></html>\n'), ["rtl-physical:1"]);

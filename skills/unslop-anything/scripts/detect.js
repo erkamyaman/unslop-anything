@@ -8047,31 +8047,62 @@ const rules = [
       // and ltr: variants returned above. The bare one-sided border and corner classes (border-l,
       // rounded-tr) count too; border-lime-500 and rounded-lg do not (issue #1100).
       const physical = /(?<![\w\[-])-?(?:m[lr]|p[lr]|border-[lr]|rounded-[lr]|rounded-[tb][lr]|scroll-[mp][lr])-[\w.\[\]/]+|(?<![\w\[-])(?:border-[lr]|rounded-[lr]|rounded-[tb][lr])(?![\w-])|(?<![\w-])(?:text|float)-(?:left|right)(?![\w-])|(?<![\w-])-?(?:left|right)-[\w.\[\]/]+/;
+      // A literal next to a comparison operator is the thing being compared, not a class:
+      // cn(variant === "text-right" && "ms-4") applies only logical classes. Conditional
+      // results (active && "ml-4", cond ? "ml-4" : "ms-4") and object keys stay classes.
+      const isComparisonOperand = (expr, start, end) => {
+        const before = expr.slice(0, start).replace(/[\s(]+$/, "");
+        const after = expr.slice(end).replace(/^[\s)]+/, "");
+        return /(?:===|!==|==|!=)$/.test(before) || /^(?:===|!==|==|!=)/.test(after);
+      };
+      // Each literal keeps its own source offset, so a hit points at the literal it came
+      // from even in a multiline call (joining the literals would lose that).
+      const literalHitIndex = (expr, lit, base) => {
+        if (isComparisonOperand(expr, lit.index, lit.index + lit[0].length)) return -1;
+        const hit = physical.exec(lit[1]);
+        return hit ? base + lit.index + 1 + hit.index : -1;
+      };
+      // The quoted and helper-call forms are one detection, so only the earliest class
+      // hit across both is reported (scanSource only dedupes within a line).
+      const classHits = [];
       for (const m of matches(/(?:class|className)\s*=\s*(?:\{\s*)?(["'`])([^"'`\n]*)\1/, code)) {
-        let classes = m[2];
-        if (/^(\w+)\(/.test(classes)) {
-          const extracted = classes.match(/["'`]([^"'`\n]*)["'`]/g) || [];
-          classes = extracted.map((e) => e.slice(1, -1)).join(" ");
+        const valueStart = m.index + m[0].length - 1 - m[2].length;
+        if (/^\s*\w+\s*\(/.test(m[2])) {
+          for (const lit of matches(/["'`]([^"'`\n]*)["'`]/g, m[2])) {
+            const at = literalHitIndex(m[2], lit, valueStart);
+            if (at !== -1) {
+              classHits.push(at);
+              break;
+            }
+          }
+        } else {
+          const hit = physical.exec(m[2]);
+          if (hit) classHits.push(valueStart + hit.index);
         }
-        const hit = physical.exec(classes);
-        if (hit) {
-          hits.push(m.index + m[0].indexOf(m[2]) + hit.index);
-          break;
-        }
+        if (classHits.length) break;
       }
-      for (const m of matches(/className\s*=\s*\{([^}]+)\}/, code)) {
-        const inner = m[1];
-        if (/^(\w+)\(/.test(inner)) {
-          const extracted = inner.match(/["'`]([^"'`\n]*)["'`]/g) || [];
-          const classes = extracted.map((e) => e.slice(1, -1)).join(" ");
-          const hit = physical.exec(classes);
-          if (hit) {
-            const afterEq = m.index + m[0].indexOf("=") + 1;
-            hits.push(afterEq + m[0].indexOf("{") + 1 + hit.index);
+      // Balanced and quote-aware, so a nested object (cn({ "font-bold": active }, "ml-4"))
+      // does not truncate the call at the object's closing brace.
+      let readClassTo = -1;
+      for (const m of matches(/className\s*=\s*\{/, code)) {
+        if (m.index < readClassTo) continue;
+        const brace = m.index + m[0].length - 1;
+        const end = closeIndex(code, brace);
+        readClassTo = end === -1 ? code.length : end;
+        const inner = code.slice(brace + 1, end === -1 ? undefined : end - 1);
+        if (!/^\s*\w+\s*\(/.test(inner)) continue;
+        let found = false;
+        for (const lit of matches(/["'`]([^"'`\n]*)["'`]/g, inner)) {
+          const at = literalHitIndex(inner, lit, brace + 1);
+          if (at !== -1) {
+            classHits.push(at);
+            found = true;
             break;
           }
         }
+        if (found) break;
       }
+      if (classHits.length) hits.push(Math.min(...classHits));
       const sheets = stylesheets(code, stack);
       for (const sheet of sheets) {
         // The physical offsets and corner radii are the same tell as the
