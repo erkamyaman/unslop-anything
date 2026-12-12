@@ -901,6 +901,25 @@ test("em-dash flags an em dash between words in short interface copy", () => {
     ["<blockquote>Good tools stay out of the way — mostly.</blockquote>", "Post.tsx"],
     [`<p>${"Long article prose that runs on and on, ".repeat(5)}and then — at last — it ends.</p>`, "Post.tsx"],
   ]) assert.ok(!flags("em-dash", src, file), src);
+
+  // an escaped dash in a string literal (issue #1349)
+  const esc = "\\u" + "2014";
+  for (const [src, file] of [
+    ['Text("Sync your notes \\u{2014} even offline")', "Sync.swift"],
+    [`Text("Sync your notes ${esc} even offline")`, "Sync.kt"],
+    [`Text('Sync your notes ${esc} even offline')`, "sync.dart"],
+    [`<Button title={"Sync your notes ${esc} even offline"} onPress={sync} />`, "Sync.tsx"],
+  ]) {
+    assert.ok(flags("em-dash", src, file), src);
+  }
+
+  for (const [src, file] of [
+    [`Text("${esc}")`, "Lone.kt"],
+    [`<p>Sync ${esc} offline</p>`, "Sync.tsx"],
+    [`<Button title="Sync ${esc} offline" />`, "Sync.tsx"],
+  ]) {
+    assert.ok(!flags("em-dash", src, file), src);
+  }
 });
 
 test("em-dash flags a dash right before an inline tag or expression (issue #1315)", () => {
