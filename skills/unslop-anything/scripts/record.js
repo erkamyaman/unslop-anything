@@ -51,6 +51,16 @@ function valueAfter(code, at) {
   return bare ? bare[1] : null;
 }
 
+// valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
+function closureBody(code, at) {
+  const head = /^\([^()]*\)\s*(?:async\s*)?(?:=>|\{)\s*/.exec(code.slice(at, at + 200));
+  if(!head) {
+    return null;
+  }
+
+  return code.slice(at + head[0].length, at + 200);
+}
+
 function extract(text, file) {
   const stack = stackForFile(file);
   if (!stack) return [];
@@ -95,7 +105,8 @@ function extract(text, file) {
   });
   if (stack === "swift" || stack === "kotlin" || stack === "dart") {
     each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|action)\b\s*[:=]?\s*(?=[{A-Za-z_(])/, (m) => {
-      const value = valueAfter(code, m.index + m[0].length);
+      const at = m.index + m[0].length;
+      const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
       if (name && !/^(?:true|false|null|nil)$/.test(name)) add("handler", `${m[1]} ${name}`, m.index);
     });
