@@ -4998,6 +4998,14 @@ test("placeholder-label accepts Angular Material mat-label inside mat-form-field
   assert.deepStrictEqual(rulesFor('<mat-form-field>\n  <mat-label>Contact</mat-label>\n  <input matInput placeholder="Email">\n  <input matInput placeholder="Phone">\n</mat-form-field>\n'), ["placeholder-label", "placeholder-label"]);
 });
 
+test("placeholder-label accepts FieldLabel, FormLabel and InputLabel wrapping an input", () => {
+  const rulesFor = (src) => scanSource(src, "Form.tsx", { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<FormLabel>Email <Input placeholder="you@example.com" /></FormLabel>\n'), []);
+  assert.deepStrictEqual(rulesFor('<FieldLabel>Email <Input placeholder="you@example.com" /></FieldLabel>\n'), []);
+  assert.deepStrictEqual(rulesFor('<InputLabel>Email <Input placeholder="you@example.com" /></InputLabel>\n'), []);
+  assert.deepStrictEqual(rulesFor('<FormLabel>Email</FormLabel>\n<Input placeholder="you@example.com" />\n'), ["placeholder-label"]);
+});
+
 test("placeholder-label reads Angular [placeholder] and [attr.placeholder] bindings (issue #710)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "web" })
     .filter((f) => f.rule === "placeholder-label").map((f) => f.line);

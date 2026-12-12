@@ -7360,7 +7360,7 @@ const rules = [
       // Ranges wrapped in a <label>...</label> (or <Label>...</Label>) pair.
       const wrapped = [];
       // The opening tag is read to its real end, so `className={n < 1 ? ...}` does not cut it.
-      for (const m of matches(/<([lL]abel)(?=[\s/>])/, code)) {
+      for (const m of matches(/<([lL]abel|FieldLabel|FormLabel|InputLabel)(?=[\s/>])/, code)) {
         const tagClose = tagEnd(code, m.index + m[0].length);
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
         const close = code.indexOf(`</${m[1]}>`, tagClose + 1);
