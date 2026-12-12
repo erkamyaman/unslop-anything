@@ -8592,7 +8592,7 @@ const rules = [
           const stripe = tailwindStripe(tokens) ?? bootstrapStripe(tokens);
           if (!stripe) continue;
           const rounded = tokens.some((t) => /^(?:[\w-]+:)*(?:rounded(?:-(?!none\b)[\w[\].-]+)?|card)$/.test(t));
-          const padded = tokens.some((t) => /^(?:[\w-]+:)*p[xytrblse]?-(?:[2-9]|1\d|\[)/.test(t));
+          const padded = tokens.some((t) => /^(?:[\w-]+:)*p[xytrblse]?-(?:[2-9]|[1-9]\d|\[)/.test(t));
           const filled = tokens.some((t) => /^(?:[\w-]+:)*(?:bg-(?!transparent\b|none\b)[\w[\]#/.-]+|shadow(?:-(?!none\b)[\w[\]-]+)?)$/.test(t));
           if (!rounded && !(padded && filled)) continue;
           // A state class (isActive ? "..." : "", { "...": selected }) marks the current item, not a card.

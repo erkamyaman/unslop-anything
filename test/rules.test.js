@@ -648,6 +648,7 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
   const yes = [
     ['<div className="rounded-xl border border-l-4 border-l-violet-500 p-4">Tip</div>', "Tip.tsx"],
     ['<div className="border-l-4 border-yellow-400 bg-yellow-50 p-4"><p>Heads up</p></div>', "Card.tsx"],
+    ['<div className="border-l-4 border-yellow-400 bg-yellow-50 p-20"><p>Heads up</p></div>', "Card.tsx"],
     ['<div className={cn("rounded-lg p-4", "border-l-4 border-l-emerald-500", className)} />', "Card.tsx"],
     ['<div class="rounded-lg border-t-4 border-indigo-500 bg-white p-6 shadow"></div>', "card.html"],
     ['<div className="rounded-md border-s-[3px] border-s-[#0ea5e9] p-3">x</div>', "Card.tsx"],
