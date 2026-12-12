@@ -335,6 +335,8 @@ const hostile = [
   ["oops-error", "js", "<p>" + repeat("что-то пошло не er is iets misgegaa coś poszło nie ", 300000)],
   ["zoom-disabled", "js", repeat("document.documentElement.addEventListener(", 300000)],
   ["welcome-back", "js", repeat("<h1>Nice to see you again, Good to see you, ", 300000)],
+  ["narrated-ui", "js", "<p>" + repeat("enter a b c d type in the field ", 300000)],
+  ["narrated-ui", "js", "<p>enter" + repeat(" ", 300000) + "your email below"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
