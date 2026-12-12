@@ -4302,6 +4302,7 @@ test("focus-removed flags outline-style: none and outlineStyle: \"none\" (issue 
   assert.deepStrictEqual(lines('export const Field = () => <input style={{ outlineStyle: "none" }} aria-label="Email" />;\n'), [1]);
   assert.deepStrictEqual(lines("input:focus { outline-style: none; }\n", "field.css"), [1]);
   assert.deepStrictEqual(lines("<input style={{ outlineStyle: 'none' }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input sx={{ "outlineStyle": `none` }} />\n'), [1]);
   // The quiet cases: a real outline value, and a file with a focus-visible style.
   assert.deepStrictEqual(lines("input:focus { outline-style: solid; }\n", "field.css"), []);
   assert.deepStrictEqual(lines('<input style={{ outlineStyle: "auto" }} />\n'), []);
@@ -4322,6 +4323,7 @@ test("focus-removed flags outline-width: 0 and outlineWidth: 0 (issue #263)", ()
   assert.deepStrictEqual(lines('<input style={{ outlineWidth: "0" }} />\n'), [1]);
   assert.deepStrictEqual(lines('<input style={{ outlineWidth: "0px" }} />\n'), [1]);
   assert.deepStrictEqual(lines("<input style={{ outlineWidth: '0' }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input sx={{ "outlineWidth": "0rem" }} />\n'), [1]);
   // The quiet cases: a real outline width, and a file with a focus-visible style.
   assert.deepStrictEqual(lines("input:focus { outline-width: 2px; }\n", "field.css"), []);
   assert.deepStrictEqual(lines('<input style={{ outlineWidth: 2 }} />\n'), []);
