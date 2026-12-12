@@ -8061,9 +8061,12 @@ const rules = [
 
       // Motion animates a layout property from a prop object: animate={{ height: "auto" }}
       const motionLayout = /(?<![\w$.-])(?:width|height|top|left|right|bottom|(?:margin|padding)(?:Top|Right|Bottom|Left|Inline|Block)?|gap)\s*:/;
+      let readTo = -1;
       for (const m of matches(/(?<![\w.-])(?:initial|animate|exit|variants|whileHover|whileTap|whileFocus|whileInView|whileDrag)\s*=\s*\{\s*\{/, code)) {
+        if (m.index < readTo) continue;
         const open = m.index + m[0].length - 1;
-        if(motionLayout.test(code.slice(open, closeOf(code, open)))) {
+        readTo = closeOf(code, open);
+        if(motionLayout.test(code.slice(open, readTo))) {
           hits.push(m.index);
         }
       }
