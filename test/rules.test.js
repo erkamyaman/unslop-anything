@@ -373,6 +373,7 @@ const hostile = [
   ["decorative-numbering", "js", repeat(">(0", 300000)],
   ["gradient-text", "js", repeat("<Title variant=\"gradient\" ", 300000)],
   ["breadcrumbs-in-app", "web", repeat("<nz-breadcrumb-", 300000)],
+  ["count-up", "js", repeat("<CountUp startVal={", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
