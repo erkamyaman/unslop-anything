@@ -79,8 +79,8 @@
         var ang = function (v) {
           if (/^none$/i.test(v)) return 0;
           var n = parseFloat(v);
-          if (/rad$/i.test(v)) return n;
           if (/grad$/i.test(v)) return n * Math.PI / 200;
+          if (/rad$/i.test(v)) return n;
           if (/turn$/i.test(v)) return n * 2 * Math.PI;
           return n * Math.PI / 180;
         };

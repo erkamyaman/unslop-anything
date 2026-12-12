@@ -52,13 +52,17 @@ test("DOM probe measures contrast for oklch() text and background colors", () =>
   const pctLightOnWhite = makeEl("p", { backgroundColor: "rgb(255, 255, 255)", color: "oklch(85% 0 none)" }, body);
   const alphaDarkBg = makeEl("p", { backgroundColor: "oklch(0.2 0 0 / 0.9)", color: "rgb(255, 255, 255)" }, body);
   const chromaticFail = makeEl("p", { backgroundColor: "rgb(255, 255, 255)", color: "oklch(0.627955 0.257683 29.2339)" }, body);
+  const gradHue = makeEl("p", { backgroundColor: "rgb(255, 255, 255)", color: "oklch(0.75 0.15 100grad)" }, body);
+  const degHue = makeEl("p", { backgroundColor: "rgb(255, 255, 255)", color: "oklch(0.75 0.15 90deg)" }, body);
 
   const textNodes = [
     { nodeValue: "Light gray text on white.", parentElement: lightOnWhite },
     { nodeValue: "Light gray text on near-black.", parentElement: lightOnDark },
     { nodeValue: "Percent lightness on white.", parentElement: pctLightOnWhite },
     { nodeValue: "White text on translucent dark.", parentElement: alphaDarkBg },
-    { nodeValue: "Pure red text on white.", parentElement: chromaticFail }
+    { nodeValue: "Pure red text on white.", parentElement: chromaticFail },
+    { nodeValue: "Hue in grad.", parentElement: gradHue },
+    { nodeValue: "Hue in deg.", parentElement: degHue }
   ];
 
   const prevDoc = globalThis.document;
@@ -82,7 +86,7 @@ test("DOM probe measures contrast for oklch() text and background colors", () =>
   try {
     const r = probe();
     assert.strictEqual(r.contrastUnchecked, 0);
-    assert.strictEqual(r.contrastFailTotal, 3);
+    assert.strictEqual(r.contrastFailTotal, 5);
     const samples = r.contrastFails.map((f) => f.sample);
     assert.ok(samples.includes("Light gray text on white."));
     assert.ok(samples.includes("Percent lightness on white."));
@@ -91,6 +95,9 @@ test("DOM probe measures contrast for oklch() text and background colors", () =>
     assert.ok(!samples.includes("White text on translucent dark."));
     const redFail = r.contrastFails.find((f) => f.sample === "Pure red text on white.");
     assert.strictEqual(redFail.ratio, 4);
+    const gradFail = r.contrastFails.find((f) => f.sample === "Hue in grad.");
+    const degFail = r.contrastFails.find((f) => f.sample === "Hue in deg.");
+    assert.strictEqual(gradFail.ratio, degFail.ratio);
   } finally {
     globalThis.document = prevDoc;
     globalThis.getComputedStyle = prevGcs;
