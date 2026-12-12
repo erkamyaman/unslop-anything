@@ -54,7 +54,7 @@ function valueAfter(code, at) {
 // valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
 function closureBody(code, at) {
   const head = /^\([^()]*\)\s*(?:async\s*)?(?:=>|\{)\s*/.exec(code.slice(at, at + 200));
-  if(!head) {
+  if (!head) {
     return null;
   }
 
