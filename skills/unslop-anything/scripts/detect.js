@@ -4674,10 +4674,12 @@ const rules = [
     id: "emoji-icon",
     family: "looks-generated",
     severity: "minor",
-    stacks: ["swift", "kotlin", "dart", "js", "web", "xml"],
+    stacks: ["swift", "kotlin", "dart", "js", "web", "xml", "localized"],
     message: "Emoji in interface text, often standing in for an icon.",
     fix: "Use the platform icon set (SF Symbols, Material Symbols) with an accessibility label, or drop it.",
-    find({ code, stack }) {
+    find({ code: raw, stack }) {
+      // Localizable.strings, .xcstrings and .arb hold the copy; their translator notes are not shown
+      const code = stack === "localized" ? blankResourceMetadata(raw) : raw;
       // Only emoji sitting beside a word, as in "🚀 Fast" or "Video 📺". Emoji
       // pickers, reactions and user content are left alone.
       // A number or an interpolated value counts as the label too when a word
@@ -8333,9 +8335,11 @@ const rules = [
     find({ code, stack, file }) {
       const stem = path.basename(file).replace(/\.[^.]+$/, "");
       if (/logo|brand|wordmark/i.test(stem)) return [];
+      // styled-components, emotion and styled-jsx write CSS in a template string, so js reads font-weight too
+      const markupWeight = /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/;
       const patterns = {
-        js: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
-        web: /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[900\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]900["'`]|900\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|900)["']|\{\s*(?:900|["'`](?:black|900)["'`])\s*\})|\bfw\s*=\s*(?:["']900["']|\{\s*(?:900|["'`]900["'`])\s*\})/,
+        js: markupWeight,
+        web: markupWeight,
         css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\bfont-black\b/,
         swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
         kotlin: /\bFontWeight\.(?:Black|W900)\b/,
