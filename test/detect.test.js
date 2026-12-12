@@ -4681,6 +4681,20 @@ test("placeholder-label reads Formik's Field", () => {
   assert.deepStrictEqual(rulesFor('<InputTextarea placeholder="Bio" label="Bio" />\n'), []);
 });
 
+test("placeholder-label reads an aria-label MUI passes through inputProps or slotProps", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
+  for (const src of [
+    `<InputBase sx={{ flex: 1 }} placeholder="Search Google Maps" inputProps={{ 'aria-label': 'search google maps' }} />\n`,
+    '<OutlinedInput placeholder="Email" slotProps={{ input: { "aria-label": "Email" } }} />\n',
+    '<Input placeholder="Email" inputProps={{ "aria-labelledby": "email-label" }} />\n',
+  ]) {
+    assert.deepStrictEqual(rulesFor(src), [], src);
+  }
+
+  assert.deepStrictEqual(rulesFor('<InputBase placeholder="Search" inputProps={{ maxLength: 20 }} />\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<input placeholder="Search" data-x={{ "aria-label": "x" }} />\n'), ["placeholder-label"]);
+});
+
 test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () => {
   const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" fullWidth />\n', "a.tsx"), ["placeholder-label"]);

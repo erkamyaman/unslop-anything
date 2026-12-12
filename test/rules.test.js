@@ -295,6 +295,11 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["em-dash", "js", repeat('>{{ "a \u2014', 300000)],
+  ["reassurance-note", "js", '<p>{"' + repeat("a\\", 300000)],
+  ["count-up", "js", repeat("gsap.from(el, { textContent: ", 300000)],
+  ["count-up", "js", repeat("anime({ innerHTML: [", 300000)],
+  ["placeholder-label", "js", '<InputBase placeholder="Search" inputProps={{ ' + repeat("'aria-label'   ", 300000) + "}} />"],
   ["placeholder-label", "js", repeat('<TextField placeholder="Email" ', 300000)],
   ["placeholder-label", "web", repeat('<v-text-field placeholder="Email">', 300000)],
   ["staccato-slogan", "xml", repeat('<TextView android:text="Plan. Track. Ship." />', 100000)],
@@ -788,6 +793,29 @@ test("android:text in a layout reaches the copy rules (issue #1352)", () => {
   assert.deepStrictEqual(linesFor("staccato-slogan", strings, "res/values/strings.xml"), [2]);
 });
 
+test("the copy rules read a string literal written as a child", () => {
+  for (const [rule, src, file] of [
+    ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.tsx"],
+    ["narrated-ui", '<p>{"Tap the button below to start"}</p>', "Signup.tsx"],
+    ["em-dash", '<p>{"Sync your notes \u2014 even offline"}</p>', "Hero.tsx"],
+    ["staccato-slogan", "<h1>{`Plan. Track. Ship.`}</h1>", "Hero.tsx"],
+    ["em-dash", '<p>{"Sync your notes \\u2014 even offline"}</p>', "Hero.tsx"],
+    ["reassurance-note", '<p>{{ "No credit card required" }}</p>', "Pricing.vue"],
+    ["reassurance-note", "<p>{{ 'Cancel anytime' }}</p>", "pricing.component.html"],
+    ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.svelte"],
+  ]) {
+    assert.ok(flags(rule, src, file), src);
+  }
+
+  for (const [rule, src] of [
+    ["em-dash", '<code>{"a \u2014 b"}</code>'],
+    ["em-dash", "<p>{`Hi ${name} \u2014 welcome`}</p>"],
+    ["reassurance-note", '<p>{cond ? "No credit card required" : plan.note}</p>'],
+  ]) {
+    assert.ok(!flags(rule, src, "Hero.tsx"), src);
+  }
+});
+
 test("heavy-weight flags the first black weight in a file, on every stack", () => {
   assert.deepStrictEqual(linesFor("heavy-weight", '<h1 className="font-black">A</h1>\n<h2 className="font-black">B</h2>\n', "Orders.tsx"), [1]);
   for (const [src, file] of [
@@ -893,6 +921,28 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
     '<CountTo :start-val="last" :end-val="total" />',
   ]) {
     assert.ok(!flags("count-up", vue(tag), "Stats.vue"), tag);
+  }
+});
+
+test("count-up flags a GSAP or anime.js tween of the text up from zero", () => {
+  for (const src of [
+    'gsap.from(".stat", { textContent: 0, duration: 2, snap: { textContent: 1 }, stagger: 0.2 });',
+    "gsap.fromTo(el, { innerText: 0 }, { innerText: 1200, duration: 2, snap: { innerText: 1 } });",
+    'anime({ targets: el, innerHTML: [0, 1200], round: 1, easing: "linear" });',
+    "animate(el, { innerHTML: [0, 1200], modifier: utils.round(0) });",
+  ]) {
+    assert.ok(flags("count-up", src, "Stats.tsx"), src);
+  }
+
+  for (const src of [
+    "gsap.to(el, { innerText: 1200, duration: 2, snap: { innerText: 1 } });",
+    "gsap.from(el, { innerText: prev, snap: { innerText: 1 } });",
+    "gsap.fromTo(el, { innerText: 40 }, { innerText: 80, snap: { innerText: 1 } });",
+    "gsap.from(card, { opacity: 0, y: 20 });",
+    "anime({ targets: el, translateX: [0, 250] });",
+    "const t = { textContent: [0, 1] };",
+  ]) {
+    assert.ok(!flags("count-up", src, "Stats.tsx"), src);
   }
 });
 
