@@ -2859,6 +2859,15 @@ test("welcome-back fires with or without '!'", () => {
   assert.deepStrictEqual(scanSource("<Text>Welcome back, Sarah</Text>\n", "a.tsx").map((f) => f.rule), ["welcome-back"]);
   // Prose that only contains the words stays quiet.
   assert.deepStrictEqual(scanSource("<p>Welcome back to the team page</p>\n", "a.tsx"), []);
+  // "Nice to see you again" stands alone; "Nice to see you" needs a name (issue #1430)
+  for(const src of ["<h1>Good to see you again!</h1>\n", "<h1>Nice to see you again</h1>\n", "<h1>Nice to see you, {user.name}!</h1>\n", "<h1>Good to see you, {user.name}</h1>\n"]) {
+    assert.deepStrictEqual(scanSource(src, "a.tsx").map((f) => f.rule), ["welcome-back"], src);
+  }
+
+  for(const src of ["<h1>Nice to see you, everyone</h1>\n", "<p>It was nice to see you at the meetup</p>\n", "<p>Good to see you again at the meetup.</p>\n"]) {
+    assert.deepStrictEqual(scanSource(src, "a.tsx"), [], src);
+  }
+
   // A sentence after the comma is prose, not a name.
   assert.deepStrictEqual(scanSource("<p>Welcome back, we have updated the team page.</p>\n", "a.tsx"), []);
   // A closing backtick ends the greeting.
