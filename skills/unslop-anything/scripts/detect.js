@@ -4550,6 +4550,7 @@ const rules = [
       const dataLucide = new Map();
       const lucideSvgs = new Set();
       const stockLucide = /^(?:zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)$/;
+      const pascal = (name) => name.replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase());
       const tagStartPattern = /<([A-Za-z][\w:.-]*)(?=[\s/>])/y;
       const seenTags = new Set();
       let attributeScan = 0;
@@ -4590,13 +4591,28 @@ const rules = [
         for (let attr; (attr = attribute.exec(attrs)); ) {
           const value = attr[2] ?? attr[3] ?? attr[4];
           if (attr[1] === "data-lucide" && value && stockLucide.test(value)) {
-            const normalized = value.replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase());
-            dataLucide.set(start, normalized);
+            dataLucide.set(start, pascal(value));
             if (name.toLowerCase() === "svg") lucideSvgs.add(start);
             break;
           }
         }
       }
+      // A Lucide SVG copied from lucide.dev names itself in its class, class="lucide lucide-zap".
+      // It is blanked below like any other <svg>, so only its default stroke width counts here.
+      const copiedBudget = { spent: 0 };
+      for(const m of matches(/<svg(?=[\s>])/, code)) {
+        const end = budgetedTagEnd(code, m.index + 4, copiedBudget);
+        if(end === -1 || copiedBudget.spent > SCAN_BUDGET) {
+          break;
+        }
+
+        const tag = code.slice(m.index, end);
+        const name = /\s(?:class|className)\s*=\s*["'](?:[^"']*\s)?lucide-(zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)(?=["'\s])/.exec(tag);
+        if(name && !/\sstroke-?[wW]idth\s*=\s*\{?\s*["']?(?!2(?:\.0)?\b)\d/.test(tag)) {
+          dataLucide.set(m.index, pascal(name[1]));
+        }
+      }
+
       const budget = { spent: 0 };
       let blanked = null;
       for (const m of matches(plainSvg, code)) {
@@ -4659,7 +4675,7 @@ const rules = [
       for (const literal of stringLiterals(code, stack)) {
         const name = iconify.exec(literal.contents)?.[1];
         if (!name) continue;
-        names.add(name.replace(/(?:^|-)([a-z])/g, (_, c) => c.toUpperCase()));
+        names.add(pascal(name));
         if (first === -1 || literal.start < first) first = literal.start;
       }
       // Lucide's own HTML and CDN form, <i data-lucide="zap"> (issue #833).

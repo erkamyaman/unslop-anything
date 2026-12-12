@@ -10017,6 +10017,17 @@ test("default-lucide counts Lucide icons named in data-lucide attributes (issue 
   assert.deepStrictEqual(lucideLines(unrelatedImport), [2]);
 });
 
+test("default-lucide counts Lucide SVGs copied with their lucide-<name> class", () => {
+  const lines = (src, file = "index.html") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "default-lucide").map((f) => f.line);
+  const svg = (name, width = "2", attr = "class") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" ${attr}="lucide lucide-${name}"><path d="M1 1"/></svg>`;
+
+  assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("shield-check")].join("\n")), [1]);
+  assert.deepStrictEqual(lines([svg("zap", "2", "className"), svg("target", "2", "className"), svg("cpu", "2", "className")].join("\n"), "Features.tsx"), [1]);
+  // a stroke width of its own is a house style, and other icons are not the stock set
+  assert.deepStrictEqual(lines([svg("zap", "1.5"), svg("rocket", "1.5"), svg("shield", "1.5")].join("\n")), []);
+  assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("bell")].join("\n")), []);
+});
+
 test("default-lucide flags a Vue SFC importing from lucide-vue-next", () => {
   const sfc = [
     "<script setup>",
