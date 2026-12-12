@@ -3382,7 +3382,7 @@ function uiTextRuns(code, stack) {
 function tagBefore(markup, idx) {
   const open = markup.lastIndexOf("<", idx);
   const name = open === -1 ? null : /^<(\/?)([A-Za-z][\w:.-]*)/.exec(markup.slice(open, open + 60));
-  if(!name) {
+  if (!name) {
     return null;
   }
 
@@ -3413,7 +3413,7 @@ function readUiTextRuns(code, stack) {
 
   // a string literal written as a child: <p>{"..."}</p>, or {{ "..." }} in Vue and Angular
   for (const m of matches(/>\s*\{\{?\s*(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1\s*\}\}?\s*</, markup)) {
-    if(!/\p{L}/u.test(m[2]) || m[2].includes("${")) {
+    if (!/\p{L}/u.test(m[2]) || m[2].includes("${")) {
       continue;
     }
 

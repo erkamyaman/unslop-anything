@@ -295,6 +295,8 @@ const hostile = [
   ["staccato-slogan", "js", repeat("<h1>PLAN.<b>  <b> ", 300000)],
   ["count-up", "js", repeat("useCountUp(", 300000)],
   ["count-up", "js", repeat("new CountUp(", 300000)],
+  ["em-dash", "js", repeat('>{{ "a \u2014', 300000)],
+  ["reassurance-note", "js", '<p>{"' + repeat("a\\", 300000)],
   ["count-up", "js", repeat("gsap.from(el, { textContent: ", 300000)],
   ["count-up", "js", repeat("anime({ innerHTML: [", 300000)],
   ["placeholder-label", "js", '<InputBase placeholder="Search" inputProps={{ ' + repeat("'aria-label'   ", 300000) + "}} />"],
@@ -792,7 +794,7 @@ test("android:text in a layout reaches the copy rules (issue #1352)", () => {
 });
 
 test("the copy rules read a string literal written as a child", () => {
-  for(const [rule, src, file] of [
+  for (const [rule, src, file] of [
     ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.tsx"],
     ["narrated-ui", '<p>{"Tap the button below to start"}</p>', "Signup.tsx"],
     ["em-dash", '<p>{"Sync your notes \u2014 even offline"}</p>', "Hero.tsx"],
@@ -805,7 +807,7 @@ test("the copy rules read a string literal written as a child", () => {
     assert.ok(flags(rule, src, file), src);
   }
 
-  for(const [rule, src] of [
+  for (const [rule, src] of [
     ["em-dash", '<code>{"a \u2014 b"}</code>'],
     ["em-dash", "<p>{`Hi ${name} \u2014 welcome`}</p>"],
     ["reassurance-note", '<p>{cond ? "No credit card required" : plan.note}</p>'],
