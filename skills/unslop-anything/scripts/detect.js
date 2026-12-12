@@ -5051,13 +5051,22 @@ const rules = [
       // It is blanked below like any other <svg>, so only its default stroke width counts here.
       const copiedBudget = { spent: 0 };
       for(const m of matches(/<svg(?=[\s>])/, code)) {
-        const end = budgetedTagEnd(code, m.index + 4, copiedBudget);
+        if(copiedBudget.spent > SCAN_BUDGET) {
+          break;
+        }
+
+        let end = jsxTagEnd(code, m.index + 1);
+        if(end === -1) {
+          end = budgetedTagEnd(code, m.index + 4, copiedBudget);
+        } else {
+          copiedBudget.spent += end - m.index;
+        }
         if(end === -1 || copiedBudget.spent > SCAN_BUDGET) {
           break;
         }
 
         const tag = code.slice(m.index, end);
-        const name = /\s(?:class|className)\s*=\s*["'](?:[^"']*\s)?lucide-(zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)(?=["'\s])/.exec(tag);
+        const name = /\s(?:class|className)\s*=\s*(?:\{\s*)?["'`](?:[^"'`]*\s)?lucide-(zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)(?=["'`\s])/.exec(tag);
         if(name && !/\sstroke-?[wW]idth\s*=\s*\{?\s*["']?(?!2(?:\.0)?\b)\d/.test(tag)) {
           dataLucide.set(m.index, pascal(name[1]));
         }

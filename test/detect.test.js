@@ -10237,6 +10237,11 @@ test("default-lucide counts Lucide SVGs copied with their lucide-<name> class", 
 
   assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("shield-check")].join("\n")), [1]);
   assert.deepStrictEqual(lines([svg("zap", "2", "className"), svg("target", "2", "className"), svg("cpu", "2", "className")].join("\n"), "Features.tsx"), [1]);
+  assert.deepStrictEqual(lines([
+    '<svg onClick={() => ping()} className={"lucide lucide-zap"}><path d="M1 1"/></svg>',
+    '<svg onClick={() => ping()} className={`lucide lucide-rocket`}><path d="M1 1"/></svg>',
+    '<svg onClick={() => ping()} className="lucide lucide-shield"><path d="M1 1"/></svg>',
+  ].join("\n"), "Features.tsx"), [1]);
   // a stroke width of its own is a house style, and other icons are not the stock set
   assert.deepStrictEqual(lines([svg("zap", "1.5"), svg("rocket", "1.5"), svg("shield", "1.5")].join("\n")), []);
   assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("bell")].join("\n")), []);
