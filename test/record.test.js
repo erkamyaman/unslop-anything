@@ -81,6 +81,9 @@ test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
   assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay"]);
+  // a Kotlin method reference keeps its method, and a top-level one is read too (issue #1412)
+  const references = "Button(onClick = vm::save) { Text(\"Save\") }\nButton(onClick = ::logOut) { Text(\"Log out\") }\nButton(onClick = { vm.reset() }) { Text(\"Reset\") }\nIconButton(onClick = this::refresh) { }\n";
+  assert.deepStrictEqual(values(references, "a.kt"), ["handler onClick ::logOut", "handler onClick this::refresh", "handler onClick vm.reset", "handler onClick vm::save"]);
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);
