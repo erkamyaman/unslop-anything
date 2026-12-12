@@ -2198,16 +2198,31 @@ const STACK_LOG_CALLS = {
   kotlin: /(?<![\w$.])error\s*$/,
   dart: /(?<![\w$.])(?:developer\.)?log\s*$/,
 };
+// Issue #1417: on one long line every hit starts its scan at the same line start, so the scan state
+// is kept and the next hit at or after the last one resumes from it instead of rescanning the line.
+// The state after scanning to `index` does not depend on where earlier scans stopped, so results
+// are the same as a fresh scan.
+// The line starts are listed once per file too, so finding the window does not search back
+// through the long line for every hit.
+let logCallCache = null;
+let logCallLines = { code: null, starts: null };
 function insideLogCall(code, index, stack) {
-  const lineStart = code.lastIndexOf("\n", index) + 1;
-  let start = lineStart;
-  for (let lines = 0; lines < 20 && start > 0; lines++) start = code.lastIndexOf("\n", start - 2) + 1;
+  if (logCallLines.code !== code) logCallLines = { code, starts: lineStarts(code) };
+  const { starts } = logCallLines;
+  // A hit on a newline belongs to the line after it, as the line search found before.
+  const line = lineAt(starts, index) - (code[index] === "\n" ? 0 : 1);
+  const lineStart = starts[line];
+  let start = starts[Math.max(0, line - 20)];
   start = Math.max(start, Math.min(lineStart, index - 4000));
   const calls = /(?:\b(?:console|logger|log|Log|Timber)\.\w+|\b(?:print|println|debugPrint|NSLog|fatalError|preconditionFailure|assertionFailure)|throw\s+(?:new\s+)?[\w$]+(?:\.[\w$]+)*|\bnew\s+[\w$]*Error)\s*$/;
-  const open = [];
-  let quote = null;
-  let escapes = true;
-  for (let i = start; i < index; i++) {
+  const cache = logCallCache;
+  const resume = cache && cache.code === code && cache.stack === stack && cache.start === start && cache.upto <= index;
+  const open = resume ? cache.open : [];
+  let logs = resume ? cache.logs : 0;
+  let quote = resume ? cache.quote : null;
+  let escapes = resume ? cache.escapes : true;
+  let i = resume ? cache.i : start;
+  for (; i < index; i++) {
     const c = code[i];
     if (quote) {
       if (escapes && c === "\\") i++;
@@ -2223,11 +2238,14 @@ function insideLogCall(code, index, stack) {
     else if (c === "/" && isRegexStart(code, i)) i = skipRegex(code, i) - 1;
     else if (c === "(") {
       const before = code.slice(Math.max(start, i - 60), i);
-      open.push(calls.test(before) || Boolean(STACK_LOG_CALLS[stack]?.test(before)));
+      const log = calls.test(before) || Boolean(STACK_LOG_CALLS[stack]?.test(before));
+      open.push(log);
+      if (log) logs++;
     }
-    else if (c === ")") open.pop();
+    else if (c === ")" && open.pop()) logs--;
   }
-  return open.includes(true);
+  logCallCache = { code, stack, start, upto: index, i, quote, escapes, open, logs };
+  return logs > 0;
 }
 
 // Issue #981: copy shown as a sample inside a <code> or <pre> element that is

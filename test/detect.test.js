@@ -2818,6 +2818,19 @@ test("decorative-pulse reads a long stylesheet line with no braces in linear tim
   assert.strictEqual(find(`a { color: red; }\n${rule}`).length, 1);
 });
 
+test("em-dash and the copy rules read one long line with many hits in linear time (issue #1417)", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  const line = `export const A = () => <ul>${"<li>Fast &mdash; and free</li>".repeat(10000)}</ul>;\n`;
+  const started = Date.now();
+  assert.deepStrictEqual(rulesFor(line), ["em-dash"]);
+  assert.ok(Date.now() - started < 1000, `took ${Date.now() - started} ms`);
+  // A log call that opened far back on the same long line still hides its message,
+  // and copy shown after the call closes is still read.
+  const logged = `export const A = () => { console.error("x" + \`${"a".repeat(5000)}\` + "Something went wrong"); return <ul>${"<li>Fast and free</li>".repeat(400)}`;
+  assert.deepStrictEqual(rulesFor(`${logged}</ul>; };\n`), []);
+  assert.deepStrictEqual(rulesFor(`${logged}<li>Oops, something went wrong</li></ul>; };\n`), ["oops-error"]);
+});
+
 test("0xRRGGBB colors are read alongside 0xFFRRGGBB", () => {
   // Issue #42: the common Swift form Color(hex: 0x7C3AED) was missed.
   const shadow = 'Text("x").shadow(color: Color(hex: 0x7C3AED), radius: 20)\n';
