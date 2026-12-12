@@ -7083,7 +7083,7 @@ const rules = [
       let tag = null;
       // Tailwind's `outline-0` sets `outline-width: 0px`, which hides the ring
       // like `outline-none` does (#283).
-      for (const m of matches(/["'`][^"'`\n]*\b(?:focus:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
+      for (const m of matches(/["'`][^"'`\n]*\b(?:focus(?:-visible)?:)?outline-(?:none|hidden|0)\b[^"'`\n]*["'`]/, code)) {
         // Focus styles often sit in another string of the same cn(...) call,
         // but a replacement on a different element is not one (#398).
         // No distance cap: a long cn(...) call may start far before the matched string. A call closed before
