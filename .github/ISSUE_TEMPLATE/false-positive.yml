@@ -49,4 +49,4 @@ body:
     id: version
     attributes:
       label: Version
-      description: The output of `npx unslop-anything --version`.
+      description: The output of `node ~/.claude/skills/unslop-anything/scripts/detect.js --version` (swap in the skills folder from the README's install table for other agents, or write "plugin" if you installed it as a plugin).

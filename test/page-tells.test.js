@@ -235,6 +235,17 @@ test("template-punctuation reads an arrow glued with &nbsp;, &#160; or &#xa0; (i
   assert.deepStrictEqual(lines("<p>Lisbon&nbsp;→ Porto in three hours</p>\n"), []);
 });
 
+test("template-punctuation reads -&gt;, ›, &rsaquo; and ➜ at the end of a link label (issue #1324)", () => {
+  const lines = (src) => linesFor("template-punctuation", src, "Blog.tsx", { kind: "web" });
+  assert.deepStrictEqual(lines('<a href="/blog">Read more -&gt;</a>\n'), [1]);
+  assert.deepStrictEqual(lines('<a href="/blog">Read more &rsaquo;</a>\n'), [1]);
+  assert.deepStrictEqual(lines('<a href="/blog">Read more ›</a>\n'), [1]);
+  assert.deepStrictEqual(lines('<Link href="/docs">Read the docs ➜</Link>\n'), [1]);
+  assert.deepStrictEqual(lines('<a href="/blog">Read more <span aria-hidden="true">›</span></a>\n'), [1]);
+  assert.deepStrictEqual(lines('<p>Home › Settings</p>\n'), []);
+  assert.deepStrictEqual(lines('<p>Lisbon -&gt; Porto</p>\n'), []);
+});
+
 test("placeholder-content reads literal v0 image sources but leaves fallbacks alone (issue #1031)", () => {
   const flagged = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).some((f) => f.rule === "placeholder-content");
   for (const tag of ["img", "Image", "AvatarImage"]) {

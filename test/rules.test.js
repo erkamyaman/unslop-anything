@@ -280,6 +280,10 @@ const hostile = [
   ["status-dot", "js", '"' + repeat("badge-xs ", 72000)],
   ["status-dot", "js", '<span className="' + repeat("badge-xs ", 288000) + '"></span>'],
   ["status-dot", "js", repeat('"badge-xs badge-success" ', 200000)],
+  ["static-badge", "js", "<" + repeat("Chip.", 300000)],
+  ["static-badge", "js", "<Chip" + repeat(" a", 300000)],
+  ["emoji-icon", "js", repeat("aa <span> ", 300000) + "\u26a1</span>"],
+  ["emoji-icon", "js", "<span" + repeat(" a", 300000)],
 ];
 for (const [ruleId, stack, source] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -579,6 +583,10 @@ test("narrated-ui flags copy that describes the control next to it", () => {
     ['<Card description="Below you can find your recent invoices" />', "Billing.tsx"],
     ['Text("Tap the button below to continue")', "Onboarding.swift"],
     ['"cta_hint" = "Press the button below to sync.";', "Localizable.strings"],
+    ["<p>Use the search bar above to find a project.</p>", "Projects.tsx"],
+    ["<p>Check the box below to accept the terms.</p>", "Signup.tsx"],
+    ["<p>Tap the + button below to add a task.</p>", "Tasks.tsx"],
+    ["<p>Toggle the switch below to turn on alerts.</p>", "Settings.tsx"],
   ];
   for (const [src, file] of yes) assert.ok(flags("narrated-ui", src, file), src);
   const no = [
@@ -594,12 +602,21 @@ test("narrated-ui flags copy that describes the control next to it", () => {
 
 test("reassurance-note flags a line made only of boilerplate reassurance", () => {
   assert.deepStrictEqual(linesFor("reassurance-note", '<button>Start trial</button>\n<p className="text-xs">No credit card required.</p>\n', "Hero.tsx"), [2]);
-  for (const src of ["<p>No credit card required · Cancel anytime</p>", "<small>No spam, ever. Unsubscribe at any time.</small>", '<p className="hint">No strings attached</p>']) {
+  for (const src of [
+    "<p>No credit card required · Cancel anytime</p>",
+    "<p className=\"text-xs\">No credit-card required</p>",
+    "<p className=\"text-xs\">No signup required</p>",
+    "<p className=\"text-xs\">No sign-up required.</p>",
+    "<p className=\"text-xs\">No account required</p>",
+    "<small>No spam, ever. Unsubscribe at any time.</small>",
+    '<p className="hint">No strings attached</p>',
+  ]) {
     assert.ok(flags("reassurance-note", src, "Hero.tsx"), src);
   }
   for (const src of [
     "<p>Yes. You can cancel anytime from Settings and keep access until the period ends.</p>",
     "<p>Free 14-day trial. No credit card required.</p>",
+    "<p>Free 14-day trial. No signup required.</p>",
     "<h3>Can I cancel anytime?</h3>",
     'const terms = "No credit card required";',
   ]) assert.ok(!flags("reassurance-note", src, "Pricing.tsx"), src);
@@ -624,6 +641,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ['<span class="badge">Hot</span>', "menu.html"],
     ['<v-chip size="small">NEW</v-chip>', "Nav.vue"],
     ['<Badge variant="secondary">AI</Badge>', "Nav.tsx"],
+    // MUI writes the text in a prop instead of between the tags (issue #1322).
+    ['<Chip label="New" />', "Nav.tsx"],
+    ['<Badge badgeContent="New"><BellIcon /></Badge>', "Nav.tsx"],
+    ["<Chip label={'Beta'} />", "Nav.tsx"],
   ]) assert.ok(flags("static-badge", src, file), src);
   for (const [src, file] of [
     ["{item.isNew && <Badge>New</Badge>}", "Nav.tsx"],
@@ -636,6 +657,12 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ["<Badge>{item.badge}</Badge>", "Nav.tsx"],
     ['<span className="text-xs uppercase tracking-wide">New</span>', "Nav.tsx"],
     ["<Badge>Paid</Badge>", "Orders.tsx"],
+    // A prop that carries state is not a hard-coded badge.
+    ["<Chip label={status} />", "Nav.tsx"],
+    ['<Chip label="Stable" />', "Nav.tsx"],
+    ['{item.isNew && <Chip label="New" size="small" />}', "Nav.tsx"],
+    ['<Chip label="Paid" size="small" />', "Nav.tsx"],
+    ['<input label="New" />', "Nav.tsx"],
   ]) assert.ok(!flags("static-badge", src, file), src);
 });
 
@@ -643,8 +670,11 @@ test("decorative-numbering flags 01 and 02 labels on feature cards, not real ste
   assert.deepStrictEqual(linesFor("decorative-numbering", '<div><span className="font-mono">01</span><h3>Fast</h3></div>\n<div><span className="font-mono">02.</span><h3>Private</h3></div>\n', "Features.tsx"), [1, 2]);
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
+  assert.ok(flags("decorative-numbering", "features.map((f, i) => <div><span>0{i + 1}</span><h3>{f.name}</h3></div>)", "Features.tsx"));
+  assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{`${i + 1}`.padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   for (const [src, file] of [
     ['steps.map((s, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{s.title}</h3></div>)', "Features.tsx"],
+    ["steps.map((s, i) => <div><span>0{i + 1}</span><h3>{s.title}</h3></div>)", "Features.tsx"],
     ["<h2>How it works</h2><div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "Landing.tsx"],
     ["<div><span>01</span><h3>Install</h3></div><div><span>02</span><h3>Run</h3></div>", "HowItWorks.tsx"],
     ["<div><span>01</span><h3>Fast</h3></div>", "Features.tsx"],
@@ -673,14 +703,48 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
   ]) assert.ok(!flags("heavy-weight", src, file), src);
 });
 
+test("heavy-weight flags SwiftUI .weight(.black), UIKit UIFont.Weight.black, and Compose FontWeight.W900 (issue #1312)", () => {
+  for (const [src, file] of [
+    ['Text("Orders").font(.largeTitle.weight(.black))', "Orders.swift"],
+    ["label.font = .systemFont(ofSize: 34, weight: UIFont.Weight.black)", "Orders.swift"],
+    ['Text("Orders", fontWeight = FontWeight.W900)', "Orders.kt"],
+  ]) assert.ok(flags("heavy-weight", src, file), src);
+  for (const [src, file] of [
+    ['Text("Orders").font(.title.weight(.bold))', "Orders.swift"],
+    ['Text("Orders").font(.title.weight(.heavy))', "Orders.swift"],
+    ['Text("Orders", fontWeight = FontWeight.W800)', "Orders.kt"],
+  ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
+test("heavy-weight flags a 900 weight passed as a component prop or arbitrary class (issue #1311)", () => {
+  for (const [src, file] of [
+    ['<Heading fontWeight="black">Orders</Heading>', "Orders.tsx"],
+    ['<Text fontWeight="900">Orders</Text>', "Orders.tsx"],
+    ['<Typography variant="h4" fontWeight={900}>Orders</Typography>', "Orders.tsx"],
+    ["<Title order={2} fw={900}>Orders</Title>", "Orders.tsx"],
+    ['<h1 className="font-[900]">Orders</h1>', "Orders.tsx"],
+  ]) assert.ok(flags("heavy-weight", src, file), src);
+  for (const [src, file] of [
+    ['<Heading fontWeight="bold">Orders</Heading>', "Orders.tsx"],
+    ["<Typography fontWeight={700}>Orders</Typography>", "Orders.tsx"],
+    ["<Title fw={700}>Orders</Title>", "Orders.tsx"],
+    ['<h1 className="font-[700]">Orders</h1>', "Orders.tsx"],
+    ['<Heading fontWeight="black">Acme</Heading>', "Logo.tsx"],
+  ]) assert.ok(!flags("heavy-weight", src, file), src);
+});
+
 test("off-grid-spacing flags odd arbitrary pixel spacing once per file", () => {
   assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[13px]">a</div>\n<div className="gap-[7px]">b</div>\n', "Card.tsx"), [1]);
   assert.ok(flags("off-grid-spacing", '<div class="md:px-[15px]">a</div>', "card.html"));
   assert.ok(flags("off-grid-spacing", ".card { @apply -mt-[9px]; }", "card.css"));
+  // the minus inside the brackets is the same negative margin (issue #1321)
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="mt-[-13px]">x</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("off-grid-spacing", '<div className="md:ml-[-7px]">x</div>\n', "Card.tsx"), [1]);
   for (const src of [
     '<div className="mt-[12px] gap-[2px] -mt-[1px] p-[3px]">x</div>',
     '<div className="top-[13px] left-[7px] w-[13px] max-w-[13px] translate-y-[1px]">x</div>',
     '<div className="mt-3 gap-2">x</div>',
+    '<div className="mt-[-12px] mt-[-1px] top-[-13px]">x</div>',
   ]) assert.ok(!flags("off-grid-spacing", src, "Card.tsx"), src);
 });
 
@@ -738,5 +802,17 @@ test("em-dash flags an em dash between words in short interface copy", () => {
     ["export default { description: 'Weekly digest — traffic and feedback' };", "prompt.ts"],
     ["<blockquote>Good tools stay out of the way — mostly.</blockquote>", "Post.tsx"],
     [`<p>${"Long article prose that runs on and on, ".repeat(5)}and then — at last — it ends.</p>`, "Post.tsx"],
+  ]) assert.ok(!flags("em-dash", src, file), src);
+});
+
+test("em-dash flags a dash right before an inline tag or expression (issue #1315)", () => {
+  for (const [src, file] of [
+    ['<p>Ship faster &mdash; <span className="text-primary">without the chaos</span></p>', "Hero.tsx"],
+    ["<p>Ship faster — <strong>no config</strong></p>", "Hero.tsx"],
+    ["<p>Ship faster &mdash; {tagline}</p>", "Hero.tsx"],
+  ]) assert.ok(flags("em-dash", src, file), src);
+  for (const [src, file] of [
+    ["<td>&mdash;</td>", "Table.tsx"],
+    ["<p>Ship faster &mdash;</p>", "Hero.tsx"],
   ]) assert.ok(!flags("em-dash", src, file), src);
 });
