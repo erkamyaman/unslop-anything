@@ -325,6 +325,8 @@ const hostile = [
   ["breadcrumbs-in-app", "web", repeat("<q-breadcrumbs-", 300000)],
   ["breadcrumbs-in-app", "js", repeat("const QBreadcrumbs = <ElBreadcrumbs ", 300000)],
   ["heavy-weight", "js", repeat("styled.h1`font-weight:  9", 300000)],
+  ["heavy-weight", "css", "h1 { font: " + repeat("italic ", 300000)],
+  ["heavy-weight", "web", repeat("<h1 style=\"font: normal 900", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
