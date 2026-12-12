@@ -5812,6 +5812,12 @@ test("hover-scale flags a CSS scale written as a percentage (issue #1157)", () =
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 101%; }\n"), []);
   assert.deepStrictEqual(rulesFor(".button:hover { scale: 98%; }\n"), []);
   assert.deepStrictEqual(rulesFor(".card:hover { custom-scale: 105%; }\n"), []);
+  const jsxRules = (src) => scanSource(src, "Card.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[105%]" />\n'), ["hover-scale"]);
+  assert.deepStrictEqual(jsxRules('<div className="group-hover:scale-[110%]" />\n'), ["hover-scale"]);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[100%]" />\n'), []);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[101%]" />\n'), []);
+  assert.deepStrictEqual(jsxRules('<div className="hover:scale-[98%]" />\n'), []);
 });
 
 test("hover-scale flags CSS transform translateY lift, but not zero or downward presses", () => {
