@@ -13250,6 +13250,9 @@ test("focus-removed reads a long cn() call or tag once and keeps each verdict (i
   // Outside a call and a closed tag, each string keeps its own nearby window.
   const far = " ".repeat(500);
   assert.deepStrictEqual(lines(`const a = "outline-none";${far}const b = "outline-none";\nconst c = "focus-visible:ring-2";\n`), [1]);
+  assert.deepStrictEqual(lines('<button className="focus-visible:outline-none">Go</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<button className="focus-visible:outline-hidden">Go</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<button className="focus-visible:outline-none focus-visible:ring-2">Go</button>\n'), []);
 });
 
 test("tracked-caps-label still flags a class-based TableCell under TableHead (issue #500)", () => {
