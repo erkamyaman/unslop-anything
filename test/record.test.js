@@ -84,6 +84,9 @@ test("record reads native handlers, test tags and routes", () => {
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);
+  // SwiftUI's trailing closure action saves the same entry as action: (issue #1411)
+  const trailing = 'Button("Save") { viewModel.save() }\nButton {\n  viewModel.logOut()\n} label: {\n  Text("Log out")\n}\nButton("Empty") {}\nButton(action: viewModel.reset) { Text("Reset") }\n';
+  assert.deepStrictEqual(values(trailing, "a.swift"), ["handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);
   const started = Date.now();
   for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000)]) extract(src, "a.dart");
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");

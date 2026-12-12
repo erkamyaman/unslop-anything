@@ -117,6 +117,21 @@ function extract(text, file) {
     });
   }
 
+  // #1411: SwiftUI's Button("Save") { ... } and Button { ... } label: pass the action as a trailing closure
+  if(stack === "swift") {
+    each(/\bButton\s*(\((?:[^()]|\([^()]*\))*\))?\s*(?=\{)/, (m) => {
+      if(m[1] && /\baction\s*:/.test(m[1])) {
+        return;
+      }
+
+      const value = valueAfter(code, m.index + m[0].length);
+      const name = value == null ? null : callee(value);
+      if(name) {
+        add("handler", `action ${name}`, m.index);
+      }
+    });
+  }
+
   each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|testID|testId)\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("testid", m[1], m.index));
   each(/\b(?:accessibilityIdentifier|testTag)\(\s*"([^"]+)"/, (m) => add("testid", m[1], m.index));
   each(/\b(?:Key|ValueKey)\(\s*["']([^"']+)["']\s*\)/, (m) => add("testid", m[1], m.index));
