@@ -743,6 +743,27 @@ test("decorative-numbering flags 01 and 02 labels on feature cards, not real ste
   ]) assert.ok(!flags("decorative-numbering", src, file), src);
 });
 
+test("android:text in a layout reaches the copy rules (issue #1352)", () => {
+  const layout = [
+    '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"',
+    '    xmlns:tools="http://schemas.android.com/tools"',
+    '    android:orientation="vertical">',
+    '    <TextView android:text="Plan. Track. Ship." />',
+    '    <TextView android:text="Sync your notes &#8212; even offline" />',
+    '    <TextView android:text="No credit card required" />',
+    '    <TextView android:text="Tap the button below to start" />',
+    '    <TextView android:text="Oops! Something went wrong" />',
+    '    <TextView android:text="@string/tagline" tools:text="Plan. Track. Ship." />',
+    '    <TextView android:text="@{vm.tagline}" />',
+    "</LinearLayout>",
+    "",
+  ].join("\n");
+  const found = scanSource(layout, "res/layout/activity_signup.xml").map((f) => `${f.rule}:${f.line}`).sort();
+  assert.deepStrictEqual(found, ["em-dash:5", "narrated-ui:7", "oops-error:8", "reassurance-note:6", "staccato-slogan:4"]);
+  const strings = '<resources>\n    <string name="tagline">Plan. Track. Ship.</string>\n</resources>\n';
+  assert.deepStrictEqual(linesFor("staccato-slogan", strings, "res/values/strings.xml"), [2]);
+});
+
 test("heavy-weight flags the first black weight in a file, on every stack", () => {
   assert.deepStrictEqual(linesFor("heavy-weight", '<h1 className="font-black">A</h1>\n<h2 className="font-black">B</h2>\n', "Orders.tsx"), [1]);
   for (const [src, file] of [

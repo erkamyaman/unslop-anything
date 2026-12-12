@@ -3401,7 +3401,10 @@ function readUiTextRuns(code, stack) {
     }
     runs.push({ start: m.index + 1, text, tag, kind: "markup" });
   }
-  if (stack === "xml") return runs;
+  if(stack === "xml") {
+    return [...runs, ...androidTextRuns(code)].sort((a, b) => a.start - b.start);
+  }
+
   for (const re of [UI_TEXT_ATTRIBUTE, UI_TEXT_KEY, UI_TEXT_CALL]) {
     for (const m of matches(re, code)) {
       const text = re === UI_TEXT_ATTRIBUTE ? m[1] ?? m[2] ?? m[4] : m[2];
@@ -3410,6 +3413,21 @@ function readUiTextRuns(code, stack) {
     }
   }
   return runs.sort((a, b) => a.start - b.start);
+}
+
+// #1352: a layout's android:text is shown text; @string/... and @{...} bindings are not copy
+function androidTextRuns(code) {
+  const ret = [];
+  for (const m of matches(/\bandroid:text\s*=\s*(?:"([^"]*)"|'([^']*)')/, code)) {
+    const text = m[1] ?? m[2];
+    if(/^\s*[@?]/.test(text) || !/\p{L}/u.test(text)) {
+      continue;
+    }
+
+    ret.push({ start: m.index + m[0].indexOf(text), text, tag: null, kind: "literal" });
+  }
+
+  return ret;
 }
 
 // insideCodeSample for many positions in one file: the <code> and <pre> tags are listed once and
