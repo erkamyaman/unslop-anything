@@ -6454,7 +6454,7 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*[^;{}]+/, code)) {
+      for (const m of matches(/@keyframes\b|\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;
@@ -7295,6 +7295,7 @@ const rules = [
         // Only JSX, Svelte and Astro evaluate a brace expression: in plain HTML alt={undefined}
         // is the literal text, and in Svelte a glued suffix (alt={undefined}Chart) makes a string.
         const altUndefined = (evaluatesBraceAttrs && /[\s:]alt\s*=\s*\{\s*(?:undefined|null)\s*\}(?![\w])/.test(tag))
+          || (stack === "web" && /\s(?:v-bind)?:alt\s*=\s*(?:"\s*(?:undefined|null)\s*"|'\s*(?:undefined|null)\s*')/.test(tag))
           || /[\s:]alt\s*=\s*["']\s+["']/.test(tag);
         const hasAlt = (!altUndefined && /[\s:\[.]alt\]?\s*=/.test(stripped))
           || hasAltShorthand
@@ -8548,7 +8549,9 @@ const rules = [
         }
       }
       // an inline style attribute in HTML, Vue, Svelte or Angular, and Vue's bound :style object
-      const inline = firstHit(code, /(?<![\w:.-])style\s*=\s*(["'])([^"'\n]*)\1/, physicalCss) ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(")(\{[^"]*\})"/, styleKey);
+      const inline = firstHit(code, /(?<![\w:.-])style\s*=\s*(["'])([^"'\n]*)\1/, physicalCss)
+        ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(")(\{[^"]*\})"/, styleKey)
+        ?? firstHit(code, /(?<![\w-])(?::|v-bind:)style\s*=\s*(')(\{[^']*\})'/, styleKey);
       if(inline !== null) {
         hits.push(inline);
       }

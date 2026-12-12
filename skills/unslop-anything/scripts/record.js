@@ -67,6 +67,74 @@ function closureBody(code, at) {
   return code.slice(at + head[0].length, at + 200);
 }
 
+function routeTagProps(code, from) {
+  let top = "";
+  let depth = 0;
+  let q = "";
+  let keepQ = false;
+  let keepBrace = false;
+
+  for(let i = from; i < code.length; i++) {
+    const ch = code[i];
+    if(q) {
+      if(keepQ) top += ch;
+      if(ch === "\\") {
+        if(keepQ && i + 1 < code.length) top += code[i + 1];
+        i++;
+        continue;
+      }
+
+      if(ch === q) {
+        q = "";
+        keepQ = false;
+      }
+
+      continue;
+    }
+
+    if(ch === '"' || ch === "'" || ch === "`") {
+      keepQ = (depth === 0 && /\bpath\s*=\s*$/.test(top)) || keepBrace;
+      if(keepQ) top += ch;
+      q = ch;
+      continue;
+    }
+
+    if(ch === "{") {
+      if(depth === 0) {
+        keepBrace = /\bpath\s*=\s*$/.test(top);
+      }
+
+      if(keepBrace) top += ch;
+      depth++;
+      continue;
+    }
+
+    if(ch === "}") {
+      if(depth > 0) {
+        depth--;
+        if(keepBrace) {
+          top += ch;
+          if(depth === 0) keepBrace = false;
+        }
+      }
+
+      continue;
+    }
+
+    if(depth === 0) {
+      if(ch === ">") {
+        return { top, end: i };
+      }
+
+      top += ch;
+    } else if(keepBrace) {
+      top += ch;
+    }
+  }
+
+  return null;
+}
+
 function extract(text, file) {
   const stack = stackForFile(file);
   if (!stack) return [];
@@ -146,12 +214,30 @@ function extract(text, file) {
   }
 
   each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|testID|testId)\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("testid", m[1], m.index));
-  each(/\b(?:accessibilityIdentifier|testTag)\(\s*"([^"]+)"/, (m) => add("testid", m[1], m.index));
+  each(/\b(?:accessibilityIdentifier|testTag)\s*(?:\(\s*"([^"]+)"|=\s*"([^"]+)")/, (m) => add("testid", m[1] ?? m[2], m.index));
   each(/\b(?:Key|ValueKey)\(\s*["']([^"']+)["']\s*\)/, (m) => add("testid", m[1], m.index));
+
+  // where a form posts is wiring too: <form action="/login">, <button formAction="/save">
+  if(stack === "js" || stack === "web") {
+    each(/(?<![\w:.-])(?:action|formAction|formaction)\s*=\s*\{?\s*["'`]([^"'`\s{}#][^"'`\s{}]*)["'`]/, (m) => add("link", m[1], m.index));
+  }
 
   if (stack === "web" || stack === "js") each(/(?<![\w:.-])id\s*=\s*\{?\s*["'`]([^"'`\s{}$]+)["'`]/, (m) => add("id", m[1], m.index));
 
-  each(/<Route\b[^<>]*?\bpath\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
+  let routeUnclosed = false;
+  let routeEnd = -1;
+  each(/<Route\b(?=[\s/>])/, (m) => {
+    if(routeUnclosed || m.index < routeEnd) return;
+    const tag = routeTagProps(code, m.index + m[0].length);
+    if(!tag) {
+      routeUnclosed = true;
+      return;
+    }
+
+    routeEnd = tag.end;
+    const p = /(?:^|\s)path\s*=\s*\{?\s*["'`]([^"'`]*)["'`]/.exec(tag.top);
+    if(p) add("route", p[1], m.index);
+  });
   each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 

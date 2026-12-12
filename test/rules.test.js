@@ -389,6 +389,9 @@ const hostile = [
   ["entrance-everywhere", "js", repeat("import { ", 300000)],
   ["zoom-disabled", "web", repeat("<meta name=\"viewport\" content=\"maximum-scale=0.", 300000)],
   ["zoom-disabled", "js", repeat("maximumScale: \"0.", 300000)],
+  ["reduced-motion", "web", repeat("animation-name: \"", 300000), "a.css"],
+  ["img-no-alt", "web", repeat("<img :alt=\" ", 300000), "a.vue"],
+  ["rtl-physical", "web", "<html dir=\"rtl\">" + repeat(":style='{ a: 1 ", 300000), "a.vue"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -445,6 +448,7 @@ test("hover-scale, transition-all and the fixed rules still answer the same on n
   assert.deepStrictEqual(rule("transition-all", '<Box transition={"all 0.2s"} />', "a.tsx"), [1]);
   assert.deepStrictEqual(rule("transition-all", '<Box transitionProperty={"opacity"} />', "a.tsx"), []);
   assert.deepStrictEqual(rule("reduced-motion", ".a { animation: spin 1s linear infinite }", "a.css"), [1]);
+  assert.deepStrictEqual(rule("reduced-motion", ".a { animation-name: none; }", "a.css"), []);
   assert.deepStrictEqual(rule("reduced-motion", "const a = 'x'; const m = useReducedMotion(); .a { animation: spin 1s }", "a.tsx"), []);
 });
 

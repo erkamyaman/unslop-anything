@@ -794,7 +794,9 @@ test("rtl-physical reads an inline style attribute and Vue's bound :style", () =
     ['<html dir="rtl"><div style="margin-left: 16px">x</div></html>\n', "index.html"],
     ['<template><div dir="rtl"><p style="text-align: left">x</p></div></template>\n', "Card.vue"],
     [`<template><div dir="rtl"><p :style="{ marginLeft: '16px' }">x</p></div></template>\n`, "Card.vue"],
+    [`<template><div dir="rtl"><p :style='{ marginLeft: "16px" }'>x</p></div></template>\n`, "Card.vue"],
     [`<template><div dir="rtl"><p v-bind:style="{ textAlign: 'right' }">x</p></div></template>\n`, "Card.vue"],
+    [`<template><div dir="rtl"><p v-bind:style='{ textAlign: "right" }'>x</p></div></template>\n`, "Card.vue"],
     ['<div dir="rtl"><p style="padding-right: 8px">x</p></div>\n', "Card.svelte"],
   ]) {
     assert.strictEqual(physical(src, file), 1, src);

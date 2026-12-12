@@ -37,6 +37,22 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
     ["field city", "handler onClick save", "link /home", "route /orders", "testid save"],
   );
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
+  assert.deepStrictEqual(
+    values('<Route element={<Orders path="/fake" />} path="/orders" />\n<Route loader={() => load()} path={"/billing"} />\n<Route title="path=\'/nope\'" path="/settings" />\n', "a.tsx"),
+    ["route /billing", "route /orders", "route /settings"],
+  );
+  const started = Date.now();
+  for (const src of ["<Route ".repeat(100000), "<Route x ".repeat(60000) + ">"]) extract(src, "a.tsx");
+  assert.ok(Date.now() - started < 2000, "hostile Route tags should not stall record");
+});
+
+test("record reads where a form posts as a link", () => {
+  const forms = '<form method="post" action="/login">\n<button formAction="/drafts">Save draft</button>\n</form>\n<form action={save}></form>\n<form action="#"></form>\n<div data-action="open"></div>\n';
+  assert.deepStrictEqual(values(forms, "a.tsx"), ["link /drafts", "link /login"]);
+  assert.deepStrictEqual(values('<form action="/api/subscribe" method="POST"></form>\n', "a.html"), ["link /api/subscribe"]);
+  const started = Date.now();
+  for (const src of ['<form action="'.repeat(100000), 'formAction={"/a'.repeat(100000)]) extract(src, "a.tsx");
+  assert.ok(Date.now() - started < 2000, "hostile form actions should not stall record");
 });
 
 test("record reads router calls without picking up ordinary push and replace calls (issue #1279)", () => {
@@ -93,8 +109,12 @@ test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
 
 test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
+  assert.deepStrictEqual(values('saveButton.accessibilityIdentifier = "loginButton"\n', "a.swift"), ["testid loginButton"]);
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
-  assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay"]);
+  assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\nBox(Modifier.semantics { testTag = "summary" })\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay", "testid summary"]);
+  const testTagStarted = Date.now();
+  for (const src of ['testTag = "'.repeat(100000), "accessibilityIdentifier = " + "a".repeat(500000)]) extract(src, "a.kt");
+  assert.ok(Date.now() - testTagStarted < 2000, "hostile test tag assignments should not stall record");
   // a Kotlin method reference keeps its method (issue #1412)
   const refs = "Button(onClick = vm::save) { }\nButton(onClick = ::logOut) { }\nButton(onClick = { vm.reset() }) { }\n";
   assert.deepStrictEqual(values(refs, "a.kt"), ["handler onClick ::logOut", "handler onClick vm.reset", "handler onClick vm::save"]);
