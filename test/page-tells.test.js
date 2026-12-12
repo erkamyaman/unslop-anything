@@ -113,6 +113,26 @@ test("accent-word reads MUI's Typography h1 with a colored Box span (issue #1365
   for (const src of quiet) assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
 });
 
+test("accent-word reads Mantine's Title with a colored Text span (issue #1414)", () => {
+  const flagged = [
+    '<Title order={1}>Plan your week <Text span c="blue" inherit>faster</Text></Title>\n',
+    '<Title>Plan your week <Text span c="blue">faster</Text></Title>\n',
+    '<Title order={3}>Plan your week <Text component="span" c="blue">faster</Text></Title>\n',
+  ];
+  for(const src of flagged) {
+    assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [1], src);
+  }
+
+  const quiet = [
+    '<Title order={4}>Plan your week <Text span c="blue">faster</Text></Title>\n',
+    '<Title order={1}>Plan your week <Text span inherit>faster</Text></Title>\n',
+    '<Title order={1} c="blue">Plan your week faster</Title>\n',
+  ];
+  for(const src of quiet) {
+    assert.deepStrictEqual(linesFor("accent-word", src, "Hero.tsx"), [], src);
+  }
+});
+
 test("accent-word reads Chakra UI's Heading with a colored Text as span (issue #1194)", () => {
   const flagged = [
     '<Heading fontSize="5xl">Meditation for the <Text as="span" color="green.400">sleepless</Text></Heading>\n',
@@ -537,6 +557,16 @@ test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone 
   assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as Jane Doe")\n', "ProfileScreen.kt"), [1]);
 });
 
+test("placeholder-content stays fast on a long line with many placeholder names (issue #1418)", () => {
+  const src = "export const A = () => <ul>" + "<li>John Doe</li>".repeat(20000) + "</ul>;\n";
+  const started = Date.now();
+  const lines = linesFor("placeholder-content", src, "One.tsx");
+  const took = Date.now() - started;
+
+  assert.deepStrictEqual(lines, [1]);
+  assert.ok(took < 1000, `took ${took} ms`);
+});
+
 test("hidden-at-rest reads AOS's two-class pair", () => {
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".aos-init { opacity: 0; }\n.aos-animate { opacity: 1; }\n"), ["hidden-at-rest"]);
@@ -714,6 +744,16 @@ test("rtl-physical flags bare border-l, border-r and one-sided rounded corners (
   for (const cls of ["border-red-500", "border-lime-500", "rounded-lg", "md:rounded-lg", "border-s", "rounded-e", "rounded-ss", "border", "rounded"]) {
     assert.strictEqual(rtl(cls), 0, cls);
   }
+});
+
+test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
+  const lines = (src) => linesFor("rtl-physical", src, "a.tsx");
+  // The call stands between the brace and the class string, and either argument may hold it.
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ml-4 text-left", active && "font-bold")}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("flex", active && "ml-4")}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={clsx("pr-2")}>x</div>\n</div>;\n'), [2]);
+  // Logical classes inside the same call stay quiet.
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ms-4 text-start")}>x</div>\n</div>;\n'), []);
 });
 
 test("rtl-physical flags left and right sides on a right-to-left screen", () => {

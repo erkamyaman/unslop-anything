@@ -358,6 +358,35 @@ const hostile = [
   ["icon-tile", "js", repeat("<ThemeIcon size={ ", 300000)],
   ["default-font", "js", "{ " + repeat("provider: \"google\" ", 300000)],
   ["default-font", "js", repeat("googleFonts: { families: { ", 300000)],
+  ["decorative-pulse", "js", repeat("<motion.div ", 300000)],
+  ["decorative-pulse", "js", repeat("<motion.div animate={{ scale: [", 300000)],
+  ["icon-tile", "swift", repeat("ZStack {", 300000)],
+  ["icon-tile", "swift", "ZStack { Image(systemName: \"a\") " + "(".repeat(300000) + " }"],
+  ["em-dash", "swift", repeat("Section(\"a\") NavigationLink(", 300000)],
+  ["accent-word", "js", repeat("<Title order={2}><Text span c=\"blue\">a", 300000)],
+  ["buzzword-copy", "swift", repeat("setTitle(\"\\\\", 300000)],
+  ["reassurance-note", "js", "<p>" + repeat("we will never share your ", 300000)],
+  ["sparkle-icon", "js", repeat("lucide-wand-", 300000)],
+  ["default-lucide", "js", repeat("<svg class=\"lucide lucide-zap\" ", 300000)],
+  ["slop-gradient", "js", repeat("<Box bgGradient=\"to-r\" gradientFrom=\"purple.5", 300000)],
+  ["narrated-ui", "js", "<p>" + repeat("click the menu on the ", 300000)],
+  ["decorative-numbering", "js", repeat(">(0", 300000)],
+  ["gradient-text", "js", repeat("<Title variant=\"gradient\" ", 300000)],
+  ["breadcrumbs-in-app", "web", repeat("<nz-breadcrumb-", 300000)],
+  ["count-up", "js", repeat("<CountUp startVal={", 300000)],
+  ["status-dot", "js", repeat("<el-badge is-dot <n-badge dot=\"tru ", 300000)],
+  ["emoji-icon", "js", repeat("icon={", 300000)],
+  ["heavy-weight", "js", repeat("fontWeight: 95", 300000)],
+  ["hover-scale", "js", repeat("hover:scale-[1", 300000)],
+  ["fixed-text-size", "js", repeat("text-size-adjust: ", 300000)],
+  ["vague-button", "js", repeat(">{\"Submit", 300000)],
+  ["decorative-blob", "js", repeat("blur-[1.", 300000)],
+  ["focus-removed", "js", repeat("outline=\"", 300000)],
+  ["rtl-physical", "web", "<html dir=\"rtl\">" + repeat("className={cn(", 300000)],
+  ["hover-only", "js", repeat("className={", 300000)],
+  ["hover-only", "js", repeat("<div className={cn(\"opacity-0\" ? ", 300000)],
+  ["entrance-everywhere", "js", "import { Fade } from \"react-awesome-reveal\"\n" + repeat("<Fade ", 300000)],
+  ["entrance-everywhere", "js", repeat("import { ", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -715,6 +744,21 @@ test("narrated-ui flags copy that describes the control next to it", () => {
   for (const [src, file] of no) assert.ok(!flags("narrated-ui", src, file), src);
 });
 
+test("narrated-ui reads a control placed on the left or right", () => {
+  for(const src of [
+    "<p>Use the menu on the left to navigate.</p>",
+    "<p>Select an option from the menu on the left.</p>",
+    "<p>Click the button on the right side to save.</p>",
+    "<p>Use the tabs to the left to switch views.</p>",
+  ]) {
+    assert.ok(flags("narrated-ui", src, "Help.tsx"), src);
+  }
+
+  for(const src of ["<p>Use the left menu to navigate.</p>", "<p>The card on the left shows revenue.</p>", "<p>Keep left on the road.</p>"]) {
+    assert.ok(!flags("narrated-ui", src, "Help.tsx"), src);
+  }
+});
+
 test("reassurance-note flags a line made only of boilerplate reassurance", () => {
   assert.deepStrictEqual(linesFor("reassurance-note", '<button>Start trial</button>\n<p className="text-xs">No credit card required.</p>\n', "Hero.tsx"), [2]);
   for (const src of [
@@ -725,6 +769,9 @@ test("reassurance-note flags a line made only of boilerplate reassurance", () =>
     "<p className=\"text-xs\">No account required</p>",
     "<small>No spam, ever. Unsubscribe at any time.</small>",
     '<p className="hint">No strings attached</p>',
+    // Bootstrap's email helper text
+    '<small className="form-text">We\'ll never share your email with anyone else.</small>',
+    "<p>We never sell your data</p>",
   ]) {
     assert.ok(flags("reassurance-note", src, "Hero.tsx"), src);
   }
@@ -734,6 +781,8 @@ test("reassurance-note flags a line made only of boilerplate reassurance", () =>
     "<p>Free 14-day trial. No signup required.</p>",
     "<h3>Can I cancel anytime?</h3>",
     'const terms = "No credit card required";',
+    "<p>We'll never share your email, but we may use it to send receipts for your orders.</p>",
+    "<p>Never share your password</p>",
   ]) assert.ok(!flags("reassurance-note", src, "Pricing.tsx"), src);
 });
 
@@ -815,6 +864,10 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
 
 test("decorative-numbering flags 01 and 02 labels on feature cards, not real steps", () => {
   assert.deepStrictEqual(linesFor("decorative-numbering", '<div><span className="font-mono">01</span><h3>Fast</h3></div>\n<div><span className="font-mono">02.</span><h3>Private</h3></div>\n', "Features.tsx"), [1, 2]);
+  // a single slash or parentheses around the number, /01 and (01)
+  assert.deepStrictEqual(linesFor("decorative-numbering", "<div><span>/01</span><h3>Fast</h3></div>\n<div><span>/02</span><h3>Private</h3></div>\n", "Features.tsx"), [1, 2]);
+  assert.deepStrictEqual(linesFor("decorative-numbering", "<div><span>(01)</span><h3>Fast</h3></div>\n<div><span>(02)</span><h3>Private</h3></div>\n", "Features.tsx"), [1, 2]);
+  assert.deepStrictEqual(linesFor("decorative-numbering", "<div><span>/01</span><h3>Install</h3></div>\n<div><span>/02</span><h3>Run</h3></div>\n", "HowItWorks.tsx"), []);
   assert.ok(flags("decorative-numbering", 'features.map((f, i) => <div><span>{String(i + 1).padStart(2, "0")}</span><h3>{f.name}</h3></div>)', "Features.tsx"));
   assert.ok(flags("decorative-numbering", "perks.map((p, i) => <div><em>{`0${i + 1}`}</em><h4>{p.title}</h4></div>)", "Perks.tsx"));
   assert.ok(flags("decorative-numbering", "features.map((f, i) => <div><span>0{i + 1}</span><h3>{f.name}</h3></div>)", "Features.tsx"));
@@ -857,6 +910,11 @@ test("android:text in a layout reaches the copy rules (issue #1352)", () => {
   assert.deepStrictEqual(found, ["em-dash:5", "narrated-ui:7", "oops-error:8", "reassurance-note:6", "staccato-slogan:4"]);
   const strings = '<resources>\n    <string name="tagline">Plan. Track. Ship.</string>\n</resources>\n';
   assert.deepStrictEqual(linesFor("staccato-slogan", strings, "res/values/strings.xml"), [2]);
+  // UIKit's setTitle and Android's setText hand the string to the screen too (issue #1416)
+  const uikit = 'titleLabel.text = "Plan. Track. Ship."\nbutton.setTitle("Plan. Track. Ship.", for: .normal)\nbutton.setTitle(nil, for: .normal)\n';
+  assert.deepStrictEqual(linesFor("staccato-slogan", uikit, "PlanViewController.swift"), [1, 2]);
+  const views = 'binding.title.text = "No credit card required"\nbinding.upgrade.setText("No credit card required")\nbinding.a.setText(R.string.title)\nbinding.b.setText(name)\n';
+  assert.deepStrictEqual(linesFor("reassurance-note", views, "PlanActivity.kt"), [1, 2]);
 });
 
 test("the copy rules read a string literal written as a child", () => {
@@ -869,6 +927,13 @@ test("the copy rules read a string literal written as a child", () => {
     ["reassurance-note", '<p>{{ "No credit card required" }}</p>', "Pricing.vue"],
     ["reassurance-note", "<p>{{ 'Cancel anytime' }}</p>", "pricing.component.html"],
     ["reassurance-note", '<p>{"No credit card required"}</p>', "Pricing.svelte"],
+    // SwiftUI controls take their title as the first string (issue #1428)
+    ["staccato-slogan", 'Section("Plan. Track. Ship.") {\n  Text("Hi")\n}', "SettingsView.swift"],
+    ["reassurance-note", 'Toggle("No spam, ever", isOn: $newsletter)', "SettingsView.swift"],
+    ["narrated-ui", 'NavigationLink("Tap the link below to see plans", destination: PlansView())', "SettingsView.swift"],
+    ["reassurance-note", 'Link("Cancel anytime", destination: billingURL)', "SettingsView.swift"],
+    ["em-dash", 'Menu("Sync your notes \u2014 even offline") {}', "NotesView.swift"],
+    ["em-dash", 'Picker("Sync your notes \u2014 even offline", selection: $mode) {}', "NotesView.swift"],
   ]) {
     assert.ok(flags(rule, src, file), src);
   }
@@ -879,6 +944,13 @@ test("the copy rules read a string literal written as a child", () => {
     ["reassurance-note", '<p>{cond ? "No credit card required" : plan.note}</p>'],
   ]) {
     assert.ok(!flags(rule, src, "Hero.tsx"), src);
+  }
+  // no string title, so nothing to read (issue #1428)
+  for (const [rule, src] of [
+    ["em-dash", "Link(destination: url) { Label(title, systemImage: icon) }"],
+    ["em-dash", "Toggle(isOn: $on) { Text(headline) }"],
+  ]) {
+    assert.ok(!flags(rule, src, "Hero.swift"), src);
   }
 });
 
@@ -954,6 +1026,10 @@ test("heavy-weight flags a 900 weight passed as a component prop or arbitrary cl
     ['<Typography variant="h4" fontWeight={900}>Orders</Typography>', "Orders.tsx"],
     ["<Title order={2} fw={900}>Orders</Title>", "Orders.tsx"],
     ['<h1 className="font-[900]">Orders</h1>', "Orders.tsx"],
+    ['<h1 className="font-[950]">Orders</h1>', "Orders.tsx"],
+    ["<Typography fontWeight={950}>Orders</Typography>", "Orders.tsx"],
+    ["<Title fw={950}>Orders</Title>", "Orders.tsx"],
+    ["const style = { fontWeight: 950 };", "Orders.tsx"],
   ]) assert.ok(flags("heavy-weight", src, file), src);
   for (const [src, file] of [
     ['<Heading fontWeight="bold">Orders</Heading>', "Orders.tsx"],
@@ -1001,9 +1077,12 @@ test("count-up flags numbers that tick up from zero on load, not live changes", 
     "const rounded = useTransform(count, Math.round);",
     "const display = useTransform(count, (v) => Math.round(v));",
     "useEffect(() => { animate(0, total, { duration: 2, onUpdate: (v) => setShown(v) }); }, []);",
+    "<CountTo startVal={0} endVal={total} />",
   ]) assert.ok(flags("count-up", src, "Stats.tsx"), src);
   for (const src of [
     "<CountUp start={prev} end={total} />",
+    "<CountTo startVal={prev} endVal={total} />",
+    "<CountTo startVal={50} endVal={100} />",
     "<CountUp end={total} preserveValue />",
     'import CountUp from "react-countup";',
     "<Counter value={cart.length} />",
