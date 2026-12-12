@@ -368,6 +368,7 @@ const hostile = [
   ["reassurance-note", "js", "<p>" + repeat("we will never share your ", 300000)],
   ["sparkle-icon", "js", repeat("lucide-wand-", 300000)],
   ["default-lucide", "js", repeat("<svg class=\"lucide lucide-zap\" ", 300000)],
+  ["slop-gradient", "js", repeat("<Box bgGradient=\"to-r\" gradientFrom=\"purple.5", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
