@@ -391,6 +391,7 @@ const hostile = [
   ["zoom-disabled", "js", repeat("maximumScale: \"0.", 300000)],
   ["reduced-motion", "web", repeat("animation-name: \"", 300000), "a.css"],
   ["img-no-alt", "web", repeat("<img :alt=\" ", 300000), "a.vue"],
+  ["rtl-physical", "web", "<html dir=\"rtl\">" + repeat(":style='{ a: 1 ", 300000), "a.vue"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
