@@ -3,7 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments } = require("./detect.js");
+const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments, commentStack } = require("./detect.js");
 
 const KINDS = [
   ["link", "links"],
@@ -138,7 +138,7 @@ function routeTagProps(code, from) {
 function extract(text, file) {
   const stack = stackForFile(file);
   if (!stack) return [];
-  const code = blankComments(blankTemplateComments(text, file), stack);
+  const code = blankComments(blankTemplateComments(text, file), commentStack(file, stack), file);
   const items = [];
   const starts = [0];
   for (let i = 0; i < code.length; i++) if (code[i] === "\n") starts.push(i + 1);

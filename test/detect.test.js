@@ -99,6 +99,8 @@ test("breadcrumbs-in-app reads Ionic breadcrumbs (issue #1193)", () => {
   assert.deepStrictEqual(rules("<p-breadcrumb [model]=\"items\"></p-breadcrumb>\n", "nav.component.html"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<nz-breadcrumb><nz-breadcrumb-item>Home</nz-breadcrumb-item></nz-breadcrumb>\n", "nav.component.html"), ["breadcrumbs-in-app:1"]);
   assert.deepStrictEqual(rules("<sl-breadcrumb><sl-breadcrumb-item>Home</sl-breadcrumb-item></sl-breadcrumb>\n", "nav.html"), ["breadcrumbs-in-app:1"]);
+  assert.deepStrictEqual(rules("<SlBreadcrumb><SlBreadcrumbItem>Home</SlBreadcrumbItem></SlBreadcrumb>\n", "Nav.tsx"), ["breadcrumbs-in-app:1"]);
+  assert.deepStrictEqual(rules("<PBreadcrumb :model=\"items\" />\n", "Nav.vue"), ["breadcrumbs-in-app:1"]);
   // Only the kit tags: another tag that only contains breadcrumbs in its name is not one of them.
   assert.deepStrictEqual(rules("<template>\n <app-breadcrumbs-hint />\n <x-q-breadcrumbs />\n <VBreadcrumbsHint />\n</template>\n", "Hint.vue"), []);
   // Still mobile only: a website keeps its breadcrumbs.
@@ -4304,6 +4306,7 @@ test("focus-removed flags outline-style: none and outlineStyle: \"none\" (issue 
   assert.deepStrictEqual(lines('export const Field = () => <input style={{ outlineStyle: "none" }} aria-label="Email" />;\n'), [1]);
   assert.deepStrictEqual(lines("input:focus { outline-style: none; }\n", "field.css"), [1]);
   assert.deepStrictEqual(lines("<input style={{ outlineStyle: 'none' }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input sx={{ "outlineStyle": `none` }} />\n'), [1]);
   // The quiet cases: a real outline value, and a file with a focus-visible style.
   assert.deepStrictEqual(lines("input:focus { outline-style: solid; }\n", "field.css"), []);
   assert.deepStrictEqual(lines('<input style={{ outlineStyle: "auto" }} />\n'), []);
@@ -4324,6 +4327,7 @@ test("focus-removed flags outline-width: 0 and outlineWidth: 0 (issue #263)", ()
   assert.deepStrictEqual(lines('<input style={{ outlineWidth: "0" }} />\n'), [1]);
   assert.deepStrictEqual(lines('<input style={{ outlineWidth: "0px" }} />\n'), [1]);
   assert.deepStrictEqual(lines("<input style={{ outlineWidth: '0' }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input sx={{ "outlineWidth": "0rem" }} />\n'), [1]);
   // The quiet cases: a real outline width, and a file with a focus-visible style.
   assert.deepStrictEqual(lines("input:focus { outline-width: 2px; }\n", "field.css"), []);
   assert.deepStrictEqual(lines('<input style={{ outlineWidth: 2 }} />\n'), []);
@@ -4361,6 +4365,45 @@ test("nested-cards flags Bootstrap .card and Tailwind card classes nested in eac
   assert.deepStrictEqual(lines('export const A = () => (\n  <div onClick={() => log(\'class="card"\')}>\n    <div className="card">x</div>\n  </div>\n);\n', "A.tsx"), []);
   // JSX className and shadcn's bg-card count too.
   assert.deepStrictEqual(lines('export const A = () => (\n  <div className="rounded-lg ring-1 bg-card">\n    <section className="rounded-md border shadow">x</section>\n  </div>\n);\n', "A.tsx"), [2]);
+});
+
+test("nested-cards reads // and /* in markup text as text, not a comment (issue #1538)", () => {
+  const lines = (src, file = "index.html") => scanSource(src, file).filter((f) => f.rule === "nested-cards").map((f) => f.line);
+  const siblings = (pre) => `<div class="card">\n<h3>Prompt</h3>\n<div class="codeblock"><pre>${pre}</pre></div>\n</div>\n\n<div class="card">\n<h3>Mitigation</h3>\n<p>Text.</p>\n</div>\n`;
+  assert.deepStrictEqual(lines(siblings("code // comment")), []);
+  assert.deepStrictEqual(lines(siblings("code // ")), []);
+  assert.deepStrictEqual(lines(siblings("a /* b")), []);
+  assert.deepStrictEqual(lines('<pre>a /* b</pre>\n<div class="card"><div class="card">x</div></div>\n'), [2]);
+  assert.deepStrictEqual(lines(siblings("code // comment"), "Docs.vue"), []);
+  // A card really nested after the same line is still reported.
+  assert.deepStrictEqual(lines('<div class="card"><pre>code // comment</pre>\n  <div class="card">inner</div>\n</div>\n'), [1]);
+  // In a script block, an expression or a Svelte block, // still starts a JS comment.
+  assert.deepStrictEqual(lines('<script>\n// <div class="card"><div class="card">x</div></div>\n</script>\n'), []);
+  assert.deepStrictEqual(lines('{#if open}\n  {x // <div class="card"><div class="card">x</div></div>\n  }\n{/if}\n', "Card.svelte"), []);
+  // A quote in the text before // does not hide the <script> that follows it.
+  assert.deepStrictEqual(lines('<p>// "</p><script>\n// <div class="card"><div class="card">x</div></div>\n</script>\n'), []);
+  // An EJS/ERB scriptlet, a Blade @php block and <?php ... ?> hold code, so // and /* there are comments.
+  const alts = (src, file) => scanSource(src, file).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  for (const [src, file] of [["<%\n// <img src=x>\n%>\n", "page.ejs"], ["<%_ /* <img src=x> */ _%>\n", "page.ejs"], ["<%\n// <img src=x>\n%>\n", "page.html.erb"], ["@php\n// <img src=x>\n@endphp\n", "page.blade.php"], ["<?php\n// <img src=x>\n?>\n", "page.blade.php"]]) assert.deepStrictEqual(alts(src, file), [], file);
+  assert.deepStrictEqual(alts("<% if (a) { %>\n<p>a // b</p>\n<% } %>\n<img src=x>\n", "page.ejs"), [4]);
+  assert.deepStrictEqual(alts("@php\n$a = 1;\n@endphp\n<p>a // b</p><img src=x>\n", "page.blade.php"), [4]);
+  // An inline @php (...) expression, with or without a space before the parenthesis, opens no block.
+  for (const open of ["@php($x = 1)", "@php ($x = 1)", "@php\t($x = 1)"]) assert.deepStrictEqual(alts(`${open}\n<p>Press the ` + "`" + ` key</p>\n<!-- <img src=hidden> -->\n<img src=live>\n`, "page.blade.php"), [4], open);
+  // Outside a Blade file, @php is page text and opens no code block.
+  assert.deepStrictEqual(alts("<p>@php developers press the ` key</p>\n<!-- <img src=hidden> -->\n<img src=live>\n", "index.html"), [3]);
+});
+
+test("comments in Liquid CSS and JS assets stay comments (issue #1538)", () => {
+  const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
+  const gradient = "linear-gradient(90deg, #7c3aed, #db2777)";
+  assert.deepStrictEqual(rules(`/* .btn { background: ${gradient}; } */\n`, "theme.scss.liquid"), []);
+  assert.deepStrictEqual(rules(`// el.style.background = "${gradient}";\n`, "theme.js.liquid"), []);
+  assert.ok(rules(`.btn { background: ${gradient}; }\n`, "theme.css.liquid").includes("slop-gradient"));
+  assert.deepStrictEqual(rules(`// .btn\n//   background: ${gradient}\n`, "theme.sass.liquid"), []);
+  assert.deepStrictEqual(rules(`/* .btn { background: ${gradient}; } */\n`, "style.css.njk"), []);
+  assert.deepStrictEqual(rules(`// el.style.background = "${gradient}";\n`, "app.js.twig"), []);
+  for (const file of ["app.mjs.liquid", "app.cjs.liquid", "app.ts.liquid", "app.jsx.njk"]) assert.deepStrictEqual(rules(`// el.style.background = "${gradient}";\n`, file), [], file);
+  assert.deepStrictEqual(rules(`/* .btn { background: ${gradient}; } */\n`, "theme.pcss.liquid"), []);
 });
 
 test("nested-cards flags PascalCase kit cards like IonCard, VCard, QCard and ElCard (issue #245)", () => {
