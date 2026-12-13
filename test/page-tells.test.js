@@ -792,6 +792,11 @@ test("rtl-physical reads left and right in a React inline style (issue #1198)", 
   assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ marginInlineStart: 16, paddingInlineEnd: 8, insetInlineStart: 0 }}>مرحبا</div></html>\n'), []);
   assert.deepStrictEqual(rules('<html dir="rtl"><div style={{ textAlign: "start" }}>مرحبا</div></html>\n'), []);
   assert.deepStrictEqual(rules("<div style={{ marginLeft: 16 }}>Hello</div>\n"), []);
+  assert.deepStrictEqual(rules('<div style={{ letterSpacing: "0.05em" }}>مرحبا</div>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<div style={{ letterSpacing: 2 }}>مرحبا</div>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<Text letterSpacing="wide">مرحبا</Text>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<div style={{ letterSpacing: 0 }}>مرحبا</div>\n'), []);
+  assert.deepStrictEqual(rules('<div style={{ letterSpacing: "normal" }}>مرحبا</div>\n'), []);
 });
 
 test("rtl-physical reads an inline style attribute and Vue's bound :style", () => {
