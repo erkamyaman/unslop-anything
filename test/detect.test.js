@@ -7324,6 +7324,14 @@ test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (iss
     flagged('<Text style={{ textTransform: "uppercase", letterSpacing: 2 }}>Overview</Text>'),
     1,
   );
+  assert.strictEqual(
+    flagged('<p style={{ "textTransform": "uppercase", "letterSpacing": "0.2em", "fontSize": 12 }}>Features</p>'),
+    1,
+  );
+  assert.strictEqual(
+    flagged("<p style={{ 'textTransform': 'uppercase', 'letterSpacing': '0.2em' }}>Pricing</p>"),
+    1,
+  );
 
   for (const spacing of ['"0.01em"', '"normal"', '"-0.02em"', '"0.5px"']) {
     assert.strictEqual(
@@ -7332,6 +7340,14 @@ test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (iss
       spacing,
     );
   }
+  assert.strictEqual(
+    flagged('<span style={{ "textTransform": "uppercase", "letterSpacing": "0.01em" }}>Overview</span>'),
+    0,
+  );
+  assert.strictEqual(
+    flagged('<span style={{ "textTransform": "none", "letterSpacing": "0.1em" }}>Overview</span>'),
+    0,
+  );
   assert.strictEqual(
     flagged('<span style={{ textTransform: "none", letterSpacing: "0.1em" }}>Overview</span>'),
     0,
