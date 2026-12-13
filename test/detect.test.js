@@ -2517,6 +2517,7 @@ test("slop-gradient reads Chakra UI's bgGradient and gradientFrom/To props", () 
     '<Box bgGradient="to-r" gradientFrom="purple.500" gradientTo="pink.500" />\n',
     '<Box bgGradient={"linear(to-r, purple.500, pink.500)"} />\n',
     '<Box bgGradient={"to-r"} gradientFrom={"purple.500"} gradientTo={`pink.500`} />\n',
+    '<Box gradientFrom="purple.500" gradientTo="pink.500" onClick={() => a < b} bgGradient="to-r" />\n',
   ]) {
     assert.deepStrictEqual(lines(src), [1], src);
   }
@@ -2652,6 +2653,7 @@ test("gradient-text reads Chakra UI bgGradient with bgClip text (issue #1206)", 
   assert.deepStrictEqual(rules('<Text bgGradient="linear(to-l, #7928CA, #FF0080)" bgClip="text" fontSize="6xl">Welcome</Text>\n'), ["gradient-text:1"]);
   assert.deepStrictEqual(rules('<Heading bgGradient="linear(to-r, teal.500, green.500)" backgroundClip="text">Welcome</Heading>\n'), ["gradient-text:1"]);
   assert.deepStrictEqual(rules('<Text bgGradient="to-r" gradientFrom="cyan.400" gradientTo="purple.500" bgClip="text">Welcome</Text>\n'), ["gradient-text:1"]);
+  assert.deepStrictEqual(rules('<Heading bgGradient="linear(to-r, teal.500, green.500)" onClick={() => a < b} bgClip="text">Welcome</Heading>\n'), ["gradient-text:1"]);
   assert.deepStrictEqual(rules('<Text\n  bgGradient="linear(to-r, teal.500, green.500)"\n  bgClip={"text"}\n>\n  Welcome\n</Text>\n'), ["gradient-text:3"]);
   // A gradient surface with no text clip stays quiet.
   assert.deepStrictEqual(rules('<Box bgGradient="linear(to-r, teal.500, green.500)" p={8}>Welcome</Box>\n'), []);
@@ -7125,6 +7127,7 @@ test("tracked-caps-label reads Chakra spacing tokens and brace props (issue #120
   assert.deepStrictEqual(rules('<Text textTransform={"uppercase"} letterSpacing={"wide"} fontSize={"xs"}>Our story</Text>\n'), ["tracked-caps-label:1"]);
   assert.deepStrictEqual(rules("<Text textTransform={'uppercase'} letterSpacing='widest'>Our story</Text>\n"), ["tracked-caps-label:1"]);
   assert.deepStrictEqual(rules('<Heading size="xs" textTransform="uppercase" letterSpacing="0.1em">Pricing</Heading>\n'), ["tracked-caps-label:1"]);
+  assert.deepStrictEqual(rules('<Text sx={{ textTransform: "uppercase", letterSpacing: "wider" }}>Our story</Text>\n'), ["tracked-caps-label:1"]);
   // Uppercase with no spacing, and tight or normal spacing, stay quiet.
   assert.deepStrictEqual(rules('<Text textTransform="uppercase">Overview</Text>\n'), []);
   assert.deepStrictEqual(rules('<Text textTransform="uppercase" letterSpacing="tight">Overview</Text>\n'), []);
@@ -10310,6 +10313,9 @@ test("default-font flags Inter as the only font on a website", () => {
   assert.deepStrictEqual(linesFor("html { font-family: Inter, system-ui, sans-serif; }\n", "a.css"), [1]);
   assert.deepStrictEqual(linesFor('html { font-family: "Inter var", sans-serif; }\n', "a.scss"), [1]);
   assert.deepStrictEqual(linesFor('const s = { fontFamily: "Inter, sans-serif" };\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor('const s = { "fontFamily": "Inter, sans-serif" };\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor('<Text fontFamily="Inter" />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor('<Text fontFamily={"Inter, sans-serif"} />\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("const s = { fontFamily: ['Inter var', 'sans-serif'] };\n", "theme.js"), [1]);
   assert.deepStrictEqual(linesFor('<style>\n  body { font-family: "Inter"; }\n</style>\n', "App.vue"), [2]);
   // An inline style ends at its attribute's quote, not in the HTML after it.
@@ -12747,6 +12753,7 @@ test("back-gesture reports Ionic's swipeBackEnabled: false and swipeGesture fals
   ].join("\n"), "App.tsx"), [1, 3]);
   assert.deepStrictEqual(lines("app.use(IonicVue, { swipeBackEnabled: false });\n", "main.ts"), [1]);
   assert.deepStrictEqual(lines("IonicModule.forRoot({ swipeBackEnabled: false })\n", "app.module.js"), [1]);
+  assert.deepStrictEqual(lines('<script setup>\napp.use(IonicVue, { "swipeBackEnabled": false });\n</script>\n', "App.vue"), [2]);
   assert.deepStrictEqual(lines([
     "<ion-app>",
     '  <ion-router-outlet [swipeGesture]="false"></ion-router-outlet>',
@@ -13505,6 +13512,7 @@ test("tracked-caps-label reads a Tailwind @apply eyebrow in a stylesheet", () =>
   const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
   assert.deepStrictEqual(lines(".eyebrow {\n  @apply text-xs uppercase tracking-widest;\n}\n"), [2]);
   assert.deepStrictEqual(lines(".eyebrow {\n  @apply uppercase tracking-[0.2em];\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".eyebrow {\n  @apply tracking-widest uppercase;\n}\n"), [2]);
   // Uppercase without tracking, tracking without uppercase, and normal-case are not the eyebrow.
   assert.deepStrictEqual(lines(".a {\n  @apply uppercase;\n}\n"), []);
   assert.deepStrictEqual(lines(".a {\n  @apply tracking-widest;\n}\n"), []);
