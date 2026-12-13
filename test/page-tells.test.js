@@ -800,6 +800,7 @@ test("rtl-physical reads left and right in a React inline style (issue #1198)", 
   assert.deepStrictEqual(rules('<div style={{ letterSpacing: "0.05em" }}>مرحبا</div>\n'), ["rtl-physical:1"]);
   assert.deepStrictEqual(rules('<div style={{ letterSpacing: 2 }}>مرحبا</div>\n'), ["rtl-physical:1"]);
   assert.deepStrictEqual(rules('<Text letterSpacing="wide">مرحبا</Text>\n'), ["rtl-physical:1"]);
+  assert.deepStrictEqual(rules('<Text letterSpacing={1.5}>مرحبا</Text>\n'), ["rtl-physical:1"]);
   assert.deepStrictEqual(rules('<div style={{ letterSpacing: 0 }}>مرحبا</div>\n'), []);
   assert.deepStrictEqual(rules('<div style={{ letterSpacing: "normal" }}>مرحبا</div>\n'), []);
 });
