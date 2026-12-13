@@ -2055,6 +2055,7 @@ test("transition-all flags transitionProperty: \"all\" in JS style objects, not 
   assert.deepStrictEqual(lines('const s = { "transitionProperty": "all" };\n').map(([line]) => line), [1]);
   assert.deepStrictEqual(lines('const s = { "transition": "all 0.2s" };\n').map(([line]) => line), [1]);
   assert.deepStrictEqual(lines('const s = { "transition": "0.2s ease" };\n').map(([line]) => line), [1]);
+  assert.deepStrictEqual(scanSource(".a { -webkit-transition: all 0.3s; }\n", "a.css").filter((f) => f.rule === "transition-all").map((f) => f.line), [1]);
 });
 
 test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and create() with no properties (issue #650)", () => {
