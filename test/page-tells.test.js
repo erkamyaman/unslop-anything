@@ -617,6 +617,8 @@ test("hidden-at-rest respects scripting media guards (issue #1032)", () => {
   const imp = ".reveal { opacity: 0 !important; }\n.reveal.is-visible { opacity: 1 !important; }\n";
   assert.deepStrictEqual(linesFor("hidden-at-rest", `${imp}@media (scripting: none) { .reveal { opacity: 1; } }`, "a.css"), [1]);
   assert.deepStrictEqual(linesFor("hidden-at-rest", `${imp}@media (scripting: none) { .reveal { opacity: 1 !important; } }`, "a.css"), []);
+  assert.deepStrictEqual(linesFor("hidden-at-rest", ".reveal { OPACITY: 0; }\n.reveal.is-visible { OPACITY: 1; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hidden-at-rest", ".reveal { opacity: 0; }\n.reveal.is-visible { opacity: 1; }\n@MEDIA (SCRIPTING: NONE) { .reveal { OPACITY: 1; } }", "a.css"), []);
 });
 
 test("hidden-at-rest flags a reveal class that only a script makes visible", () => {
