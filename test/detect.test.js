@@ -5222,6 +5222,8 @@ test("unverified-claim flags a speed claim written as \"3 times faster\" (issue 
 
   for (const src of [
     "<p>Builds run 3 times faster</p>\n",
+    "<p>Builds run 2.5x faster</p>\n",
+    "<p>1.5 times cheaper than the big clouds</p>\n",
     "<p>10 times cheaper than the big clouds</p>\n",
     "<p>Teams are 2 times more productive</p>\n",
     "<p>5 times better accuracy out of the box</p>\n",
@@ -13501,6 +13503,7 @@ test("tracked-caps-label reads a Tailwind @apply eyebrow in a stylesheet", () =>
   const lines = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "tracked-caps-label").map((f) => f.line);
   assert.deepStrictEqual(lines(".eyebrow {\n  @apply text-xs uppercase tracking-widest;\n}\n"), [2]);
   assert.deepStrictEqual(lines(".eyebrow {\n  @apply uppercase tracking-[0.2em];\n}\n"), [2]);
+  assert.deepStrictEqual(lines(".eyebrow {\n  @apply tracking-widest uppercase;\n}\n"), [2]);
   // Uppercase without tracking, tracking without uppercase, and normal-case are not the eyebrow.
   assert.deepStrictEqual(lines(".a {\n  @apply uppercase;\n}\n"), []);
   assert.deepStrictEqual(lines(".a {\n  @apply tracking-widest;\n}\n"), []);
