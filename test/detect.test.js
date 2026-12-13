@@ -6977,6 +6977,7 @@ test("glass-everywhere counts backdropFilter in JS style objects", () => {
   // backdropFilter: "none" removes the blur, so it does not count toward the three.
   const withNone = [
     "<div style={{ backdropFilter: 'none' }}>a</div>",
+    '<div style={{ "backdropFilter": "none" }}>a2</div>',
     '<div style={{ backdropFilter: "blur(16px)" }}>b</div>',
     '<div style={{ backdropFilter: "blur(20px)" }}>c</div>',
   ].join("\n");
