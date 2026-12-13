@@ -7407,7 +7407,7 @@ const rules = [
       // `0\b` alone also matches the 0 of a decimal width (`outline: 0.125rem solid`,
       // a visible ring), so the width must be zero to its end (`0`, `0px`, `0.0rem`, `.0em`),
       // in any unit, with no dot, digit or letter after it (#359).
-      for (const m of matches(/outline:\s*(?:["']?none["']?|(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.]))/i, code)) removals.push(m.index);
+      for (const m of matches(/(?<![\w$-])(["']?)outline\1\s*:\s*(?:["'`]?none["'`]?|["'`]?(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])["'`]?)/i, code)) removals.push(m.index);
       // The longhand: `outline-style: none` in CSS and `outlineStyle: "none"`
       // in a JS style object (#250) remove the focus outline just the same.
       for (const m of matches(/(?:(?<![\w-])outline-style|(?<![\w$])(["']?)outlineStyle\1)\s*:\s*["'`]?none\b["'`]?/i, code)) removals.push(m.index);

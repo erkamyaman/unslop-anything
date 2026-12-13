@@ -4290,7 +4290,12 @@ test("focus-removed flags outline: none and outline: 0 in JS/TS files (issue #22
 
   // Style objects with 'none' or 0
   assert.deepStrictEqual(lines("<input style={{ outline: 'none' }} />\n"), [1]);
+  assert.deepStrictEqual(lines("<input style={{ 'outline': 'none' }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input style={{ "outline": "none" }} />\n'), [1]);
   assert.deepStrictEqual(lines("<input style={{ outline: 0 }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input style={{ "outline": 0 }} />\n'), [1]);
+  assert.deepStrictEqual(lines('<input style={{ "outline": "2px solid #2563eb" }} />\n'), []);
+  assert.deepStrictEqual(lines("<input style={{ 'outline': '0.125rem solid' }} />\n"), []);
 
   // Files with focus-visible style stay quiet
   const quietVisible = [
