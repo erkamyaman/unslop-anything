@@ -4367,6 +4367,45 @@ test("nested-cards flags Bootstrap .card and Tailwind card classes nested in eac
   assert.deepStrictEqual(lines('export const A = () => (\n  <div className="rounded-lg ring-1 bg-card">\n    <section className="rounded-md border shadow">x</section>\n  </div>\n);\n', "A.tsx"), [2]);
 });
 
+test("nested-cards reads // and /* in markup text as text, not a comment (issue #1538)", () => {
+  const lines = (src, file = "index.html") => scanSource(src, file).filter((f) => f.rule === "nested-cards").map((f) => f.line);
+  const siblings = (pre) => `<div class="card">\n<h3>Prompt</h3>\n<div class="codeblock"><pre>${pre}</pre></div>\n</div>\n\n<div class="card">\n<h3>Mitigation</h3>\n<p>Text.</p>\n</div>\n`;
+  assert.deepStrictEqual(lines(siblings("code // comment")), []);
+  assert.deepStrictEqual(lines(siblings("code // ")), []);
+  assert.deepStrictEqual(lines(siblings("a /* b")), []);
+  assert.deepStrictEqual(lines('<pre>a /* b</pre>\n<div class="card"><div class="card">x</div></div>\n'), [2]);
+  assert.deepStrictEqual(lines(siblings("code // comment"), "Docs.vue"), []);
+  // A card really nested after the same line is still reported.
+  assert.deepStrictEqual(lines('<div class="card"><pre>code // comment</pre>\n  <div class="card">inner</div>\n</div>\n'), [1]);
+  // In a script block, an expression or a Svelte block, // still starts a JS comment.
+  assert.deepStrictEqual(lines('<script>\n// <div class="card"><div class="card">x</div></div>\n</script>\n'), []);
+  assert.deepStrictEqual(lines('{#if open}\n  {x // <div class="card"><div class="card">x</div></div>\n  }\n{/if}\n', "Card.svelte"), []);
+  // A quote in the text before // does not hide the <script> that follows it.
+  assert.deepStrictEqual(lines('<p>// "</p><script>\n// <div class="card"><div class="card">x</div></div>\n</script>\n'), []);
+  // An EJS/ERB scriptlet, a Blade @php block and <?php ... ?> hold code, so // and /* there are comments.
+  const alts = (src, file) => scanSource(src, file).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  for (const [src, file] of [["<%\n// <img src=x>\n%>\n", "page.ejs"], ["<%_ /* <img src=x> */ _%>\n", "page.ejs"], ["<%\n// <img src=x>\n%>\n", "page.html.erb"], ["@php\n// <img src=x>\n@endphp\n", "page.blade.php"], ["<?php\n// <img src=x>\n?>\n", "page.blade.php"]]) assert.deepStrictEqual(alts(src, file), [], file);
+  assert.deepStrictEqual(alts("<% if (a) { %>\n<p>a // b</p>\n<% } %>\n<img src=x>\n", "page.ejs"), [4]);
+  assert.deepStrictEqual(alts("@php\n$a = 1;\n@endphp\n<p>a // b</p><img src=x>\n", "page.blade.php"), [4]);
+  // An inline @php (...) expression, with or without a space before the parenthesis, opens no block.
+  for (const open of ["@php($x = 1)", "@php ($x = 1)", "@php\t($x = 1)"]) assert.deepStrictEqual(alts(`${open}\n<p>Press the ` + "`" + ` key</p>\n<!-- <img src=hidden> -->\n<img src=live>\n`, "page.blade.php"), [4], open);
+  // Outside a Blade file, @php is page text and opens no code block.
+  assert.deepStrictEqual(alts("<p>@php developers press the ` key</p>\n<!-- <img src=hidden> -->\n<img src=live>\n", "index.html"), [3]);
+});
+
+test("comments in Liquid CSS and JS assets stay comments (issue #1538)", () => {
+  const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
+  const gradient = "linear-gradient(90deg, #7c3aed, #db2777)";
+  assert.deepStrictEqual(rules(`/* .btn { background: ${gradient}; } */\n`, "theme.scss.liquid"), []);
+  assert.deepStrictEqual(rules(`// el.style.background = "${gradient}";\n`, "theme.js.liquid"), []);
+  assert.ok(rules(`.btn { background: ${gradient}; }\n`, "theme.css.liquid").includes("slop-gradient"));
+  assert.deepStrictEqual(rules(`// .btn\n//   background: ${gradient}\n`, "theme.sass.liquid"), []);
+  assert.deepStrictEqual(rules(`/* .btn { background: ${gradient}; } */\n`, "style.css.njk"), []);
+  assert.deepStrictEqual(rules(`// el.style.background = "${gradient}";\n`, "app.js.twig"), []);
+  for (const file of ["app.mjs.liquid", "app.cjs.liquid", "app.ts.liquid", "app.jsx.njk"]) assert.deepStrictEqual(rules(`// el.style.background = "${gradient}";\n`, file), [], file);
+  assert.deepStrictEqual(rules(`/* .btn { background: ${gradient}; } */\n`, "theme.pcss.liquid"), []);
+});
+
 test("nested-cards flags PascalCase kit cards like IonCard, VCard, QCard and ElCard (issue #245)", () => {
   const lines = (src, file = "Plans.tsx") => scanSource(src, file).filter((f) => f.rule === "nested-cards").map((f) => f.line);
   const repro = [
@@ -5902,6 +5941,8 @@ test("hover-scale flags standalone CSS scale at 1.02 and above, not neutral, shr
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 1.02; }\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 1.1 1; }\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover { scale: 2; }\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover { scale: 2.5; }\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 1; }\n"), []);
   assert.deepStrictEqual(rulesFor(".button:hover { scale: 0.98; }\n"), []);
   assert.deepStrictEqual(rulesFor(".card:hover { scaleX: 1.1; }\n"), []);
@@ -12102,7 +12143,11 @@ test("zoom-disabled reads user-scalable=false and any letter case (issue #514)",
   }
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: 0.5 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: "1" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource('export const viewport = { "userScalable": "no" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource('export const viewport = { "maximumScale": 1 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource("export const viewport = { userScalable: 0 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource("export const viewport = { maximumScale: 2 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource("export const viewport = { userScalable: true };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), []);
   // An attribute that only ends in the key is not a viewport setting.
   const tag = (attr) => scanSource(`<div ${attr}></div>\n`, "index.html", { kind: "web" }).filter((f) => f.rule === "zoom-disabled");
   assert.deepStrictEqual(tag("data-user-scalable=no"), []);
