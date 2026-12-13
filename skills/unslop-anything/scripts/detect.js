@@ -298,7 +298,7 @@ const SLOP_COLOR_NAME = /(?:\.|Colors\.|Color\.|\b)(?:system)?(purple|deepPurple
 
 // Replace comments with spaces, keeping offsets and newlines, so rules never
 // match commented-out code. Strings are kept.
-function blankComments(text, stack) {
+function blankComments(text, stack, file = "") {
   const out = text.split("");
   const blank = (from, to) => {
     for (let i = from; i < to; i++) if (out[i] !== "\n") out[i] = " ";
@@ -314,9 +314,19 @@ function blankComments(text, stack) {
   let braces = 0;
   let i = 0;
   let quote = null;
+  let proseQuote = false;
+  let droppedQuote = null;
+  let codeEnd = 0;
+  // Issue #1538: the code blocks of the template engine the file is written for.
+  const name = path.basename(file).toLowerCase();
+  const codeOpen = name.endsWith(".blade.php") ? /<\?|@php\b(?![ \t]*\()/y : /\.(?:ejs|erb)$/.test(name) ? /<%/y : null;
   while (i < text.length) {
     const c = text[i];
     const next = text[i + 1];
+    // Issue #1538: a quote opened in markup text cannot hide the next tag, such as a <script>;
+    // its closing quote later on the line then closes it rather than opening a new string.
+    if (quote && proseQuote && c === "<" && /[A-Za-z]/.test(next || "")) { droppedQuote = quote; quote = null; }
+    if (c === "\n") droppedQuote = null;
     if (quote) {
       if (c === "\\") { i += 2; continue; }
       if (c === quote || (c === "\n" && quote !== "`")) quote = null;
@@ -331,6 +341,21 @@ function blankComments(text, stack) {
         i = close + 3;
         continue;
       }
+    }
+    // Issue #1538: an EJS/ERB scriptlet, a Blade @php block or <?php ... ?> holds code, not markup text.
+    if (codeOpen && i >= codeEnd && !inRaw && !inTag && !/\w/.test(text[i - 1] || "")) {
+      codeOpen.lastIndex = i;
+      const code = codeOpen.exec(text);
+      if (code) {
+        const close = code[0] === "<%" ? "%>" : code[0] === "<?" ? "?>" : "@endphp";
+        const end = text.indexOf(close, i + code[0].length);
+        codeEnd = end === -1 ? text.length : end + close.length;
+      }
+    }
+    // Issue #1538: in markup text (not a tag, script, style or {expression}) // and /* are plain text.
+    if (c === "/" && (next === "/" || next === "*") && web && i >= frontmatterEnd && i >= codeEnd && !inRaw && !inTag && braces === 0) {
+      i += 2;
+      continue;
     }
     if (c === "/" && next === "/") {
       // Skip URLs such as https:// outside quotes. CSS also permits
@@ -367,7 +392,7 @@ function blankComments(text, stack) {
       i = skipTripleQuoted(text, i, stack === "kotlin" || (stack === "dart" && dartRawQuote(text, i)));
       continue;
     }
-    if (web && i >= frontmatterEnd) {
+    if (web && i >= frontmatterEnd && i >= codeEnd) {
       if (inRaw) {
         if (c === "<" && /^<\/(?:script|style)\b/i.test(text.slice(i, i + 9))) inRaw = false;
       } else if (c === "{") braces++;
@@ -382,6 +407,7 @@ function blankComments(text, stack) {
         }
       }
       if (c === "`" && !inRaw && !inTag && braces === 0) { i++; continue; }
+      if (c === droppedQuote && !inRaw && !inTag && braces === 0) { droppedQuote = null; i++; continue; }
     }
     if (stack === "dart" && dartRawQuote(text, i)) {
       let k = i + 1;
@@ -393,6 +419,7 @@ function blankComments(text, stack) {
       // An apostrophe between letters is prose (JSX text such as Don't), not a string.
       if (proseApostrophe(text, i)) { i++; continue; }
       quote = c;
+      proseQuote = web && i >= frontmatterEnd && i >= codeEnd && !inRaw && !inTag && braces === 0;
     }
     i++;
   }
@@ -406,6 +433,14 @@ const TEMPLATE_COMMENTS = [
   [[".hbs", ".handlebars"], [["{{!--", "--}}"], ["{{!", "}}"]]],
   [[".ejs", ".html.erb"], [["<%#", "%>"]]],
 ];
+
+// Issue #1538: a template asset such as theme.scss.liquid, app.mjs.twig or style.css.njk holds CSS or JS,
+// not markup, so its comments are blanked as such.
+function commentStack(file, stack) {
+  const asset = stack === "web" && /^(.+)\.(?:liquid|njk|twig|hbs|handlebars|ejs)$/i.exec(path.basename(file));
+  const inner = asset && (/\.sass$/i.test(asset[1]) ? "css" : stackForFile(asset[1]));
+  return inner === "js" || inner === "css" ? inner : stack;
+}
 
 function blankTemplateComments(text, file) {
   const name = path.basename(file).toLowerCase();
@@ -5668,7 +5703,7 @@ const rules = [
       // <v-breadcrumbs> and Element Plus's <el-breadcrumb>, and their PascalCase forms.
       // Naive UI, Ant Design Vue, Nuxt UI, BootstrapVue, TDesign, PrimeNG, NG-ZORRO and Shoelace
       // use the same prefixed breadcrumb tags.
-      for (const m of matches(/<(?:Ion|Q|V|El|N|A|U|B|T)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el|n|a|u|b|t|p|nz|sl)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
+      for (const m of matches(/<(?:Ion|Q|V|El|N|A|U|B|T|P|Nz|Sl)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el|n|a|u|b|t|p|nz|sl)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
         const before = code.slice(Math.max(0, m.index - 80), m.index);
         if (decl.test(before)) continue;
         if (sentry && /^Breadcrumb\s*\($/.test(m[0])) continue;
@@ -7375,10 +7410,10 @@ const rules = [
       for (const m of matches(/outline:\s*(?:["']?none["']?|(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.]))/i, code)) removals.push(m.index);
       // The longhand: `outline-style: none` in CSS and `outlineStyle: "none"`
       // in a JS style object (#250) remove the focus outline just the same.
-      for (const m of matches(/outline-style\s*:\s*["']?none\b["']?|outlineStyle\s*:\s*["']?none\b["']?/, code)) removals.push(m.index);
+      for (const m of matches(/(?:(?<![\w-])outline-style|(?<![\w$])(["']?)outlineStyle\1)\s*:\s*["'`]?none\b["'`]?/i, code)) removals.push(m.index);
       // Setting the width to zero (`outline-width: 0` in CSS, `outlineWidth: 0`
       // in a JS style object, #263) hides the focus ring just the same.
-      for (const m of matches(/(?:outline-width|outlineWidth)\s*:\s*["']?0(?:px)?(?![.\d])\b["']?/, code)) removals.push(m.index);
+      for (const m of matches(/(?:(?<![\w-])outline-width|(?<![\w$])(["']?)outlineWidth\1)\s*:\s*["'`]?(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])["'`]?/i, code)) removals.push(m.index);
       // Chakra UI and Mantine accept outline="none" or outline={0} as JSX props.
       if (stack === "js" || stack === "web") {
         for (const m of matches(/(?<![\w-])(?:outline|outlineStyle)\s*=\s*(?:["']none["']|\{\s*["'`]none["'`]\s*\})|(?<![\w-])(?:outline|outlineWidth)\s*=\s*(?:["']0(?:px)?["']|\{\s*(?:0|["'`]0(?:px)?["'`])\s*\})/, code)) {
@@ -7743,7 +7778,7 @@ const rules = [
       if (stack === "css") return hits;
       // Viewport keys and values ignore case, and browsers read user-scalable=false as no (issue #514).
       const viewport = matches(/(?<![\w-])(?:user-scalable\s*=\s*(?:no|false|0(?!\d))|maximum-scale\s*=\s*(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)(?![\d.e]))/i, code);
-      const props = matches(/userScalable:\s*false|maximumScale:\s*(?:(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)(?![\d.e])|["'](?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)["'])/, code);
+      const props = matches(/(?<![\w$.])(["']?)userScalable\1\s*:\s*(?:false\b|0(?![\d.])|(["'])(?:no|false|0)\2)|(?<![\w$.])(["']?)maximumScale\3\s*:\s*(?:(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)(?![\d.e])|(["'])(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)\4)/i, code);
       // Safari on iOS ignores those viewport keys, so the copied way to stop pinch zoom is to cancel
       // its gesture events on the page: document.addEventListener("gesturestart", (e) => e.preventDefault())
       // (issue #1148). A listener that only watches the gesture leaves zoom alone.
@@ -9069,7 +9104,65 @@ const rules = [
         if (end !== m.index) continue;
         const ownTag = code.slice(open, end + 1);
         const classes = /\s(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(ownTag);
-        const classText = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+        let classText = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+        // Each literal is read from its opening quote to the matching one, so a string holding the
+        // other kind of quote survives - class="badge before:content-['x']" - and a template
+        // literal may span lines. Escapes are skipped and a template's ${...} is dropped.
+        const readLiterals = (text) => {
+          const out = [];
+          for (let i = 0; i < text.length; i++) {
+            const quote = text[i];
+            if (quote !== '"' && quote !== "'" && quote !== "`") {
+              if (quote === "/" && text[i + 1] === "/") {
+                const nl = text.indexOf("\n", i);
+                i = nl === -1 ? text.length : nl;
+              } else if (quote === "/" && text[i + 1] === "*") {
+                const close = text.indexOf("*/", i + 2);
+                i = close === -1 ? text.length : close + 1;
+              }
+              continue;
+            }
+            let j = i + 1;
+            let value = "";
+            while (j < text.length) {
+              const c = text[j];
+              if (c === "\\") {
+                value += text[j + 1] ?? "";
+                j += 2;
+                continue;
+              }
+              if (c === quote) break;
+              if (quote !== "`" && c === "\n") break;
+              if (quote === "`" && c === "$" && text[j + 1] === "{") {
+                let depth = 1;
+                j += 2;
+                while (j < text.length && depth) {
+                  if (text[j] === "{") depth++;
+                  else if (text[j] === "}") depth--;
+                  j++;
+                }
+                value += " ";
+                continue;
+              }
+              value += c;
+              j++;
+            }
+            if (j < text.length && text[j] === quote) {
+              out.push(value);
+              i = j;
+            }
+          }
+          return out;
+        };
+        // className={cn("badge", …)} puts a call between the brace and the class string, so the
+        // quoted read above finds nothing. Every string in the call counts (issue #1434).
+        if (!classText) {
+          const call = /\s(?:class|className)\s*=\s*\{\s*[A-Za-z_$][\w$.]*\s*\(/.exec(ownTag);
+          if (call) {
+            const from = ownTag.indexOf("{", call.index);
+            classText = readLiterals(ownTag.slice(from, closeOf(ownTag, from))).join(" ");
+          }
+        }
         const isBadge = badgeName.test(name) || (/^(?:span|div|small|sup|p|mark)$/.test(name) && pillClass.test(classText));
         if (!isBadge || renderedConditionally(code, open, ownTag)) continue;
         hits.push(open);
@@ -9133,7 +9226,7 @@ const rules = [
       const stem = path.basename(file).replace(/\.[^.]+$/, "");
       if (/logo|brand|wordmark/i.test(stem)) return [];
       // styled-components, emotion and styled-jsx write CSS in a template string, so js reads font-weight too
-      const markupWeight = /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[9[05]0\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|\bfontWeight\s*:\s*(?:["'`]9[05]0["'`]|9[05]0\b|["'`]black["'`])|\bfontWeight\s*=\s*(?:["'](?:black|9[05]0)["']|\{\s*(?:9[05]0|["'`](?:black|9[05]0)["'`])\s*\})|\bfw\s*=\s*(?:["']9[05]0["']|\{\s*(?:9[05]0|["'`]9[05]0["'`])\s*\})/;
+      const markupWeight = /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[9[05]0\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|(?<![\w$])(["']?)fontWeight\1\s*:\s*(?:["'`]9[05]0["'`]|9[05]0\b|["'`]black["'`])|\b(?:fontWeight|fw)\s*=\s*(?:["'](?:black|9[05]0)["']|\{\s*(?:9[05]0|["'`](?:black|9[05]0)["'`])\s*\})/;
       const patterns = {
         js: markupWeight,
         web: markupWeight,
@@ -9205,6 +9298,29 @@ const rules = [
             if (!(px > 0 && px < 99)) continue;
             radii.add(Math.round(px * 100) / 100);
             if (radii.size === 9) hits.push(sheet.offset + m.index);
+          }
+        }
+        // A Tailwind sheet writes the same one-off values through @apply, the way heavy-weight
+        // already reads @apply font-black and @apply font-[900]. The counts are shared with the
+        // declarations above, since it is one stylesheet either way.
+        for (const m of matches(/@apply\b[^;{}]*/gi, sheet.text)) {
+          for (const a of m[0].matchAll(/(?<![\w-])(rounded(?:-[trblse]{1,2})?|font)-\[([^\][\s]+)\]/g)) {
+            if (/^font$/i.test(a[1])) {
+              const weight = Number(a[2]);
+              if (!(weight >= 1 && weight <= 1000)) continue;
+              weights.add(weight);
+              if (weights.size === 7) hits.push(sheet.offset + m.index);
+              continue;
+            }
+            // Tailwind writes a space inside an arbitrary value as an underscore, so
+            // rounded-[4px_6px] is border-radius: 4px 6px and both radii count, as they do in
+            // the declaration form (review).
+            for (const part of a[2].split(/[_\s/]+/)) {
+              const px = cssPixels(part);
+              if (!(px > 0 && px < 99)) continue;
+              radii.add(Math.round(px * 100) / 100);
+              if (radii.size === 9) hits.push(sheet.offset + m.index);
+            }
           }
         }
       }
@@ -9602,7 +9718,7 @@ function clipSnippet(text) {
 function scanSource(text, file, options = {}) {
   const stack = options.stack || stackForFile(file);
   if (!stack) return [];
-  let code = blankComments(blankTemplateComments(text, file), stack);
+  let code = blankComments(blankTemplateComments(text, file), commentStack(file, stack), file);
   // Android's tools: attributes exist only in the layout preview; the build strips them and the
   // user never sees the value. Keep the offsets, blank the value (issue #1041).
   if (stack === "xml") code = code.replace(/(\s)tools:[\w-]+\s*=\s*(?:"[^"]*"|'[^']*')/g, (m) => m.replace(/[^\n]/g, " "));
@@ -10017,6 +10133,6 @@ function main(argv) {
   return failing ? 2 : 0;
 }
 
-module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, SKIP_DIRS, SKIP_FILE, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
+module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, commentStack, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, SKIP_DIRS, SKIP_FILE, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

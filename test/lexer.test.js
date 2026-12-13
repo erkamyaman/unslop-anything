@@ -140,7 +140,7 @@ test("triple-quoted strings are text until their closer", () => {
 });
 
 test("web comments are blanked in one pass and strings keep their content", () => {
-  const stray = "<!-- don`t -->\n// hidden `x`\n<p>a</p>\n// hidden2\n`";
+  const stray = "<!-- don`t -->\n<script>\n// hidden `x`\n</script>\n<p>a</p>\n<script>\n// hidden2\n</script>\n`";
   const once = blankComments(stray, "web");
   assert.ok(!once.includes("hidden"));
   assert.strictEqual(blankComments(once, "web"), once);
