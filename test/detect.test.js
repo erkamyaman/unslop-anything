@@ -12174,10 +12174,13 @@ test("zoom-disabled reads user-scalable=false and any letter case (issue #514)",
 test("back-gesture ignores fullScreenGestureEnabled: false, the React Navigation default (issue #569)", () => {
   const lines = (src) => scanSource(src, "App.tsx", { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
   assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ fullScreenGestureEnabled: false }} />\n'), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ "fullScreenGestureEnabled": false }} />\n'), []);
   assert.deepStrictEqual(lines('<Stack.Screen fullScreenGestureEnabled={false} />\n'), []);
   assert.deepStrictEqual(lines("options.fullScreenGestureEnabled = false;\n"), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ fullScreenGestureEnabled: true }} />\n'), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false }} />\n'), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ "gestureEnabled": false }} />\n'), [1]);
+  assert.deepStrictEqual(lines("<Stack.Screen name=\"Pay\" options={{ 'gestureEnabled': false }} />\n"), [1]);
   assert.deepStrictEqual(lines('<Stack.Screen gestureEnabled={false} />\n'), [1]);
   assert.deepStrictEqual(lines("options.gestureEnabled = false;\n"), [1]);
   assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />\n'), [1]);
