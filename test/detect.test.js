@@ -12098,7 +12098,11 @@ test("zoom-disabled reads user-scalable=false and any letter case (issue #514)",
   }
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: 0.5 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: "1" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource('export const viewport = { "userScalable": "no" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource('export const viewport = { "maximumScale": 1 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource("export const viewport = { userScalable: 0 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource("export const viewport = { maximumScale: 2 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(scanSource("export const viewport = { userScalable: true };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), []);
   // An attribute that only ends in the key is not a viewport setting.
   const tag = (attr) => scanSource(`<div ${attr}></div>\n`, "index.html", { kind: "web" }).filter((f) => f.rule === "zoom-disabled");
   assert.deepStrictEqual(tag("data-user-scalable=no"), []);
