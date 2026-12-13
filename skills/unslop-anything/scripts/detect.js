@@ -8709,7 +8709,7 @@ const rules = [
       }
 
       // Motion animates a layout property from a prop object: animate={{ height: "auto" }}
-      const motionLayout = /(?<![\w$.-])(?:width|height|top|left|right|bottom|(?:margin|padding)(?:Top|Right|Bottom|Left|Inline|Block)?|gap)\s*:/;
+      const motionLayout = /(?<![\w$.-])(["']?)(?:width|height|blockSize|inlineSize|top|left|right|bottom|inset(?:Top|Right|Bottom|Left|(?:Inline|Block)(?:Start|End)?)?|(?:margin|padding)(?:Top|Right|Bottom|Left|(?:Inline|Block)(?:Start|End)?)?|gap)\1\s*:/;
       let readTo = -1;
       for (const m of matches(/(?<![\w.-])(?:initial|animate|exit|variants|whileHover|whileTap|whileFocus|whileInView|whileDrag)\s*=\s*\{\s*\{/, code)) {
         if (m.index < readTo) continue;

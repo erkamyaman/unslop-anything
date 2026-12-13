@@ -666,6 +666,9 @@ test("animate-layout reads a layout property in Motion's animation props", () =>
     '<motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }}>x</motion.div>\n',
     "<motion.div animate={{ width: open ? 240 : 64 }}>x</motion.div>\n",
     "<motion.div whileHover={{ marginTop: -4 }}>x</motion.div>\n",
+    '<motion.div animate={{ blockSize: "auto" }}>x</motion.div>\n',
+    "<motion.div animate={{ insetInlineStart: 16 }}>x</motion.div>\n",
+    '<motion.div animate={{ "height": "auto" }}>x</motion.div>\n',
     '<motion.ul variants={{ open: { height: "auto" }, closed: { height: 0 } }}>x</motion.ul>\n',
   ]) {
     assert.strictEqual(moves(src), 1, src);
