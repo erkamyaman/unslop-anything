@@ -5898,6 +5898,8 @@ test("hover-scale flags standalone CSS scale at 1.02 and above, not neutral, shr
   const rulesFor = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 1.02; }\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 1.1 1; }\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover { scale: 2; }\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover { scale: 2.5; }\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover { scale: 1; }\n"), []);
   assert.deepStrictEqual(rulesFor(".button:hover { scale: 0.98; }\n"), []);
   assert.deepStrictEqual(rulesFor(".card:hover { scaleX: 1.1; }\n"), []);
