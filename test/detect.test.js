@@ -5580,10 +5580,17 @@ test("glow-shadow reads a quoted boxShadow key in a style object", () => {
   const lines = (src) => scanSource(src, "A.tsx", { kind: "web" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
   // The quoted key spells the same declaration, and the sibling rules already read it (#1547).
   assert.deepStrictEqual(lines('<div style={{ "boxShadow": "0 0 20px #8b5cf6" }}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines("<div style={{ 'boxShadow': '0 0 20px #8b5cf6' }}>x</div>\n"), [1]);
   assert.deepStrictEqual(lines('<div style={{ "textShadow": "0 0 12px #a855f7" }}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines("<div style={{ 'textShadow': '0 0 12px #a855f7' }}>x</div>\n"), [1]);
+  assert.deepStrictEqual(lines('const styles = StyleSheet.create({ card: { "shadowColor": "#8b5cf6", shadowRadius: 20 } });\n'), [1]);
+  assert.deepStrictEqual(lines("const styles = StyleSheet.create({ card: { 'shadowColor': '#8b5cf6', shadowRadius: 20 } });\n"), [1]);
+  assert.deepStrictEqual(lines('const styles = StyleSheet.create({ text: { "textShadowColor": "#a855f7" } });\n'), [1]);
   // The bare key keeps working, and a neutral shadow stays quiet either way.
   assert.deepStrictEqual(lines('<div style={{ boxShadow: "0 0 20px #8b5cf6" }}>x</div>\n'), [1]);
   assert.deepStrictEqual(lines('<div style={{ "boxShadow": "0 1px 2px rgba(0,0,0,0.1)" }}>x</div>\n'), []);
+  assert.deepStrictEqual(lines("<div style={{ 'boxShadow': '0 1px 2px rgba(0,0,0,0.1)' }}>x</div>\n"), []);
+  assert.deepStrictEqual(lines('const styles = StyleSheet.create({ card: { "shadowColor": "#000" } });\n'), []);
   assert.deepStrictEqual(lines('<div style={{ "boxShadow": "none" }}>x</div>\n'), []);
 });
 
