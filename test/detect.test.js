@@ -2192,6 +2192,7 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(scanSource("const options = { animation: false };\n", "a.ts"), []);
   assert.deepStrictEqual(scanSource('const Badge = styled.span`animation: ${bounce} 1s infinite;`;\n', "a.tsx").map((f) => f.rule), ["reduced-motion"]);
   assert.deepStrictEqual(scanSource('<div style={{ "animation": "fade 0.3s ease" }} />\n', "a.tsx").map((f) => f.rule), ["reduced-motion"]);
+  assert.deepStrictEqual(scanSource(".a { -webkit-animation: spin 1s linear infinite; }\n", "a.css").map((f) => f.rule), ["reduced-motion"]);
   // JS reduced-motion guards (framer-motion, Reanimated, React Native) silence it.
   assert.deepStrictEqual(
     reducedOnly('import { useReducedMotion } from "framer-motion";\nexport function Hero() { const r = useReducedMotion(); return <div className={r ? "" : "animate-bounce"} />; }\n', "Hero.tsx"),
