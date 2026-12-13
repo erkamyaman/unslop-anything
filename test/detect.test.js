@@ -4974,6 +4974,7 @@ test("placeholder-label flags inputs that use a placeholder as their only label"
   assert.deepStrictEqual(rulesFor('<input type="email" placeholder="Email" aria-label="Email" />\n'), []);
   assert.deepStrictEqual(rulesFor('<input placeholder="Email" aria-labelledby="email-label" />\n'), []);
   assert.deepStrictEqual(rulesFor('<label htmlFor="email">Email</label>\n<input id="email" placeholder="Email" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<label className={n < 1 ? "a" : "b"} htmlFor="email">Email</label>\n<input id="email" placeholder="Email" />\n'), []);
   assert.deepStrictEqual(rulesFor('<label htmlFor={id}>Email</label>\n<input id={id} placeholder="Email" />\n'), []);
   assert.deepStrictEqual(scanSource('<label :for="fieldId">Email</label>\n<input :id="fieldId" placeholder="Email">\n', "a.vue"), []);
   assert.deepStrictEqual(rulesFor('<label>Email <input placeholder="Email" /></label>\n'), []);

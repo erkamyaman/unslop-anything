@@ -7646,14 +7646,14 @@ const rules = [
       // shadcn/ui's <Label> renders a <label> (issue #495).
       // The UI kits' label components take the same htmlFor and render a real <label for>
       // (issue #1110): shadcn's <FieldLabel>, Chakra's <FormLabel>, MUI's <InputLabel>.
-      for (const m of matches(/<(?:[lL]abel|FieldLabel|FormLabel|InputLabel)\b[^<>]*?\s:?(?:htmlFor|for)\s*=\s*("[^"]+"|'[^']+'|\{[^{}]+\})/, code)) {
-        labelledBy.add(labelKey(m[1]));
-      }
-      // Ranges wrapped in a <label>...</label> (or <Label>...</Label>) pair.
-      const wrapped = [];
+      // Ranges wrapped in a <label>...</label> (or <Label>...</Label>) pair, and htmlFor/for ids.
       // The opening tag is read to its real end, so `className={n < 1 ? ...}` does not cut it.
+      const wrapped = [];
       for (const m of matches(/<([lL]abel|FieldLabel|FormLabel|InputLabel)(?=[\s/>])/, code)) {
         const tagClose = tagEnd(code, m.index + m[0].length);
+        const openTag = code.slice(m.index, tagClose === -1 ? undefined : tagClose);
+        const forAttr = /\s:?(?:htmlFor|for)\s*=\s*("[^"]+"|'[^']+'|\{[^{}]+\})/.exec(openTag);
+        if (forAttr) labelledBy.add(labelKey(forAttr[1]));
         if (tagClose === -1 || code[tagClose - 1] === "/") continue;
         const close = code.indexOf(`</${m[1]}>`, tagClose + 1);
         if (close !== -1) wrapped.push([m.index, close]);
