@@ -3618,6 +3618,8 @@ test("img-no-alt flags alt={undefined} on <img> and next/image <Image> (issue #9
   // Flagged: alt={undefined} (including with inner whitespace) renders no alt attribute in JSX.
   assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={undefined} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={ undefined } />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={"   "} />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={`   `} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<Image src="/b.png" alt={undefined} width={40} height={40} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<Image src="/b.png" alt={ undefined } width={40} height={40} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/c.png" alt={undefined} />\n'), ["img-no-alt"]);
