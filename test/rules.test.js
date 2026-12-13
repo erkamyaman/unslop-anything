@@ -681,6 +681,8 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     ['<div className="rounded-md border-s-[3px] border-s-[#0ea5e9] p-3">x</div>', "Card.tsx"],
     ['<div style="border-left: 4px solid #6366f1; border-radius: 8px; padding: 16px">x</div>', "card.html"],
     ['<div style={{ borderLeft: "4px solid #10b981", borderRadius: 12, padding: 16 }}>x</div>', "Card.tsx"],
+    ['<div style={{ "borderLeft": "4px solid #10b981", "borderRadius": 12, "padding": 16 }}>x</div>', "Card.tsx"],
+    ['const s = StyleSheet.create({ card: { "borderLeftWidth": 4, "borderLeftColor": "#6366f1", "borderRadius": 12, "padding": 16 } });', "Card.tsx"],
     ['const s = StyleSheet.create({ card: { borderLeftWidth: 4, borderLeftColor: "#6366f1", borderRadius: 12, padding: 16 } });', "Card.tsx"],
     [".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"],
     [".card { padding: 1rem; background: #fff; border-left-width: 0.25rem; border-left-color: var(--accent); }\n", "card.css"],
