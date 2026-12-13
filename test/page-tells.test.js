@@ -617,6 +617,8 @@ test("hidden-at-rest respects scripting media guards (issue #1032)", () => {
   const imp = ".reveal { opacity: 0 !important; }\n.reveal.is-visible { opacity: 1 !important; }\n";
   assert.deepStrictEqual(linesFor("hidden-at-rest", `${imp}@media (scripting: none) { .reveal { opacity: 1; } }`, "a.css"), [1]);
   assert.deepStrictEqual(linesFor("hidden-at-rest", `${imp}@media (scripting: none) { .reveal { opacity: 1 !important; } }`, "a.css"), []);
+  assert.deepStrictEqual(linesFor("hidden-at-rest", ".reveal { OPACITY: 0; }\n.reveal.is-visible { OPACITY: 1; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hidden-at-rest", ".reveal { opacity: 0; }\n.reveal.is-visible { opacity: 1; }\n@MEDIA (SCRIPTING: NONE) { .reveal { OPACITY: 1; } }", "a.css"), []);
 });
 
 test("hidden-at-rest flags a reveal class that only a script makes visible", () => {
@@ -666,6 +668,9 @@ test("animate-layout reads a layout property in Motion's animation props", () =>
     '<motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }}>x</motion.div>\n',
     "<motion.div animate={{ width: open ? 240 : 64 }}>x</motion.div>\n",
     "<motion.div whileHover={{ marginTop: -4 }}>x</motion.div>\n",
+    '<motion.div animate={{ blockSize: "auto" }}>x</motion.div>\n',
+    "<motion.div animate={{ insetInlineStart: 16 }}>x</motion.div>\n",
+    '<motion.div animate={{ "height": "auto" }}>x</motion.div>\n',
     '<motion.ul variants={{ open: { height: "auto" }, closed: { height: 0 } }}>x</motion.ul>\n',
   ]) {
     assert.strictEqual(moves(src), 1, src);
