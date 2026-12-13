@@ -4053,7 +4053,7 @@ const rules = [
     find({ code, stack, file }) {
       const re = stack === "xml"
         ? /#(?:[fF]{2})?(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b/
-        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|2[fF]95[dD][cC]|646[cC][fF]{2}|535[bB][fF]2|[aA][aA]3[bB][fF]{2})\b|<HelloWave\b|<ParallaxScrollView\b|<NewAppScreen(?=[\s/>])|(?:from|import)\s*["'](?:@react-native\/new-app-screen|react-native\/Libraries\/NewAppScreen)["']|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|--red-to-pink-to-purple-|Congratulations!\s*(?:\{\{[^}]*\}\}\s*)?Your app is running|Get started by editing|<h1>\s*Vite \+ React\s*<\/h1>|Welcome to Your Vue\.js App|hsla?\(\s*160\s*,\s*100%\s*,\s*37%\s*(?:,\s*1(?:\.0+)?\s*)?\)|You(?:[’']|&rsquo;|&#8217;)ve successfully created a project with|--bright-blue\s*:\s*oklch\(51\.01% 0\.274 263\.83\)|To get started, edit the|src\s*=\s*["']\/(?:next|vercel)\.svg["']|App-logo-spin|Edit\s*<code>\s*src\/App\.(?:js|jsx|ts|tsx)\s*<\/code>\s*and save to (?:reload|test)|Welcome to (?:SvelteKit|Astro|Remix|SolidStart|Solid|Qwik|Analog)(?=[ \t!.]*(?:[<\"'`{\r\n]|$))|Open up App\.(?:js|tsx|ts) to start working on your app|Edit\s*<code>\s*src\/[^<]+\s*<\/code>\s*and save to test\s*<code>\s*HMR\s*<\/code>/;
+        : /seedColor:\s*Colors\.deepPurple|0x[fF]{2}(?:6650[aA]4|[dD]0[bB][cC][fF][fF]|6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b|#(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC]|0[aA]7[eE][aA]4|2[fF]95[dD][cC]|646[cC][fF]{2}|535[bB][fF]2|[aA][aA]3[bB][fF]{2})\b|<HelloWave\b|<ParallaxScrollView\b|<NewAppScreen(?=[\s/>])|(?:from|import)\s*["'](?:@react-native\/new-app-screen|react-native\/Libraries\/NewAppScreen)["']|<(?:NuxtWelcome|nuxt-welcome)(?![\w-])|--color-theme-1\s*:\s*#[fF]{2}3[eE]00\b|--red-to-pink-to-purple-|Congratulations!\s*(?:\{\{[^}]*\}\}\s*)?Your app is running|Get started by editing|<h1>\s*Vite \+ React\s*<\/h1>|Welcome to Your Vue\.js App|hsla?\(\s*160\s*,\s*100%\s*,\s*37%\s*(?:,\s*1(?:\.0+)?\s*)?\)|You(?:[’']|&rsquo;|&#8217;)ve successfully created a project with|--bright-blue\s*:\s*oklch\(51\.01% 0\.274 263\.83\)|To get started, edit the|src\s*=\s*(?:\{\s*)?["'`]\/(?:next|vercel)\.svg["'`]|App-logo-spin|Edit\s*<code>\s*src\/App\.(?:js|jsx|ts|tsx)\s*<\/code>\s*and save to (?:reload|test)|Welcome to (?:SvelteKit|Astro|Remix|SolidStart|Solid|Qwik|Analog)(?=[ \t!.]*(?:[<\"'`{\r\n]|$))|Open up App\.(?:js|tsx|ts) to start working on your app|Edit\s*<code>\s*src\/[^<]+\s*<\/code>\s*and save to test\s*<code>\s*HMR\s*<\/code>/;
       // create-vue (npm create vue@latest) links in hsla(160, 100%, 37%, 1) and says
       // "You've successfully created a project with" (#1132).
       // <NuxtWelcome> is Nuxt's starter screen and --color-theme-1: #ff3e00 is
@@ -5051,13 +5051,22 @@ const rules = [
       // It is blanked below like any other <svg>, so only its default stroke width counts here.
       const copiedBudget = { spent: 0 };
       for(const m of matches(/<svg(?=[\s>])/, code)) {
-        const end = budgetedTagEnd(code, m.index + 4, copiedBudget);
+        if(copiedBudget.spent > SCAN_BUDGET) {
+          break;
+        }
+
+        let end = jsxTagEnd(code, m.index + 1);
+        if(end === -1) {
+          end = budgetedTagEnd(code, m.index + 4, copiedBudget);
+        } else {
+          copiedBudget.spent += end - m.index;
+        }
         if(end === -1 || copiedBudget.spent > SCAN_BUDGET) {
           break;
         }
 
         const tag = code.slice(m.index, end);
-        const name = /\s(?:class|className)\s*=\s*["'](?:[^"']*\s)?lucide-(zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)(?=["'\s])/.exec(tag);
+        const name = /\s(?:class|className)\s*=\s*(?:\{\s*)?["'`](?:[^"'`]*\s)?lucide-(zap|rocket|shield|shield-check|trending-up|target|award|layers|cpu)(?=["'`\s])/.exec(tag);
         if(name && !/\sstroke-?[wW]idth\s*=\s*\{?\s*["']?(?!2(?:\.0)?\b)\d/.test(tag)) {
           dataLucide.set(m.index, pascal(name[1]));
         }
@@ -6480,7 +6489,11 @@ const rules = [
               return [...hexColors(stop, "css"), ...cssFunctionColors(stop)].some(isSaturated);
             }));
         const arbitraryColor = [...matches(/(?<![\w-])bg-\[([^\]\s"'`]+)\](?:\/\d+)?(?![\w-])/g, c)]
-          .some((m) => hexColors(m[1].replace(/_/g, " "), "css").some(isSaturated));
+          .some((m) => {
+            const bg = m[1].replace(/_/g, " ");
+
+            return [...hexColors(bg, "css"), ...cssFunctionColors(bg)].some(isSaturated);
+          });
         if (!solidColor && !gradientColor && !arbitraryColor) continue;
         hits.push(m.index);
       }
@@ -7108,7 +7121,7 @@ const rules = [
       // An app's download or install count is the same social proof in the bare numeric
       // branches: "1M+ downloads", "Over 500K installs" (#1189).
       // #1426: a bare 4.9/5 counts when stars, rating or reviews follow within a few words
-      const re = /\b(?:trusted|loved|used) by (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s*(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients)\b|\bjoin (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|others|creators|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients)\b|\b(?:trusted|loved|used) by (?:the world(?:\\?['\u2019])s (?:best|leading|top)\s+(?:teams|companies|developers|users|customers|people|businesses|creators)\b|(?:thousands|millions) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|teams\s+at\b|developers everywhere\b)|\bjoin (?:thousands|millions|hundreds) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|\b(?:trusted|loved|used) by (?:millions|thousands|hundreds|billions)\b|\b[\d,.]+\s*(?:[kK]|[mM])\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients|downloads|installs)\b|\b[\d,.]+\+\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients|downloads|installs)\b|\b\d+(?:\s?[x×]|\s+times) (?:faster|better|more productive|cheaper)\b|(?:\bup\s+to\s+|(?<![\w.-])(?:(?:\d+(?:\.\d+)?|\.\d+)[ \t]*-[ \t]*)?)(?:0*[1-9]\d*(?:\.\d+)?|0*\.0*[1-9]\d*)\s*%\s+(?:faster|better|more\s+productive|cheaper)\b|\brated\s+\d+(?:\.\d+)?\s*\/\s*5\b|\b[1-5](?:\.\d+)?\s*\/\s*5(?![\w/])(?=(?:\s+[^\s<>{}]+){0,3}?\s+(?:stars?|ratings?|reviews?)\b)|\b\d\.\d+\s+out of 5\b|\b[1-5]\s+out of 5 stars\b|(?<![★⭐]\uFE0F?)(?:[★⭐]\uFE0F?){4,5}(?![★⭐])/i;
+      const re = /\b(?:trusted|loved|used) by (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s*(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients)\b|\bjoin (?:over |more than )?[\d,.]+\s*[kKM]?\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|others|creators|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients)\b|\b(?:trusted|loved|used) by (?:the world(?:\\?['\u2019])s (?:best|leading|top)\s+(?:teams|companies|developers|users|customers|people|businesses|creators)\b|(?:thousands|millions) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|teams\s+at\b|developers everywhere\b)|\bjoin (?:thousands|millions|hundreds) of (?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|creators)\b|\b(?:trusted|loved|used) by (?:millions|thousands|hundreds|billions)\b|\b[\d,.]+\s*(?:[kK]|[mM])\+?\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients|downloads|installs)\b|\b[\d,.]+\+\s+(?:[A-Za-z]+\s+)?(?:teams|companies|developers|users|customers|people|businesses|engineers|startups|founders|organi[sz]ations|brands|designers|makers|members|students|marketers|subscribers|readers|clients|downloads|installs)\b|\b\d+(?:\.\d+)?(?:\s?[x×]|\s+times) (?:faster|better|more productive|cheaper)\b|(?:\bup\s+to\s+|(?<![\w.-])(?:(?:\d+(?:\.\d+)?|\.\d+)[ \t]*-[ \t]*)?)(?:0*[1-9]\d*(?:\.\d+)?|0*\.0*[1-9]\d*)\s*%\s+(?:faster|better|more\s+productive|cheaper)\b|\brated\s+\d+(?:\.\d+)?\s*\/\s*5\b|\b[1-5](?:\.\d+)?\s*\/\s*5(?![\w/])(?=(?:\s+[^\s<>{}]+){0,3}?\s+(?:stars?|ratings?|reviews?)\b)|\b\d\.\d+\s+out of 5\b|\b[1-5]\s+out of 5 stars\b|(?<![★⭐]\uFE0F?)(?:[★⭐]\uFE0F?){4,5}(?![★⭐])/i;
       const hits = [];
       // Built on the first star run and carried forward to the next ones,
       // so many runs do not each read the file from the start (#617).
@@ -7913,7 +7926,7 @@ const rules = [
       const welcomeMatches = [...matches(/\b(?:(?:welcome back|(?:nice|good) to see you again)\s*(?:,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?))?|(?:welcome|(?:nice|good) to see you|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,\s*(?:<(?:strong|b|em|span)(?=[\s/>])[^>\n]*>\s*)?(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>|\p{L}[\p{L}\p{M}'’\-]*(?:\s+\p{L}[\p{L}\p{M}'’\-]*)?)|(?:welcome back|welcome|hello|hi|hey|good (?:morning|afternoon|evening)|good \$\{\w+\}|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s+(?:\$?\{[^}\n]{0,200}\}|\\\((?:[^()\n]|\([^()\n]*\))*\)|\$[A-Za-z_]\w*|%(?:\d+\$)?[sd@]|<%[=-][^%\n]*%>))(?=(?:\s*[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+)?\s*(?:[!?.]|["'`}]|<|$))/iu, matchCode)];
       // A comma-ending string literal concatenated with a variable/member name is
       // equivalent to an interpolated greeting; string literals after `+` are not names.
-      const concatenatedNamePattern = /(["'])((?:welcome back|welcome|good (?:morning|afternoon|evening)|hello|hi|hey|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,)\s*\1[ \t]*\+[ \t]*([A-Za-z_$][\w$]*(?:(?:\?\.|\.)[A-Za-z_$][\w$]*)*)(?=[ \t]*(?:\+[ \t]*["'][!?.,;:]+["']|[;),}\]]|[!?.]|\r?\n|$))/giu;
+      const concatenatedNamePattern = /(["'])((?:welcome back|(?:nice|good) to see you(?: again)?|welcome|good (?:morning|afternoon|evening)|hello|hi|hey|hola|ciao|salut|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,)\s*\1[ \t]*\+[ \t]*([A-Za-z_$][\w$]*(?:(?:\?\.|\.)[A-Za-z_$][\w$]*)*)(?=[ \t]*(?:\+[ \t]*["'][!?.,;:]+["']|[;),}\]]|[!?.]|\r?\n|$))/giu;
       for (const concat of matches(concatenatedNamePattern, code)) {
         const candidate = [`${concat[2]} ${concat[3]}`];
         candidate.index = concat.index + 1;
@@ -7922,7 +7935,7 @@ const rules = [
       for (const m of welcomeMatches) {
         // "World", "there", "everyone" and "all" after the comma are not names,
         // and neither is a self-introduction ("Hi, I'm ...", "Hi, I am ...") (#474).
-        const commaGreeting = /^(?:welcome back|(?:nice|good) to see you(?: again)?|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?)\s*,/i.test(m[0]);
+        const commaGreeting = /^(?:welcome back|(?:nice|good) to see you(?: again)?|welcome|good (?:morning|afternoon|evening)|good \$\{\w+\}|(?:hello|hi|hey|hola|ciao|salut)(?:\s+there)?|bienvenido(?:\s+de\s+nuevo|\s+a\s+casa)?|bem-vindo de volta|bentornato)\s*,/i.test(m[0]);
         const comma = commaGreeting ? m[0].indexOf(",") : -1;
         if (comma !== -1) {
           const originalMatch = code.slice(m.index, m.index + m[0].length);
@@ -8439,7 +8452,7 @@ const rules = [
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
           if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
           const lower = tag.toLowerCase();
-          const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/.exec(attrs);
+          const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/.exec(attrs);
           // A CSS module member names the same class: className={styles.accent},
           // className={styles["accent"]} or Vue's :class="$style.accent" (issue #1152).
           // Only the tag's own className / :class attribute counts, not data-className or
@@ -8447,7 +8460,15 @@ const rules = [
           const ownAttr = ownTagAttributeScanner(attrs, 0);
           const moduleClass = [...matches(/(?<=\s)(?:className\s*=\s*\{|:class\s*=\s*["'])\s*(?:\$style|\w*[sS]tyles|classes|css|cls|s)\s*(?:\.\s*([\w$]+)|\[\s*["'`]([\w-]+)["'`]\s*\])\s*(?:\}|["'])/, attrs)]
             .find((m) => ownAttr(m.index));
-          const staticClass = classes ? classes[1] ?? classes[2] ?? classes[3] : "";
+          let staticClass = classes ? (classes[1] ?? classes[2] ?? "") : "";
+          if(classes && classes[1] === undefined && classes[2] === undefined) {
+            const braceAt = classes.index + classes[0].length - 1;
+            const end = closeIndex(attrs, braceAt);
+            const expr = attrs.slice(braceAt + 1, end === -1 ? attrs.length : end - 1);
+            staticClass = [...expr.matchAll(/(["'])([^"']*)\1|`([^`]*)`/g)]
+              .map((s) => s[2] ?? s[3].replace(/\$\{[^}]*\}/g, " "))
+              .join(" ");
+          }
           const classText = moduleClass ? `${staticClass} ${moduleClass[1] ?? moduleClass[2]}` : staticClass;
           const styled = /\bstyle\s*=\s*(?:["'][^"']*\bcolor\s*:|\{\{[^}]*\bcolor\s*:)/i.test(attrs);
           if (lower === "em" || lower === "i" || lower === "mark" || lower === "u" || styled || colorClass.test(` ${classText}`)) accents.push(c);
@@ -9162,7 +9183,7 @@ const rules = [
           while (face < faces.length && faces[face][1] <= m.index) face++;
           if (face < faces.length && faces[face][0] <= m.index) continue;
           if (/weight/i.test(m[1])) {
-            const value = m[2].trim().toLowerCase();
+            const value = m[2].replace(/\s*!\s*important\s*$/i, "").trim().toLowerCase();
             const weight = { bold: 700, normal: 400 }[value] ?? (/^\d{1,4}(?:\.\d+)?$/.test(value) ? Number(value) : NaN);
             if (!(weight >= 1 && weight <= 1000)) continue;
             weights.add(weight);

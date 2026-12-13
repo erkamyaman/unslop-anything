@@ -420,6 +420,13 @@ const hostile = [
   ["decorative-blob", "css", repeat(".a,", 300000) + "{position:absolute;border-radius:50%;filter:blur(60px)}"],
   ["edge-stripe", "css", ".a{border-radius:8px}" + repeat(".a:first-child", 300000) + "x::before{position:absolute;left:0;top:0;bottom:0;width:4px;background:#f00}"],
   ["edge-stripe", "css", repeat(".a::before{position:absolute;left:0;top:0;bottom:0;width:4px} ", 300000)],
+  ["template-theme", "js", "src=" + " ".repeat(150000) + "{" + " ".repeat(150000)],
+  ["decorative-blob", "js", repeat("<div className=\"absolute rounded-full blur-3xl bg-[oklch(", 300000)],
+  ["default-lucide", "js", repeat("<svg onClick={() => a} className={\"lucide lucide-zap", 300000)],
+  ["welcome-back", "js", repeat("\"Bentornato, \" + ", 300000)],
+  ["token-sprawl", "css", repeat("a { font-weight: 750 ! ", 300000)],
+  ["unverified-claim", "js", "<p>" + repeat("1.1 times ", 300000)],
+  ["accent-word", "js", repeat("<span className={`font-semibold ${", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
@@ -1307,6 +1314,7 @@ test("token-sprawl flags many radii or weights in one stylesheet, once per file"
   assert.deepStrictEqual(linesFor("token-sprawl", radii, "site.css"), [9]);
   const weights = [400, 500, 550, 600, 650, 700, 750].map((w, i) => `.w${i} { font-weight: ${w}; }`).join("\n") + "\n";
   assert.deepStrictEqual(linesFor("token-sprawl", weights, "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", weights.replace("750;", "750 !important;"), "site.css"), [7]);
   assert.deepStrictEqual(linesFor("token-sprawl", `<template><p /></template>\n<style>\n${radii}${weights}</style>\n`, "Page.vue"), [11]);
   const corners = ".a { border-radius: 4px 6px; }\n.b { border-radius: 7px / 9px; }\n.c { border-top-left-radius: .625rem; border-bottom-right-radius: 11px; }\n.d { border-radius: 13px 15px 18px; }\n";
   assert.deepStrictEqual(linesFor("token-sprawl", corners, "site.css"), [4]);

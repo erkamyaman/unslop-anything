@@ -85,6 +85,8 @@ test("accent-word reads an underlined word in a heading", () => {
 
 test("accent-word flags one colored, italic or highlighted phrase inside a heading", () => {
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span class="text-indigo-600">faster</span></h1>\n', "a.html"), [1]);
+  assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span className={cn("font-semibold", "text-indigo-600")}>faster</span></h1>\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span className={`font-semibold ${tone} text-indigo-600`}>faster</span></h1>\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", "<h2>Built for <em>busy</em> teams</h2>\n", "a.html"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", '<h1 className="text-5xl">\n  Plan <mark>less</mark> today\n</h1>\n', "a.tsx"), [2]);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Good <span style="color: #e11d48">bread</span> daily</h1>\n', "a.html"), [1]);

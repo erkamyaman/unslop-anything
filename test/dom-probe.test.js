@@ -334,3 +334,50 @@ test("a link that holds only an image with alt text is not listed as having no n
     globalThis.innerHeight = prevH;
   }
 });
+
+test("DOM probe flags mockup and mock-up in product copy", (t) => {
+  const probe = require(probePath);
+  const p = {
+    tagName: "P",
+    parentElement: null,
+    getBoundingClientRect: () => ({ width: 200, height: 20, right: 200 }),
+    closest: () => null
+  };
+  const body = { querySelectorAll: () => [] };
+  const nodes = [
+    { nodeValue: "Interactive mockup for review.", parentElement: p },
+    { nodeValue: "Early mock-up data.", parentElement: p }
+  ];
+  let idx = 0;
+
+  globalThis.innerWidth = 1280;
+  globalThis.innerHeight = 800;
+  globalThis.getComputedStyle = () => ({
+    visibility: "visible",
+    display: "block",
+    backgroundColor: "rgb(255, 255, 255)",
+    backgroundImage: "none",
+    color: "rgb(0, 0, 0)",
+    fontSize: "16px",
+    fontWeight: "400",
+    opacity: "1"
+  });
+  globalThis.document = {
+    body,
+    documentElement: { scrollWidth: 1280 },
+    querySelector: () => null,
+    getElementById() { return null; },
+    createTreeWalker: () => ({ nextNode: () => nodes[idx++] || null })
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+    delete globalThis.innerWidth;
+    delete globalThis.innerHeight;
+  });
+
+  assert.deepStrictEqual(probe().copy, [
+    "Interactive mockup for review.",
+    "Early mock-up data."
+  ]);
+});

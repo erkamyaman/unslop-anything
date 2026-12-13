@@ -3178,6 +3178,11 @@ test("welcome-back catches a name concatenated after the comma", () => {
     ['Text("Welcome back, " + user.name)\n', "HomeView.swift"],
     ['const title = "Hi, " + name;\n', "Home.tsx"],
     ['const title = "Good morning, " + user.firstName;\n', "Home.tsx"],
+    ['const title = "Nice to see you, " + user.name;\n', "Home.tsx"],
+    ['const title = "Good to see you again, " + user.name;\n', "Home.tsx"],
+    ['const title = "Hola, " + user.name;\n', "Home.tsx"],
+    ['const title = "Bentornato, " + user.name;\n', "Home.tsx"],
+    ['const title = "Bem-vindo de volta, " + user.name;\n', "Home.tsx"],
     ['val title = "Hi, " + name\nText(title)\n', "HomeScreen.kt"],
   ]) {
     assert.deepStrictEqual(lines(src, file), [1], src);
@@ -5217,6 +5222,8 @@ test("unverified-claim flags a speed claim written as \"3 times faster\" (issue 
 
   for (const src of [
     "<p>Builds run 3 times faster</p>\n",
+    "<p>Builds run 2.5x faster</p>\n",
+    "<p>1.5 times cheaper than the big clouds</p>\n",
     "<p>10 times cheaper than the big clouds</p>\n",
     "<p>Teams are 2 times more productive</p>\n",
     "<p>5 times better accuracy out of the box</p>\n",
@@ -8414,7 +8421,9 @@ test("template-theme catches Next.js and Create React App starter leftovers", ()
   // Next.js starter copy and default images.
   assert.deepStrictEqual(rulesFor("Get started by editing page.tsx"), ["template-theme"]);
   assert.deepStrictEqual(rulesFor('<Image src="/next.svg" alt="Next.js" />'), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor('<Image src={"/next.svg"} alt="Next.js" />'), ["template-theme"]);
   assert.deepStrictEqual(rulesFor('<Image src="/vercel.svg" alt="Vercel" />'), ["template-theme"]);
+  assert.deepStrictEqual(rulesFor('<Image src={`/vercel.svg`} alt="Vercel" />'), ["template-theme"]);
 
   // Other Next.js images should remain quiet.
   assert.deepStrictEqual(rulesFor('<Image src="/custom-logo.svg" alt="Brand" />'), []);
@@ -10237,6 +10246,11 @@ test("default-lucide counts Lucide SVGs copied with their lucide-<name> class", 
 
   assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("shield-check")].join("\n")), [1]);
   assert.deepStrictEqual(lines([svg("zap", "2", "className"), svg("target", "2", "className"), svg("cpu", "2", "className")].join("\n"), "Features.tsx"), [1]);
+  assert.deepStrictEqual(lines([
+    '<svg onClick={() => ping()} className={"lucide lucide-zap"}><path d="M1 1"/></svg>',
+    '<svg onClick={() => ping()} className={`lucide lucide-rocket`}><path d="M1 1"/></svg>',
+    '<svg onClick={() => ping()} className="lucide lucide-shield"><path d="M1 1"/></svg>',
+  ].join("\n"), "Features.tsx"), [1]);
   // a stroke width of its own is a house style, and other icons are not the stock set
   assert.deepStrictEqual(lines([svg("zap", "1.5"), svg("rocket", "1.5"), svg("shield", "1.5")].join("\n")), []);
   assert.deepStrictEqual(lines([svg("zap"), svg("rocket"), svg("bell")].join("\n")), []);
@@ -12209,6 +12223,8 @@ test("decorative-blob reads an arbitrary Tailwind background color", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#8b5cf6] blur-3xl" />\n'), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#8b5cf6]/30 blur-3xl" />\n'), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[rgb(139,92,246)]/30 blur-3xl" />\n'), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[oklch(0.6_0.2_270)]/30 blur-3xl" />\n'), ["decorative-blob"]);
   // A gray or near-white hex is a neutral surface, and the other parts are still required.
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#9ca3af]/30 blur-3xl" />\n'), []);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#ffffff]/10 blur-3xl" />\n'), []);
