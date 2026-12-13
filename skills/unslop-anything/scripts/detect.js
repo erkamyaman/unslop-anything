@@ -4136,9 +4136,18 @@ const rules = [
           const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8})\])(?![\w-])/.exec(m[0]);
           if (!tw || (tw[1] && !accent(tw[1]))) continue;
           if (/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(m[0])) continue;
-          const before = code.slice(Math.max(0, m.index - 300), m.index);
-          const tag = before.slice(before.lastIndexOf("<"));
-          if (/(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]) || /^<(?:button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])[^<>]*$/.test(tag)) {
+          let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
+          if(!isAction) {
+            const winStart = Math.max(0, m.index - 300);
+            const before = code.slice(winStart, m.index);
+            const owner = [...matches(/<(button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])/, before)].pop();
+            if(owner) {
+              const end = jsxTagEnd(code, winStart + owner.index + 1);
+              isAction = end === -1 || end >= m.index;
+            }
+          }
+
+          if(isAction) {
             hits.push(m.index + 1 + tw.index);
             break;
           }
@@ -4250,7 +4259,9 @@ const rules = [
       // Tailwind v4's --font-sans--font-feature-settings and --font-sans--font-variation-settings
       // hold OpenType settings, not a family (#1131).
       for (const m of matches(/(?<![\w-])--font-(?!family\s*:)(?![\w-]*--font-(?:feature|variation)-settings\s*:)(?![\w-]*?\b(?:size|weight|style|leading|line|spacing|scale|variant|stretch)\b[\w-]*\s*:)[\w-]*\s*:\s*(?![\d.])("[^"\n]*"|'[^'\n]*'|[^,;{}"'<>]*)/, code)) add(m[1].replace(/!\s*important\s*$/i, "").replace(/\s+/g, " "), m.index);
-      for (const m of matches(/\bfontFamily\s*:\s*\[?\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/, code)) add((m[1] ?? m[2] ?? m[3]).split(",")[0], m.index);
+      for(const m of matches(/(?<![\w$])(?:(["']?)fontFamily\1\s*:\s*|\bfontFamily\s*=\s*(?:\{\s*)?)\[?\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/, code)) {
+        add((m[2] ?? m[3] ?? m[4]).split(",")[0], m.index);
+      }
       // A keyed list of families: a key whose first value is a quoted family name.
       const keyedFamily = /(?<![\w$.-])(["']?)[\w$-]+\1\s*:\s*(?:\[\s*)*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/g;
       // Tailwind v3 keeps the families in an object: fontFamily: { sans: ["Inter",
@@ -5471,7 +5482,7 @@ const rules = [
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
-        web: /\bswipeBackEnabled\s*:\s*false\b/,
+        web: /(?:(["'])swipeBackEnabled\1|\bswipeBackEnabled)\s*:\s*false\b/,
       }[stack];
       const hits = [...matches(re, code)].map((m) => m.index);
       // Issue #720: catching KEYCODE_BACK in onKeyDown/onKeyUp is the same deprecated Back takeover.
@@ -5938,9 +5949,9 @@ const rules = [
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           // React Native uses a bare number with its own threshold, while web
           // style objects quote CSS lengths and use the CSS threshold (#711).
-          const ls = /letterSpacing:\s*(?:(["'`])(-?\d*\.?\d+)(em|rem|px)\1|(\d+(?:\.\d+)?))/.exec(around);
+          const ls = /letterSpacing:\s*(?:(["'`])(?:(-?\d*\.?\d+)(em|rem|px)|(wide|wider|widest))\1|(\d+(?:\.\d+)?))/.exec(around);
           if (!ls) continue;
-          if (ls[4] !== undefined ? +ls[4] >= 0.8 : ls[3] === "px" ? +ls[2] >= 1 : +ls[2] >= 0.05) {
+          if (ls[4] !== undefined || (ls[5] !== undefined ? +ls[5] >= 0.8 : ls[3] === "px" ? +ls[2] >= 1 : +ls[2] >= 0.05)) {
             hits.push(m.index);
           }
         }
@@ -6208,7 +6219,7 @@ const rules = [
       // @apply text-xs uppercase tracking-widest. Reading it like a class string
       // keeps the table-header carve-outs out of scope, since the at-rule has
       // no owner tag.
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\buppercase\b[^;{}\n]*\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/g, code)) {
+      for (const m of matches(/(?<![\w-])@apply\b(?=[^;{}\n]*\buppercase\b)[^;{}\n]*\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/g, code)) {
         const sel = code.slice(code.lastIndexOf("}", m.index) + 1, code.lastIndexOf("{", m.index));
         if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])/.test(sel)) continue;
         hits.push(m.index);
