@@ -3529,9 +3529,9 @@ function jsStyleDeclarations(body) {
     flat += depth > 0 ? " " : ch;
     if (")]}".includes(ch)) depth = Math.max(0, depth - 1);
   }
-  for (const m of flat.matchAll(/([A-Za-z]+)\s*:\s*(?:(["'`])([^"'`\n]*)\2|(-?\d*\.?\d+))/g)) {
-    const prop = m[1].replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replace(/^border-(start|end)(?=-|$)/, "border-inline-$1");
-    out.push([prop, m[3] ?? m[4]]);
+  for (const m of flat.matchAll(/(["']?)([A-Za-z]+)\1\s*:\s*(?:(["'`])([^"'`\n]*)\3|(-?\d*\.?\d+))/g)) {
+    const prop = m[2].replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replace(/^border-(start|end)(?=-|$)/, "border-inline-$1");
+    out.push([prop, m[4] ?? m[5]]);
   }
   return out;
 }
@@ -8875,7 +8875,7 @@ const rules = [
         }
         // A JS style object: style={{ ... }}, or a StyleSheet.create entry with borderLeftWidth and borderLeftColor.
         const objects = new Set();
-        for (const m of matches(/\bborder(?:Left|Right|Top|Bottom|Start|End)(?:Width)?\s*:/, code)) {
+        for (const m of matches(/(?<![\w$-])(["']?)border(?:Left|Right|Top|Bottom|Start|End)(?:Width)?\1\s*:/, code)) {
           const open = code.lastIndexOf("{", m.index);
           if (open === -1 || objects.has(open)) continue;
           objects.add(open);
