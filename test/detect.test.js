@@ -9943,6 +9943,7 @@ test("status-dot reads JS style objects with quoted sizes and percent radii (iss
   assert.ok(dots("<span style={{ width: 8, height: 8, borderRadius: 4, background: \"#22c55e\" }} />\n", "StatusRow.tsx") === 1);
   assert.ok(dots("<span :style=\"{ width: '0.5rem', height: '0.5rem', borderRadius: '50%' }\" />\n", "StatusRow.vue") === 1);
   assert.ok(dots('<Box sx={{ width: "8px", height: "8px", borderRadius: "4px", bgcolor: "success.main" }} />\n', "StatusRow.tsx") === 1);
+  assert.ok(dots('<span style={{ "width": 8, "height": 8, "borderRadius": "50%" }} />\n', "StatusRow.tsx") === 1);
 
   assert.strictEqual(dots('<span style={{ width: 40, height: 40, borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
   assert.strictEqual(dots('<span style={{ width: 8, height: 8, borderRadius: "2px" }} />\n', "StatusRow.tsx"), 0);

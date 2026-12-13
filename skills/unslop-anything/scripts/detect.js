@@ -4467,14 +4467,15 @@ const rules = [
           const unit = (m[2] || "").toLowerCase();
           return unit === "%" ? n >= 50 : jsPx(n, unit) >= w / 2;
         };
-        const heightRe = new RegExp(`\\bheight\\s*:\\s*${jsDimTok}`, "gi");
-        const radiusRe = new RegExp(`\\bborderRadius\\s*:\\s*${jsRadTok}`, "i");
-        for (const m of matches(new RegExp(`\\bwidth\\s*:\\s*${jsDimTok}`, "g"), code)) {
-          const w = parseJsDim(m);
+        const heightRe = new RegExp(`(?<![\\w$-])(["']?)height\\1\\s*:\\s*${jsDimTok}`, "gi");
+        const radiusRe = new RegExp(`(?<![\\w$-])(["']?)borderRadius\\1\\s*:\\s*${jsRadTok}`, "i");
+        for (const m of matches(new RegExp(`(?<![\\w$-])(["']?)width\\1\\s*:\\s*${jsDimTok}`, "g"), code)) {
+          const w = parseJsDim({ 1: m[2], 2: m[3], 3: m[4] });
           if (!small(w)) continue;
           const around = code.slice(Math.max(0, m.index - 120), m.index + 200);
-          if (!jsRound(radiusRe.exec(around), w)) continue;
-          if ([...around.matchAll(heightRe)].some((h) => parseJsDim(h) === w)) hits.push(m.index);
+          const rad = radiusRe.exec(around);
+          if (!jsRound(rad && { 1: rad[2], 2: rad[3], 3: rad[4] }, w)) continue;
+          if ([...around.matchAll(heightRe)].some((h) => parseJsDim({ 1: h[2], 2: h[3], 3: h[4] }) === w)) hits.push(m.index);
         }
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-(?:1|1\.5|2|2\.5|3)\b[^"'`\n]*["'`]/, code)) {
           const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
