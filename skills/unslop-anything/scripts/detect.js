@@ -1963,7 +1963,7 @@ function isSkeletonPulse(code, m, file) {
 // characters read. Tags that closed before the string (icons={[<I />, <I />]}) do not overlap, so
 // together they fit in the window and cannot use the budget up; only overlapping or unclosed
 // candidates can, and the budget keeps a file full of class strings linear.
-function ownerTag(code, index) {
+function ownerTag(code, index, raw = false) {
   const start = Math.max(0, index - 1000);
   const win = code.slice(start, index + 1000);
   const at = index - start;
@@ -1977,6 +1977,9 @@ function ownerTag(code, index) {
       // className value is blanked, so a nested icon={<Icon data-slot="skeleton" />} says nothing
       // about this tag.
       let own = win.slice(open, end + 1);
+      if(raw) {
+        return own;
+      }
       for (const [s, e] of expressions) {
         if (/(?:^|\s)(?:data-slot|className|class)\s*=\s*\{$/.test(win.slice(Math.max(open, s - 40), s))) continue;
         own = own.slice(0, s - open) + " ".repeat(e - s) + own.slice(e - open);
@@ -3886,10 +3889,10 @@ const rules = [
       // bgGradient="to-r" with gradientFrom / gradientVia / gradientTo in v3. A CSS
       // linear-gradient(...) value is read by the first loop already.
       for(const m of matches(/(?<![\w-])bgGradient\s*=/, code)) {
-        if (!ownerTag(code, m.index)) continue;
-        const lt = code.lastIndexOf("<", m.index);
-        const end = lt === -1 ? -1 : tagEnd(code, lt + 1);
-        const tag = end > m.index ? code.slice(lt, end + 1) : "";
+        const tag = ownerTag(code, m.index, true);
+        if(!tag) {
+          continue;
+        }
         const stops = [...tag.matchAll(/(?<![\w-])(?:bgGradient|gradientFrom|gradientVia|gradientTo)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{\s*(["'`])([^"'`]*)\3\s*\})/g)].map((a) => a[1] ?? a[2] ?? a[4]).join(" ");
         if(/gradient\(/i.test(stops)) {
           continue;
@@ -3954,12 +3957,8 @@ const rules = [
       // Issue #1206: Chakra UI's gradient text is JSX props, bgClip="text" (or
       // backgroundClip) on a tag that also sets bgGradient. bgGradient alone is a surface.
       for (const m of matches(/(?<![\w$-])(?:bgClip|backgroundClip)\s*=\s*(?:["']text["']|\{\s*["'`]text["'`]\s*\})/, code)) {
-        const start = code.lastIndexOf("<", m.index);
-        if (start === -1) continue;
-        const end = tagEnd(code, start + 1);
-        if (end !== -1 && end < m.index) continue;
-        const tag = code.slice(start, end === -1 ? code.length : end);
-        if (/(?<![\w$-])bgGradient\s*=/.test(tag)) hits.push(m.index);
+        const tag = ownerTag(code, m.index);
+        if (tag && /(?<![\w$-])bgGradient\s*=/.test(tag)) hits.push(m.index);
       }
       // Issue #558: a gradient masked by text fills the text with the gradient.
       const maskBudget = { spent: 0 };
@@ -4133,9 +4132,18 @@ const rules = [
           const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8})\])(?![\w-])/.exec(m[0]);
           if (!tw || (tw[1] && !accent(tw[1]))) continue;
           if (/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(m[0])) continue;
-          const before = code.slice(Math.max(0, m.index - 300), m.index);
-          const tag = before.slice(before.lastIndexOf("<"));
-          if (/(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]) || /^<(?:button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])[^<>]*$/.test(tag)) {
+          let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
+          if(!isAction) {
+            const winStart = Math.max(0, m.index - 300);
+            const before = code.slice(winStart, m.index);
+            const owner = [...matches(/<(button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])/, before)].pop();
+            if(owner) {
+              const end = jsxTagEnd(code, winStart + owner.index + 1);
+              isAction = end === -1 || end >= m.index;
+            }
+          }
+
+          if(isAction) {
             hits.push(m.index + 1 + tw.index);
             break;
           }
@@ -4247,7 +4255,9 @@ const rules = [
       // Tailwind v4's --font-sans--font-feature-settings and --font-sans--font-variation-settings
       // hold OpenType settings, not a family (#1131).
       for (const m of matches(/(?<![\w-])--font-(?!family\s*:)(?![\w-]*--font-(?:feature|variation)-settings\s*:)(?![\w-]*?\b(?:size|weight|style|leading|line|spacing|scale|variant|stretch)\b[\w-]*\s*:)[\w-]*\s*:\s*(?![\d.])("[^"\n]*"|'[^'\n]*'|[^,;{}"'<>]*)/, code)) add(m[1].replace(/!\s*important\s*$/i, "").replace(/\s+/g, " "), m.index);
-      for (const m of matches(/\bfontFamily\s*:\s*\[?\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/, code)) add((m[1] ?? m[2] ?? m[3]).split(",")[0], m.index);
+      for(const m of matches(/(?<![\w$])(?:(["']?)fontFamily\1\s*:\s*|\bfontFamily\s*=\s*(?:\{\s*)?)\[?\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/, code)) {
+        add((m[2] ?? m[3] ?? m[4]).split(",")[0], m.index);
+      }
       // A keyed list of families: a key whose first value is a quoted family name.
       const keyedFamily = /(?<![\w$.-])(["']?)[\w$-]+\1\s*:\s*(?:\[\s*)*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`)/g;
       // Tailwind v3 keeps the families in an object: fontFamily: { sans: ["Inter",
@@ -5468,7 +5478,7 @@ const rules = [
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
-        web: /\bswipeBackEnabled\s*:\s*false\b/,
+        web: /(?:(["'])swipeBackEnabled\1|\bswipeBackEnabled)\s*:\s*false\b/,
       }[stack];
       const hits = [...matches(re, code)].map((m) => m.index);
       // Issue #720: catching KEYCODE_BACK in onKeyDown/onKeyUp is the same deprecated Back takeover.
@@ -5658,7 +5668,7 @@ const rules = [
       // <v-breadcrumbs> and Element Plus's <el-breadcrumb>, and their PascalCase forms.
       // Naive UI, Ant Design Vue, Nuxt UI, BootstrapVue, TDesign, PrimeNG, NG-ZORRO and Shoelace
       // use the same prefixed breadcrumb tags.
-      for (const m of matches(/<(?:Ion|Q|V|El|N|A|U|B|T)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el|n|a|u|b|t|p|nz|sl)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
+      for (const m of matches(/<(?:Ion|Q|V|El|N|A|U|B|T|P|Nz|Sl)?Breadcrumbs?\b|<Breadcrumb(?:Item|Link|Separator)\b|<(?:ion|q|v|el|n|a|u|b|t|p|nz|sl)-breadcrumbs?(?![\w-])|\bBreadcrumbs?\s*[({]/, code)) {
         const before = code.slice(Math.max(0, m.index - 80), m.index);
         if (decl.test(before)) continue;
         if (sentry && /^Breadcrumb\s*\($/.test(m[0])) continue;
@@ -5935,9 +5945,9 @@ const rules = [
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           // React Native uses a bare number with its own threshold, while web
           // style objects quote CSS lengths and use the CSS threshold (#711).
-          const ls = /letterSpacing:\s*(?:(["'`])(-?\d*\.?\d+)(em|rem|px)\1|(\d+(?:\.\d+)?))/.exec(around);
+          const ls = /letterSpacing:\s*(?:(["'`])(?:(-?\d*\.?\d+)(em|rem|px)|(wide|wider|widest))\1|(\d+(?:\.\d+)?))/.exec(around);
           if (!ls) continue;
-          if (ls[4] !== undefined ? +ls[4] >= 0.8 : ls[3] === "px" ? +ls[2] >= 1 : +ls[2] >= 0.05) {
+          if (ls[4] !== undefined || (ls[5] !== undefined ? +ls[5] >= 0.8 : ls[3] === "px" ? +ls[2] >= 1 : +ls[2] >= 0.05)) {
             hits.push(m.index);
           }
         }
@@ -6205,7 +6215,7 @@ const rules = [
       // @apply text-xs uppercase tracking-widest. Reading it like a class string
       // keeps the table-header carve-outs out of scope, since the at-rule has
       // no owner tag.
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\buppercase\b[^;{}\n]*\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/g, code)) {
+      for (const m of matches(/(?<![\w-])@apply\b(?=[^;{}\n]*\buppercase\b)[^;{}\n]*\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/g, code)) {
         const sel = code.slice(code.lastIndexOf("}", m.index) + 1, code.lastIndexOf("{", m.index));
         if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])/.test(sel)) continue;
         hits.push(m.index);
@@ -7365,10 +7375,10 @@ const rules = [
       for (const m of matches(/outline:\s*(?:["']?none["']?|(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.]))/i, code)) removals.push(m.index);
       // The longhand: `outline-style: none` in CSS and `outlineStyle: "none"`
       // in a JS style object (#250) remove the focus outline just the same.
-      for (const m of matches(/outline-style\s*:\s*["']?none\b["']?|outlineStyle\s*:\s*["']?none\b["']?/, code)) removals.push(m.index);
+      for (const m of matches(/(?:(?<![\w-])outline-style|(?<![\w$])(["']?)outlineStyle\1)\s*:\s*["'`]?none\b["'`]?/i, code)) removals.push(m.index);
       // Setting the width to zero (`outline-width: 0` in CSS, `outlineWidth: 0`
       // in a JS style object, #263) hides the focus ring just the same.
-      for (const m of matches(/(?:outline-width|outlineWidth)\s*:\s*["']?0(?:px)?(?![.\d])\b["']?/, code)) removals.push(m.index);
+      for (const m of matches(/(?:(?<![\w-])outline-width|(?<![\w$])(["']?)outlineWidth\1)\s*:\s*["'`]?(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])["'`]?/i, code)) removals.push(m.index);
       // Chakra UI and Mantine accept outline="none" or outline={0} as JSX props.
       if (stack === "js" || stack === "web") {
         for (const m of matches(/(?<![\w-])(?:outline|outlineStyle)\s*=\s*(?:["']none["']|\{\s*["'`]none["'`]\s*\})|(?<![\w-])(?:outline|outlineWidth)\s*=\s*(?:["']0(?:px)?["']|\{\s*(?:0|["'`]0(?:px)?["'`])\s*\})/, code)) {
