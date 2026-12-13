@@ -9996,7 +9996,7 @@ Project config: .unslop-anything/config.json  { "ignoreRules": [], "ignorePaths"
 
 // #1432: --fail-on=noticeable is the same as --fail-on noticeable
 function splitFlagValue(arg) {
-  const m = /^(--(?:platform|fail-on|ignore))=([\s\S]*)$/.exec(arg);
+  const m = /^(--(?:platform|fail-on|ignore|sarif))=([\s\S]*)$/.exec(arg);
   if(!m) {
     return [arg];
   }
@@ -10078,6 +10078,10 @@ function main(argv) {
       }
       sarifSeen = true;
       const value = args[i + 1];
+      if (value === "") {
+        console.error("Missing value for --sarif. Pass a .sarif or .json file.");
+        return 1;
+      }
       if (value && !value.startsWith("--") && /\.(sarif|json)$/i.test(value)) sarifFile = args[++i];
     } else if (!a.startsWith("-")) targets.push(a);
     else if (!["--json", "--include-tests"].includes(a)) {

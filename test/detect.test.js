@@ -1454,8 +1454,22 @@ test("--sarif names a file, keeps relative paths relative, and refuses --json be
   try {
     assert.strictEqual(main([path.join(fixtures, "slop"), "--sarif", "--json"]), 1);
     assert.strictEqual(errOut, "Choose one of --json and --sarif.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--sarif="]), 1);
+    assert.strictEqual(errOut, "Missing value for --sarif. Pass a .sarif or .json file.");
   } finally {
     console.error = err;
+  }
+  const equalsDir = fs.mkdtempSync(path.join(os.tmpdir(), "unslop sarif equals "));
+  const sarifEquals = path.join(equalsDir, "unslop.sarif");
+  const jsonEquals = path.join(equalsDir, "out.json");
+  try {
+    assert.strictEqual(main([path.join(fixtures, "slop"), `--sarif=${sarifEquals}`]), 2);
+    assert.strictEqual(JSON.parse(fs.readFileSync(sarifEquals, "utf8")).version, "2.1.0");
+    assert.strictEqual(main([path.join(fixtures, "clean"), `--sarif=${jsonEquals}`]), 0);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(jsonEquals, "utf8")).runs[0].results, []);
+  } finally {
+    fs.rmSync(equalsDir, { recursive: true, force: true });
   }
 });
 
