@@ -139,6 +139,21 @@ test("record reads native handlers, test tags and routes", () => {
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");
 });
 
+test("record does not rescan unclosed SwiftUI Button actions (issue #1560)", () => {
+  for (const [prefix, count] of [["Button {", 100000], ['Button("a") { ', 50000]]) {
+    const src = prefix.repeat(count) + "\nButton { viewModel.save { done() } }";
+    const started = process.cpuUsage();
+    assert.deepStrictEqual(values(src, "a.swift"), ["handler action viewModel.save"]);
+    // Keep headroom for CI and measure CPU time rather than scheduler delays.
+    const { user, system } = process.cpuUsage(started);
+    assert.ok(user + system < 250_000, `unclosed ${prefix.trimEnd()} actions should not stall record`);
+  }
+
+  const button = (size) => "Button " + "{ viewModel.save()".padEnd(size - 1) + "}";
+  assert.deepStrictEqual(values(button(4000), "a.swift"), ["handler action viewModel.save"]);
+  assert.deepStrictEqual(values(button(4001), "a.swift"), []);
+});
+
 test("record reads the fields form libraries name: Controller, FormField, Field and Form.Item", () => {
   const fields = (src, file = "Signup.tsx") => extract(src, file).filter((i) => i.kind === "field").map((i) => i.value);
   for(const src of [

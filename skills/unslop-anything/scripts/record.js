@@ -5,6 +5,8 @@ const fs = require("fs");
 const path = require("path");
 const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments, commentStack } = require("./detect.js");
 
+const BRACE_LIMIT = 4000;
+
 const KINDS = [
   ["link", "links"],
   ["field", "fields"],
@@ -47,7 +49,7 @@ function valueAfter(code, at) {
   if (/^\s*\{/.test(rest)) {
     const open = at + rest.indexOf("{");
     let depth = 0;
-    for (let i = open; i < code.length && i < open + 4000; i++) {
+    for (let i = open; i < code.length && i < open + BRACE_LIMIT; i++) {
       if (code[i] === "{") depth++;
       else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
     }
@@ -55,6 +57,20 @@ function valueAfter(code, at) {
   }
   const bare = /^\s*((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*|[A-Za-z_$][\w$.]*)/.exec(rest);
   return bare ? bare[1] : null;
+}
+
+// #1560: Pair braces once so unclosed Button actions do not rescan each other.
+function braceEnds(code) {
+  const ends = new Map();
+  const opens = [];
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] === "{") opens.push(i);
+    else if (code[i] === "}" && opens.length) {
+      const open = opens.pop();
+      if (i - open < BRACE_LIMIT) ends.set(open, i);
+    }
+  }
+  return ends;
 }
 
 // valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
@@ -200,13 +216,17 @@ function extract(text, file) {
 
   // #1411: SwiftUI's Button("Save") { ... } and Button { ... } label: pass the action as a trailing closure
   if(stack === "swift") {
+    let ends;
     each(/\bButton\s*(\((?:[^()]|\([^()]*\))*\))?\s*(?=\{)/, (m) => {
       if(m[1] && /\baction\s*:/.test(m[1])) {
         return;
       }
 
-      const value = valueAfter(code, m.index + m[0].length);
-      const name = value == null ? null : callee(value);
+      ends ??= braceEnds(code);
+      const open = m.index + m[0].length;
+      const end = ends.get(open);
+      if(end === undefined) return;
+      const name = callee(code.slice(open + 1, end));
       if(name) {
         add("handler", `action ${name}`, m.index);
       }
