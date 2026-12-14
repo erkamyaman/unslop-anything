@@ -6407,8 +6407,18 @@ const rules = [
 
         return hits;
       }
+      // The layout and the shape and tint can sit in two strings of one cn() / clsx() call; the
+      // call is read whole and reports once, at its first string (issue #1571).
+      const callScopes = tailwindCallScopes(code);
+      const callState = { next: 0 };
+      const readCalls = new Set();
       for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
-        const c = m[0];
+        const call = callHolding(callScopes, m.index, callState);
+        if (call) {
+          if (readCalls.has(call[0])) continue;
+          readCalls.add(call[0]);
+        }
+        const c = call ? code.slice(call[0], call[1]) : m[0];
         if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) continue;
         // The scale names the tint and the size, so the same square written with
         // arbitrary values is the same tile: size-[40px] is what size-10 draws,

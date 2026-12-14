@@ -9391,6 +9391,23 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]"), []);
   assert.deepStrictEqual(tileLines("flex size-[64px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
+
+  // The tile split across the strings of one cn() / clsx() / twMerge() call reports once,
+  // on the call's line (issue #1571).
+  const callLines = (call) =>
+    scanSource(
+      `import { cn } from "@/lib/utils";\nexport const Feature = ({ className }) => (\n  <div className={${call}}>\n    <Zap />\n  </div>\n);\n`,
+      "Feature.tsx",
+      { kind: "web" },
+    )
+      .filter((f) => f.rule === "icon-tile")
+      .map((f) => f.line);
+  assert.deepStrictEqual(callLines('cn("flex h-12 w-12 items-center justify-center", "rounded-lg bg-indigo-100", className)'), [3]);
+  assert.deepStrictEqual(callLines('clsx("flex size-[40px] items-center justify-center", "rounded-xl bg-[#6366f1]/10")'), [3]);
+  assert.deepStrictEqual(callLines('twMerge("rounded-lg bg-indigo-100", "flex h-12 w-12 items-center justify-center rounded-lg")'), [3]);
+  // Quiet: strings that never add up to a tile, with no tint or no centering.
+  assert.deepStrictEqual(callLines('cn("flex h-12 w-12 items-center justify-center", "rounded-lg bg-indigo-600", className)'), []);
+  assert.deepStrictEqual(callLines('cn("flex h-12 w-12", "rounded-lg bg-indigo-100", className)'), []);
 });
 
 test("icon-tile reads Mantine's ThemeIcon", () => {
