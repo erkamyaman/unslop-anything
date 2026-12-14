@@ -1412,6 +1412,10 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
     [tile(".step-icon", "color-mix(in srgb, var(--accent) 12%, transparent)"), "site.css"],
     [tile(".hub-ic", "linear-gradient(135deg, #eef0ff, #e0e3ff)"), "site.css"],
     [tile(".badge-glyph", "#6366f11f"), "site.css"],
+    [tile(".feature-icon", "var(--color-indigo-50)"), "app.css"],
+    [tile(".feature-icon", "var(--color-emerald-100)"), "app.css"],
+    [tile(".feature-icon", "theme(colors.indigo.50)"), "legacy.css"],
+    [tile(".feature-icon", "theme('colors.sky.100')"), "legacy.css"],
     [`<style>\n${tile(".nav-icon", "#ecfdf5")}</style>\n<a href="/"><span class="nav-icon"><svg></svg></span>Home</a>\n`, "index.html"],
   ];
   for (const [src, file] of yes) assert.ok(flags("icon-tile", src, file), src);
@@ -1458,6 +1462,10 @@ test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fil
     tile(".feature-icon", "rgba(99, 102, 241, .6)"),
     tile(".feature-icon", "#eef2ff", "72px"),
     tile(".feature-icon", "#eef2ff", "20px", "6px"),
+    tile(".feature-icon", "var(--color-gray-100)"),
+    tile(".feature-icon", "var(--color-slate-50)"),
+    tile(".feature-icon", "var(--color-white)"),
+    tile(".feature-icon", "var(--color-indigo-500)"),
     tile(".feature-icon", "#eef2ff", "40px", "10px", "display: block;"),
     tile(".topic", "#eef2ff"),
     ".feature-icon { width: 40px; height: 56px; border-radius: 10px; display: flex; align-items: center; background: #eef2ff; }\n",
