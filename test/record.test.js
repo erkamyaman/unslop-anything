@@ -125,7 +125,7 @@ test("record reads native handlers, test tags and routes", () => {
   const compose = "OutlinedTextField(value = vm.email, onValueChange = { vm.updateEmail(it) })\nSwitch(checked = vm.alerts, onCheckedChange = { vm.toggleAlerts(it) })\nAlertDialog(onDismissRequest = onDismiss, confirmButton = {})\n";
   assert.deepStrictEqual(values(compose, "a.kt"), ["handler onCheckedChange vm.toggleAlerts", "handler onDismissRequest onDismiss", "handler onValueChange vm.updateEmail"]);
   const composeStarted = Date.now();
-  for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000)]) extract(src, "a.kt");
+  for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000), "Modifier.clickable(".repeat(100000), "onLongClick(".repeat(100000), 'x.clickable("'.repeat(100000)]) extract(src, "a.kt");
   assert.ok(Date.now() - composeStarted < 2000, "hostile Compose handlers should not stall record");
   // Compose Modifier.clickable's trailing lambda and combinedClickable's onLongClick (issue #1555)
   const clickable = "Row(Modifier.clickable { vm.open() }) { Text(\"Order 42\") }\nBox(Modifier.combinedClickable(onClick = { vm.open() }, onLongClick = { vm.showMenu() }))\n";

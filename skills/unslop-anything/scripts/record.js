@@ -231,6 +231,7 @@ function extract(text, file) {
     if (name) add("handler", `${m[1]} ${name}`, m.index);
   });
   if (stack === "swift" || stack === "kotlin" || stack === "dart") {
+    let parenUnclosed = -1;
     // #1433: Compose fields, switches and dialogs take onValueChange, onCheckedChange and onDismissRequest
     // #1557: Flutter's TextFormField and RefreshIndicator take onFieldSubmitted, onSaved and onRefresh
     // #1555: Compose rows take Modifier.clickable { ... }, and combinedClickable takes onLongClick
@@ -242,7 +243,9 @@ function extract(text, file) {
         if (code[at] === "(" && !/[:=]/.test(m[0])) {
           // skip a balanced argument list, nested parens included, to reach the trailing lambda;
           // the named onClick form is recorded once, as onClick, so clickable leaves it alone
+          if (at < parenUnclosed) return;
           const end = closeParen(code, at);
+          if (end === -1) parenUnclosed = at + 4000;
           if (end === -1 || (m[1] === "clickable" && /\bonClick\s*=/.test(code.slice(at, end)))) return;
           at = end;
           while (at < code.length && /\s/.test(code[at])) at++;
