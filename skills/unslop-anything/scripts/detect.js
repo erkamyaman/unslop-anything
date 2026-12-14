@@ -2233,7 +2233,10 @@ function hasDecorativeLoop(selector, body) {
       set("name", items.map((item) => item.name), important);
       set("count", items.map((item) => item.infinite), important);
     } else if (property === "animation-name") {
-      set("name", splitCssValue(value, ",").map(decorativeAnimationName), important);
+      const items = splitCssValue(value, ",");
+      const themeVar = (item) => /^[vV][aA][rR]\(\s*--animate-(pulse|ping|bounce)\s*(?:,[\s\S]*)?\)$/.exec(item.trim())?.[1];
+      set("name", items.map((item) => themeVar(item) || decorativeAnimationName(item)), important);
+      if(!effective.count) set("count", items.map((item) => Boolean(themeVar(item))), false);
     } else {
       set("count", splitCssValue(value, ",").map((item) => item.toLowerCase() === "infinite"), important);
     }

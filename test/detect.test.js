@@ -10082,6 +10082,8 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   assert.deepStrictEqual(pulse(".live-dot { animation: var(--animate-ping); }\n", "a.css"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse(".badge { animation: var(--animate-pulse); }\n", "a.css"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse(".arrow { animation: var( --animate-bounce ); }\n", "a.css"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse(".live-dot { animation-name: var(--animate-ping); }\n", "a.css"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse(".live-dot { animation-name: var(--animate-ping); animation-iteration-count: 1; }\n", "a.css"), []);
   // Loading selectors keep them quiet, and spin or other custom properties stay quiet.
   assert.deepStrictEqual(pulse(".skeleton { animation: var(--animate-pulse); }\n", "a.css"), []);
   assert.deepStrictEqual(pulse(".spinner { animation: var(--animate-ping); }\n", "a.css"), []);
