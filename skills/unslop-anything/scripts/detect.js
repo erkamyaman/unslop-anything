@@ -6464,7 +6464,9 @@ const rules = [
       const callScopes = tailwindCallScopes(code);
       const callState = { next: 0 };
       const readCalls = new Set();
-      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+      // A Vue :class or Angular [ngClass] value in double quotes is read whole, so the
+      // single-quoted strings inside it stay in it (issue #1645). Other quotes read as before.
+      for (const m of matches(/(?<=\s(?::[\w-]+|\[[\w.-]+\])=)"[^"\n]{0,300}"|["'`][^"'`\n]{0,300}["'`]/, code)) {
         const call = callHolding(callScopes, m.index, callState);
         if (call) {
           if (readCalls.has(call[0])) continue;

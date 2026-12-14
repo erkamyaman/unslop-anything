@@ -9506,6 +9506,18 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   // Quiet: strings that never add up to a tile, with no tint or no centering.
   assert.deepStrictEqual(callLines('cn("flex h-12 w-12 items-center justify-center", "rounded-lg bg-indigo-600", className)'), []);
   assert.deepStrictEqual(callLines('cn("flex h-12 w-12", "rounded-lg bg-indigo-100", className)'), []);
+
+  // A tile in a single-quoted string inside a double-quoted Vue :class or Angular [ngClass]
+  // value reports like the plain class does (issue #1645).
+  const boundLines = (file, src) =>
+    scanSource(src, file, { kind: "web" })
+      .filter((f) => f.rule === "icon-tile")
+      .map((f) => f.line);
+  assert.deepStrictEqual(boundLines("Feature.vue", `<template>\n  <div :class="['flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-100', size]">\n    <ZapIcon />\n  </div>\n</template>\n`), [2]);
+  assert.deepStrictEqual(boundLines("feature.component.html", `<div [ngClass]="{ 'flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-100': showTile }">\n  <lucide-icon name="zap"></lucide-icon>\n</div>\n`), [1]);
+  // Quiet: a :class value with no tint, or with no centering, never adds up to a tile.
+  assert.deepStrictEqual(boundLines("Feature.vue", `<template>\n  <div :class="['flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600', size]">\n    <ZapIcon />\n  </div>\n</template>\n`), []);
+  assert.deepStrictEqual(boundLines("Feature.vue", `<template>\n  <div :class="['flex h-12 w-12 rounded-lg bg-indigo-100', size]">\n    <ZapIcon />\n  </div>\n</template>\n`), []);
 });
 
 test("icon-tile reads Mantine's ThemeIcon", () => {
