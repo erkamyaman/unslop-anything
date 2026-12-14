@@ -13092,9 +13092,12 @@ test("back-gesture reports a React Native hardwareBackPress handler that always 
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return true; });\n'), [1]);
   assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => { return true })\n"), [1]);
   assert.deepStrictEqual(lines('BackHandler.addEventListener(\n  "hardwareBackPress",\n  () => true,\n);\n'), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", function () { return true; });\n'), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", function onBack() { return true; });\n'), [1]);
 
   // A real guard, a handler passed by name and a handler that lets Back through stay quiet.
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { if (open) { close(); return true; } return false; });\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", function () { if (open) { close(); return true; } return false; });\n'), []);
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", onBack);\n'), []);
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => false);\n'), []);
     // A line break after return returns undefined, not true (automatic semicolon insertion).
