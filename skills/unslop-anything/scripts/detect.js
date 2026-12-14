@@ -6537,8 +6537,9 @@ const rules = [
         // Circle().fill(.indigo.opacity(0.4)).blur(radius: 60) (#982).
         for (const m of matches(/\b(?:Circle|Ellipse)\s*\(\s*\)/g, code)) {
           const around = code.slice(m.index, m.index + 300);
-          if (!/\.fill\s*\(/.test(around)) continue;
-          const fill = around.slice(around.indexOf(".fill"), around.indexOf(".fill") + 120);
+          const styleMatch = /\.(?:fill|foregroundStyle|foregroundColor)\s*\(/.exec(around);
+          if (!styleMatch) continue;
+          const fill = around.slice(styleMatch.index, styleMatch.index + 120);
           const tinted = isSaturated(fill) || /\.(?:indigo|purple|violet|pink|blue|teal|cyan|fuchsia|mint|orange|red|green|yellow)\b/.test(fill) || /Color\(red:\s*[\d.]+\s*,\s*green:\s*[\d.]+\s*,\s*blue:/.test(fill);
           if (!tinted) continue;
           const blur = /\.blur\s*\(\s*radius:\s*(\d+(?:\.\d+)?)/.exec(around);
