@@ -9014,6 +9014,14 @@ const rules = [
           break;
         }
       }
+
+      for(const m of matches(/(?<=[\s<])(?:class:|\[class\.)([^\s=/>\]]+)/, code)) {
+        const hit = physical.exec(m[1]);
+        if(hit && hit.index === 0) {
+          hits.push(m.index);
+          break;
+        }
+      }
       // className={cn(...)}, className={open ? "ml-64" : "ml-0"}, or a template literal inside
       // {...} puts tokens between the brace and the class string. Every string literal in the
       // expression counts, bounded so a huge object cannot be walked twice (issues #1434, #1656).

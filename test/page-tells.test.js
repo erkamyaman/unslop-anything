@@ -768,6 +768,10 @@ test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
   assert.deepStrictEqual(linesFor("rtl-physical", '<template>\n  <div dir="rtl" :class="{ \'ml-4\': open }">x</div>\n</template>\n', "Object.vue"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<template>\n  <div dir="rtl" v-bind:class="open ? \'ml-64\' : \'ml-0\'">x</div>\n</template>\n', "Ternary.vue"), [2]);
   assert.deepStrictEqual(linesFor("rtl-physical", '<template>\n  <div dir="rtl" :class="[\'ms-4\', \'pe-2\', { \'text-start\': ok }]">x</div>\n</template>\n', "Logical.vue"), []);
+  // Svelte class: and Angular [class.] directives.
+  assert.deepStrictEqual(linesFor("rtl-physical", '<main dir="rtl" class:ml-64={open}>x</main>\n', "Nav.svelte"), [1]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<main dir="rtl" [class.ml-64]="open">x</main>\n', "nav.component.html"), [1]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<main dir="rtl" class:ms-64={open} [class.text-start]="ok">x</main>\n', "Nav.svelte"), []);
   assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={open ? "ml-64" : "ml-0"}>x</div>\n</div>;\n'), [2]);
   assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={`flex ${open ? "ml-64" : "ml-0"}`}>x</div>\n</div>;\n'), [2]);
   // Logical classes inside the same call or ternary stay quiet.
