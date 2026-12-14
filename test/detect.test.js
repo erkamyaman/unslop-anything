@@ -1456,8 +1456,22 @@ test("--sarif names a file, keeps relative paths relative, and refuses --json be
   try {
     assert.strictEqual(main([path.join(fixtures, "slop"), "--sarif", "--json"]), 1);
     assert.strictEqual(errOut, "Choose one of --json and --sarif.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--sarif="]), 1);
+    assert.strictEqual(errOut, "Missing value for --sarif. Pass a .sarif or .json file.");
   } finally {
     console.error = err;
+  }
+  const equalsDir = fs.mkdtempSync(path.join(os.tmpdir(), "unslop sarif equals "));
+  const sarifEquals = path.join(equalsDir, "unslop.sarif");
+  const jsonEquals = path.join(equalsDir, "out.json");
+  try {
+    assert.strictEqual(main([path.join(fixtures, "slop"), `--sarif=${sarifEquals}`]), 2);
+    assert.strictEqual(JSON.parse(fs.readFileSync(sarifEquals, "utf8")).version, "2.1.0");
+    assert.strictEqual(main([path.join(fixtures, "clean"), `--sarif=${jsonEquals}`]), 0);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(jsonEquals, "utf8")).runs[0].results, []);
+  } finally {
+    fs.rmSync(equalsDir, { recursive: true, force: true });
   }
 });
 
@@ -1588,6 +1602,8 @@ test("unvirtualized-list reads ScrollView props with tagEnd so arrows before hor
   // Vertical ScrollViews with arrow props still flag, and a self-closing ScrollView does not swallow a later one.
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)}>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [1]);
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)} horizontal={false}>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(rulesFor("<ScrollView horizontal={undefined}>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(scanSource("Column(Modifier.verticalScroll(state)) {\n  for(item in items) { Text(item) }\n}\n", "List.kt", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line), [1]);
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)} />\n<ScrollView>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [2]);
 });
 
@@ -2191,6 +2207,13 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(scanSource('<div className="h-4 w-32 animate-pulse rounded bg-zinc-200" />', "a.tsx"), []);
   // A non-skeleton pulse still counts (and still trips decorative-pulse).
   assert.deepStrictEqual(scanSource('<span className="animate-pulse bg-emerald-400" />', "a.tsx").map((f) => f.rule), ["decorative-pulse", "reduced-motion"]);
+  // Tailwind v4 CSS theme variables: --animate-bounce counts, --animate-spin and unrelated vars stay quiet.
+  assert.deepStrictEqual(reducedOnly(".scrollHint { animation: var(--animate-bounce); }\n", "Hero.module.css").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-spin); }\n", "Spinner.module.css"), []);
+  assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-none); }\n", "None.module.css"), []);
+  assert.deepStrictEqual(reducedOnly(".icon { animation: var(--my-anim); }\n", "Other.module.css"), []);
+  assert.deepStrictEqual(reducedOnly(".spinner { animation: var(--animate-pulse); }\n", "Loader.module.css"), []);
+  assert.deepStrictEqual(reducedOnly("@media (prefers-reduced-motion: reduce) { .scrollHint { animation: none; } }\n.scrollHint { animation: var(--animate-bounce); }\n", "Hero.module.css"), []);
   // A plain transition is not an animation.
   assert.deepStrictEqual(scanSource(".b { transition: color .2s; }\n", "a.css"), []);
   assert.deepStrictEqual(scanSource(".modal { animation: none; }\n", "a.css"), []);
@@ -3445,6 +3468,8 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
   const samples = [
     '<span className="opacity-0 group-hover:opacity-100">Delete</span>',
     '<span className="hidden group-hover:block">Edit</span>',
+    '<span className="hidden group-hover:inline-flex">Edit</span>',
+    '<span className="hidden group-hover:grid">Edit</span>',
     '<span className="invisible peer-hover:visible">More actions</span>',
     // A hover reveal is as often a transform as an opacity (issue #499).
     '<span className="translate-y-2 group-hover:translate-y-0">Lift</span>',
@@ -3620,6 +3645,8 @@ test("img-no-alt flags alt={undefined} on <img> and next/image <Image> (issue #9
   // Flagged: alt={undefined} (including with inner whitespace) renders no alt attribute in JSX.
   assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={undefined} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={ undefined } />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={"   "} />\n'), ["img-no-alt"]);
+  assert.deepStrictEqual(rulesFor('<img src="/a.png" alt={`   `} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<Image src="/b.png" alt={undefined} width={40} height={40} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<Image src="/b.png" alt={ undefined } width={40} height={40} />\n'), ["img-no-alt"]);
   assert.deepStrictEqual(rulesFor('<CardMedia component="img" image="/c.png" alt={undefined} />\n'), ["img-no-alt"]);
@@ -4292,7 +4319,12 @@ test("focus-removed flags outline: none and outline: 0 in JS/TS files (issue #22
 
   // Style objects with 'none' or 0
   assert.deepStrictEqual(lines("<input style={{ outline: 'none' }} />\n"), [1]);
+  assert.deepStrictEqual(lines("<input style={{ 'outline': 'none' }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input style={{ "outline": "none" }} />\n'), [1]);
   assert.deepStrictEqual(lines("<input style={{ outline: 0 }} />\n"), [1]);
+  assert.deepStrictEqual(lines('<input style={{ "outline": 0 }} />\n'), [1]);
+  assert.deepStrictEqual(lines('<input style={{ "outline": "2px solid #2563eb" }} />\n'), []);
+  assert.deepStrictEqual(lines("<input style={{ 'outline': '0.125rem solid' }} />\n"), []);
 
   // Files with focus-visible style stay quiet
   const quietVisible = [
@@ -4399,6 +4431,15 @@ test("nested-cards reads // and /* in markup text as text, not a comment (issue 
   for (const open of ["@php($x = 1)", "@php ($x = 1)", "@php\t($x = 1)"]) assert.deepStrictEqual(alts(`${open}\n<p>Press the ` + "`" + ` key</p>\n<!-- <img src=hidden> -->\n<img src=live>\n`, "page.blade.php"), [4], open);
   // Outside a Blade file, @php is page text and opens no code block.
   assert.deepStrictEqual(alts("<p>@php developers press the ` key</p>\n<!-- <img src=hidden> -->\n<img src=live>\n", "index.html"), [3]);
+});
+
+test("an unquoted protocol-relative attribute URL does not hide the rest of the line (issue #1561)", () => {
+  const page = (href) => `<!doctype html><html><head><link rel=icon href=${href}></head><body><h1 class="bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">Ship faster</h1></body></html>`;
+  const found = (src) => scanSource(src, "index.html").map((f) => f.rule).sort();
+  assert.deepStrictEqual(found(page("//cdn.example.com/favicon.ico")), found(page('"//cdn.example.com/favicon.ico"')));
+  assert.ok(found(page("//cdn.example.com/favicon.ico")).includes("slop-gradient"));
+  // Quiet case: the same classes inside a script comment stay hidden.
+  assert.deepStrictEqual(found('<script>// bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent\n</script>'), []);
 });
 
 test("comments in Liquid CSS and JS assets stay comments (issue #1538)", () => {
@@ -4976,6 +5017,7 @@ test("placeholder-label flags inputs that use a placeholder as their only label"
   assert.deepStrictEqual(rulesFor('<input type="email" placeholder="Email" aria-label="Email" />\n'), []);
   assert.deepStrictEqual(rulesFor('<input placeholder="Email" aria-labelledby="email-label" />\n'), []);
   assert.deepStrictEqual(rulesFor('<label htmlFor="email">Email</label>\n<input id="email" placeholder="Email" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<label className={n < 1 ? "a" : "b"} htmlFor="email">Email</label>\n<input id="email" placeholder="Email" />\n'), []);
   assert.deepStrictEqual(rulesFor('<label htmlFor={id}>Email</label>\n<input id={id} placeholder="Email" />\n'), []);
   assert.deepStrictEqual(scanSource('<label :for="fieldId">Email</label>\n<input :id="fieldId" placeholder="Email">\n', "a.vue"), []);
   assert.deepStrictEqual(rulesFor('<label>Email <input placeholder="Email" /></label>\n'), []);
@@ -5582,10 +5624,17 @@ test("glow-shadow reads a quoted boxShadow key in a style object", () => {
   const lines = (src) => scanSource(src, "A.tsx", { kind: "web" }).filter((f) => f.rule === "glow-shadow").map((f) => f.line);
   // The quoted key spells the same declaration, and the sibling rules already read it (#1547).
   assert.deepStrictEqual(lines('<div style={{ "boxShadow": "0 0 20px #8b5cf6" }}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines("<div style={{ 'boxShadow': '0 0 20px #8b5cf6' }}>x</div>\n"), [1]);
   assert.deepStrictEqual(lines('<div style={{ "textShadow": "0 0 12px #a855f7" }}>x</div>\n'), [1]);
+  assert.deepStrictEqual(lines("<div style={{ 'textShadow': '0 0 12px #a855f7' }}>x</div>\n"), [1]);
+  assert.deepStrictEqual(lines('const styles = StyleSheet.create({ card: { "shadowColor": "#8b5cf6", shadowRadius: 20 } });\n'), [1]);
+  assert.deepStrictEqual(lines("const styles = StyleSheet.create({ card: { 'shadowColor': '#8b5cf6', shadowRadius: 20 } });\n"), [1]);
+  assert.deepStrictEqual(lines('const styles = StyleSheet.create({ text: { "textShadowColor": "#a855f7" } });\n'), [1]);
   // The bare key keeps working, and a neutral shadow stays quiet either way.
   assert.deepStrictEqual(lines('<div style={{ boxShadow: "0 0 20px #8b5cf6" }}>x</div>\n'), [1]);
   assert.deepStrictEqual(lines('<div style={{ "boxShadow": "0 1px 2px rgba(0,0,0,0.1)" }}>x</div>\n'), []);
+  assert.deepStrictEqual(lines("<div style={{ 'boxShadow': '0 1px 2px rgba(0,0,0,0.1)' }}>x</div>\n"), []);
+  assert.deepStrictEqual(lines('const styles = StyleSheet.create({ card: { "shadowColor": "#000" } });\n'), []);
   assert.deepStrictEqual(lines('<div style={{ "boxShadow": "none" }}>x</div>\n'), []);
 });
 
@@ -6081,6 +6130,9 @@ test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", (
 
   // scale 1.02 and above, and with other keys
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1.02 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 12 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 150 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1 }}>x</motion.div>\n'), []);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1.05, opacity: 1 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ opacity: 1, scale: 1.05 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ opacity: 1, y: -4 }}>x</motion.div>\n'), ["hover-scale"]);
@@ -6979,6 +7031,7 @@ test("glass-everywhere counts backdropFilter in JS style objects", () => {
   // backdropFilter: "none" removes the blur, so it does not count toward the three.
   const withNone = [
     "<div style={{ backdropFilter: 'none' }}>a</div>",
+    '<div style={{ "backdropFilter": "none" }}>a2</div>',
     '<div style={{ backdropFilter: "blur(16px)" }}>b</div>',
     '<div style={{ backdropFilter: "blur(20px)" }}>c</div>',
   ].join("\n");
@@ -7264,6 +7317,30 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
     scanSource(".eyebrow { text-transform: uppercase; letter-spacing: 0.01rem; }", "eyebrow.css"),
     [],
   );
+  for (const step of ["wide", "wider", "widest"]) {
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: var(--tracking-${step}); }`, "eyebrow.css").map((f) => f.rule),
+      ["tracked-caps-label"],
+      step,
+    );
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: theme(letterSpacing.${step}); }`, "eyebrow.css").map((f) => f.rule),
+      ["tracked-caps-label"],
+      step,
+    );
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: theme("letterSpacing.${step}"); }`, "eyebrow.css").map((f) => f.rule),
+      ["tracked-caps-label"],
+      step,
+    );
+  }
+  for (const quiet of ["var(--tracking-normal)", "var(--tracking-tight)", "var(--my-spacing)"]) {
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: ${quiet}; }`, "eyebrow.css"),
+      [],
+      quiet,
+    );
+  }
 });
 
 test("tracked-caps-label reads kebab-case CSS in a CSS-in-JS template", () => {
@@ -7326,6 +7403,14 @@ test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (iss
     flagged('<Text style={{ textTransform: "uppercase", letterSpacing: 2 }}>Overview</Text>'),
     1,
   );
+  assert.strictEqual(
+    flagged('<p style={{ "textTransform": "uppercase", "letterSpacing": "0.2em", "fontSize": 12 }}>Features</p>'),
+    1,
+  );
+  assert.strictEqual(
+    flagged("<p style={{ 'textTransform': 'uppercase', 'letterSpacing': '0.2em' }}>Pricing</p>"),
+    1,
+  );
 
   for (const spacing of ['"0.01em"', '"normal"', '"-0.02em"', '"0.5px"']) {
     assert.strictEqual(
@@ -7334,6 +7419,14 @@ test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (iss
       spacing,
     );
   }
+  assert.strictEqual(
+    flagged('<span style={{ "textTransform": "uppercase", "letterSpacing": "0.01em" }}>Overview</span>'),
+    0,
+  );
+  assert.strictEqual(
+    flagged('<span style={{ "textTransform": "none", "letterSpacing": "0.1em" }}>Overview</span>'),
+    0,
+  );
   assert.strictEqual(
     flagged('<span style={{ textTransform: "none", letterSpacing: "0.1em" }}>Overview</span>'),
     0,
@@ -8763,6 +8856,7 @@ test('hover-scale flags "&:hover" and ":hover" in JS style objects (issue #236)'
   assert.deepStrictEqual(rulesFor('<div sx={{ \'&:hover\': { transform: "scale(1.05)" } }} />\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<div sx={{ ":hover": { transform: "scale(1.05)" } }} />\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<div sx={{ \':hover\': { transform: "scale(1.05)" } }} />\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<Card sx={{ "&:hover": { transform: "scale(12)" } }} />\n'), ["hover-scale"]);
 
   // translate() lift variants
   assert.deepStrictEqual(rulesFor('<div sx={{ "&:hover": { transform: "translate(0, -4px)" } }} />\n'), ["hover-scale"]);
@@ -9393,6 +9487,23 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]"), []);
   assert.deepStrictEqual(tileLines("flex size-[64px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
   assert.deepStrictEqual(tileLines("flex min-w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), []);
+
+  // The tile split across the strings of one cn() / clsx() / twMerge() call reports once,
+  // on the call's line (issue #1571).
+  const callLines = (call) =>
+    scanSource(
+      `import { cn } from "@/lib/utils";\nexport const Feature = ({ className }) => (\n  <div className={${call}}>\n    <Zap />\n  </div>\n);\n`,
+      "Feature.tsx",
+      { kind: "web" },
+    )
+      .filter((f) => f.rule === "icon-tile")
+      .map((f) => f.line);
+  assert.deepStrictEqual(callLines('cn("flex h-12 w-12 items-center justify-center", "rounded-lg bg-indigo-100", className)'), [3]);
+  assert.deepStrictEqual(callLines('clsx("flex size-[40px] items-center justify-center", "rounded-xl bg-[#6366f1]/10")'), [3]);
+  assert.deepStrictEqual(callLines('twMerge("rounded-lg bg-indigo-100", "flex h-12 w-12 items-center justify-center rounded-lg")'), [3]);
+  // Quiet: strings that never add up to a tile, with no tint or no centering.
+  assert.deepStrictEqual(callLines('cn("flex h-12 w-12 items-center justify-center", "rounded-lg bg-indigo-600", className)'), []);
+  assert.deepStrictEqual(callLines('cn("flex h-12 w-12", "rounded-lg bg-indigo-100", className)'), []);
 });
 
 test("icon-tile reads Mantine's ThemeIcon", () => {
@@ -9819,6 +9930,21 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   assert.deepStrictEqual(pulse(".busy { animation: loader-pulse 1s infinite; }\n", "a.css"), []);
   assert.deepStrictEqual(pulse(".loader, .badge { animation: pulse 1s infinite; }\n", "a.css"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse(".loader, .skeleton { animation: pulse 1s infinite; }\n", "a.css"), []);
+  // Tailwind v4 theme variables name the same looping keyframes (issue #1567).
+  assert.deepStrictEqual(pulse(".live-dot { animation: var(--animate-ping); }\n", "a.css"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse(".badge { animation: var(--animate-pulse); }\n", "a.css"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse(".arrow { animation: var( --animate-bounce ); }\n", "a.css"), ["decorative-pulse"]);
+  // Loading selectors keep them quiet, and spin or other custom properties stay quiet.
+  assert.deepStrictEqual(pulse(".skeleton { animation: var(--animate-pulse); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".spinner { animation: var(--animate-ping); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".loader { animation: var(--animate-bounce); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".spinner { animation: var(--animate-spin); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".badge { animation: var(--my-animation); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".badge { animation: var(--animate-ping-slow); }\n", "a.css"), []);
+  // Custom property names are case-sensitive: --animate-PING is not Tailwind's
+  // --animate-ping, while the var() function name itself is case-insensitive.
+  assert.deepStrictEqual(pulse(".badge { animation: var(--animate-PING); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".badge { animation: VAR(--animate-ping); }\n", "a.css"), ["decorative-pulse"]);
 });
 
 test("decorative-pulse reads a Tailwind arbitrary animate-[...] value that names a looping keyframe (issue #1202)", () => {
@@ -9945,6 +10071,7 @@ test("status-dot reads JS style objects with quoted sizes and percent radii (iss
   assert.ok(dots("<span style={{ width: 8, height: 8, borderRadius: 4, background: \"#22c55e\" }} />\n", "StatusRow.tsx") === 1);
   assert.ok(dots("<span :style=\"{ width: '0.5rem', height: '0.5rem', borderRadius: '50%' }\" />\n", "StatusRow.vue") === 1);
   assert.ok(dots('<Box sx={{ width: "8px", height: "8px", borderRadius: "4px", bgcolor: "success.main" }} />\n', "StatusRow.tsx") === 1);
+  assert.ok(dots('<span style={{ "width": 8, "height": 8, "borderRadius": "50%" }} />\n', "StatusRow.tsx") === 1);
 
   assert.strictEqual(dots('<span style={{ width: 40, height: 40, borderRadius: "50%" }} />\n', "StatusRow.tsx"), 0);
   assert.strictEqual(dots('<span style={{ width: 8, height: 8, borderRadius: "2px" }} />\n', "StatusRow.tsx"), 0);
@@ -11830,8 +11957,11 @@ test("fixed-text-size reads text-size-adjust: none in a stylesheet", () => {
   const rulesFor = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("html { -webkit-text-size-adjust: none; }\n"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor("html { text-size-adjust: none; }\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("html { TEXT-SIZE-ADJUST: NONE; }\n"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor("html { text-size-adjust: 100%; }\n"), []);
   assert.deepStrictEqual(rulesFor('<div style={{ WebkitTextSizeAdjust: "none" }} />\n', "App.tsx"), ["fixed-text-size"]);
+  assert.deepStrictEqual(scanSource('const opts = { "allowFontScaling": false };\n', "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
+  assert.deepStrictEqual(scanSource('const opts = { "maxFontSizeMultiplier": 1 };\n', "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor('const Box = styled.div`-webkit-text-size-adjust: none;`;\n', "App.tsx"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor('<div style={{ WebkitTextSizeAdjust: "100%" }} />\n', "App.tsx"), []);
   assert.deepStrictEqual(scanSource('Text("Hi").font(.system(size: 12))\n', "a.swift", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
@@ -12176,10 +12306,13 @@ test("zoom-disabled reads user-scalable=false and any letter case (issue #514)",
 test("back-gesture ignores fullScreenGestureEnabled: false, the React Navigation default (issue #569)", () => {
   const lines = (src) => scanSource(src, "App.tsx", { kind: "mobile" }).filter((f) => f.rule === "back-gesture").map((f) => f.line);
   assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ fullScreenGestureEnabled: false }} />\n'), []);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ "fullScreenGestureEnabled": false }} />\n'), []);
   assert.deepStrictEqual(lines('<Stack.Screen fullScreenGestureEnabled={false} />\n'), []);
   assert.deepStrictEqual(lines("options.fullScreenGestureEnabled = false;\n"), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="Gallery" options={{ fullScreenGestureEnabled: true }} />\n'), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false }} />\n'), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ "gestureEnabled": false }} />\n'), [1]);
+  assert.deepStrictEqual(lines("<Stack.Screen name=\"Pay\" options={{ 'gestureEnabled': false }} />\n"), [1]);
   assert.deepStrictEqual(lines('<Stack.Screen gestureEnabled={false} />\n'), [1]);
   assert.deepStrictEqual(lines("options.gestureEnabled = false;\n"), [1]);
   assert.deepStrictEqual(lines('<Stack.Screen name="Checkout" options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />\n'), [1]);
@@ -12291,6 +12424,25 @@ test("decorative-blob reads shadcn theme colors like bg-primary/20 (issue #712)"
     assert.deepStrictEqual(blobLines(blob(bg)), [], bg);
   }
   assert.deepStrictEqual(blobLines(blob("bg-primary/20", "blur-sm")), []);
+});
+
+test("decorative-blob reads a blob split across the strings of one cn() call", () => {
+  const blobLines = (call) =>
+    scanSource(
+      `import { cn } from "@/lib/utils";\nexport const Hero = () => (\n  <section className="relative">\n    <div className={${call}} />\n  </section>\n);\n`,
+      "Hero.tsx",
+      { kind: "web" },
+    )
+      .filter((f) => f.rule === "decorative-blob")
+      .map((f) => f.line);
+  // Reported once per call, on the call's line.
+  assert.deepStrictEqual(blobLines('cn("pointer-events-none absolute -top-40 h-96 w-96 rounded-full blur-3xl", "bg-primary/20")'), [4]);
+  assert.deepStrictEqual(blobLines('clsx("absolute h-72 w-72 rounded-full", "bg-[#8b5cf6]/30 blur-3xl")'), [4]);
+  assert.deepStrictEqual(blobLines('twMerge("absolute rounded-full blur-3xl", "bg-gradient-to-tr from-sky-400 to-emerald-400", "opacity-30")'), [4]);
+  // Quiet: a neutral color, a small blur, or no positioning anywhere in the call.
+  assert.deepStrictEqual(blobLines('cn("absolute h-96 w-96 rounded-full blur-3xl", "bg-muted")'), []);
+  assert.deepStrictEqual(blobLines('cn("absolute h-96 w-96 rounded-full blur-sm", "bg-primary/20")'), []);
+  assert.deepStrictEqual(blobLines('cn("h-96 w-96 rounded-full blur-3xl", "bg-primary/20")'), []);
 });
 
 test("decorative-blob reads an arbitrary Tailwind background color", () => {
@@ -12420,6 +12572,29 @@ const title = "Hero";
   assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #e5e7eb; }\n`, "a.css"), []);
   assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 8px; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
   assert.deepStrictEqual(blob(`.blob { border-radius: 50%; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+  // A Tailwind @apply line is the same class list as a class string (issue #1570).
+  const applyBlob = (classes) => `.hero-glow {\n  @apply ${classes};\n}\n`;
+  const lines = (src, file) =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  assert.deepStrictEqual(
+    lines(applyBlob("absolute -top-24 left-1/2 -z-10 h-96 w-96 rounded-full bg-purple-500 opacity-30 blur-3xl"), "app.css"),
+    [2],
+  );
+  assert.deepStrictEqual(lines(applyBlob("absolute rounded-full bg-[#8b5cf6]/30 blur-[80px]"), "app.css"), [2]);
+  assert.deepStrictEqual(lines(applyBlob("absolute rounded-full bg-purple-500 blur-3xl"), "app.scss"), [2]);
+  assert.deepStrictEqual(blob(applyBlob("absolute rounded-full bg-gray-300 blur-3xl"), "app.css"), []);
+  assert.deepStrictEqual(blob(applyBlob("absolute rounded-full bg-purple-500 blur-sm"), "app.css"), []);
+  assert.deepStrictEqual(blob(applyBlob("absolute rounded-full bg-purple-500 backdrop-blur-3xl"), "app.css"), []);
+  // One blob reports once when the @apply sits inside a class string.
+  assert.deepStrictEqual(
+    blob("const css = `.glow { @apply absolute rounded-full bg-purple-500 blur-3xl; }`;\n", "glow.ts"),
+    ["decorative-blob"],
+  );
+  // A quote pair that only covers the start of an @apply does not hide its classes.
+  assert.deepStrictEqual(
+    blob(".glow::before { content: \"I'm\"; @apply font-['Inter'] absolute rounded-full bg-purple-500 blur-3xl; }\n", "app.css"),
+    ["decorative-blob"],
+  );
 });
 
 
