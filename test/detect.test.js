@@ -2209,6 +2209,11 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(scanSource('<div className="h-4 w-32 animate-pulse rounded bg-zinc-200" />', "a.tsx"), []);
   // A non-skeleton pulse still counts (and still trips decorative-pulse).
   assert.deepStrictEqual(scanSource('<span className="animate-pulse bg-emerald-400" />', "a.tsx").map((f) => f.rule), ["decorative-pulse", "reduced-motion"]);
+  // Svelte class:animate-* and Angular [class.animate-*] count too (#1652).
+  assert.deepStrictEqual(reducedOnly('<div class:animate-wiggle={failed} class="rounded-lg bg-white p-4">Saved</div>\n', "Toast.svelte").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly('<div [class.animate-wiggle]="failed" class="rounded-lg bg-white p-4">Saved</div>\n', "toast.component.html").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly('<div class:animate-spin={loading} />\n<div class:animate-none={paused} />\n', "Spinner.svelte"), []);
+  assert.deepStrictEqual(reducedOnly('<div class:animate-wiggle={failed} />\n<style>@media (prefers-reduced-motion: reduce) { div { animation: none; } }</style>\n', "Toast.svelte"), []);
   // Tailwind v4 CSS theme variables: --animate-bounce counts, --animate-spin and unrelated vars stay quiet.
   assert.deepStrictEqual(reducedOnly(".scrollHint { animation: var(--animate-bounce); }\n", "Hero.module.css").map((f) => f.line), [1]);
   assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-spin); }\n", "Spinner.module.css"), []);
@@ -3496,6 +3501,19 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
   }
 });
 
+test("hover-only reads a hover reveal written in @apply (issue #1663)", () => {
+  const lines = (src) => scanSource(src, "a.css", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line);
+  // A Tailwind sheet writes the same reveal through @apply, in a :hover rule or a group-hover class.
+  assert.deepStrictEqual(lines(".card { @apply opacity-0 group-hover:opacity-100; }\n"), [1]);
+  assert.deepStrictEqual(lines(".card { @apply hidden group-hover:block; }\n"), [1]);
+  // One half alone is not a reveal, and the attribute form still reports.
+  assert.deepStrictEqual(lines(".card { @apply opacity-0; }\n"), []);
+  assert.deepStrictEqual(lines('<span className="opacity-0 group-hover:opacity-100">x</span>\n'), [1]);
+  // A named group resets the same axis, and a reset on the other axis does not (review).
+  assert.deepStrictEqual(lines('<div className="translate-y-2 group-hover/card:translate-y-0">x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="translate-y-2 group-hover/card:translate-x-0">x</div>\n'), []);
+});
+
 test("hover-only reports a Tailwind hover reveal on the line of its class attribute", () => {
   const src = '<div>\n  <span\n    className="opacity-0 group-hover:opacity-100">Delete</span>\n</div>\n';
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line), [3]);
@@ -4159,9 +4177,12 @@ test("clickable-div catches lowercase onclick in Svelte 5 and plain HTML (issue 
 test("focus-removed flags a bare focus:outline-none, not one with a ring replacement", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-none" />\n'), ["focus-removed"]);
+  assert.deepStrictEqual(rulesFor('<input className="focus:!outline-none" />\n'), ["focus-removed"]);
+  assert.deepStrictEqual(rulesFor('<input className="focus-visible:!outline-none" />\n'), ["focus-removed"]);
   assert.deepStrictEqual(rulesFor('<input className="outline-none" />\n'), ["focus-removed"]);
   // A replacement focus style in the same string (or nearby) keeps it quiet.
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-none focus:ring-2" />\n'), []);
+  assert.deepStrictEqual(rulesFor('<input className="focus:!outline-none focus:ring-2" />\n'), []);
   assert.deepStrictEqual(rulesFor('<input className="focus:outline-none focus-visible:ring-2" />\n'), []);
   // Chakra / Mantine outline JSX props remove focus the same way.
   assert.deepStrictEqual(rulesFor('<Button outline="none">Save</Button>\n'), ["focus-removed"]);
@@ -5927,8 +5948,13 @@ test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () =
   // At or below 1.01 the grow is too small to flag.
   assert.deepStrictEqual(rulesFor('<div className="hover:scale-[1.01]">x</div>\n'), []);
   assert.deepStrictEqual(rulesFor('<div className="hover:scale-[0.98]">x</div>\n'), []);
-  // The named steps still work.
+  // The named steps still work, including Tailwind v3 important (!) after the variant.
   assert.deepStrictEqual(rulesFor('<div className="hover:scale-105">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:!scale-105">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:!-translate-y-1">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="group-hover:!scale-110">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:!scale-100">x</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="hover:!-translate-y-0">x</div>\n'), []);
 });
 
 test("hover-scale flags Tailwind translate-y lifts written in px and arbitrary values (issue #246)", () => {
@@ -6102,6 +6128,13 @@ test("hover-scale reads :hover in a selector list or before :not() (issue #581)"
   assert.deepStrictEqual(rulesFor(".card:hover:focus-visible {\n  transform: translateY(-4px);\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover:not(.is-disabled) {\n  scale: 1.05;\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within {\n  translate: 0 -4px;\n}\n"), ["hover-scale"]);
+  // :hover rules written in @apply (#1662).
+  assert.deepStrictEqual(lines(".card:hover {\n  @apply scale-105 shadow-xl;\n}\n"), [1]);
+  assert.deepStrictEqual(lines(".tile:hover {\n  @apply -translate-y-1;\n}\n"), [1]);
+  assert.deepStrictEqual(lines(".card:hover,\n.card:focus-within {\n  @apply scale-[1.05];\n}\n"), [1]);
+  assert.deepStrictEqual(lines(".card {\n  &:hover {\n    @apply scale-102;\n  }\n}\n"), [2]);
+  assert.deepStrictEqual(rulesFor(".card:hover { @apply scale-100 scale-95 -translate-y-0 translate-y-1; }\n"), []);
+  assert.deepStrictEqual(rulesFor(".card:hover img { @apply scale-110; }\n"), []);
   // Near misses stay quiet: a descendant after :hover, a sub-threshold scale in a list, and a :not() guard with no lift.
   assert.deepStrictEqual(rulesFor(".card:hover img { transform: scale(1.1); }\n"), []);
   assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within { transform: scale(1.01); }\n"), []);
@@ -7305,6 +7338,22 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
   assert.deepStrictEqual(
     scanSource('<p className="uppercase tracking-[0.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
     ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase [letter-spacing:0.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase md:[letter-spacing:.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase [letter-spacing:normal]">Features</p>', "Eyebrow.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase [letter-spacing:-0.02em]">Features</p>', "Eyebrow.tsx"),
+    [],
   );
 
   assert.deepStrictEqual(
@@ -9897,6 +9946,13 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   // Tailwind bounce is reported like ping, guarded or not.
   assert.deepStrictEqual(pulse('<span className="animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse('<span className="motion-safe:animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);
+  // Svelte class:animate-* and Angular [class.animate-*] count too (#1651).
+  assert.deepStrictEqual(pulse('<span class:animate-bounce={unread > 0} class="rounded-full bg-red-500">{unread}</span>\n', "Badge.svelte"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<span class:animate-ping={live} />\n', "Dot.svelte"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<span class:animate-pulse={live} class="bg-red-500" />\n', "Dot.svelte"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<span [class.animate-bounce]="unread > 0" class="rounded-full bg-red-500">{{ unread }}</span>\n', "badge.component.html"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<div class:animate-pulse={loading} class="h-4 w-32 rounded bg-gray-200" />\n', "Card.svelte"), []);
+  assert.deepStrictEqual(pulse('<Skeleton class:animate-pulse={loading} />\n', "Card.svelte"), []);
   // A looping CSS animation on a decorative keyframe is reported in css, guarded or not.
   const badge = ".badge { animation: pulse 2s infinite; }\n@keyframes pulse { 50% { opacity: .5; } }\n";
   assert.deepStrictEqual(pulse(badge, "a.css"), ["decorative-pulse"]);
@@ -10137,6 +10193,12 @@ test("status-dot catches Tailwind arbitrary pixel sizes", () => {
   const dots = (src, file) => scanSource(src, file).filter((f) => f.rule === "status-dot").length;
   assert.ok(dots('<span className="w-[6px] h-[6px] rounded-full bg-emerald-400" />', "a.tsx") === 1);
   assert.ok(dots('<span className="size-[8px] rounded-full" />', "a.tsx") === 1);
+  // rem is read at 16px per rem, so these are the 8px and 6px dots
+  assert.strictEqual(dots('<span className="size-[0.5rem] rounded-full bg-emerald-500" />', "a.tsx"), 1);
+  assert.strictEqual(dots('<span className="h-[0.375rem] w-[0.375rem] rounded-full bg-emerald-500" />', "a.tsx"), 1);
+  // a larger rem circle and a rem spinner stay quiet
+  assert.strictEqual(dots('<span className="size-[2rem] rounded-full bg-emerald-500" />', "a.tsx"), 0);
+  assert.strictEqual(dots('<span className="size-[0.5rem] rounded-full animate-spin" />', "a.tsx"), 0);
 });
 
 test("status-dot stays quiet for larger round elements and non-round shapes", () => {
@@ -12035,6 +12097,19 @@ test("fixed-text-size catches Android style items with fixed dp sizes (issue #46
   // The same units as the attribute form.
   assert.deepStrictEqual(lines('    <item name="android:textSize">12dip</item>'), [3]);
   assert.deepStrictEqual(lines('    <item name="android:textSize">12px</item>'), [3]);
+  assert.deepStrictEqual(lines('    <item name="android:textSize">9pt</item>'), [3]);
+  assert.deepStrictEqual(lines('    <item name="android:textSize">3mm</item>'), [3]);
+  assert.deepStrictEqual(lines('    <item name="android:textSize">0.12in</item>'), [3]);
+  assert.deepStrictEqual(
+    scanSource('<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:textSize="9pt" />\n', "layout.xml")
+      .filter((f) => f.rule === "fixed-text-size").map((f) => f.line),
+    [1],
+  );
+  assert.deepStrictEqual(
+    scanSource('<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:textSize="14sp" />\n', "layout.xml")
+      .filter((f) => f.rule === "fixed-text-size"),
+    [],
+  );
   // Whitespace around the value, whitespace before ">" and single-quoted names.
   assert.deepStrictEqual(lines('    <item name="android:textSize"> 12dp </item>'), [3]);
   assert.deepStrictEqual(lines('    <item name="android:textSize" >12dp</item>'), [3]);
@@ -12067,6 +12142,13 @@ test("fixed-text-size reads Kotlin fontScale = 1f, .dp.toSp() and setTextSize in
     ["val dp = 14.dp\nwith(LocalDensity.current) { dp.toSp() }\n", 2],
     ["TextView(context).apply {\n  setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)\n}\n", 2],
     ["import android.util.TypedValue.COMPLEX_UNIT_PX\nlabel.setTextSize(COMPLEX_UNIT_PX, 14f)\n", 2],
+    // Issue #1643: points, millimetres and inches are fixed physical sizes too.
+    ["label.setTextSize(TypedValue.COMPLEX_UNIT_PT, 9f)\n", 1],
+    ["label.setTextSize(TypedValue.COMPLEX_UNIT_MM, 3f)\n", 1],
+    ["label.setTextSize(TypedValue.COMPLEX_UNIT_IN, 0.12f)\n", 1],
+    ["label.setTextSize(COMPLEX_UNIT_PT, 9f)\n", 1],
+    ["label.setTextSize(COMPLEX_UNIT_MM, 3f)\n", 1],
+    ["label.setTextSize(COMPLEX_UNIT_IN, 0.12f)\n", 1],
   ]) assert.deepStrictEqual(lines(src), [line], src);
   // Near misses: sp follows the user's text size setting, and a Density with
   // no fontScale pins nothing.
@@ -13099,9 +13181,12 @@ test("back-gesture reports a React Native hardwareBackPress handler that always 
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { return true; });\n'), [1]);
   assert.deepStrictEqual(lines("BackHandler.addEventListener('hardwareBackPress', () => { return true })\n"), [1]);
   assert.deepStrictEqual(lines('BackHandler.addEventListener(\n  "hardwareBackPress",\n  () => true,\n);\n'), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", function () { return true; });\n'), [1]);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", function onBack() { return true; });\n'), [1]);
 
   // A real guard, a handler passed by name and a handler that lets Back through stay quiet.
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => { if (open) { close(); return true; } return false; });\n'), []);
+  assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", function () { if (open) { close(); return true; } return false; });\n'), []);
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", onBack);\n'), []);
   assert.deepStrictEqual(lines('BackHandler.addEventListener("hardwareBackPress", () => false);\n'), []);
     // A line break after return returns undefined, not true (automatic semicolon insertion).
@@ -13866,4 +13951,76 @@ test("img-no-alt reads HTML tag and attribute names in any case", () => {
   assert.deepStrictEqual(lines('<img ngSrc="hero.png" [alt]="name">\n', "hero.component.html"), []);
   // In JSX, <Img> is a component of its own, not an <img>.
   assert.deepStrictEqual(lines('export const A = () => <Img src="hero.png" />;\n', "A.tsx"), []);
+});
+
+test("static-badge reads HTML tag and attribute names in any case", () => {
+  const lines = (src, file = "index.html") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "static-badge").map((f) => f.line);
+  // HTML names are case-insensitive: <SPAN CLASS="badge">New</SPAN> is the same badge.
+  assert.deepStrictEqual(lines('<span class="badge">New</span>\n'), [1]);
+  assert.deepStrictEqual(lines('<SPAN CLASS="badge">New</SPAN>\n'), [1]);
+  assert.deepStrictEqual(lines('<ION-BADGE>Beta</ION-BADGE>\n', "page.htm"), lines("<ion-badge>Beta</ion-badge>\n", "page.htm"));
+  // Rails and Laravel HTML templates are HTML too.
+  assert.deepStrictEqual(lines('<SPAN CLASS="badge">New</SPAN>\n', "page.html.erb"), [1]);
+  assert.deepStrictEqual(lines('<SPAN CLASS="badge">New</SPAN>\n', "page.blade.php"), [1]);
+  // A badge with a count in it stays quiet in any case.
+  assert.deepStrictEqual(lines('<SPAN CLASS="badge">3</SPAN>\n'), []);
+});
+
+test("decorative-numbering reads HTML tag and attribute names in any case", () => {
+  const lines = (src, file = "index.html") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-numbering").map((f) => f.line);
+  const steps = "<div><span>01</span><h3>Plan</h3></div><div><span>02</span><h3>Build</h3></div><div><span>03</span><h3>Ship</h3></div>\n";
+  // HTML names are case-insensitive: 01, 02, 03 over <H3> headings number them the same way.
+  assert.notDeepStrictEqual(lines(steps), []);
+  assert.deepStrictEqual(lines(steps.toUpperCase()), lines(steps));
+  // Numbers with no heading after them stay quiet in any case.
+  assert.deepStrictEqual(lines("<DIV><SPAN>01</SPAN></DIV>\n"), []);
+});
+
+test("clickable-div reads an unquoted role value in any case", () => {
+  const lines = (src, file = "index.html") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+  // An unquoted value keeps its case, and role=BUTTON is still a button role.
+  assert.deepStrictEqual(lines('<div role=BUTTON tabindex=0 onclick="go()" onkeydown="key(event)">Go</div>\n'), []);
+  assert.deepStrictEqual(lines('<div role=button tabindex=0 onclick="go()" onkeydown="key(event)">Go</div>\n'), []);
+});
+
+test("accent-word reads HTML tag and attribute names in any case", () => {
+  const lines = (src, file = "index.html") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "accent-word").map((f) => f.line);
+  // HTML names are case-insensitive: <H1> with a colored <SPAN> is a heading with an accent word.
+  assert.deepStrictEqual(lines('<h1>Ship invoices <span class="text-indigo-600">faster</span></h1>\n'), [1]);
+  assert.deepStrictEqual(lines('<H1>Ship invoices <SPAN CLASS="text-indigo-600">faster</SPAN></H1>\n'), [1]);
+  assert.deepStrictEqual(lines('<H2>Ship invoices <EM CLASS="text-indigo-600">faster</EM></H2>\n', "page.htm"), [1]);
+  // A mixed-case attribute name is still the class attribute.
+  assert.deepStrictEqual(lines('<h1>Ship invoices <span ClAsS="text-indigo-600">faster</span></h1>\n'), [1]);
+  // An unquoted value keeps its case: id=SR-ONLY is not the sr-only class, so the accent is reported.
+  assert.deepStrictEqual(lines('<h1>Ship <span class="text-indigo-600" id=SR-ONLY>faster</span> now</h1>\n'), [1]);
+  // An attribute named like an exclusion class is not that class, and data-class is not the class.
+  assert.deepStrictEqual(lines('<h1>Ship <span DATA-SR-ONLY="false" class="text-indigo-600">faster</span></h1>\n'), [1]);
+  assert.deepStrictEqual(lines('<h1>Ship <span data-CLASS="muted" class="text-indigo-600">faster</span></h1>\n'), [1]);
+  assert.deepStrictEqual(lines('<h1>Ship <span data-CLASS="text-indigo-600">faster</span></h1>\n'), []);
+  // A heading with no accent stays quiet in any case.
+  assert.deepStrictEqual(lines("<H1>Ship invoices faster</H1>\n"), []);
+});
+
+test("nested-cards reads HTML tag and attribute names in any case", () => {
+  const lines = (src, file = "index.html") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "nested-cards").map((f) => f.line);
+  // HTML names are case-insensitive: <ION-CARD> inside <ION-CARD> is a card in a card.
+  assert.notDeepStrictEqual(
+    lines("<ion-card>\n  <ion-card-content>\n    <ion-card>\n      <ion-card-content>Inner</ion-card-content>\n    </ion-card>\n  </ion-card-content>\n</ion-card>\n"),
+    [],
+  );
+  assert.deepStrictEqual(
+    lines("<ION-CARD>\n  <ION-CARD-CONTENT>\n    <ION-CARD>\n      <ION-CARD-CONTENT>Inner</ION-CARD-CONTENT>\n    </ION-CARD>\n  </ION-CARD-CONTENT>\n</ION-CARD>\n"),
+    lines("<ion-card>\n  <ion-card-content>\n    <ion-card>\n      <ion-card-content>Inner</ion-card-content>\n    </ion-card>\n  </ion-card-content>\n</ion-card>\n"),
+  );
+  assert.notDeepStrictEqual(
+    lines('<DIV CLASS="card rounded-xl border p-6 shadow"><DIV CLASS="card rounded-xl border p-6 shadow">x</DIV></DIV>\n'),
+    [],
+  );
+  // A single card is not nested, in any case.
+  assert.deepStrictEqual(lines('<DIV CLASS="card rounded-xl border p-6 shadow">x</DIV>\n'), []);
 });
