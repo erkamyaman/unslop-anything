@@ -12528,6 +12528,13 @@ test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (iss
   assert.deepStrictEqual(blob(cssBlob, "hero.css"), ["decorative-blob"]);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "3rem"), "hero.css"), ["decorative-blob"]);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "2rem"), "hero.css"), []);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "var(--blur-3xl)"), "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "var(--blur-2xl)"), "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "theme(blur.3xl)"), "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "theme('blur.2xl')"), "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "var(--blur-xl)"), "hero.css"), []);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "var(--blur-sm)"), "hero.css"), []);
+  assert.deepStrictEqual(blob(cssBlob.replace("80px", "var(--my-blur)"), "hero.css"), []);
   assert.deepStrictEqual(blob(cssBlob, "hero.scss"), ["decorative-blob"]);
   assert.deepStrictEqual(blob(cssBlob, "hero.less"), ["decorative-blob"]);
   assert.deepStrictEqual(
