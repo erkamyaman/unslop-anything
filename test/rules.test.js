@@ -1332,16 +1332,33 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
     ["@theme { --color-brand: oklch(0.511 0.262 276.966); }\n", "app.css"],
     [":root { --primary-600: #6d28d9; }\n", "tokens.scss"],
     [".btn-primary { background: #7c3aed; color: #fff; }\n", "site.css"],
+    [".btn-primary {\n  @apply rounded-md bg-indigo-600 px-4 py-2 text-white;\n}\n", "app.css", 2],
+    [".cta {\n  @apply bg-violet-500 text-white;\n}\n", "app.css", 2],
+    ["button {\n  @apply bg-[#4f46e5] text-white;\n}\n", "app.css", 2],
+    ["<template><button>Go</button></template>\n<style>\n.btn-primary {\n  @apply bg-indigo-600;\n}\n</style>\n", "Btn.vue", 4],
+    ["<button>Go</button>\n<style>\n.btn {\n  @apply bg-violet-600;\n}\n</style>\n", "Btn.svelte", 4],
     [":root { --x: #6366f1; }\n.cta { background-color: var(--x); }\n", "site.css", 2],
+    [".btn-primary { background-color: var(--color-indigo-600); }\n", "app.css"],
+    [":root { --primary: var(--color-violet-600); }\n", "theme.css"],
+    [":root { --accent: var(--color-purple-700); }\n", "theme.css"],
+    [":root { --brand: var(--color-indigo-500); }\n", "theme.css"],
+    [".btn-primary { background-color: theme(colors.indigo.600); }\n", "legacy.css"],
+    [".btn-primary { background-color: theme('colors.violet.500'); }\n", "legacy.css"],
+    [".btn-primary { background-color: theme(--color-indigo-600); }\n", "v4.css"],
     ['<html><head><meta name="theme-color" content="#4f46e5"></head></html>\n', "index.html"],
     ['<meta content="#9333ea" name="theme-color" />\n', "index.html"],
     ['<button className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
     ['<button onClick={() => save()} className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
     ['<a href="/signup" class="rounded-lg bg-violet-600 px-5 py-3 text-white">Start</a>\n', "index.html"],
     ['<span className="btn bg-[#4f46e5] text-white">Go</span>\n', "Hero.tsx"],
+    ['<button className="bg-[rgb(79,70,229)] text-white">Save</button>\n', "Rgb.tsx"],
+    ['<button className="bg-[hsl(243,75%,59%)] text-white">Save</button>\n', "Hsl.tsx"],
+    ['<button className="bg-[oklch(51.1%_0.262_276.966)] text-white">Save</button>\n', "Oklch.tsx"],
     ['export const viewport = { themeColor: "#4f46e5" };\n', "layout.tsx"],
     ['module.exports = { theme: { extend: { colors: { primary: "#6366f1" } } } };\n', "tailwind.config.js"],
     ["const GlobalStyle = createGlobalStyle`:root { --brand: #8b5cf6; }`;\n", "GlobalStyle.ts"],
+    ['export const buttonVariants = cva("inline-flex", {\n  variants: {\n    variant: {\n      default: "bg-indigo-600 text-white",\n    },\n  },\n});\n', "button.tsx", 4],
+    ['const btn = tv({ base: "bg-violet-600 text-white" });\n', "button.ts"],
   ];
   for (const [src, file, line = 1] of yes) assert.deepStrictEqual(linesFor("default-accent", src, file), [line], src);
   const page = '<meta name="theme-color" content="#4b3ff0">\n<style>\n:root { --primary: #4b3ff0; }\n.btn { background: var(--primary); }\n</style>\n<button class="btn bg-indigo-600">Go</button>\n';
@@ -1353,19 +1370,28 @@ test("default-accent stays quiet on gradients, blobs, other blues, one-off color
     [".hero { background: linear-gradient(90deg, #4f46e5, #ec4899); }\n", "site.css"],
     [":root { --primary: linear-gradient(90deg, #4f46e5, #7c3aed); }\n", "site.css"],
     [":root { --primary: #2563eb; --accent: #0f766e; }\n", "theme.css"],
+    [".btn-primary { background-color: var(--color-blue-600); }\n", "app.css"],
+    [".btn-primary { background-color: var(--color-indigo-100); }\n", "app.css"],
+    [":root { --color-indigo-600: #6b7280; }\n.btn-primary { background-color: var(--color-indigo-600); }\n", "app.css"],
     [":root { --primary: #312e81; }\n", "theme.css"],
     [":root { --accent-soft: #6366f1; --primary-foreground: #4f46e5; --brand-pink: #7c3aed; }\n", "theme.css"],
     [".chart-series-3 { fill: #4f46e5; }\n.badge { color: #7c3aed; }\n", "charts.css"],
     [".hero-title { background: #4f46e5; }\n", "site.css"],
+    [".card { @apply bg-indigo-600; }\n", "app.css"],
+    [".btn-primary { @apply bg-gradient-to-r from-indigo-600 to-violet-600; }\n", "app.css"],
+    [".btn-primary { @apply bg-blue-600; }\n", "app.css"],
     ['<span className="text-indigo-600 font-medium">New</span>\n', "Badge.tsx"],
     ['<div className="h-2 w-full rounded bg-indigo-600" />\n', "Progress.tsx"],
     ['<button className="bg-gradient-to-r from-indigo-600 to-violet-600 px-4">Go</button>\n', "Hero.tsx"],
     ['<button className="absolute rounded-full bg-violet-500 blur-3xl" />\n', "Hero.tsx"],
     ['<button className="rounded-md bg-indigo-900 px-4">Save</button>\n', "Form.tsx"],
+    ['<button className="bg-[rgb(37,99,235)] text-white">Save</button>\n', "Blue.tsx"],
     ['<meta name="theme-color" content="#0f172a">\n', "index.html"],
     [":root { --brand: #4f46e5; }\n", "brand.css"],
     ['export const Logo = () => <a className="bg-indigo-600" href="/" />;\n', "Logo.tsx"],
     [":root { --primary: #646cff; }\na { color: #646cff; }\n", "style.css"],
+    ['export const badgeVariants = cva("inline-flex", { variants: { variant: { default: "bg-indigo-600 text-white" } } });\n', "badge.tsx"],
+    ['export const cardVariants = tv({ base: "bg-violet-600 text-white" });\n', "card.tsx"],
   ];
   for (const [src, file] of no) assert.deepStrictEqual(linesFor("default-accent", src, file), [], src);
   assert.deepStrictEqual(linesFor("template-theme", ":root { --primary: #646cff; }\na { color: #646cff; }\n", "style.css"), [1]);
@@ -1401,6 +1427,19 @@ test("token-sprawl reads the arbitrary radii and weights in @apply", () => {
   assert.deepStrictEqual(linesFor("token-sprawl", declared + ".card { @apply rounded-[4px/6px]; }\n", "site.css"), [8]);
 });
 
+test("token-sprawl reads the weight in the font shorthand", () => {
+  const rows = ["300 12px/1.4", "400 16px/1.5", "500 14px/1.4", "600 14px/1", "700 24px/1.2", "800 48px/1.1", "italic 650 32px/1"];
+  const sheet = (list) => list.map((r, i) => `.t${i} { font: ${r} system-ui, sans-serif; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", sheet(rows), "site.css"), [7]);
+  // bold counts as 700, and the shorthand shares its count with font-weight
+  const mixed = sheet(["300 12px/1.4", "400 16px/1.5", "500 14px/1.4", "bold 14px/1"]) + ".a { font-weight: 600; }\n.b { font-weight: 650; }\n.c { font-weight: 800; }\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", mixed, "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", sheet(rows.map((r) => "normal " + r)), "site.css"), [7]);
+  // six weights, a size-only shorthand and a system font keep it under the limit
+  const quiet = sheet(rows.slice(0, 6)) + ".s { font: 16px/1.5 serif; }\n.m { font: menu; }\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", quiet, "site.css"), []);
+});
+
 test("token-sprawl stays quiet on a real scale, pills, font files and repeats", () => {
   const scale = ["2px", "4px", "6px", "8px", "12px", "16px", "24px", "9999px", "50%", "100%", "var(--radius)", "0"].map((r, i) => `.r${i} { border-radius: ${r}; }`).join("\n") + "\n";
   assert.deepStrictEqual(linesFor("token-sprawl", scale, "site.css"), []);
@@ -1422,6 +1461,10 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
     [tile(".step-icon", "color-mix(in srgb, var(--accent) 12%, transparent)"), "site.css"],
     [tile(".hub-ic", "linear-gradient(135deg, #eef0ff, #e0e3ff)"), "site.css"],
     [tile(".badge-glyph", "#6366f11f"), "site.css"],
+    [tile(".feature-icon", "var(--color-indigo-50)"), "app.css"],
+    [tile(".feature-icon", "var(--color-emerald-100)"), "app.css"],
+    [tile(".feature-icon", "theme(colors.indigo.50)"), "legacy.css"],
+    [tile(".feature-icon", "theme('colors.sky.100')"), "legacy.css"],
     [`<style>\n${tile(".nav-icon", "#ecfdf5")}</style>\n<a href="/"><span class="nav-icon"><svg></svg></span>Home</a>\n`, "index.html"],
   ];
   for (const [src, file] of yes) assert.ok(flags("icon-tile", src, file), src);
@@ -1468,6 +1511,10 @@ test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fil
     tile(".feature-icon", "rgba(99, 102, 241, .6)"),
     tile(".feature-icon", "#eef2ff", "72px"),
     tile(".feature-icon", "#eef2ff", "20px", "6px"),
+    tile(".feature-icon", "var(--color-gray-100)"),
+    tile(".feature-icon", "var(--color-slate-50)"),
+    tile(".feature-icon", "var(--color-white)"),
+    tile(".feature-icon", "var(--color-indigo-500)"),
     tile(".feature-icon", "#eef2ff", "40px", "10px", "display: block;"),
     tile(".topic", "#eef2ff"),
     ".feature-icon { width: 40px; height: 56px; border-radius: 10px; display: flex; align-items: center; background: #eef2ff; }\n",
