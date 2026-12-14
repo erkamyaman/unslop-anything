@@ -133,6 +133,10 @@ test("record reads native handlers, test tags and routes", () => {
   // SwiftUI's trailing closure action saves the same entry as action: (issue #1411)
   const trailing = 'Button("Save") { viewModel.save() }\nButton {\n  viewModel.logOut()\n} label: {\n  Text("Log out")\n}\nButton("Empty") {}\nButton(action: viewModel.reset) { Text("Reset") }\n';
   assert.deepStrictEqual(values(trailing, "a.swift"), ["handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);
+  // SwiftUI's .onSubmit and .refreshable handlers (issue #1556); a plain
+  // refreshable flag is not a handler and stays quiet
+  const swiftui = 'TextField("Search", text: $query)\n  .onSubmit { viewModel.search() }\nList(viewModel.results) { Text($0.name) }\n  .refreshable { await viewModel.reload() }\nButton("Clear") { viewModel.clear() }\nlet refreshable = true\n';
+  assert.deepStrictEqual(values(swiftui, "SearchView.swift"), ["handler action viewModel.clear", "handler onSubmit viewModel.search", "handler refreshable viewModel.reload"]);
   const started = Date.now();
   for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000)]) extract(src, "a.dart");
   for (const src of ["Button(".repeat(100000), "Button {".repeat(100000), 'Button("a") { '.repeat(50000), "Button((".repeat(100000)]) extract(src, "a.swift");
