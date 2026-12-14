@@ -756,11 +756,13 @@ test("oops-error flags 'Something has gone wrong' and 'Something\\'s gone wrong'
     "export const B = () => <p>Something's gone wrong.</p>;",
     "export const C = () => <p>Something\u2019s gone wrong.</p>;",
     "export const D = () => <p>Something went wrong.</p>;",
+    "export const E = () => <p>There's been an error.</p>;",
+    "export const F = () => <p>There has been a problem.</p>;",
     "",
   ].join("\n");
   assert.deepStrictEqual(
     scanSource(src, "ErrorState.tsx").filter((f) => f.rule === "oops-error").map((f) => f.line),
-    [1, 2, 3, 4],
+    [1, 2, 3, 4, 5, 6],
   );
   // Existing carve-outs apply to the new variants too.
   assert.deepStrictEqual(
