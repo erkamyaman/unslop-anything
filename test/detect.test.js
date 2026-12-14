@@ -12035,6 +12035,19 @@ test("fixed-text-size catches Android style items with fixed dp sizes (issue #46
   // The same units as the attribute form.
   assert.deepStrictEqual(lines('    <item name="android:textSize">12dip</item>'), [3]);
   assert.deepStrictEqual(lines('    <item name="android:textSize">12px</item>'), [3]);
+  assert.deepStrictEqual(lines('    <item name="android:textSize">9pt</item>'), [3]);
+  assert.deepStrictEqual(lines('    <item name="android:textSize">3mm</item>'), [3]);
+  assert.deepStrictEqual(lines('    <item name="android:textSize">0.12in</item>'), [3]);
+  assert.deepStrictEqual(
+    scanSource('<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:textSize="9pt" />\n', "layout.xml")
+      .filter((f) => f.rule === "fixed-text-size").map((f) => f.line),
+    [1],
+  );
+  assert.deepStrictEqual(
+    scanSource('<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:textSize="14sp" />\n', "layout.xml")
+      .filter((f) => f.rule === "fixed-text-size"),
+    [],
+  );
   // Whitespace around the value, whitespace before ">" and single-quoted names.
   assert.deepStrictEqual(lines('    <item name="android:textSize"> 12dp </item>'), [3]);
   assert.deepStrictEqual(lines('    <item name="android:textSize" >12dp</item>'), [3]);
