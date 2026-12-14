@@ -22,14 +22,40 @@ Options:
   --file <path>   where the record lives (default .unslop-anything/wiring.json)
   --json          print the result as JSON`;
 
+// index just past the ")" matching the "(" at `at`, or -1; bounded so hostile input cannot stall record
+function closeParen(text, at) {
+  let depth = 0;
+  let quote = "";
+  for (let i = at; i < text.length && i < at + 4000; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    } else if (ch === "(") {
+      depth++;
+    } else if (ch === ")" && --depth === 0) {
+      return i + 1;
+    }
+  }
+  return -1;
+}
+
 function callee(expression) {
-  const body = expression
+  let body = expression
     .trim()
     .replace(/^async\s+/, "")
     .replace(/^(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{?\s*/, "")
     .replace(/^function\s*\w*\s*\([^()]*\)\s*\{\s*/, "")
     .replace(/^\{\s*/, "")
     .replace(/^(?:await|return|void)\s+/, "");
+  // #1555: a conditional body names the call inside it, not the if: { if (enabled) { vm.open() } }
+  while (/^if\s*\(/.test(body)) {
+    const end = closeParen(body, body.indexOf("("));
+    if (end === -1) break;
+    body = body.slice(end).replace(/^\s*(?:\{\s*)?/, "").replace(/^return(?:@[A-Za-z_$][\w$]*)?\s*;\s*/, "").replace(/^(?:await|return|void)\s+/, "");
+  }
   // #1412: a Kotlin method reference keeps its method, vm::save and ::logOut
   const ref = /^((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*)/.exec(body);
   if(ref) {
@@ -192,7 +218,22 @@ function extract(text, file) {
     // #1433: Compose fields, switches and dialogs take onValueChange, onCheckedChange and onDismissRequest
     // #1555: Compose rows take Modifier.clickable { ... }, and combinedClickable takes onLongClick
     each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
-      const at = m.index + m[0].length;
+      let at = m.index + m[0].length;
+      if (m[1] === "clickable" || m[1] === "onLongClick") {
+        // #1555: clickable is the Modifier call (Modifier.clickable { ... }), not a plain name like a Boolean parameter
+        if (m[1] === "clickable" && !/\.\s*$/.test(code.slice(Math.max(0, m.index - 20), m.index))) return;
+        if (code[at] === "(" && !/[:=]/.test(m[0])) {
+          // skip a balanced argument list, nested parens included, to reach the trailing lambda;
+          // the named onClick form is recorded once, as onClick, so clickable leaves it alone
+          const end = closeParen(code, at);
+          if (end === -1 || (m[1] === "clickable" && /\bonClick\s*=/.test(code.slice(at, end)))) return;
+          at = end;
+          while (at < code.length && /\s/.test(code[at])) at++;
+          if (code[at] !== "{") return;
+        } else if (m[1] === "clickable" && code[at] !== "{") {
+          return;
+        }
+      }
       const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
       if (name && !/^(?:true|false|null|nil)$/.test(name)) add("handler", `${m[1]} ${name}`, m.index);
