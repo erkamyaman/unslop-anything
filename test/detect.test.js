@@ -9828,6 +9828,10 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   assert.deepStrictEqual(pulse(".spinner { animation: var(--animate-spin); }\n", "a.css"), []);
   assert.deepStrictEqual(pulse(".badge { animation: var(--my-animation); }\n", "a.css"), []);
   assert.deepStrictEqual(pulse(".badge { animation: var(--animate-ping-slow); }\n", "a.css"), []);
+  // Custom property names are case-sensitive: --animate-PING is not Tailwind's
+  // --animate-ping, while the var() function name itself is case-insensitive.
+  assert.deepStrictEqual(pulse(".badge { animation: var(--animate-PING); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".badge { animation: VAR(--animate-ping); }\n", "a.css"), ["decorative-pulse"]);
 });
 
 test("decorative-pulse reads a Tailwind arbitrary animate-[...] value that names a looping keyframe (issue #1202)", () => {

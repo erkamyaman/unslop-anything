@@ -2056,8 +2056,10 @@ function animationShorthand(value) {
     const tokens = cssTokens(item);
     // Tailwind v4 writes its looping animations as theme variables (#1567):
     // var(--animate-ping) is "ping 1s cubic-bezier(0, 0, 0.2, 1) infinite".
+    // Custom property names are case-sensitive, so --animate-PING is a different
+    // property; only the var() function name is case-insensitive.
     const themeVar = tokens
-      .map((token) => /^var\(\s*--animate-(pulse|ping|bounce)\s*(?:,[\s\S]*)?\)$/i.exec(token)?.[1].toLowerCase())
+      .map((token) => /^[vV][aA][rR]\(\s*--animate-(pulse|ping|bounce)\s*(?:,[\s\S]*)?\)$/.exec(token)?.[1])
       .find(Boolean);
     const name = themeVar || tokens.map(decorativeAnimationName).find(Boolean) || null;
     const infinite = Boolean(themeVar) || tokens.some((token) => token.toLowerCase() === "infinite");
