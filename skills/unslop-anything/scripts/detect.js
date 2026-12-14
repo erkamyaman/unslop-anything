@@ -6428,9 +6428,14 @@ const rules = [
       }
       // A Tailwind sheet applies the tile from a class: .feature-icon { @apply flex
       // h-12 w-12 items-center justify-center rounded-lg bg-indigo-100; }. That is
-      // the same tile as the class string in JSX (issue #1569).
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
-        if (isTileClasses(m[0])) hits.push(m.index);
+      // the same tile as the class string in JSX (issue #1569). Only CSS is read (a
+      // stylesheet, or a <style> block in a web file), so "@apply ..." text in a
+      // script string is not a declaration, and one declaration is read whole: it
+      // may wrap across lines and ends at its ; or the rule's }.
+      for (const sheet of stylesheets(code, stack)) {
+        for (const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, sheet.text)) {
+          if (isTileClasses(m[0])) hits.push(sheet.offset + m.index);
+        }
       }
 
       // Mantine's <ThemeIcon> draws the same tile; its default size md is 28px
