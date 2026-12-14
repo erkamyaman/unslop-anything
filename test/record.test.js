@@ -139,6 +139,21 @@ test("record reads native handlers, test tags and routes", () => {
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");
 });
 
+test("record does not rescan unclosed SwiftUI Button actions (issue #1560)", () => {
+  for (const [prefix, count] of [["Button {", 100000], ['Button("a") { ', 50000]]) {
+    const src = prefix.repeat(count) + "\nButton { viewModel.save { done() } }";
+    const started = process.cpuUsage();
+    assert.deepStrictEqual(values(src, "a.swift"), ["handler action viewModel.save"]);
+    // Keep headroom for CI and measure CPU time rather than scheduler delays.
+    const { user, system } = process.cpuUsage(started);
+    assert.ok(user + system < 250_000, `unclosed ${prefix.trimEnd()} actions should not stall record`);
+  }
+
+  const button = (size) => "Button " + "{ viewModel.save()".padEnd(size - 1) + "}";
+  assert.deepStrictEqual(values(button(4000), "a.swift"), ["handler action viewModel.save"]);
+  assert.deepStrictEqual(values(button(4001), "a.swift"), []);
+});
+
 test("record reads the fields form libraries name: Controller, FormField, Field and Form.Item", () => {
   const fields = (src, file = "Signup.tsx") => extract(src, file).filter((i) => i.kind === "field").map((i) => i.value);
   for(const src of [
@@ -219,6 +234,9 @@ test("record --check without a record, an unknown option, and a missing target a
     const noFile = run(root, ["--file"]);
     assert.strictEqual(noFile.status, 1);
     assert.match(noFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);
+    const emptyFile = run(root, ["--file="]);
+    assert.strictEqual(emptyFile.status, 1);
+    assert.strictEqual(emptyFile.stderr, noFile.stderr);
     const flagAsFile = run(root, ["--check", "--file", "--json"]);
     assert.strictEqual(flagAsFile.status, 1);
     assert.match(flagAsFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);
@@ -270,5 +288,9 @@ test("record runs from the CLI and honours --file", () => {
     assert.strictEqual(out.status, 0, out.stderr);
     assert.ok(fs.existsSync(path.join(root, "w.json")));
     assert.strictEqual(run(root, ["record", "--check", "--file", "w.json"], cliPath).status, 0);
+    const inline = run(root, ["record", "--file=wiring=v1.json", "."], cliPath);
+    assert.strictEqual(inline.status, 0, inline.stderr);
+    assert.ok(fs.existsSync(path.join(root, "wiring=v1.json")));
+    assert.strictEqual(run(root, ["record", "--check", "--file=wiring=v1.json"], cliPath).status, 0);
   });
 });
