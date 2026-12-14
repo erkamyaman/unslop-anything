@@ -3747,7 +3747,7 @@ function cssIconTile(decls, props) {
   const radius = cssPixels(get("border-radius").split(/\s+/)[0]);
   if (!(radius >= 4 && radius < width / 2)) return false;
   if (!/^(?:inline-)?(?:flex|grid)$/.test(get("display"))) return false;
-  if (get("align-items") !== "center" && get("justify-content") !== "center" && get("place-items") !== "center") return false;
+  if (get("align-items") !== "center" && get("justify-content") !== "center" && get("place-items") !== "center" && get("place-content") !== "center") return false;
   return ["background", "background-color", "background-image"].some((prop) => paleTint(get(prop)));
 }
 
@@ -5923,7 +5923,7 @@ const rules = [
         return scopes;
       };
       let exprEnd = -1;
-      for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
+      for (const m of matches(/(?:\b(?:className|class)|\[ngClass\])\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
         if (m.index < exprEnd) continue;
         if (m[1] !== undefined || m[2] !== undefined) {
           if (reveals(m[1] ?? m[2])) found.push(m.index);
