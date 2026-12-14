@@ -4399,6 +4399,15 @@ test("nested-cards reads // and /* in markup text as text, not a comment (issue 
   assert.deepStrictEqual(alts("<p>@php developers press the ` key</p>\n<!-- <img src=hidden> -->\n<img src=live>\n", "index.html"), [3]);
 });
 
+test("an unquoted protocol-relative attribute URL does not hide the rest of the line (issue #1561)", () => {
+  const page = (href) => `<!doctype html><html><head><link rel=icon href=${href}></head><body><h1 class="bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">Ship faster</h1></body></html>`;
+  const found = (src) => scanSource(src, "index.html").map((f) => f.rule).sort();
+  assert.deepStrictEqual(found(page("//cdn.example.com/favicon.ico")), found(page('"//cdn.example.com/favicon.ico"')));
+  assert.ok(found(page("//cdn.example.com/favicon.ico")).includes("slop-gradient"));
+  // Quiet case: the same classes inside a script comment stay hidden.
+  assert.deepStrictEqual(found('<script>// bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent\n</script>'), []);
+});
+
 test("comments in Liquid CSS and JS assets stay comments (issue #1538)", () => {
   const rules = (src, file) => scanSource(src, file).map((f) => f.rule);
   const gradient = "linear-gradient(90deg, #7c3aed, #db2777)";

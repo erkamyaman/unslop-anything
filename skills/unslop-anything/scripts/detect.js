@@ -352,8 +352,9 @@ function blankComments(text, stack, file = "") {
         codeEnd = end === -1 ? text.length : end + close.length;
       }
     }
-    // Issue #1538: in markup text (not a tag, script, style or {expression}) // and /* are plain text.
-    if (c === "/" && (next === "/" || next === "*") && web && i >= frontmatterEnd && i >= codeEnd && !inRaw && !inTag && braces === 0) {
+    // Issue #1538: in markup text (not a script, style or {expression}) // and /* are plain text.
+    // Issue #1561: the same holds inside a tag, where // can start an unquoted attribute value.
+    if (c === "/" && (next === "/" || next === "*") && web && i >= frontmatterEnd && i >= codeEnd && !inRaw && braces === 0) {
       i += 2;
       continue;
     }
