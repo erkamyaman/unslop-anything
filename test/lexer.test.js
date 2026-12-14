@@ -153,6 +153,11 @@ test("web comments are blanked in one pass and strings keep their content", () =
   assert.deepStrictEqual(rulesAt(url, "a.html", "img-no-alt"), [2]);
   const twice = blankComments("a://* c */\nb", "js");
   assert.strictEqual(blankComments(twice, "js"), twice);
+  // Issue #1561: // inside a tag is an unquoted attribute value, not a comment.
+  assert.strictEqual(blankComments("<link href=//cdn.example.com/a.ico><p>b</p>", "web"), "<link href=//cdn.example.com/a.ico><p>b</p>");
+  // Quiet cases: comments in script/style blocks and {...} expressions still blank.
+  assert.ok(!blankComments("<script>// gone\n/* gone */</script><style>/* gone */</style>", "web").includes("gone"));
+  assert.ok(!blankComments("<p>{x // gone\n}</p><div title={x /* gone */}></div>", "web").includes("gone"));
 });
 
 test("a log call that opened on an earlier line still hides its message", () => {
