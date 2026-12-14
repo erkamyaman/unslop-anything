@@ -4243,7 +4243,7 @@ const rules = [
           if(close > open) cvaScopes.push([open, close]);
         }
 
-        for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        for (const m of matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, code)) {
           const tw = twAccent(m[0]);
           if (!tw) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
