@@ -1323,6 +1323,13 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
     [":root { --primary-600: #6d28d9; }\n", "tokens.scss"],
     [".btn-primary { background: #7c3aed; color: #fff; }\n", "site.css"],
     [":root { --x: #6366f1; }\n.cta { background-color: var(--x); }\n", "site.css", 2],
+    [".btn-primary { background-color: var(--color-indigo-600); }\n", "app.css"],
+    [":root { --primary: var(--color-violet-600); }\n", "theme.css"],
+    [":root { --accent: var(--color-purple-700); }\n", "theme.css"],
+    [":root { --brand: var(--color-indigo-500); }\n", "theme.css"],
+    [".btn-primary { background-color: theme(colors.indigo.600); }\n", "legacy.css"],
+    [".btn-primary { background-color: theme('colors.violet.500'); }\n", "legacy.css"],
+    [".btn-primary { background-color: theme(--color-indigo-600); }\n", "v4.css"],
     ['<html><head><meta name="theme-color" content="#4f46e5"></head></html>\n', "index.html"],
     ['<meta content="#9333ea" name="theme-color" />\n', "index.html"],
     ['<button className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
@@ -1346,6 +1353,9 @@ test("default-accent stays quiet on gradients, blobs, other blues, one-off color
     [".hero { background: linear-gradient(90deg, #4f46e5, #ec4899); }\n", "site.css"],
     [":root { --primary: linear-gradient(90deg, #4f46e5, #7c3aed); }\n", "site.css"],
     [":root { --primary: #2563eb; --accent: #0f766e; }\n", "theme.css"],
+    [".btn-primary { background-color: var(--color-blue-600); }\n", "app.css"],
+    [".btn-primary { background-color: var(--color-indigo-100); }\n", "app.css"],
+    [":root { --color-indigo-600: #6b7280; }\n.btn-primary { background-color: var(--color-indigo-600); }\n", "app.css"],
     [":root { --primary: #312e81; }\n", "theme.css"],
     [":root { --accent-soft: #6366f1; --primary-foreground: #4f46e5; --brand-pink: #7c3aed; }\n", "theme.css"],
     [".chart-series-3 { fill: #4f46e5; }\n.badge { color: #7c3aed; }\n", "charts.css"],
@@ -1393,6 +1403,19 @@ test("token-sprawl reads the arbitrary radii and weights in @apply", () => {
   assert.deepStrictEqual(linesFor("token-sprawl", declared, "site.css"), []);
   assert.deepStrictEqual(linesFor("token-sprawl", declared + ".card { @apply rounded-[4px_6px]; }\n", "site.css"), [8]);
   assert.deepStrictEqual(linesFor("token-sprawl", declared + ".card { @apply rounded-[4px/6px]; }\n", "site.css"), [8]);
+});
+
+test("token-sprawl reads the weight in the font shorthand", () => {
+  const rows = ["300 12px/1.4", "400 16px/1.5", "500 14px/1.4", "600 14px/1", "700 24px/1.2", "800 48px/1.1", "italic 650 32px/1"];
+  const sheet = (list) => list.map((r, i) => `.t${i} { font: ${r} system-ui, sans-serif; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", sheet(rows), "site.css"), [7]);
+  // bold counts as 700, and the shorthand shares its count with font-weight
+  const mixed = sheet(["300 12px/1.4", "400 16px/1.5", "500 14px/1.4", "bold 14px/1"]) + ".a { font-weight: 600; }\n.b { font-weight: 650; }\n.c { font-weight: 800; }\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", mixed, "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", sheet(rows.map((r) => "normal " + r)), "site.css"), [7]);
+  // six weights, a size-only shorthand and a system font keep it under the limit
+  const quiet = sheet(rows.slice(0, 6)) + ".s { font: 16px/1.5 serif; }\n.m { font: menu; }\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", quiet, "site.css"), []);
 });
 
 test("token-sprawl stays quiet on a real scale, pills, font files and repeats", () => {
