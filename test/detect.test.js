@@ -3573,6 +3573,10 @@ test("hover-only does not combine classes from separate elements", () => {
     <span className="group-hover:opacity-100">Actions</span>
   `;
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(
+    scanSource("<div [ngClass]=\"{ 'opacity-0 group-hover:opacity-100': active }\">x</div>\n", "card.component.html", { kind: "mobile" }).map((f) => f.rule),
+    ["hover-only"],
+  );
 });
 
 test("hover-only stays quiet when :hover sits inside @media (hover: hover) (issue #455)", () => {

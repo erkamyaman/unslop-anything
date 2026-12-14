@@ -5899,7 +5899,7 @@ const rules = [
         return scopes;
       };
       let exprEnd = -1;
-      for (const m of matches(/\b(?:className|class)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
+      for (const m of matches(/(?:\b(?:className|class)|\[ngClass\])\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
         if (m.index < exprEnd) continue;
         if (m[1] !== undefined || m[2] !== undefined) {
           if (reveals(m[1] ?? m[2])) found.push(m.index);
