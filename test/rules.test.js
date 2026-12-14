@@ -428,6 +428,8 @@ const hostile = [
   ["unverified-claim", "js", "<p>" + repeat("1.1 times ", 300000)],
   ["accent-word", "js", repeat("<span className={`font-semibold ${", 300000)],
   ["tracked-caps-label", "css", "@apply " + repeat("tracking-wide ", 300000), "app.css"],
+  ["decorative-blob", "css", repeat("@apply ", 300000), "app.css"],
+  ["decorative-blob", "css", repeat('"a" @apply x; ', 300000), "app.css"],
   ["token-sprawl", "css", "@apply " + repeat("rounded-[", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
