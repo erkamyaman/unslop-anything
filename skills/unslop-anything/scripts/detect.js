@@ -4298,6 +4298,22 @@ const rules = [
             break;
           }
         }
+
+        for(const m of matches(/(?<![\w$-])["']?(?:backgroundColor|background)["']?\s*:\s*["'`]([^"'`\n]{3,40})["'`]/, code)) {
+          if(accent(m[1]) && inActionTag(m.index)) {
+            hits.push(m.index);
+            break;
+          }
+        }
+
+        for(const m of matches(/(?<![\w-])style\s*=\s*(["'])([^"'\n]*)\1/i, code)) {
+          if(!inActionTag(m.index)) continue;
+
+          if(cssDeclarations(m[2]).some(([prop, value]) => /^background(?:-color)?$/.test(prop) && accent(value))) {
+            hits.push(m.index);
+            break;
+          }
+        }
       }
       return hits.length ? [Math.min(...hits)] : [];
     },
@@ -5939,7 +5955,7 @@ const rules = [
       for (const m of matches(/(?:\b(?:className|class)|\[ngClass\])\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/, code)) {
         if (m.index < exprEnd) continue;
         if (m[1] !== undefined || m[2] !== undefined) {
-          if (reveals(m[1] ?? m[2])) found.push(m.index);
+          if (branchScopes(m[1] ?? m[2]).some(reveals)) found.push(m.index);
           continue;
         }
         const open = m.index + m[0].length - 1;
