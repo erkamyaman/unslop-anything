@@ -116,7 +116,8 @@ function closureBody(code, at) {
   return code.slice(at + head[0].length, at + 200);
 }
 
-function routeTagProps(code, from) {
+function routeTagProps(code, from, prop = "path") {
+  const propRe = new RegExp(String.raw`\b${prop}\s*=\s*$`);
   let top = "";
   let depth = 0;
   let q = "";
@@ -142,7 +143,7 @@ function routeTagProps(code, from) {
     }
 
     if(ch === '"' || ch === "'" || ch === "`") {
-      keepQ = (depth === 0 && /\bpath\s*=\s*$/.test(top)) || keepBrace;
+      keepQ = (depth === 0 && propRe.test(top)) || keepBrace;
       if(keepQ) top += ch;
       q = ch;
       continue;
@@ -150,7 +151,7 @@ function routeTagProps(code, from) {
 
     if(ch === "{") {
       if(depth === 0) {
-        keepBrace = /\bpath\s*=\s*$/.test(top);
+        keepBrace = propRe.test(top);
       }
 
       if(keepBrace) top += ch;
@@ -227,7 +228,21 @@ function extract(text, file) {
   }
 
   // react-hook-form's Controller, shadcn's FormField, Formik's Field and Ant Design's Form.Item name the field too
-  each(/<(?:(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|Checkbox|Radio|Switch)\b|(?:FormField|Controller|Field|FastField|Form\.Item|a-form-item)\b(?![.-]))[^<>]*?\bname\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("field", m[1], m.index));
+  let fieldUnclosed = false;
+  let fieldEnd = -1;
+  each(/<(?:(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|Checkbox|Radio|Switch)\b|(?:FormField|Controller|Field|FastField|Form\.Item|a-form-item)\b(?![.-]))/, (m) => {
+    if(fieldUnclosed || m.index < fieldEnd) return;
+
+    const tag = routeTagProps(code, m.index + m[0].length, "name");
+    if(!tag) {
+      fieldUnclosed = true;
+      return;
+    }
+
+    fieldEnd = tag.end;
+    const f = /(?:^|\s)name\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/.exec(tag.top);
+    if(f) add("field", f[1], m.index);
+  });
   each(/(?<![\w-])(?:formControlName|v-model(?:\.[\w]+)?|\[\(ngModel\)\]|bind:value|bind:checked)\s*=\s*\{?\s*["'`]?([\w$.[\]]+)/, (m) => add("field", m[1], m.index));
   each(/\bregister\(\s*["'`]([^"'`]+)["'`]/, (m) => add("field", m[1], m.index));
 

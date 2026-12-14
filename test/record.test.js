@@ -41,6 +41,10 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
     values('<Route element={<Orders path="/fake" />} path="/orders" />\n<Route loader={() => load()} path={"/billing"} />\n<Route title="path=\'/nope\'" path="/settings" />\n', "a.tsx"),
     ["route /billing", "route /orders", "route /settings"],
   );
+  assert.deepStrictEqual(
+    values('<input onChange={(e) => setEmail(e.target.value)} name="email" />\n<input type="text" /><span name="other"></span>\n', "a.tsx"),
+    ["field email", "handler onChange setEmail"],
+  );
   const started = Date.now();
   for (const src of ["<Route ".repeat(100000), "<Route x ".repeat(60000) + ">"]) extract(src, "a.tsx");
   assert.ok(Date.now() - started < 2000, "hostile Route tags should not stall record");
