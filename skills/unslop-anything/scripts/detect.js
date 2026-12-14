@@ -2109,7 +2109,7 @@ function loadingCssMotion(code, stack) {
       const selector = m[0].slice(0, m[0].indexOf("{"));
       if (!isLoadingCssSelector(selector)) continue;
       const bodyAt = sheet.offset + m.index + m[0].indexOf("{") + 1;
-      for (const a of matches(/\banimation\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b/, body)) {
+      for (const a of matches(/\banimation\s*:\s*["'`]?(?!none\b)(?:[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|[^;"'`\n]{0,500}?\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\))/, body)) {
         animations.add(bodyAt + a.index);
       }
       for (const a of matches(/\banimation-name\s*:/, body)) animations.add(bodyAt + a.index);
@@ -6746,7 +6746,7 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      for (const m of matches(/@keyframes\b|(?<![\w$])(["']?)animation\1\s*:\s*["'`]?(?!none\b)[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
+      for (const m of matches(/@keyframes\b|(?<![\w$])(["']?)animation\1\s*:\s*["'`]?(?!none\b)(?:[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|[^;"'`\n]{0,500}?\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\))|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;

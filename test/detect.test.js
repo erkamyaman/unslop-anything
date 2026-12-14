@@ -2189,6 +2189,13 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(scanSource('<div className="h-4 w-32 animate-pulse rounded bg-zinc-200" />', "a.tsx"), []);
   // A non-skeleton pulse still counts (and still trips decorative-pulse).
   assert.deepStrictEqual(scanSource('<span className="animate-pulse bg-emerald-400" />', "a.tsx").map((f) => f.rule), ["decorative-pulse", "reduced-motion"]);
+  // Tailwind v4 CSS theme variables: --animate-bounce counts, --animate-spin and unrelated vars stay quiet.
+  assert.deepStrictEqual(reducedOnly(".scrollHint { animation: var(--animate-bounce); }\n", "Hero.module.css").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-spin); }\n", "Spinner.module.css"), []);
+  assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-none); }\n", "None.module.css"), []);
+  assert.deepStrictEqual(reducedOnly(".icon { animation: var(--my-anim); }\n", "Other.module.css"), []);
+  assert.deepStrictEqual(reducedOnly(".spinner { animation: var(--animate-pulse); }\n", "Loader.module.css"), []);
+  assert.deepStrictEqual(reducedOnly("@media (prefers-reduced-motion: reduce) { .scrollHint { animation: none; } }\n.scrollHint { animation: var(--animate-bounce); }\n", "Hero.module.css"), []);
   // A plain transition is not an animation.
   assert.deepStrictEqual(scanSource(".b { transition: color .2s; }\n", "a.css"), []);
   assert.deepStrictEqual(scanSource(".modal { animation: none; }\n", "a.css"), []);
