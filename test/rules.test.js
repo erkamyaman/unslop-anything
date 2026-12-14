@@ -697,8 +697,12 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     ['<Stack borderLeftWidth="3px" borderLeftColor="teal.400" p={4}>x</Stack>', "Card.tsx"],
     ['<Card borderLeftWidth={4} borderColor="blue.500" borderRadius="xl">x</Card>', "Card.tsx"],
     ["<Box\n  borderLeft='5px solid'\n  borderLeftColor='#10b981'\n  padding={4}\n>x</Box>", "Card.tsx"],
+    // Tailwind classes in a stylesheet's @apply (issue #1568)
+    [".feature-card {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"],
+    [".panel { @apply border-t-4 border-indigo-500 bg-white p-6; }\n", "app.css"],
   ];
   for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
+  assert.deepStrictEqual(linesFor("edge-stripe", ".feature-card {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"), [2]);
   assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
   const chakra = 'import { Box, Text } from "@chakra-ui/react";\nexport const Card = () => (\n  <Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">\n    <Text>Ship faster</Text>\n  </Box>\n);\nexport const Plain = () => (\n  <div style={{ borderLeft: "4px solid #7c3aed", borderRadius: 12, padding: 24, background: "white" }}>\n    Ship faster\n  </div>\n);\n';
   assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
@@ -748,6 +752,12 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     ['<Box borderLeft="4px solid" borderColor="purple.500" ml={3}>x</Box>', "Card.tsx"],
     ['<Box borderLeft="4px solid" borderColor="blue.500" pl={6} ml={3}>x</Box>', "History.tsx"],
     ['<Box borderLeftWidth="4px" borderLeftColor="teal.400" borderRadius="lg" p={4} role="alert">x</Box>', "Card.tsx"],
+    // Tailwind classes in a stylesheet's @apply (issue #1568)
+    [".alert {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"],
+    [".callout { @apply rounded-xl border-l-4 border-violet-500 bg-white p-6; }\n", "app.css"],
+    ["blockquote { @apply rounded-xl border-l-4 border-violet-500 bg-white p-6; }\n", "app.css"],
+    [".rail { @apply border-l-4 border-violet-500; }\n", "app.css"],
+    [".card { @apply rounded-xl border-l-4 border-gray-300 bg-white p-6; }\n", "app.css"],
   ];
   for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
 });
