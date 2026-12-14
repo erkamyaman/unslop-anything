@@ -4267,24 +4267,34 @@ const rules = [
           if(close > open) cvaScopes.push([open, close]);
         }
 
+        const inActionTag = (at) => {
+          const winStart = Math.max(0, at - 300);
+          const before = code.slice(winStart, at);
+          const owner = [...matches(/<(button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])/, before)].pop();
+          if(!owner) return false;
+
+          const end = jsxTagEnd(code, winStart + owner.index + 1);
+
+          return end === -1 || end >= at;
+        };
+
         for (const m of matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, code)) {
           const tw = twAccent(m[0]);
           if (!tw) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
           if(!isAction && cvaScopes.some(([s, e]) => m.index > s && m.index < e)) isAction = true;
 
-          if(!isAction) {
-            const winStart = Math.max(0, m.index - 300);
-            const before = code.slice(winStart, m.index);
-            const owner = [...matches(/<(button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])/, before)].pop();
-            if(owner) {
-              const end = jsxTagEnd(code, winStart + owner.index + 1);
-              isAction = end === -1 || end >= m.index;
-            }
-          }
+          if(!isAction) isAction = inActionTag(m.index);
 
           if(isAction) {
             hits.push(m.index + 1 + tw.index);
+            break;
+          }
+        }
+
+        for(const m of matches(/(?<=[\s<])(?:class:|\[class\.)([^\s=/>\]]+)/, code)) {
+          if(twAccent(m[1]) && inActionTag(m.index)) {
+            hits.push(m.index);
             break;
           }
         }

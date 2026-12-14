@@ -1366,6 +1366,8 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
     ['<span className="btn bg-[#4f46e5] text-white">Go</span>\n', "Hero.tsx"],
     ['<template><button :class="[\'bg-indigo-600\', size]">Save</button></template>\n', "Btn.vue"],
     ['<button [ngClass]="{ \'bg-violet-600\': primary }">Save</button>\n', "btn.component.html"],
+    ['<button class:bg-indigo-600={primary}>Save</button>\n', "Btn.svelte"],
+    ['<a [class.bg-violet-600]="primary" href="/go">Go</a>\n', "btn.component.html"],
     ['<button className="bg-[rgb(79,70,229)] text-white">Save</button>\n', "Rgb.tsx"],
     ['<button className="bg-[hsl(243,75%,59%)] text-white">Save</button>\n', "Hsl.tsx"],
     ['<button className="bg-[oklch(51.1%_0.262_276.966)] text-white">Save</button>\n', "Oklch.tsx"],
