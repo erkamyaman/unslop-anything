@@ -7271,6 +7271,32 @@ test("glass-everywhere counts SwiftUI Material static members (issue #746)", () 
   );
 });
 
+test("a wrapped @apply is read on its second line (issues #1666, #1667)", () => {
+  const rules = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
+  // The directive runs to its semicolon or brace, so a class on the next line counts.
+  assert.ok(rules(".dot { @apply animate-pulse\n  delay-75; }\n").includes("decorative-pulse"));
+  assert.ok(rules(".btn { @apply outline-none\n  ring-2; }\n").includes("focus-removed"));
+  assert.ok(rules(".e { @apply uppercase\n  tracking-widest; }\n").includes("tracked-caps-label"));
+  assert.ok(rules(".h { @apply font-black\n  italic; }\n").includes("heavy-weight"));
+  assert.ok(rules(".b { @apply absolute rounded-full\n  bg-purple-500 blur-3xl; }\n").includes("decorative-blob"));
+  assert.ok(rules(".g { @apply bg-gradient-to-r\n  from-purple-500 to-indigo-500; }\n").includes("slop-gradient"));
+  // A clean rule stays quiet, and the one-line form still reports.
+  assert.deepStrictEqual(rules(".x { color: red; }\n"), []);
+  assert.ok(rules(".dot { @apply animate-pulse; }\n").includes("decorative-pulse"));
+  // A directive wrapped across lines is read only in a stylesheet: in HTML markup the line still
+  // ends it (review).
+  assert.deepStrictEqual(scanSource("@apply\nanimate-ping\n", "a.html", { kind: "web" }).map((f) => f.rule), []);
+  const styleBlock = "<template><div /></template>\n<style>\n.badge { @apply rounded-full\n  animate-pulse; }\n.btn { @apply rounded-md\n  focus:outline-none; }\n.eyebrow { @apply text-xs\n  uppercase tracking-widest; }\n.dot { @apply absolute\n  h-2 w-2 rounded-full bg-green-500; }\n</style>\n";
+  assert.deepStrictEqual(
+    scanSource(styleBlock, "A.vue", { kind: "web" }).map((f) => `${f.rule}:${f.line}`).sort(),
+    ["decorative-pulse:3", "focus-removed:6", "reduced-motion:3", "status-dot:9", "tracked-caps-label:7"],
+  );
+  assert.deepStrictEqual(scanSource("<p>@apply uppercase\ntracking-widest</p>\n<p>@apply rounded-full\nh-2 w-2 bg-green-500</p>\n", "a.html", { kind: "web" }), []);
+  // The focus replacement capture spans the same directive, so a wrapped ring-2 keeps the focus.
+  assert.deepStrictEqual(rules(".btn:focus { @apply\n  outline-none ring-2; }\n"), []);
+  assert.ok(rules(".btn:focus { @apply\n  outline-none; }\n").includes("focus-removed"));
+});
+
 test("tracked-caps-label reads a prop string spacing", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.1em">Features</Text>\n'), ["tracked-caps-label"]);
