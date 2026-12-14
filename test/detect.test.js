@@ -12291,6 +12291,25 @@ test("decorative-blob reads shadcn theme colors like bg-primary/20 (issue #712)"
   assert.deepStrictEqual(blobLines(blob("bg-primary/20", "blur-sm")), []);
 });
 
+test("decorative-blob reads a blob split across the strings of one cn() call", () => {
+  const blobLines = (call) =>
+    scanSource(
+      `import { cn } from "@/lib/utils";\nexport const Hero = () => (\n  <section className="relative">\n    <div className={${call}} />\n  </section>\n);\n`,
+      "Hero.tsx",
+      { kind: "web" },
+    )
+      .filter((f) => f.rule === "decorative-blob")
+      .map((f) => f.line);
+  // Reported once per call, on the call's line.
+  assert.deepStrictEqual(blobLines('cn("pointer-events-none absolute -top-40 h-96 w-96 rounded-full blur-3xl", "bg-primary/20")'), [4]);
+  assert.deepStrictEqual(blobLines('clsx("absolute h-72 w-72 rounded-full", "bg-[#8b5cf6]/30 blur-3xl")'), [4]);
+  assert.deepStrictEqual(blobLines('twMerge("absolute rounded-full blur-3xl", "bg-gradient-to-tr from-sky-400 to-emerald-400", "opacity-30")'), [4]);
+  // Quiet: a neutral color, a small blur, or no positioning anywhere in the call.
+  assert.deepStrictEqual(blobLines('cn("absolute h-96 w-96 rounded-full blur-3xl", "bg-muted")'), []);
+  assert.deepStrictEqual(blobLines('cn("absolute h-96 w-96 rounded-full blur-sm", "bg-primary/20")'), []);
+  assert.deepStrictEqual(blobLines('cn("h-96 w-96 rounded-full blur-3xl", "bg-primary/20")'), []);
+});
+
 test("decorative-blob reads an arbitrary Tailwind background color", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<div className="absolute h-72 w-72 rounded-full bg-[#8b5cf6] blur-3xl" />\n'), ["decorative-blob"]);
