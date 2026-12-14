@@ -125,11 +125,26 @@ test("record reads native handlers, test tags and routes", () => {
   const compose = "OutlinedTextField(value = vm.email, onValueChange = { vm.updateEmail(it) })\nSwitch(checked = vm.alerts, onCheckedChange = { vm.toggleAlerts(it) })\nAlertDialog(onDismissRequest = onDismiss, confirmButton = {})\n";
   assert.deepStrictEqual(values(compose, "a.kt"), ["handler onCheckedChange vm.toggleAlerts", "handler onDismissRequest onDismiss", "handler onValueChange vm.updateEmail"]);
   const composeStarted = Date.now();
-  for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000)]) extract(src, "a.kt");
+  for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000), "Modifier.clickable(".repeat(100000), "onLongClick(".repeat(100000), 'x.clickable("'.repeat(100000)]) extract(src, "a.kt");
   assert.ok(Date.now() - composeStarted < 2000, "hostile Compose handlers should not stall record");
+  // Compose Modifier.clickable's trailing lambda and combinedClickable's onLongClick (issue #1555)
+  const clickable = "Row(Modifier.clickable { vm.open() }) { Text(\"Order 42\") }\nBox(Modifier.combinedClickable(onClick = { vm.open() }, onLongClick = { vm.showMenu() }))\n";
+  assert.deepStrictEqual(values(clickable, "a.kt"), ["handler clickable vm.open", "handler onClick vm.open", "handler onLongClick vm.showMenu"]);
+  // the named onClick form is saved once, as onClick, not again as clickable
+  assert.deepStrictEqual(values("Row(Modifier.clickable(onClick = { vm.open() })) { }\nRow(Modifier.clickable(enabled = true, onClick = { vm.open() })) { }\n", "a.kt"), ["handler onClick vm.open", "handler onClick vm.open"]);
+  // a conditional body names the call inside it, not the if (issue #1555)
+  const conditional = "Row(Modifier.clickable { if (enabled) { vm.open() } })\nBox(Modifier.combinedClickable(onClick = { vm.open() }, onLongClick = { if (canShow(order)) vm.showMenu() }))\n";
+  assert.deepStrictEqual(values(conditional, "a.kt"), ["handler clickable vm.open", "handler onClick vm.open", "handler onLongClick vm.showMenu"]);
+  // clickable as a plain name is not the Modifier call, so it stays quiet (issue #1555)
+  assert.deepStrictEqual(values("fun Row(clickable: Boolean) {}\nval clickable: Boolean = true\n", "a.kt"), []);
+  // nested parens in the argument list still reach the trailing lambda (issue #1555)
+  assert.deepStrictEqual(values("Row(Modifier.clickable(enabled = canClick()) { vm.open() })\nRow(Modifier.clickable(enabled = canClick(), onClick = { vm.open() }))\nRow(Modifier.clickable(enabled = canClick(), onClickLabel = \"Open\") { vm.open() })\n", "a.kt"), ["handler clickable vm.open", "handler clickable vm.open", "handler onClick vm.open"]);
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);
+  // Flutter's onFieldSubmitted, onSaved and onRefresh, closure parameters skipped (issue #1557)
+  const forms = "TextFormField(\n  onFieldSubmitted: (_) => _submit(),\n  onSaved: (value) => _saveEmail(value),\n)\nRefreshIndicator(onRefresh: _reload, child: list)\nElevatedButton(onPressed: _submit, child: Text('Sign up'))\nTextFormField(onSaved: (a, b) => _pair(a, b))\nTextFormField(onSaved: (value) { _store(value); })\nRefreshIndicator(onRefresh: () async { await _load(); }, child: list)\n";
+  assert.deepStrictEqual(values(forms, "a.dart"), ["handler onFieldSubmitted _submit", "handler onPressed _submit", "handler onRefresh _load", "handler onRefresh _reload", "handler onSaved _pair", "handler onSaved _saveEmail", "handler onSaved _store"]);
   // SwiftUI's trailing closure action saves the same entry as action: (issue #1411)
   const trailing = 'Button("Save") { viewModel.save() }\nButton {\n  viewModel.logOut()\n} label: {\n  Text("Log out")\n}\nButton("Empty") {}\nButton(action: viewModel.reset) { Text("Reset") }\n';
   assert.deepStrictEqual(values(trailing, "a.swift"), ["handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);
@@ -137,6 +152,21 @@ test("record reads native handlers, test tags and routes", () => {
   for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000)]) extract(src, "a.dart");
   for (const src of ["Button(".repeat(100000), "Button {".repeat(100000), 'Button("a") { '.repeat(50000), "Button((".repeat(100000)]) extract(src, "a.swift");
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");
+});
+
+test("record does not rescan unclosed SwiftUI Button actions (issue #1560)", () => {
+  for (const [prefix, count] of [["Button {", 100000], ['Button("a") { ', 50000]]) {
+    const src = prefix.repeat(count) + "\nButton { viewModel.save { done() } }";
+    const started = process.cpuUsage();
+    assert.deepStrictEqual(values(src, "a.swift"), ["handler action viewModel.save"]);
+    // Keep headroom for CI and measure CPU time rather than scheduler delays.
+    const { user, system } = process.cpuUsage(started);
+    assert.ok(user + system < 250_000, `unclosed ${prefix.trimEnd()} actions should not stall record`);
+  }
+
+  const button = (size) => "Button " + "{ viewModel.save()".padEnd(size - 1) + "}";
+  assert.deepStrictEqual(values(button(4000), "a.swift"), ["handler action viewModel.save"]);
+  assert.deepStrictEqual(values(button(4001), "a.swift"), []);
 });
 
 test("record reads the fields form libraries name: Controller, FormField, Field and Form.Item", () => {
@@ -219,6 +249,9 @@ test("record --check without a record, an unknown option, and a missing target a
     const noFile = run(root, ["--file"]);
     assert.strictEqual(noFile.status, 1);
     assert.match(noFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);
+    const emptyFile = run(root, ["--file="]);
+    assert.strictEqual(emptyFile.status, 1);
+    assert.strictEqual(emptyFile.stderr, noFile.stderr);
     const flagAsFile = run(root, ["--check", "--file", "--json"]);
     assert.strictEqual(flagAsFile.status, 1);
     assert.match(flagAsFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);
@@ -270,5 +303,9 @@ test("record runs from the CLI and honours --file", () => {
     assert.strictEqual(out.status, 0, out.stderr);
     assert.ok(fs.existsSync(path.join(root, "w.json")));
     assert.strictEqual(run(root, ["record", "--check", "--file", "w.json"], cliPath).status, 0);
+    const inline = run(root, ["record", "--file=wiring=v1.json", "."], cliPath);
+    assert.strictEqual(inline.status, 0, inline.stderr);
+    assert.ok(fs.existsSync(path.join(root, "wiring=v1.json")));
+    assert.strictEqual(run(root, ["record", "--check", "--file=wiring=v1.json"], cliPath).status, 0);
   });
 });
