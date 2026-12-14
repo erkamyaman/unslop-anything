@@ -3742,8 +3742,8 @@ function paleTint(value) {
 // flex or grid, on a pale tint. var() values are read from the stylesheet's own definitions.
 function cssIconTile(decls, props) {
   const get = (prop) => resolveCssVars(lastDeclaration(decls, prop) ?? "", props).trim().toLowerCase();
-  const width = cssPixels(get("width"));
-  if (!(width >= 28 && width <= 56) || cssPixels(get("height")) !== width) return false;
+  const width = cssPixels(get("width") || get("inline-size"));
+  if (!(width >= 28 && width <= 56) || cssPixels(get("height") || get("block-size")) !== width) return false;
   const radius = cssPixels(get("border-radius").split(/\s+/)[0]);
   if (!(radius >= 4 && radius < width / 2)) return false;
   if (!/^(?:inline-)?(?:flex|grid)$/.test(get("display"))) return false;
