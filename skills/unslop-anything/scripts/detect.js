@@ -296,6 +296,12 @@ function isSaturated(hex) {
 // and Flutter accent swatches (Colors.purpleAccent, ...).
 const SLOP_COLOR_NAME = /(?:\.|Colors\.|Color\.|\b)(?:system)?(purple|deepPurple|indigo|violet|pink|magenta|fuchsia|rebeccapurple|mediumpurple|blueviolet|darkviolet|darkorchid|mediumorchid|hotpink|deeppink|mediumvioletred)(?:Accent)?\b/i;
 
+// Issue #1665: walk back over just the gap, keeping one character before url( for the word boundary.
+function followsUrlOpen(text, i) {
+  while (i > 0 && /\s/.test(text[i - 1])) i--;
+  return /\burl\($/i.test(text.slice(Math.max(0, i - 5), i));
+}
+
 // Replace comments with spaces, keeping offsets and newlines, so rules never
 // match commented-out code. Strings are kept.
 function blankComments(text, stack, file = "") {
@@ -363,7 +369,7 @@ function blankComments(text, stack, file = "") {
       // protocol-relative URLs in url(...); skip the whole unquoted URL so
       // slashes in its path are not mistaken for a line comment.
       if (text[i - 1] === ":") { i += 2; continue; }
-      if ((stack === "css" || stack === "web") && /\burl\(\s*$/i.test(text.slice(0, i))) {
+      if ((stack === "css" || stack === "web") && followsUrlOpen(text, i)) {
         const end = text.indexOf(")", i + 2);
         i = end === -1 ? text.length : end + 1;
         continue;
