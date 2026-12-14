@@ -428,6 +428,13 @@ const hostile = [
   ["unverified-claim", "js", "<p>" + repeat("1.1 times ", 300000)],
   ["accent-word", "js", repeat("<span className={`font-semibold ${", 300000)],
   ["tracked-caps-label", "css", "@apply " + repeat("tracking-wide ", 300000), "app.css"],
+  ["tracked-caps-label", "css", repeat("@apply ", 300000), "app.css"],
+  ["icon-tile", "css", repeat("@apply ", 300000), "app.css"],
+  ["icon-tile", "web", "<style>" + repeat(".a { @apply rounded-lg ", 300000), "a.vue"],
+  ["edge-stripe", "css", repeat(".a { @apply ", 300000), "app.css"],
+  ["edge-stripe", "css", repeat(".a { @apply border-l-4 x; ", 300000), "app.css"],
+  ["decorative-blob", "css", repeat("@apply ", 300000), "app.css"],
+  ["decorative-blob", "css", repeat('"a" @apply x; ', 300000), "app.css"],
   ["token-sprawl", "css", "@apply " + repeat("rounded-[", 300000)],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
@@ -697,8 +704,16 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     ['<Stack borderLeftWidth="3px" borderLeftColor="teal.400" p={4}>x</Stack>', "Card.tsx"],
     ['<Card borderLeftWidth={4} borderColor="blue.500" borderRadius="xl">x</Card>', "Card.tsx"],
     ["<Box\n  borderLeft='5px solid'\n  borderLeftColor='#10b981'\n  padding={4}\n>x</Box>", "Card.tsx"],
+    // Tailwind classes in a stylesheet's @apply (issue #1568)
+    [".feature-card {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"],
+    [".panel { @apply border-t-4 border-indigo-500 bg-white p-6; }\n", "app.css"],
+    // The card's own @apply still counts when the rule nests another rule.
+    [".card { @apply rounded-xl border-l-4 border-violet-500; &:hover { color: red; } }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid #6366f1; &:hover { color: red; } }\n", "card.css"],
   ];
   for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
+  assert.deepStrictEqual(linesFor("edge-stripe", ".feature-card {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"), [2]);
+  assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  @apply rounded-xl border-l-4 border-violet-500;\n  &:hover { color: red; }\n}\n", "app.css"), [2]);
   assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
   const chakra = 'import { Box, Text } from "@chakra-ui/react";\nexport const Card = () => (\n  <Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">\n    <Text>Ship faster</Text>\n  </Box>\n);\nexport const Plain = () => (\n  <div style={{ borderLeft: "4px solid #7c3aed", borderRadius: 12, padding: 24, background: "white" }}>\n    Ship faster\n  </div>\n);\n';
   assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
@@ -748,6 +763,14 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     ['<Box borderLeft="4px solid" borderColor="purple.500" ml={3}>x</Box>', "Card.tsx"],
     ['<Box borderLeft="4px solid" borderColor="blue.500" pl={6} ml={3}>x</Box>', "History.tsx"],
     ['<Box borderLeftWidth="4px" borderLeftColor="teal.400" borderRadius="lg" p={4} role="alert">x</Box>', "Card.tsx"],
+    // Tailwind classes in a stylesheet's @apply (issue #1568)
+    [".alert {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"],
+    [".callout { @apply rounded-xl border-l-4 border-violet-500 bg-white p-6; }\n", "app.css"],
+    ["blockquote { @apply rounded-xl border-l-4 border-violet-500 bg-white p-6; }\n", "app.css"],
+    [".rail { @apply border-l-4 border-violet-500; }\n", "app.css"],
+    [".card { @apply rounded-xl border-l-4 border-gray-300 bg-white p-6; }\n", "app.css"],
+    // Quoted @apply text is a sample, not classes the rule applies.
+    ['.sample::before { content: "@apply rounded-xl border-l-4 border-violet-500 "; }\n', "app.css"],
   ];
   for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
 });
@@ -1381,6 +1404,33 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
   ];
   for (const [src, file] of yes) assert.ok(flags("icon-tile", src, file), src);
   assert.deepStrictEqual(linesFor("icon-tile", tile(".feature-icon", "#eef2ff"), "site.css"), [1]);
+  // The same tile written with @apply is read like a class string (issue #1569).
+  const applied = (classes) => `.feature-icon {\n  @apply ${classes};\n}\n`;
+  assert.deepStrictEqual(
+    linesFor("icon-tile", applied("flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600"), "app.css"),
+    [2],
+  );
+  for (const classes of [
+    "flex h-12 w-12 items-center justify-center rounded-lg bg-white text-indigo-600",
+    "flex h-12 w-12 rounded-lg bg-indigo-100 text-indigo-600",
+    "flex h-20 w-20 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600",
+    "flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600",
+  ]) assert.deepStrictEqual(linesFor("icon-tile", applied(classes), "app.css"), [], classes);
+  // A wrapped @apply declaration is read through its terminator, reported on the
+  // line the @apply starts on, in a sheet and in a web file's <style> block.
+  const wrapped = ".feature-icon { @apply flex h-12 w-12\n  items-center justify-center rounded-lg bg-indigo-100; }\n";
+  assert.deepStrictEqual(linesFor("icon-tile", wrapped, "app.css"), [1]);
+  assert.deepStrictEqual(linesFor("icon-tile", `<template><div /></template>\n<style>\n${wrapped}</style>\n`, "Hero.vue"), [3]);
+  // "@apply" in script strings is not a CSS declaration: the tile classes split
+  // across two strings do not combine into one, and markup text is not read.
+  assert.deepStrictEqual(
+    linesFor("icon-tile", 'const labels = ["@apply flex h-12 w-12", "items-center justify-center rounded-lg bg-indigo-100"];\n', "labels.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    linesFor("icon-tile", "<template><p>@apply flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-100;</p></template>\n", "Hero.vue"),
+    [],
+  );
 });
 
 test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fills and other sizes", () => {
