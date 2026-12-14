@@ -5,6 +5,8 @@ const fs = require("fs");
 const path = require("path");
 const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments, commentStack } = require("./detect.js");
 
+const BRACE_LIMIT = 4000;
+
 const KINDS = [
   ["link", "links"],
   ["field", "fields"],
@@ -47,7 +49,7 @@ function valueAfter(code, at) {
   if (/^\s*\{/.test(rest)) {
     const open = at + rest.indexOf("{");
     let depth = 0;
-    for (let i = open; i < code.length && i < open + 4000; i++) {
+    for (let i = open; i < code.length && i < open + BRACE_LIMIT; i++) {
       if (code[i] === "{") depth++;
       else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
     }
@@ -55,6 +57,20 @@ function valueAfter(code, at) {
   }
   const bare = /^\s*((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*|[A-Za-z_$][\w$.]*)/.exec(rest);
   return bare ? bare[1] : null;
+}
+
+// #1560: Pair braces once so unclosed Button actions do not rescan each other.
+function braceEnds(code) {
+  const ends = new Map();
+  const opens = [];
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] === "{") opens.push(i);
+    else if (code[i] === "}" && opens.length) {
+      const open = opens.pop();
+      if (i - open < BRACE_LIMIT) ends.set(open, i);
+    }
+  }
+  return ends;
 }
 
 // valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
@@ -190,7 +206,8 @@ function extract(text, file) {
   });
   if (stack === "swift" || stack === "kotlin" || stack === "dart") {
     // #1433: Compose fields, switches and dialogs take onValueChange, onCheckedChange and onDismissRequest
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
+    // #1557: Flutter's TextFormField and RefreshIndicator take onFieldSubmitted, onSaved and onRefresh
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onFieldSubmitted|onSaved|onRefresh|onClick|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
       const at = m.index + m[0].length;
       const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
@@ -200,13 +217,17 @@ function extract(text, file) {
 
   // #1411: SwiftUI's Button("Save") { ... } and Button { ... } label: pass the action as a trailing closure
   if(stack === "swift") {
+    let ends;
     each(/\bButton\s*(\((?:[^()]|\([^()]*\))*\))?\s*(?=\{)/, (m) => {
       if(m[1] && /\baction\s*:/.test(m[1])) {
         return;
       }
 
-      const value = valueAfter(code, m.index + m[0].length);
-      const name = value == null ? null : callee(value);
+      ends ??= braceEnds(code);
+      const open = m.index + m[0].length;
+      const end = ends.get(open);
+      if(end === undefined) return;
+      const name = callee(code.slice(open + 1, end));
       if(name) {
         add("handler", `action ${name}`, m.index);
       }
@@ -290,7 +311,8 @@ function summary(items) {
 }
 
 function main(argv) {
-  const args = [...argv];
+  // #1558: Accept --file=path like --file path, keeping any further "=" in the path.
+  const args = argv.flatMap((arg) => arg.startsWith("--file=") ? ["--file", arg.slice("--file=".length)] : [arg]);
   if (args.includes("--help") || args.includes("-h")) {
     console.log(usage);
     return 0;
