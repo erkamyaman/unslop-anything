@@ -11828,8 +11828,11 @@ test("fixed-text-size reads text-size-adjust: none in a stylesheet", () => {
   const rulesFor = (src, file = "app.css") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("html { -webkit-text-size-adjust: none; }\n"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor("html { text-size-adjust: none; }\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("html { TEXT-SIZE-ADJUST: NONE; }\n"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor("html { text-size-adjust: 100%; }\n"), []);
   assert.deepStrictEqual(rulesFor('<div style={{ WebkitTextSizeAdjust: "none" }} />\n', "App.tsx"), ["fixed-text-size"]);
+  assert.deepStrictEqual(scanSource('const opts = { "allowFontScaling": false };\n', "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
+  assert.deepStrictEqual(scanSource('const opts = { "maxFontSizeMultiplier": 1 };\n', "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor('const Box = styled.div`-webkit-text-size-adjust: none;`;\n', "App.tsx"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor('<div style={{ WebkitTextSizeAdjust: "100%" }} />\n', "App.tsx"), []);
   assert.deepStrictEqual(scanSource('Text("Hi").font(.system(size: 12))\n', "a.swift", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
