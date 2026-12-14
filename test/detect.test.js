@@ -2209,6 +2209,11 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(scanSource('<div className="h-4 w-32 animate-pulse rounded bg-zinc-200" />', "a.tsx"), []);
   // A non-skeleton pulse still counts (and still trips decorative-pulse).
   assert.deepStrictEqual(scanSource('<span className="animate-pulse bg-emerald-400" />', "a.tsx").map((f) => f.rule), ["decorative-pulse", "reduced-motion"]);
+  // Svelte class:animate-* and Angular [class.animate-*] count too (#1652).
+  assert.deepStrictEqual(reducedOnly('<div class:animate-wiggle={failed} class="rounded-lg bg-white p-4">Saved</div>\n', "Toast.svelte").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly('<div [class.animate-wiggle]="failed" class="rounded-lg bg-white p-4">Saved</div>\n', "toast.component.html").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly('<div class:animate-spin={loading} />\n<div class:animate-none={paused} />\n', "Spinner.svelte"), []);
+  assert.deepStrictEqual(reducedOnly('<div class:animate-wiggle={failed} />\n<style>@media (prefers-reduced-motion: reduce) { div { animation: none; } }</style>\n', "Toast.svelte"), []);
   // Tailwind v4 CSS theme variables: --animate-bounce counts, --animate-spin and unrelated vars stay quiet.
   assert.deepStrictEqual(reducedOnly(".scrollHint { animation: var(--animate-bounce); }\n", "Hero.module.css").map((f) => f.line), [1]);
   assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-spin); }\n", "Spinner.module.css"), []);
