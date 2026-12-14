@@ -94,9 +94,10 @@ test("record reads router calls without picking up ordinary push and replace cal
     'history.push("/settings");',
     'Router.push("/a");',
     'router?.push("/b");',
+    'navigate({ to: "/c" });',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /a", "link /b", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
+    "link /a", "link /b", "link /c", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
   ]);
 
   // Flutter's Navigator and go_router (issue #1354)
