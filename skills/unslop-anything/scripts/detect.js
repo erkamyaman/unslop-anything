@@ -8964,23 +8964,30 @@ const rules = [
         }
       }
       for (const sheet of stylesheets(code, stack)) {
-        for (const rule of styleRules(sheet.text)) {
+        for (const rule of styleRules(sheet.text, true)) {
           const selector = [...(rule.parents || []), rule.prelude].join(" ");
           if (!selector || selector.startsWith("@") || EDGE_QUIET_SELECTOR.test(selector)) continue;
-          const body = sheet.text.slice(rule.start, rule.end);
-          const decls = cssDeclarations(body);
+          // The rule's own declarations, without the rules nested in it: a
+          // card that also nests &:hover still draws its own stripe.
+          const segments = rule.ranges.map(([start, end]) => [start, sheet.text.slice(start, end)]);
+          const decls = segments.flatMap(([, body]) => cssDeclarations(body));
           const sides = thickHuedSides(decls);
           if (sides.length === 1 && cssCardBox(decls)) {
-            const at = body.search(new RegExp(`border-${sides[0]}`));
-            hits.push(sheet.offset + rule.start + Math.max(0, at));
+            const side = new RegExp(`border-${sides[0]}`);
+            const found = segments.map(([start, body]) => [start, body.search(side)]).find(([, at]) => at !== -1);
+            hits.push(sheet.offset + (found ? found[0] + found[1] : rule.start));
           }
           // A Tailwind v3 sheet keeps its card classes in @apply, read like a
-          // class string (issue #1568).
-          for (const m of matches(/(?<![\w-])@apply\b([^;{}]*)/, body)) {
-            const tokens = m[1].split(/\s+/).filter(Boolean);
-            const stripe = tailwindStripe(tokens);
-            if (!stripe || !tailwindBox(tokens)) continue;
-            hits.push(sheet.offset + rule.start + m.index + m[0].indexOf(stripe));
+          // class string (issue #1568). Quoted text is blanked first, so a
+          // content: "@apply ..." sample draws no border.
+          for (const [start, body] of segments) {
+            if (!body.includes("@apply")) continue;
+            for (const m of matches(/(?<![\w-])@apply\b([^;{}]*)/, blankLiterals(body, "css"))) {
+              const tokens = m[1].split(/\s+/).filter(Boolean);
+              const stripe = tailwindStripe(tokens);
+              if (!stripe || !tailwindBox(tokens)) continue;
+              hits.push(sheet.offset + start + m.index + m[0].indexOf(stripe));
+            }
           }
         }
         // The same stripe drawn by a ::before or ::after bar along one side of a card, often

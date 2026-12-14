@@ -700,9 +700,13 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     // Tailwind classes in a stylesheet's @apply (issue #1568)
     [".feature-card {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"],
     [".panel { @apply border-t-4 border-indigo-500 bg-white p-6; }\n", "app.css"],
+    // The card's own @apply still counts when the rule nests another rule.
+    [".card { @apply rounded-xl border-l-4 border-violet-500; &:hover { color: red; } }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid #6366f1; &:hover { color: red; } }\n", "card.css"],
   ];
   for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
   assert.deepStrictEqual(linesFor("edge-stripe", ".feature-card {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"), [2]);
+  assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  @apply rounded-xl border-l-4 border-violet-500;\n  &:hover { color: red; }\n}\n", "app.css"), [2]);
   assert.deepStrictEqual(linesFor("edge-stripe", ".card {\n  padding: 16px;\n  border-radius: 8px;\n  border-left: 4px solid #6366f1;\n}\n", "card.css"), [4]);
   const chakra = 'import { Box, Text } from "@chakra-ui/react";\nexport const Card = () => (\n  <Box borderLeft="4px solid" borderColor="purple.500" borderRadius="lg" p={6} bg="white">\n    <Text>Ship faster</Text>\n  </Box>\n);\nexport const Plain = () => (\n  <div style={{ borderLeft: "4px solid #7c3aed", borderRadius: 12, padding: 24, background: "white" }}>\n    Ship faster\n  </div>\n);\n';
   assert.deepStrictEqual(linesFor("edge-stripe", chakra, "Card.tsx"), [3, 8]);
@@ -758,6 +762,8 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     ["blockquote { @apply rounded-xl border-l-4 border-violet-500 bg-white p-6; }\n", "app.css"],
     [".rail { @apply border-l-4 border-violet-500; }\n", "app.css"],
     [".card { @apply rounded-xl border-l-4 border-gray-300 bg-white p-6; }\n", "app.css"],
+    // Quoted @apply text is a sample, not classes the rule applies.
+    ['.sample::before { content: "@apply rounded-xl border-l-4 border-violet-500 "; }\n', "app.css"],
   ];
   for (const [src, file] of no) assert.ok(!flags("edge-stripe", src, file), src);
 });
