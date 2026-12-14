@@ -1454,8 +1454,22 @@ test("--sarif names a file, keeps relative paths relative, and refuses --json be
   try {
     assert.strictEqual(main([path.join(fixtures, "slop"), "--sarif", "--json"]), 1);
     assert.strictEqual(errOut, "Choose one of --json and --sarif.");
+    errOut = "";
+    assert.strictEqual(main([path.join(fixtures, "slop"), "--sarif="]), 1);
+    assert.strictEqual(errOut, "Missing value for --sarif. Pass a .sarif or .json file.");
   } finally {
     console.error = err;
+  }
+  const equalsDir = fs.mkdtempSync(path.join(os.tmpdir(), "unslop sarif equals "));
+  const sarifEquals = path.join(equalsDir, "unslop.sarif");
+  const jsonEquals = path.join(equalsDir, "out.json");
+  try {
+    assert.strictEqual(main([path.join(fixtures, "slop"), `--sarif=${sarifEquals}`]), 2);
+    assert.strictEqual(JSON.parse(fs.readFileSync(sarifEquals, "utf8")).version, "2.1.0");
+    assert.strictEqual(main([path.join(fixtures, "clean"), `--sarif=${jsonEquals}`]), 0);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(jsonEquals, "utf8")).runs[0].results, []);
+  } finally {
+    fs.rmSync(equalsDir, { recursive: true, force: true });
   }
 });
 
@@ -12419,6 +12433,29 @@ const title = "Hero";
   assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #e5e7eb; }\n`, "a.css"), []);
   assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 8px; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
   assert.deepStrictEqual(blob(`.blob { border-radius: 50%; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
+  // A Tailwind @apply line is the same class list as a class string (issue #1570).
+  const applyBlob = (classes) => `.hero-glow {\n  @apply ${classes};\n}\n`;
+  const lines = (src, file) =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  assert.deepStrictEqual(
+    lines(applyBlob("absolute -top-24 left-1/2 -z-10 h-96 w-96 rounded-full bg-purple-500 opacity-30 blur-3xl"), "app.css"),
+    [2],
+  );
+  assert.deepStrictEqual(lines(applyBlob("absolute rounded-full bg-[#8b5cf6]/30 blur-[80px]"), "app.css"), [2]);
+  assert.deepStrictEqual(lines(applyBlob("absolute rounded-full bg-purple-500 blur-3xl"), "app.scss"), [2]);
+  assert.deepStrictEqual(blob(applyBlob("absolute rounded-full bg-gray-300 blur-3xl"), "app.css"), []);
+  assert.deepStrictEqual(blob(applyBlob("absolute rounded-full bg-purple-500 blur-sm"), "app.css"), []);
+  assert.deepStrictEqual(blob(applyBlob("absolute rounded-full bg-purple-500 backdrop-blur-3xl"), "app.css"), []);
+  // One blob reports once when the @apply sits inside a class string.
+  assert.deepStrictEqual(
+    blob("const css = `.glow { @apply absolute rounded-full bg-purple-500 blur-3xl; }`;\n", "glow.ts"),
+    ["decorative-blob"],
+  );
+  // A quote pair that only covers the start of an @apply does not hide its classes.
+  assert.deepStrictEqual(
+    blob(".glow::before { content: \"I'm\"; @apply font-['Inter'] absolute rounded-full bg-purple-500 blur-3xl; }\n", "app.css"),
+    ["decorative-blob"],
+  );
 });
 
 
