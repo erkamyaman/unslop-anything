@@ -7262,6 +7262,30 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
     scanSource(".eyebrow { text-transform: uppercase; letter-spacing: 0.01rem; }", "eyebrow.css"),
     [],
   );
+  for (const step of ["wide", "wider", "widest"]) {
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: var(--tracking-${step}); }`, "eyebrow.css").map((f) => f.rule),
+      ["tracked-caps-label"],
+      step,
+    );
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: theme(letterSpacing.${step}); }`, "eyebrow.css").map((f) => f.rule),
+      ["tracked-caps-label"],
+      step,
+    );
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: theme("letterSpacing.${step}"); }`, "eyebrow.css").map((f) => f.rule),
+      ["tracked-caps-label"],
+      step,
+    );
+  }
+  for (const quiet of ["var(--tracking-normal)", "var(--tracking-tight)", "var(--my-spacing)"]) {
+    assert.deepStrictEqual(
+      scanSource(`.eyebrow { text-transform: uppercase; letter-spacing: ${quiet}; }`, "eyebrow.css"),
+      [],
+      quiet,
+    );
+  }
 });
 
 test("tracked-caps-label reads kebab-case CSS in a CSS-in-JS template", () => {
