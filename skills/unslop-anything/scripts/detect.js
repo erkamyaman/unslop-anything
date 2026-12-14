@@ -6565,7 +6565,9 @@ const rules = [
           const blur = /ImageFilter\.blur\s*\([^)]*sigmaX:\s*(\d+(?:\.\d+)?)/.exec(around);
           if (!blur || +blur[1] < 10) continue;
           if (!/BoxShape\.circle/.test(around)) continue;
-          if (!/Colors\.|Color\(0x/.test(around)) continue;
+          const tinted = /Colors\.(?!(?:grey|gray|blueGrey|blueGray|black\d*|white\d*|transparent)\b)/.test(around)
+            || [...hexColors(around, "dart"), ...flutterColors(around)].some(isSaturated);
+          if (!tinted) continue;
           hits.push(m.index);
         }
       }

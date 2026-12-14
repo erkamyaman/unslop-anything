@@ -12387,9 +12387,13 @@ test("decorative-blob reads the native blurred circle (issue #982, #983, #984)",
   assert.deepStrictEqual(rulesFor("Circle().fill(Color.indigo.opacity(0.4)).frame(width: 320, height: 320).blur(radius: 80)\n", "Hero.swift"), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor("Box(Modifier.size(240.dp).blur(80.dp).background(Color.Indigo, CircleShape))\n", "Hero.kt"), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor("ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60), child: Container(width: 240, height: 240, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.indigo)))\n", "Hero.dart"), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor("ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60), child: Container(width: 240, height: 240, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(0xFF8B5CF6))))\n", "Hero.dart"), ["decorative-blob"]);
   // A neutral fill and a small blur stay quiet.
   assert.deepStrictEqual(rulesFor("Circle().fill(Color.gray.opacity(0.2)).frame(width: 320, height: 320).blur(radius: 80)\n", "Hero.swift"), []);
   assert.deepStrictEqual(rulesFor("Circle().fill(Color.indigo).blur(radius: 4)\n", "Hero.swift"), []);
+  for (const c of ["Colors.grey.shade300", "Colors.blueGrey", "Colors.black12", "Colors.white", "Color(0xFF9E9E9E)"]) {
+    assert.deepStrictEqual(rulesFor(`ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60), child: Container(width: 240, height: 240, decoration: BoxDecoration(shape: BoxShape.circle, color: ${c})))\n`, "Hero.dart"), [], c);
+  }
 });
 
 test("decorative-blob flags blurred colored blobs and stays quiet otherwise (issue #393)", () => {
