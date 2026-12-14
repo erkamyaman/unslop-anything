@@ -173,11 +173,22 @@ test("a log call that opened on an earlier line still hides its message", () => 
   assert.deepStrictEqual(rulesAt("console.error(err); return <p>Oops!</p>;\n", "a.tsx", "oops-error"), [1]);
 });
 
+test("blankComments keeps spaced URL arguments but blanks comments after other names (issue #1665)", () => {
+  for (const gap of ["  ", "\t\n", " ".repeat(5000)]) {
+    const css = "a{background:URL(" + gap + "//cdn.example/a.png)}";
+    assert.strictEqual(h.blankComments(css, "css"), css);
+    assert.strictEqual(h.blankComments("<style>" + css + "</style>", "web"), "<style>" + css + "</style>");
+  }
+  assert.strictEqual(h.blankComments("myurl(  // x\n)", "css"), "myurl(      \n)");
+});
+
 test("hostile input stays fast", () => {
   const limit = 4000;
   const cases = {
     "blankComments web unclosed <!--": ['h.blankComments("<!--".repeat(n), "web")', 80000],
     "blankComments xml unclosed <!--": ['h.blankComments("<!--".repeat(n), "xml")', 80000],
+    "blankComments CSS line comments": ['h.blankComments("a // c\\n".repeat(n), "css")', 200000],
+    "blankComments style line comments": ['h.blankComments("<style>" + "a // c\\n".repeat(n) + "</style>", "web")', 200000],
     "containsNestedTag unclosed <a": ['h.containsNestedTag("<a ".repeat(n), 0, "x", ["y"])', 40000],
     "containsNestedTag comparisons": ['h.containsNestedTag("a < b && ".repeat(n), 0, "x", ["y"])', 20000],
     "containsNestedTag nested expressions": ['h.containsNestedTag("{<a b={".repeat(n) + "}>".repeat(n), 0, "x", ["y"], undefined, true)', 20000],
