@@ -9226,11 +9226,12 @@ const rules = [
       const stem = path.basename(file).replace(/\.[^.]+$/, "");
       if (/logo|brand|wordmark/i.test(stem)) return [];
       // styled-components, emotion and styled-jsx write CSS in a template string, so js reads font-weight too
-      const markupWeight = /(?<![\w-])(?:[\w-]+:)*(?:font-black|font-\[9[05]0\])(?![\w-])|\bfont-weight\s*:\s*(?:900|950|black)\b|(?<![\w$])(["']?)fontWeight\1\s*:\s*(?:["'`]9[05]0["'`]|9[05]0\b|["'`]black["'`])|\b(?:fontWeight|fw)\s*=\s*(?:["'](?:black|9[05]0)["']|\{\s*(?:9[05]0|["'`](?:black|9[05]0)["'`])\s*\})/;
+      const cssWeight = /\bfont-weight\s*:\s*(?:(?:900|950|black)\b|var\(\s*--font-weight-black\s*\)|theme\(\s*(?:"fontWeight\.black"|'fontWeight\.black'|fontWeight\.black)\s*\))/;
+      const markupWeight = new RegExp(`(?<![\\w-])(?:[\\w-]+:)*(?:font-black|font-\\[9[05]0\\])(?![\\w-])|${cssWeight.source}|(?<![\\w$])(["']?)fontWeight\\1\\s*:\\s*(?:["'\`]9[05]0["'\`]|9[05]0\\b|["'\`]black["'\`])|\\b(?:fontWeight|fw)\\s*=\\s*(?:["'](?:black|9[05]0)["']|\\{\\s*(?:9[05]0|["'\`](?:black|9[05]0)["'\`])\\s*\\})`);
       const patterns = {
         js: markupWeight,
         web: markupWeight,
-        css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\b(?:font-black|font-\[9[05]0\])(?![\w-])/,
+        css: new RegExp(`${cssWeight.source}|@apply\\b[^;}\\n]*\\b(?:font-black|font-\\[9[05]0\\])(?![\\w-])`),
         swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
         kotlin: /\bFontWeight\.(?:Black|W900)\b/,
         dart: /\bFontWeight\.w900\b/,

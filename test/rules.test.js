@@ -1038,6 +1038,11 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
     ['Text("Orders", fontWeight = FontWeight.Black)', "Orders.kt"],
     ["Text('Orders', style: TextStyle(fontWeight: FontWeight.w900))", "orders.dart"],
     ["h1 { font-weight: 900; }", "app.css"],
+    ["h1 { font-weight: var(--font-weight-black); }", "app.css"],
+    ["h1 { font-weight: theme(fontWeight.black); }", "legacy.css"],
+    ["h1 { font-weight: theme('fontWeight.black'); }", "legacy.css"],
+    ["<style>h1 { font-weight: var(--font-weight-black); }</style>", "Hero.vue"],
+    ["const Title = styled.h1`font-weight: theme(fontWeight.black);`;", "Hero.tsx"],
     ['const s = StyleSheet.create({ title: { fontWeight: "900" } });', "Orders.tsx"],
   ]) assert.ok(flags("heavy-weight", src, file), src);
   for (const [src, file] of [
@@ -1045,6 +1050,9 @@ test("heavy-weight flags the first black weight in a file, on every stack", () =
     ['<span className="font-black">Acme</span>', "Logo.tsx"],
     ['Text("x").foregroundColor(.black)', "Orders.swift"],
     ["h1 { font-weight: 700; }", "app.css"],
+    ["h1 { font-weight: var(--font-weight-extrabold); }", "app.css"],
+    ["h1 { font-weight: var(--font-weight-bold); }", "app.css"],
+    ["h1 { font-weight: var(--my-weight); }", "app.css"],
     ["Text('x', style: TextStyle(fontWeight: FontWeight.w700))", "orders.dart"],
   ]) assert.ok(!flags("heavy-weight", src, file), src);
 });
