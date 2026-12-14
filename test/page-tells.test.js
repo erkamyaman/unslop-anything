@@ -763,6 +763,11 @@ test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ml-4 text-left", active && "font-bold")}>x</div>\n</div>;\n'), [2]);
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("flex", active && "ml-4")}>x</div>\n</div>;\n'), [2]);
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={clsx("pr-2")}>x</div>\n</div>;\n'), [2]);
+  // Vue :class and v-bind:class (#1654).
+  assert.deepStrictEqual(linesFor("rtl-physical", '<template>\n  <div dir="rtl" :class="[\'ml-4\', size]">x</div>\n</template>\n', "Array.vue"), [2]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<template>\n  <div dir="rtl" :class="{ \'ml-4\': open }">x</div>\n</template>\n', "Object.vue"), [2]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<template>\n  <div dir="rtl" v-bind:class="open ? \'ml-64\' : \'ml-0\'">x</div>\n</template>\n', "Ternary.vue"), [2]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<template>\n  <div dir="rtl" :class="[\'ms-4\', \'pe-2\', { \'text-start\': ok }]">x</div>\n</template>\n', "Logical.vue"), []);
   // Logical classes inside the same call stay quiet.
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ms-4 text-start")}>x</div>\n</div>;\n'), []);
 });

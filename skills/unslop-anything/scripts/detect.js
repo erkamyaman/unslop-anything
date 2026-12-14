@@ -8887,6 +8887,24 @@ const rules = [
           break;
         }
       }
+
+      for(const m of matches(/(?<![\w-])(?::|v-bind:)class\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')/, code)) {
+        const val = m[1] ?? m[2];
+        const valAt = m.index + m[0].indexOf(val);
+        let hitAt = -1;
+        for(const lit of matches(/(['"])([^'"\n]*)\1/, val)) {
+          const hit = physical.exec(lit[2]);
+          if(hit) {
+            hitAt = valAt + lit.index + 1 + hit.index;
+            break;
+          }
+        }
+
+        if(hitAt !== -1) {
+          hits.push(hitAt);
+          break;
+        }
+      }
       // className={cn("ml-4 text-left", active && "font-bold")} puts a call between the brace and
       // the class string, so the loop above reads past it. Every string in the call counts, and
       // the call is bounded so a huge object cannot be walked twice (issue #1434).
