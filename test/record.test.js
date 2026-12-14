@@ -160,11 +160,13 @@ test("record reads router calls without picking up ordinary push and replace cal
     "context.go('/profile');",
     "context.push('/orders');",
     "GoRouter.of(context).go('/cart');",
+    "context.goNamed('checkout');",
+    "GoRouter.of(context).pushNamed('details');",
     "items.push('featured');",
     "stream.go('/nope');",
   ].join("\n");
   assert.deepStrictEqual(values(dart, "a.dart"), [
-    "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings",
+    "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings", "link checkout", "link details",
   ]);
   const started = Date.now();
   for (const src of ["Navigator.of(".repeat(100000), "Navigator.of(" + "a".repeat(500000), "context.go(".repeat(100000), "Navigator . of ( x ) . pushNamed ( a , ".repeat(30000)]) extract(src, "a.dart");
