@@ -296,6 +296,12 @@ function isSaturated(hex) {
 // and Flutter accent swatches (Colors.purpleAccent, ...).
 const SLOP_COLOR_NAME = /(?:\.|Colors\.|Color\.|\b)(?:system)?(purple|deepPurple|indigo|violet|pink|magenta|fuchsia|rebeccapurple|mediumpurple|blueviolet|darkviolet|darkorchid|mediumorchid|hotpink|deeppink|mediumvioletred)(?:Accent)?\b/i;
 
+// Issue #1665: walk back over just the gap, keeping one character before url( for the word boundary.
+function followsUrlOpen(text, i) {
+  while (i > 0 && /\s/.test(text[i - 1])) i--;
+  return /\burl\($/i.test(text.slice(Math.max(0, i - 5), i));
+}
+
 // Replace comments with spaces, keeping offsets and newlines, so rules never
 // match commented-out code. Strings are kept.
 function blankComments(text, stack, file = "") {
@@ -363,7 +369,7 @@ function blankComments(text, stack, file = "") {
       // protocol-relative URLs in url(...); skip the whole unquoted URL so
       // slashes in its path are not mistaken for a line comment.
       if (text[i - 1] === ":") { i += 2; continue; }
-      if ((stack === "css" || stack === "web") && /\burl\(\s*$/i.test(text.slice(0, i))) {
+      if ((stack === "css" || stack === "web") && followsUrlOpen(text, i)) {
         const end = text.indexOf(")", i + 2);
         i = end === -1 ? text.length : end + 1;
         continue;
@@ -1980,7 +1986,7 @@ function isSkeletonPulse(code, m, file) {
   // and so is a literal compared with ===, !==, == or != (page === "skeleton" ? ...).
   for (const a of matches(/(?:^|\s)(?:data-slot|className|class)\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\})/i, owner)) {
     if (a[1][0] !== "{") {
-      if (/skeleton/i.test(a[1])) return true;
+      if (/\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+|skeleton/i.test(a[1])) return true;
       continue;
     }
     for (const v of matches(/"[^"]*"|'[^']*'|`[^`]*`/, a[1])) {
@@ -3114,10 +3120,13 @@ const SCAN_BUDGET = 10_000_000;
 // is: Angular templates are .html files too, and there `routerLink` and `ngSrc` keep their case.
 // Offsets do not change.
 function lowerHtmlNames(code, file) {
-  if (!/\.(?:html?|twig|njk|liquid|hbs|handlebars|ejs)$/i.test(file || "")) return code;
+  if (!/\.(?:html?|twig|njk|liquid|hbs|handlebars|ejs|html\.erb|blade\.php)$/i.test(file || "")) return code;
   return code.replace(/<\/?[A-Za-z][^<>"']*(?:(?:"[^"]*"|'[^']*')[^<>"']*)*/g, (tag) =>
     tag.replace(/"[^"]*"|'[^']*'|[^"']+/g, (part) =>
-      part[0] === '"' || part[0] === "'" ? part : part.replace(/[A-Za-z][\w:.-]*/g, (name) => (/[a-z]/.test(name) ? name : name.toLowerCase())),
+      // An unquoted value (id=SR-ONLY) is a value, not a name, and keeps its case.
+      part[0] === '"' || part[0] === "'"
+        ? part
+        : part.replace(/=\s*[^\s"'=<>`]+|[A-Za-z][\w:.-]*/g, (name) => (name[0] === "=" || /[a-z]/.test(name) ? name : name.toLowerCase())),
     ),
   );
 }
@@ -3524,7 +3533,13 @@ function huedCssColor(value) {
   const hex = [...hexColors(v, "css"), ...cssFunctionColors(v)];
   if (hex.length) return hex.some(isSaturated);
   const variable = /^var\(\s*--([\w-]+)/.exec(v);
-  if (variable) return /accent|primary|brand|success|warning|danger|info|error|highlight/i.test(variable[1]) && !/muted|border|neutral|gray|grey/i.test(variable[1]);
+  if (variable) {
+    if(/^color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}$/i.test(variable[1])) return true;
+
+    return /accent|primary|brand|success|warning|danger|info|error|highlight/i.test(variable[1]) && !/muted|border|neutral|gray|grey/i.test(variable[1]);
+  }
+
+  if(/^theme\(\s*["']?(?:colors\.(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\.\d{2,3}|--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})["']?\s*\)$/i.test(v)) return true;
   if (/^(?:transparent|currentcolor|inherit|initial|unset|none|black|white|silver|gray|grey|gainsboro|whitesmoke|lightgr[ae]y|darkgr[ae]y|dimgr[ae]y|slategr[ae]y)$/i.test(v)) return false;
   return /^[a-z]{3,20}$/i.test(v);
 }
@@ -3691,6 +3706,8 @@ function paleTint(value) {
   }
   const mix = /color-mix\(\s*in\s+[\w-]+\s*,\s*([^,()]+(?:\([^()]*\))?)\s+(\d{1,3}(?:\.\d+)?)%\s*,\s*(?:transparent|white|#fff(?:fff)?)\s*\)/i.exec(value);
   if (mix && +mix[2] >= 4 && +mix[2] <= 25 && huedCssColor(mix[1])) return true;
+  if(/\bvar\(\s*--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|100)\s*\)|\btheme\(\s*["']?(?:colors\.(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\.(?:50|100)|--color-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|100))["']?\s*\)/i.test(value)) return true;
+
   return [...hexColors(value, "css"), ...cssFunctionColors(value)].some((hex) => {
     const { s, l } = hexToHsl(hex);
     return s >= 0.25 && l >= 0.85 && l < 0.985;
@@ -3716,8 +3733,8 @@ function cssBlob(body) {
   if (!/(?<![\w-])position\s*:\s*(?:absolute|fixed)\b/i.test(body)) return false;
   // Full circle: 50%/100%, or a large px radius (Tailwind rounded-full is 9999px).
   if (!/(?<![\w-])border-radius\s*:\s*(?:50%|100%|(?:\d{3,}(?:\.\d+)?px)\b)/i.test(body)) return false;
-  const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(\d+(?:\.\d+)?)(px|rem|em)\s*\)/i.exec(body);
-  const blurPx = blur ? +blur[1] * (blur[2].toLowerCase() === "px" ? 1 : 16) : 0;
+  const blur = /(?<![\w-])filter\s*:\s*[^;{}]*?\bblur\(\s*(?:(\d+(?:\.\d+)?)(px|rem|em)|var\(\s*--blur-[23]xl\s*\)|theme\(\s*["']?(?:blur\.[23]xl|--blur-[23]xl)["']?\s*\))\s*\)/i.exec(body);
+  const blurPx = blur ? (blur[1] ? +blur[1] * (blur[2].toLowerCase() === "px" ? 1 : 16) : 40) : 0;
   if (!blur || blurPx < 40) return false;
   const bgs = [...matches(/(?<![\w-])background(?:-color|-image)?\s*:\s*([^;{}]+)/gi, body)].map((b) => b[1]);
   const tinted = (v) => [...hexColors(v, "css"), ...cssFunctionColors(v)].some(isSaturated) || SLOP_COLOR_NAME.test(v);
@@ -4154,27 +4171,50 @@ const rules = [
       const lastWord = stem.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z\d]+/).filter(Boolean).pop();
       if (/^(?:icons?|logos?|brands?)$/i.test(lastWord || "")) return [];
       if (rules.find((r) => r.id === "template-theme").find({ code, stack, file }).length) return [];
+      const twCssAccent = /^(?:var\(\s*--color-(?:indigo|violet|purple)-[5-7]00\s*(?:,[^()]*)?\)|theme\(\s*["']?(?:colors\.(?:indigo|violet|purple)\.[5-7]00|--color-(?:indigo|violet|purple)-[5-7]00)["']?\s*\))$/i;
       const accent = (value) => {
         const hex = flatCssColor(value);
-        return hex !== null && isDefaultAccent(hex);
+        if(hex !== null) return isDefaultAccent(hex);
+
+        return twCssAccent.test(value.replace(/!important/i, "").trim());
+      };
+      const twAccent = (text) => {
+        const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\]\s]+\))\])(?![\w-])/.exec(text);
+        if(!tw || (tw[1] && !accent(tw[1].replace(/_/g, " ")))) return null;
+
+        if(/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(text)) return null;
+
+        return tw;
       };
       const hits = [];
       // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...
       const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}\n]+)/i;
       const sheets = stack === "js" ? [{ text: code, offset: 0 }] : stylesheets(code, stack);
       for (const sheet of sheets) {
-        const found = [...matches(token, sheet.text)].find((m) => accent(m[1]));
+        const props = cssCustomProperties(sheet.text);
+        const found = [...matches(token, sheet.text)].find((m) => accent(resolveCssVars(m[1], props)));
         if (found) hits.push(sheet.offset + found.index);
         if (stack === "js") continue;
         // A button or call to action painted with it, directly or through a var().
-        const props = cssCustomProperties(sheet.text);
         for (const rule of styleRules(sheet.text)) {
           if (!/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(rule.prelude)) continue;
-          const decls = cssDeclarations(sheet.text.slice(rule.start, rule.end));
+          const body = sheet.text.slice(rule.start, rule.end);
+          const decls = cssDeclarations(body);
           if (decls.some(([prop, value]) => /^background(?:-color)?$/.test(prop) && accent(resolveCssVars(value, props)))) {
             hits.push(sheet.offset + rule.at);
             break;
           }
+
+          let applyHit = false;
+          for(const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, body)) {
+            if(twAccent(m[0])) {
+              hits.push(sheet.offset + rule.start + m.index);
+              applyHit = true;
+              break;
+            }
+          }
+
+          if(applyHit) break;
         }
       }
       // The browser's theme color: <meta name="theme-color">, Next.js themeColor, a PWA manifest's theme_color.
@@ -4194,11 +4234,21 @@ const rules = [
       }
       // Tailwind on a button or link: bg-indigo-600, bg-violet-500, bg-[#4f46e5].
       if (stack !== "css") {
+        const cvaScopes = [];
+        for(const c of matches(/\b([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*(?:cva|tv)\s*\(/, code)) {
+          if(!/(?:btn|button)/i.test(c[1])) continue;
+
+          const open = code.indexOf("(", c.index);
+          const close = closeOf(code, open);
+          if(close > open) cvaScopes.push([open, close]);
+        }
+
         for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
-          const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8})\])(?![\w-])/.exec(m[0]);
-          if (!tw || (tw[1] && !accent(tw[1]))) continue;
-          if (/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(m[0])) continue;
+          const tw = twAccent(m[0]);
+          if (!tw) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
+          if(!isAction && cvaScopes.some(([s, e]) => m.index > s && m.index < e)) isAction = true;
+
           if(!isAction) {
             const winStart = Math.max(0, m.index - 300);
             const before = code.slice(winStart, m.index);
@@ -4417,7 +4467,8 @@ const rules = [
           return properties;
         };
 
-        for (const m of matches(/\bboxShadow\s*:\s*\[/, code)) {
+        // The key may be quoted, like the string form (#1625).
+        for (const m of matches(/(?:\bboxShadow|(["'])boxShadow\1)\s*:\s*\[/, code)) {
           const close = closeIndex(code, m.index + m[0].length - 1);
           if (close < 0) continue;
           const arrayOpen = m.index + m[0].length - 1;
@@ -4517,14 +4568,16 @@ const rules = [
         }
         // Arbitrary Tailwind sizes: w-[6px] h-[6px] and size-[8px] with rounded-full.
         // The lookbehind keeps min-w-[8px] and max-h-[8px] from supplying a dimension.
-        const tailwindSize = (name) => new RegExp(`(?<![-\\w])${name}-\\[(\\d+(?:\\.\\d+)?)px\\]`);
-        for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-\[\d+(?:\.\d+)?px\][^"'`\n]*["'`]/, code)) {
+        // A rem size is read at 16px per rem: size-[0.5rem] is the same dot as size-[8px].
+        const tailwindSize = (name) => new RegExp(`(?<![-\\w])${name}-\\[(\\d+(?:\\.\\d+)?)(px|rem)\\]`);
+        const tailwindPx = (m) => (m ? (m[2] === "rem" ? +m[1] * 16 : +m[1]) : NaN);
+        for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-\[\d+(?:\.\d+)?(?:px|rem)\][^"'`\n]*["'`]/, code)) {
           if (!/\brounded-full\b/.test(m[0]) || /\banimate-spin\b/.test(m[0])) continue;
           const w = tailwindSize("w").exec(m[0]);
           const h = tailwindSize("h").exec(m[0]);
           const s = tailwindSize("size").exec(m[0]);
-          const width = w ? +w[1] : s ? +s[1] : NaN;
-          const height = h ? +h[1] : s ? +s[1] : NaN;
+          const width = w ? tailwindPx(w) : tailwindPx(s);
+          const height = h ? tailwindPx(h) : tailwindPx(s);
           if (small(width) && width === height) hits.push(m.index);
         }
       }
@@ -4773,9 +4826,10 @@ const rules = [
     stacks: ["js", "kotlin", "dart", "web", "xml", "swift"],
     message: "A card inside a card.",
     fix: "Keep one container level. Group inner content with spacing, a divider, or a list section instead.",
-    find({ code: source, stack }) {
+    find({ code: raw, stack, file }) {
       const hits = [];
       const budget = { spent: 0 };
+      const source = lowerHtmlNames(raw, file);
       const code = maskStrings(source, stack);
       if (stack === "js" || stack === "web") {
         // Vuetify's v-card, Angular Material's mat-card, Quasar's q-card and Element Plus's el-card nest like ion-card (#202, #228).
@@ -5457,15 +5511,15 @@ const rules = [
         js: /(?<![\w$-])(["']?)allowFontScaling\1\s*[=:]\s*\{?\s*false|(?<![\w$-])(["']?)maxFontSizeMultiplier\2\s*[=:]\s*\{?\s*1(?:\.0+)?(?![\d.])|(?:-webkit-)?text-size-adjust\s*:\s*none\b|(?<![\w$-])["']?(?:WebkitTextSizeAdjust|textSizeAdjust|-webkit-text-size-adjust|text-size-adjust)["']?\s*:\s*["'`]none["'`]/i,
         dart: /textScaleFactor:\s*1(?:\.0+)?(?![\d.])|MediaQuery\.withNoTextScaling\s*\(|TextScaler\.noScaling|textScaler:\s*(?:const\s+)?TextScaler\.linear\(\s*1(?:\.0)?\s*\)/,
         // Issue #460: styles set the same size through <item name="android:textSize">12dp</item>.
-        xml: /android:textSize(?:=["']|["'][^<>]{0,200}>\s*)\d+(?:\.\d+)?(?:dp|px|dip)\s*["'<]/,
+        xml: /android:textSize(?:=["']|["'][^<>]{0,200}>\s*)\d+(?:\.\d+)?(?:dp|px|dip|pt|mm|in)\s*["'<]/,
         // Issue #554: Kotlin pins text size with fontScale = 1f, .dp.toSp(), and
-        // setTextSize in DIP/PX. COMPLEX_UNIT_SP and textSize = 14f (sp by default)
+        // setTextSize in DIP, PX, PT, MM or IN (#1643). COMPLEX_UNIT_SP and textSize = 14f (sp by default)
         // still follow the user's setting and stay quiet.
         // CodeRabbit follow-up on PR #701: setTextSize also runs with an implicit
         // receiver (inside apply) and with imported, unqualified COMPLEX_UNIT_*
         // constants; .dp.toSp() also runs on variables and expressions, not only
         // on literals, so the conversion suffix is matched on its own.
-        kotlin: /\bfontScale(?<!@\w*Preview\s*\([^()]{0,300}fontScale)\s*=\s*1(?:\.0+)?[fF]\b|(?:\.|(?<![\w.]))dp\s*\.\s*toSp\s*\(|(?:\.|(?<![\w.]))setTextSize\s*\(\s*(?:TypedValue\s*\.\s*)?COMPLEX_UNIT_(?:DIP|PX)\b/,
+        kotlin: /\bfontScale(?<!@\w*Preview\s*\([^()]{0,300}fontScale)\s*=\s*1(?:\.0+)?[fF]\b|(?:\.|(?<![\w.]))dp\s*\.\s*toSp\s*\(|(?:\.|(?<![\w.]))setTextSize\s*\(\s*(?:TypedValue\s*\.\s*)?COMPLEX_UNIT_(?:DIP|PX|PT|MM|IN)\b/,
       }[stack];
       // CodeRabbit follow-up on PR #701: blankComments keeps strings, so the
       // Kotlin patterns must not read string contents ("fontScale = 1f" inside
@@ -5541,7 +5595,7 @@ const rules = [
         // Issue #639: Ionic turns iOS swipe back off app-wide with swipeBackEnabled.
         // Issue #743: a React Native BackHandler listener that always returns true swallows Back.
         // Issue #839: headerLeft: () => null removes the header's left slot, Back button included.
-        js: /(?:(["'])gestureEnabled\1|\bgestureEnabled)\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\2|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\3\s*,\s*\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)|(?:(["'])headerLeft\4|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b(?!\s*(?:\|\||\?\?))/,
+        js: /(?:(["'])gestureEnabled\1|\bgestureEnabled)\s*[:=]\s*\{?\s*false\b|(?:(["'])(?:swipeBackEnabled|headerBackVisible)\2|\b(?:swipeBackEnabled|headerBackVisible))\s*:\s*false\b|\bBackHandler\s*\.\s*addEventListener\s*\(\s*(["'])hardwareBackPress\3\s*,\s*(?:\(\s*\)\s*=>\s*(?:true|\{\s*return[ \t]+true\s*;?\s*\})|function(?:\s+[A-Za-z_$][\w$]*)?\s*\(\s*\)\s*\{\s*return[ \t]+true\s*;?\s*\})\s*,?\s*\)|(?:(["'])headerLeft\4|\bheaderLeft)\s*:\s*\(\s*\)\s*=>\s*null\b(?!\s*(?:\|\||\?\?))/,
         kotlin: /override\s+fun\s+onBackPressed\s*\(/,
         dart: /\bWillPopScope\s*\(/,
         xml: /android:enableOnBackInvokedCallback="false"/,
@@ -5780,7 +5834,7 @@ const rules = [
         // A translate on one axis is not reset by the other: translate-y-2 with
         // group-hover:translate-x-0 still sits low (#499 review).
         const hiddenAxes = [...classes.matchAll(/(?:^|\s)translate-([xy])-(?!0(?:\.0+)?(?:\s|$))/g)].map((a) => a[1]);
-        const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?::[\w./-]+)*?:translate-([xy])-0/g)].map((a) => a[1]);
+        const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:translate-([xy])-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\]|full)/g)].map((a) => a[1]);
         return !hiddenAxes.length || hiddenAxes.every((axis) => shownAxes.includes(axis));
       };
       // The `[? index, : index, else end]` of the first ternary in `text`, skipping strings,
@@ -5855,6 +5909,11 @@ const rules = [
         const end = closeIndex(code, open, true);
         exprEnd = end === -1 ? code.length : end;
         if (end !== -1 && branchScopes(code.slice(open, end)).some(reveals)) found.push(m.index);
+      }
+      // A Tailwind sheet writes the same reveal through @apply, in a :hover rule or a
+      // group-hover class, and it is the same thing nobody can reach on a phone (issue #1663).
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, code)) {
+        if (reveals(m[0].replace(/@apply/i, " "))) found.push(m.index);
       }
       return found;
     },
@@ -5943,7 +6002,7 @@ const rules = [
       let insideMuiTableHead = null;
       // `uppercase` and the tracking can sit in two strings of one cn() / clsx() call; the call
       // reports once, at its first uppercase string (issue #1143).
-      const trackingClass = /\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/;
+      const trackingClass = /\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))|(?<![\w-])\[letter-spacing:\s*(?:\d|\.\d)/;
       const callScopes = tailwindCallScopes(code);
       const upperState = { next: 0 };
       const splitCalls = new Set();
@@ -6242,13 +6301,15 @@ const rules = [
       if (stack === "kotlin") {
         // Compose tracking is written in sp or em, and em is relative to the font
         // size, so it needs its own threshold, the 0.05 the CSS and Android XML
-        // branches use (#552). sp keeps its threshold of 1.
-        for (const m of matches(/letterSpacing\s*=\s*(\d+(?:\.\d+)?)\.(sp|em)\b/, code)) {
+        // branches use (#552). sp keeps its threshold of 1. A Float literal
+        // puts an f or F before the unit, as in 2f.sp (#1631).
+        for (const m of matches(/letterSpacing\s*=\s*(\d+(?:\.\d+)?)[fF]?\.(sp|em)\b/, code)) {
           if ((m[2] === "em" ? +m[1] >= 0.05 : +m[1] >= 1) && capsText(m)) hits.push(m.index);
         }
       }
       if (stack === "xml") {
-        for (const m of matches(/android:textAllCaps\s*=\s*["']true["']/, code)) {
+        // AppCompat and Material widgets write app:textAllCaps (#1635).
+        for (const m of matches(/(?:android|app):textAllCaps\s*=\s*["']true["']/, code)) {
           const open = code.lastIndexOf("<", m.index);
           const close = code.indexOf(">", m.index);
           const block = code.slice(open === -1 ? Math.max(0, m.index - 200) : open, close === -1 ? m.index + 200 : close);
@@ -6464,7 +6525,9 @@ const rules = [
       const callScopes = tailwindCallScopes(code);
       const callState = { next: 0 };
       const readCalls = new Set();
-      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+      // A Vue :class or Angular [ngClass] value in double quotes is read whole, so the
+      // single-quoted strings inside it stay in it (issue #1645). Other quotes read as before.
+      for (const m of matches(/(?<=\s(?::[\w-]+|\[[\w.-]+\])=)"[^"\n]{0,300}"|["'`][^"'`\n]{0,300}["'`]/, code)) {
         const call = callHolding(callScopes, m.index, callState);
         if (call) {
           if (readCalls.has(call[0])) continue;
@@ -6686,13 +6749,23 @@ const rules = [
       // grow like 1.05; 101% or less and 100% stay quiet (#1157).
       // `group-hover/card:` is a Tailwind named group (3.2 and later, #287).
       // `-translate-y-0` moves by zero, so only `0.5` and up count as a lift (#322).
-      const hits = [...matches(/\b(?:group-hover(?:\/[\w-]+)?|hover):(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\]|scale-1(?:0[2-9]|[1-9]\d)\b|scale-\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)\])|(?:&?:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*|["']&?:hover["']\s*:\s*)\{[^}]{0,1500}?transform:[^;}]{0,200}?\b(?:scale(?:3d)?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:\d*\.)?\d+|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:\d*\.)?\d+)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])scale\s*:\s*(?:(?:1\.0[2-9]\d*|1\.[1-9]\d*|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b(?!%)|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])translate\s*:\s*(?:[^\s;}()]|\([^()]*\))+\s+-\s*(?:\d*\.)?\d+|\bwhileHover=\{\s*\{[^}]{0,1000}?(?:\bscale\s*:\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b|(?:(["'])(?:translateY|y)\1|\b(?:translateY|y))\s*:\s*(?:-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)\b|(["'`])\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)(?:[a-zA-Z%]+)?\s*\2))|(?<![\w$])["']?_hover["']?\s*[:=]\s*\{\s*\{?(?:[^{}]|\{\s*(?:\.\.\.[\w$.]+|["']?[\w$.-]+["']?\s*:)[^{}]{0,200}\}){0,300}?\btransform["']?\s*:\s*(?:\{\s*(?:["']?[\w$.-]+["']?\s*:)?\s*)?["'`]?[^;"'`}\n]{0,120}?(?:scale(?:3d)?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*))/, code)].map((m) => m.index);
+      const hits = [...matches(/\b(?:group-hover(?:\/[\w-]+)?|hover):!?(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\]|scale-1(?:0[2-9]|[1-9]\d)\b|scale-\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)\])|(?:&?:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*|["']&?:hover["']\s*:\s*)\{[^}]{0,1500}?transform:[^;}]{0,200}?\b(?:scale(?:3d)?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:\d*\.)?\d+|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:\d*\.)?\d+)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])scale\s*:\s*(?:(?:1\.0[2-9]\d*|1\.[1-9]\d*|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b(?!%)|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{[^}]{0,1500}?(?<![\w-])translate\s*:\s*(?:[^\s;}()]|\([^()]*\))+\s+-\s*(?:\d*\.)?\d+|\bwhileHover=\{\s*\{[^}]{0,1000}?(?:\bscale\s*:\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?)\b|(?:(["'])(?:translateY|y)\1|\b(?:translateY|y))\s*:\s*(?:-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)\b|(["'`])\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)(?:[a-zA-Z%]+)?\s*\2))|(?<![\w$])["']?_hover["']?\s*[:=]\s*\{\s*\{?(?:[^{}]|\{\s*(?:\.\.\.[\w$.]+|["']?[\w$.-]+["']?\s*:)[^{}]{0,200}\}){0,300}?\btransform["']?\s*:\s*(?:\{\s*(?:["']?[\w$.-]+["']?\s*:)?\s*)?["'`]?[^;"'`}\n]{0,120}?(?:scale(?:3d)?\(\s*(?:1\.(?:0[2-9]\d*|[1-9]\d*)\b|(?:[2-9]\d*|1\d+)(?:\.\d+)?\b|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)|translateY\(\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*)|translate(?:3d)?\((?:[^,;()]|\([^()]*\))+,\s*-\s*(?:0*[1-9]\d*(?:\.\d+)?|0*\.\d*[1-9]\d*))/, code)].map((m) => m.index);
       // Vue's @vueuse/motion (#751): only a bound hovered object on the same
       // element as v-motion counts. Read its top-level properties, not a
       // nested transition or text inside another attribute.
       // Motion for Vue (motion-v, #1145): a bound :whileHover / :while-hover object on a
       // <motion.*> or <m.*> component, read the same way.
-      if (stack !== "web" || !(code.includes("v-motion") || /<m(?:otion)?\.[\w-]/.test(code))) return hits;
+      const twScale = /(?<![\w-])(?:-translate-y-(?:0\.\d*[1-9]|[1-9]|px|\[[^\]]+\])|translate-y-\[-[^\]]+\]|scale-1(?:0[2-9]|[1-9]\d)\b|scale-\[(?:1\.(?:0[2-9]\d*|[1-9]\d*)|(?:[2-9]\d*|1\d+)(?:\.\d+)?|(?!10[01](?:\.\d+)?%)(?:[1-9]\d{2,})(?:\.\d+)?%)\])/;
+      for(const m of matches(/&?:hover(?::[\w-]+(?:\([^()]{0,200}\))?){0,8}(?:\s*,[^{};<]{1,300})?\s*\{([^}]{0,1500})\}/, code)) {
+        for(const a of matches(/(?<![\w-])@apply\b[^;{}]*/, m[1])) {
+          if(twScale.test(a[0])) {
+            hits.push(m.index);
+            break;
+          }
+        }
+      }
+
+      if (stack !== "web" || !(code.includes("v-motion") || /<m(?:otion)?\.[\w-]/.test(code))) return hits.sort((a, b) => a - b);
       const budget = { spent: 0 };
       let previousEnd = -1;
       for (const m of matches(/<[A-Za-z][\w:.-]*(?=[\s/>])/, code)) {
@@ -6748,9 +6821,18 @@ const rules = [
       const hits = [];
       // An arbitrary value that names the keyframe first, animate-[ping_1s_infinite], is the same
       // loop (#1202). animate-[spin_...] is a loader and stays quiet.
-      if (stack !== "css") for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
-        if (isSkeletonPulse(code, m, file)) continue;
-        hits.push(m.index);
+      if (stack !== "css") {
+        for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
+          if (isSkeletonPulse(code, m, file)) continue;
+          hits.push(m.index);
+        }
+
+        const classDirective = new RegExp(String.raw`(?<=[\s<])(?:class:|\[class\.)animate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
+        for(const m of matches(classDirective, code)) {
+          if(isSkeletonPulse(code, m, file)) continue;
+
+          hits.push(m.index);
+        }
       }
       // A Tailwind v3 sheet applies the loop from a class string: @apply animate-pulse
       // is the same loop as animate-pulse in a className. A rule for a skeleton keeps
@@ -6867,6 +6949,16 @@ const rules = [
         hits.push(m.index);
         break;
       }
+
+      if(stack !== "css") {
+        for(const m of matches(/(?<=[\s<])(?:class:|\[class\.)animate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s"'`\]]+\])/, code)) {
+          if(isSkeletonPulse(code, m, file)) continue;
+
+          hits.push(m.index);
+          break;
+        }
+      }
+
       return hits.length ? [Math.min(...hits)] : [];
     },
   },
@@ -7410,7 +7502,7 @@ const rules = [
           },
         );
         if (
-          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/.test(own) &&
+          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/i.test(own) &&
           /(?<![\w-])tab[iI]ndex\s*=/.test(names)
         ) {
           continue;
@@ -7441,13 +7533,13 @@ const rules = [
         // The removal token itself, with any variants (`focus:outline-none`,
         // Tailwind v4's `focus-visible:outline-hidden`), must not count as the
         // replacement focus style it is missing.
-        const withoutMatch = around.replace(/(?<![\w:-])(?:[\w-]+:)*outline-(?:none|hidden|0)\b/g, "");
+        const withoutMatch = around.replace(/(?<![\w:-])(?:[\w-]+:)*!?outline-(?:none|hidden|0)\b!?/g, "");
         // `focus:ring-0`, `focus:shadow-none` and friends remove the focus
         // indicator just like `outline-none` does, so they are not the
         // replacement focus style either (#398). Variants may stack before
         // the focus variant (`sm:focus:ring-0`), so those are stripped too.
         // `focus:border-none` removes the border like `focus:border-0` (#1104).
-        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0|none)|outline-0)\b/g, "")
+        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):!?(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0|none)|outline-0)\b!?/g, "")
           // A focus class that only sets z-index, ring offset, cursor or placeholder color draws nothing (#829).
           .replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:-?z-|ring-offset-|cursor-|placeholder-)[^\s"'`]+/g, "");
         return /\b(?:focus|focus-visible|focus-within|group-focus-visible|peer-focus-visible):|data-\[(?:highlighted|selected|focus|focused)|aria-selected:|data-\[state=/.test(withoutRemovals);
@@ -8519,7 +8611,8 @@ const rules = [
     stacks: ["js", "web"],
     message: "One word or phrase in a heading set apart by color, italics, or a highlight: the generated headline.",
     fix: "Set the whole heading one way. If a phrase matters, give it its own line or its own size, or say it in the sentence under the heading.",
-    find({ code }) {
+    find({ code: raw, file }) {
+      const code = lowerHtmlNames(raw, file);
       const hits = [];
       // Arbitrary colors: hex, color functions, color: and var(--x), and v4's text-(--x) (issue #1028).
       const colorClass = /(?:^|[\s"'`{])(?:[\w-]+:)*(?:text-(?!(?:xs|sm|base|lg|xl|[2-9]xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current|transparent)\b)[a-z]+(?:-\d{2,3})?(?:\/\d+)?|text-(?:\[(?:#[\da-f]{3,8}|color:[^\]\s]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^\]\s]*\)|var\(--[^\]\s]*\))\]|\((?:color:)?--[\w-]+\))(?:\/\d+)?|bg-[a-z]+-\d{2,3}|italic|underline|font-serif|accent|highlight|brand|primary|colored)(?![\w-])/i;
@@ -8588,9 +8681,11 @@ const rules = [
         for (const c of matches(/<(span|em|i|strong|b|mark|u)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
           const [, tag, attrs, text] = c;
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
-          if (/\bbg-clip-text\b|\btext-transparent\b|\bsr-only\b|\bnot-italic\b/.test(attrs)) continue;
+          // A class, not an attribute name such as data-sr-only="false".
+          if (/(?:\bbg-clip-text|\btext-transparent|\bsr-only|\bnot-italic)\b(?!\s*=)/.test(attrs)) continue;
           const lower = tag.toLowerCase();
-          const classes = /(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/.exec(attrs);
+          // The tag's own class attribute in any case (ClAsS=), not data-class= or another name.
+          const classes = /(?<![\w-])(?:class|className)\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/i.exec(attrs);
           // A CSS module member names the same class: className={styles.accent},
           // className={styles["accent"]} or Vue's :class="$style.accent" (issue #1152).
           // Only the tag's own className / :class attribute counts, not data-className or
@@ -8880,29 +8975,48 @@ const rules = [
       // and ltr: variants returned above. The bare one-sided border and corner classes (border-l,
       // rounded-tr) count too; border-lime-500 and rounded-lg do not (issue #1100).
       const physical = /(?<![\w\[-])-?(?:m[lr]|p[lr]|border-[lr]|rounded-[lr]|rounded-[tb][lr]|scroll-[mp][lr])-[\w.\[\]/]+|(?<![\w\[-])(?:border-[lr]|rounded-[lr]|rounded-[tb][lr])(?![\w-])|(?<![\w-])(?:text|float)-(?:left|right)(?![\w-])|(?<![\w-])-?(?:left|right)-[\w.\[\]/]+/;
-      for (const m of matches(/(?:class|className)\s*=\s*(?:\{\s*)?(["'`])([^"'`\n]*)\1/, code)) {
+      for (const m of matches(/(?:class|className)\s*=\s*(["'])([^"'\n]*)\1/, code)) {
         const hit = physical.exec(m[2]);
         if (hit) {
           hits.push(m.index + m[0].indexOf(m[2]) + hit.index);
           break;
         }
       }
-      // className={cn("ml-4 text-left", active && "font-bold")} puts a call between the brace and
-      // the class string, so the loop above reads past it. Every string in the call counts, and
-      // the call is bounded so a huge object cannot be walked twice (issue #1434).
+
+      for(const m of matches(/(?<![\w-])(?::|v-bind:)class\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')/, code)) {
+        const val = m[1] ?? m[2];
+        const valAt = m.index + m[0].indexOf(val);
+        let hitAt = -1;
+        for(const lit of matches(/(['"])([^'"\n]*)\1/, val)) {
+          const hit = physical.exec(lit[2]);
+          if(hit) {
+            hitAt = valAt + lit.index + 1 + hit.index;
+            break;
+          }
+        }
+
+        if(hitAt !== -1) {
+          hits.push(hitAt);
+          break;
+        }
+      }
+      // className={cn(...)}, className={open ? "ml-64" : "ml-0"}, or a template literal inside
+      // {...} puts tokens between the brace and the class string. Every string literal in the
+      // expression counts, bounded so a huge object cannot be walked twice (issues #1434, #1656).
       let callEnd = -1;
-      for (const m of matches(/(?:class|className)\s*=\s*\{\s*[A-Za-z_$][\w$.]*\s*\(/, code)) {
+      for (const m of matches(/(?:class|className)\s*=\s*\{/, code)) {
         const open = code.indexOf("{", m.index);
         if (open < callEnd) continue;
         const close = closeOf(code, open);
         callEnd = close;
         if (close <= open || close - open > 4000) continue;
         const body = code.slice(open + 1, close);
-        const literal = /(["'`])([^"'`\n]*)\1/g;
+        const literal = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/g;
         let lit, at = -1;
         while ((lit = literal.exec(body))) {
-          if (physical.test(lit[2])) {
-            at = open + 1 + lit.index + 1;
+          const hit = physical.exec(lit[0]);
+          if (hit) {
+            at = open + 1 + lit.index + hit.index;
             break;
           }
         }
@@ -9196,7 +9310,8 @@ const rules = [
     stacks: ["js", "web"],
     message: "A \"New\", \"Beta\" or \"Hot\" badge written into the markup, shown whatever the state.",
     fix: "Render the badge from data (a release date, a feature flag) so it goes away on its own, or delete it.",
-    find({ code }) {
+    find({ code: raw, file }) {
+      const code = lowerHtmlNames(raw, file);
       const hits = [];
       const badgeName = /^(?:[\w.]*(?:Badge|Chip|Pill)|Tag|[\w.]*\.Tag|ion-badge|ion-chip|v-chip|v-badge|el-tag|el-badge|mat-chip|sl-badge|sl-tag|n-tag|a-tag|b-badge|q-badge|q-chip)$/;
       // "Most popular" is the pricing card's version of Popular (issue #1351)
@@ -9291,7 +9406,8 @@ const rules = [
     stacks: ["js", "web"],
     message: "\"01\", \"02\" labels on items that are not a sequence: numbering as decoration.",
     fix: "Drop the numbers. Number items only when the order matters to the user, as steps they follow, and then use an ordered list.",
-    find({ code, file }) {
+    find({ code: raw, file }) {
+      const code = lowerHtmlNames(raw, file);
       if (SEQUENCE_SIGN.test(path.basename(file).replace(/([a-z])([A-Z])/g, "$1 $2"))) return [];
       const hits = [];
       const headingAfter = (at) => /<(?:h[2-6]|CardTitle|Heading|Title|dt)\b/.test(code.slice(at, at + 300));
@@ -9340,7 +9456,8 @@ const rules = [
         web: markupWeight,
         css: cssWeight,
         swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
-        kotlin: /\bFontWeight\.(?:Black|W900)\b/,
+        // FontWeight(900) and FontWeight(weight = 900) are the same weight as Black (#1627).
+        kotlin: /\bFontWeight\.(?:Black|W900)\b|\bFontWeight\s*\(\s*(?:weight\s*=\s*)?900\s*\)/,
         dart: /\bFontWeight\.w900\b/,
         xml: /\bandroid:textFontWeight\s*=\s*["']900["']/,
       };
@@ -9398,9 +9515,18 @@ const rules = [
         // A weight in @font-face names the font file's range, not a choice of weight.
         const faces = [...matches(/@font-face\s*\{[^{}]*\}/i, sheet.text)].map((m) => [m.index, m.index + m[0].length]);
         let face = 0;
-        for (const m of matches(/(?<![\w-])(border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius|font-weight)\s*:\s*([^;{}]*)/i, sheet.text)) {
+        for (const m of matches(/(?<![\w-])(border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius|font-weight|font)\s*:\s*([^;{}]*)/i, sheet.text)) {
           while (face < faces.length && faces[face][1] <= m.index) face++;
           if (face < faces.length && faces[face][0] <= m.index) continue;
+          if (/^font$/i.test(m[1])) {
+            // The font shorthand puts the weight before the size: font: italic 600 14px/1 system-ui
+            const short = /^(?:(?:italic|oblique|normal|small-caps)\s+)*(\d{1,4}(?:\.\d+)?|bold)\s+[\d.]/i.exec(m[2].trim());
+            const weight = short ? (/^bold$/i.test(short[1]) ? 700 : Number(short[1])) : NaN;
+            if (!(weight >= 1 && weight <= 1000)) continue;
+            weights.add(weight);
+            if (weights.size === 7) hits.push(sheet.offset + m.index);
+            continue;
+          }
           if (/weight/i.test(m[1])) {
             const value = m[2].replace(/\s*!\s*important\s*$/i, "").trim().toLowerCase();
             const weight = { bold: 700, normal: 400 }[value] ?? (/^\d{1,4}(?:\.\d+)?$/.test(value) ? Number(value) : NaN);
