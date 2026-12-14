@@ -270,7 +270,17 @@ function extract(text, file) {
     });
     // #1556: SwiftUI's .onSubmit and .refreshable are modifiers, so the dot
     // is required; a plain `let refreshable = ...` is not a handler
-    if (stack === "swift") each(/\.\s*(onSubmit|refreshable)\b\s*(?=[{(])/, (m) => handler(m[1], m.index + m[0].length, m.index));
+    if (stack === "swift") {
+      let ends;
+      each(/\.\s*(onSubmit|refreshable)\b\s*(?=[{(])/, (m) => {
+        const at = m.index + m[0].length;
+        if (code[at] !== "{") return handler(m[1], at, m.index);
+        ends ??= braceEnds(code);
+        const end = ends.get(at);
+        const name = end === undefined ? null : callee(code.slice(at + 1, end));
+        if (name && !/^(?:true|false|null|nil)$/.test(name)) add("handler", `${m[1]} ${name}`, m.index);
+      });
+    }
   }
 
   // #1411: SwiftUI's Button("Save") { ... } and Button { ... } label: pass the action as a trailing closure
