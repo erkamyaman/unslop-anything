@@ -763,8 +763,11 @@ test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ml-4 text-left", active && "font-bold")}>x</div>\n</div>;\n'), [2]);
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("flex", active && "ml-4")}>x</div>\n</div>;\n'), [2]);
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={clsx("pr-2")}>x</div>\n</div>;\n'), [2]);
-  // Logical classes inside the same call stay quiet.
+  assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={open ? "ml-64" : "ml-0"}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={`flex ${open ? "ml-64" : "ml-0"}`}>x</div>\n</div>;\n'), [2]);
+  // Logical classes inside the same call or ternary stay quiet.
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ms-4 text-start")}>x</div>\n</div>;\n'), []);
+  assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={open ? "ms-64" : "ms-0"}>x</div>\n</div>;\n'), []);
 });
 
 test("rtl-physical flags left and right sides on a right-to-left screen", () => {
