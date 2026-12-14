@@ -428,6 +428,8 @@ const hostile = [
   ["unverified-claim", "js", "<p>" + repeat("1.1 times ", 300000)],
   ["accent-word", "js", repeat("<span className={`font-semibold ${", 300000)],
   ["tracked-caps-label", "css", "@apply " + repeat("tracking-wide ", 300000), "app.css"],
+  ["icon-tile", "css", repeat("@apply ", 300000), "app.css"],
+  ["icon-tile", "web", "<style>" + repeat(".a { @apply rounded-lg ", 300000), "a.vue"],
   ["edge-stripe", "css", repeat(".a { @apply ", 300000), "app.css"],
   ["edge-stripe", "css", repeat(".a { @apply border-l-4 x; ", 300000), "app.css"],
   ["decorative-blob", "css", repeat("@apply ", 300000), "app.css"],
