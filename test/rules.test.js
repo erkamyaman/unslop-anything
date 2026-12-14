@@ -1476,6 +1476,7 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
     [tile(".step-icon", "color-mix(in srgb, var(--accent) 12%, transparent)"), "site.css"],
     [tile(".hub-ic", "linear-gradient(135deg, #eef0ff, #e0e3ff)"), "site.css"],
     [tile(".badge-glyph", "#6366f11f"), "site.css"],
+    [".ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-content: center; background: #eef2ff; }\n", "site.css"],
     [tile(".feature-icon", "var(--color-indigo-50)"), "app.css"],
     [tile(".feature-icon", "var(--color-emerald-100)"), "app.css"],
     [tile(".feature-icon", "theme(colors.indigo.50)"), "legacy.css"],
