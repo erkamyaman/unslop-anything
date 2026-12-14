@@ -6102,6 +6102,13 @@ test("hover-scale reads :hover in a selector list or before :not() (issue #581)"
   assert.deepStrictEqual(rulesFor(".card:hover:focus-visible {\n  transform: translateY(-4px);\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover:not(.is-disabled) {\n  scale: 1.05;\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within {\n  translate: 0 -4px;\n}\n"), ["hover-scale"]);
+  // :hover rules written in @apply (#1662).
+  assert.deepStrictEqual(lines(".card:hover {\n  @apply scale-105 shadow-xl;\n}\n"), [1]);
+  assert.deepStrictEqual(lines(".tile:hover {\n  @apply -translate-y-1;\n}\n"), [1]);
+  assert.deepStrictEqual(lines(".card:hover,\n.card:focus-within {\n  @apply scale-[1.05];\n}\n"), [1]);
+  assert.deepStrictEqual(lines(".card {\n  &:hover {\n    @apply scale-102;\n  }\n}\n"), [2]);
+  assert.deepStrictEqual(rulesFor(".card:hover { @apply scale-100 scale-95 -translate-y-0 translate-y-1; }\n"), []);
+  assert.deepStrictEqual(rulesFor(".card:hover img { @apply scale-110; }\n"), []);
   // Near misses stay quiet: a descendant after :hover, a sub-threshold scale in a list, and a :not() guard with no lift.
   assert.deepStrictEqual(rulesFor(".card:hover img { transform: scale(1.1); }\n"), []);
   assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within { transform: scale(1.01); }\n"), []);
