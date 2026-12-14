@@ -4195,8 +4195,8 @@ const rules = [
       // Tailwind on a button or link: bg-indigo-600, bg-violet-500, bg-[#4f46e5].
       if (stack !== "css") {
         for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
-          const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8})\])(?![\w-])/.exec(m[0]);
-          if (!tw || (tw[1] && !accent(tw[1]))) continue;
+          const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\]\s]+\))\])(?![\w-])/.exec(m[0]);
+          if (!tw || (tw[1] && !accent(tw[1].replace(/_/g, " ")))) continue;
           if (/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(m[0])) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
           if(!isAction) {
