@@ -3723,7 +3723,7 @@ function cssIconTile(decls, props) {
   const radius = cssPixels(get("border-radius").split(/\s+/)[0]);
   if (!(radius >= 4 && radius < width / 2)) return false;
   if (!/^(?:inline-)?(?:flex|grid)$/.test(get("display"))) return false;
-  if (get("align-items") !== "center" && get("justify-content") !== "center" && get("place-items") !== "center") return false;
+  if (get("align-items") !== "center" && get("justify-content") !== "center" && get("place-items") !== "center" && get("place-content") !== "center") return false;
   return ["background", "background-color", "background-image"].some((prop) => paleTint(get(prop)));
 }
 
