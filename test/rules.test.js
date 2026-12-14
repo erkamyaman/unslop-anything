@@ -33,6 +33,8 @@ test("status-dot in CSS reports the width line and honours an ignore comment", (
   assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  width: 8px;\n  aspect-ratio: 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
   assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  width: 8px;\n  aspect-ratio: 1 / 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
   assert.deepStrictEqual(linesFor("status-dot", ".pill {\n  width: 8px;\n  aspect-ratio: 2 / 1;\n  border-radius: 50%;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  inline-size: 8px;\n  block-size: 8px;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
+  assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  inline-size: 8px;\n  aspect-ratio: 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
 });
 
 test("status-dot keeps widths in their own CSS block or inline style", () => {

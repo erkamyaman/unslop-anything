@@ -4703,7 +4703,7 @@ const rules = [
             });
           });
         };
-        const widthRx = new RegExp(`(?:^|[;{"'])\\s*(?<![-\\w])width\\s*:\\s*[^;}]+`, "gi");
+        const widthRx = new RegExp(`(?:^|[;{"'])\\s*(?<![-\\w])(?:width|inline-size)\\s*:\\s*[^;}]+`, "gi");
         const scanCss = (css, offset) => {
           const seen = new Set();
           // Every width in one rule shares that rule's scope, so the rule around a match is
@@ -4714,13 +4714,13 @@ const rules = [
             if (!r || seen.has(r.key)) continue;
             seen.add(r.key);
             if (r.open !== undefined) around = r;
-            const w = measure(effective(r.text, "width"));
+            const w = measure(effective(r.text, "width") ?? effective(r.text, "inline-size"));
             if (!small(w)) continue;
-            const hDecl = effective(r.text, "height");
+            const hDecl = effective(r.text, "height") ?? effective(r.text, "block-size");
             const aspect = effective(r.text, "aspect-ratio");
             const square = hDecl ? measure(hDecl) === w : (aspect && /^1(?:\s*\/\s*1)?$/i.test(aspect.raw));
             if (!square) continue;
-            if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width/i));
+            if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width|inline-size/i));
           }
         };
         if (stack === "css" || stack === "web") {
