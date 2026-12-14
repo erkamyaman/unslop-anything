@@ -127,6 +127,11 @@ test("record reads native handlers, test tags and routes", () => {
   const composeStarted = Date.now();
   for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000)]) extract(src, "a.kt");
   assert.ok(Date.now() - composeStarted < 2000, "hostile Compose handlers should not stall record");
+  // Compose Modifier.clickable's trailing lambda and combinedClickable's onLongClick (issue #1555)
+  const clickable = "Row(Modifier.clickable { vm.open() }) { Text(\"Order 42\") }\nBox(Modifier.combinedClickable(onClick = { vm.open() }, onLongClick = { vm.showMenu() }))\n";
+  assert.deepStrictEqual(values(clickable, "a.kt"), ["handler clickable vm.open", "handler onClick vm.open", "handler onLongClick vm.showMenu"]);
+  // the named onClick form is saved once, as onClick, not again as clickable
+  assert.deepStrictEqual(values("Row(Modifier.clickable(onClick = { vm.open() })) { }\nRow(Modifier.clickable(enabled = true, onClick = { vm.open() })) { }\n", "a.kt"), ["handler onClick vm.open", "handler onClick vm.open"]);
   // a Dart closure handler names its callee after the parameter list (issue #1355)
   const closures = "ElevatedButton(onPressed: () => _save())\nElevatedButton(onPressed: () { _cancel(); })\nGestureDetector(onTap: () => widget.onOpen(order))\nElevatedButton(onPressed: null)\n";
   assert.deepStrictEqual(values(closures, "a.dart"), ["handler onPressed _cancel", "handler onPressed _save", "handler onTap widget.onOpen"]);

@@ -190,7 +190,8 @@ function extract(text, file) {
   });
   if (stack === "swift" || stack === "kotlin" || stack === "dart") {
     // #1433: Compose fields, switches and dialogs take onValueChange, onCheckedChange and onDismissRequest
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
+    // #1555: Compose rows take Modifier.clickable { ... }, and combinedClickable takes onLongClick
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
       const at = m.index + m[0].length;
       const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
