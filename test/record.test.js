@@ -106,6 +106,8 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(
     values('<input onChange={(e) => setEmail(e.target.value)} name="email" />\n<input type="text" /><span name="other"></span>\n', "a.tsx"),
     ["field email", "handler onChange setEmail"],
+  );
+  assert.deepStrictEqual(
     values('<input type="radio" bind:group={plan} />\n', "Plan.svelte"),
     ["field plan"],
   );
