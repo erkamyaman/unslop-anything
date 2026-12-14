@@ -6604,7 +6604,7 @@ const rules = [
           const styleMatch = /\.(?:fill|foregroundStyle|foregroundColor)\s*\(/.exec(around);
           if (!styleMatch) continue;
           const fill = around.slice(styleMatch.index, styleMatch.index + 120);
-          const tinted = isSaturated(fill) || /\.(?:indigo|purple|violet|pink|blue|teal|cyan|fuchsia|mint|orange|red|green|yellow)\b/.test(fill) || /Color\(red:\s*[\d.]+\s*,\s*green:\s*[\d.]+\s*,\s*blue:/.test(fill);
+          const tinted = hexColors(fill, "swift").some(isSaturated) || /\.(?:indigo|purple|violet|pink|blue|teal|cyan|fuchsia|mint|orange|red|green|yellow)\b/.test(fill) || /Color\(red:\s*[\d.]+\s*,\s*green:\s*[\d.]+\s*,\s*blue:/.test(fill);
           if (!tinted) continue;
           const blur = /\.blur\s*\(\s*radius:\s*(\d+(?:\.\d+)?)/.exec(around);
           if (blur && +blur[1] >= 20) hits.push(m.index);

@@ -12526,6 +12526,8 @@ test("back-gesture catches Kotlin onKeyDown and onKeyUp that swallow KEYCODE_BAC
 test("decorative-blob reads the native blurred circle (issue #982, #983, #984)", () => {
   const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("Circle().fill(Color.indigo.opacity(0.4)).frame(width: 320, height: 320).blur(radius: 80)\n", "Hero.swift"), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor("Circle().fill(Color(0xFF6366F1)).frame(width: 300, height: 300).blur(radius: 60)\n", "Hero.swift"), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor("Circle().fill(Color(0xFF9E9E9E)).frame(width: 300, height: 300).blur(radius: 60)\n", "Hero.swift"), []);
   assert.deepStrictEqual(rulesFor("Circle().foregroundStyle(.indigo.opacity(0.4)).frame(width: 300, height: 300).blur(radius: 60)\n", "Style.swift"), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor("Ellipse().foregroundColor(.indigo).frame(width: 300, height: 300).blur(radius: 60)\n", "Style.swift"), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor("Circle().foregroundStyle(.gray).frame(width: 300, height: 300).blur(radius: 60)\n", "Style.swift"), []);
