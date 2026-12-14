@@ -48,6 +48,7 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   // A body that only cancels the event still saves it, as before.
   assert.deepStrictEqual(values('<form onSubmit={(e) => { e.preventDefault(); }}>x</form>\n', "a.tsx"), ["handler onSubmit e.preventDefault"]);
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
+  assert.deepStrictEqual(values("<input [formControlName]=\"'email'\" />\n", "form.component.html"), ["field email"]);
   // unquoted attribute values (issue #1622)
   assert.deepStrictEqual(
     values('<a href=/orders>Orders</a>\n<form action=/login>\n  <input name=email id=email>\n  <button data-testid=save>Save</button>\n</form>\n', "index.html"),
@@ -103,6 +104,10 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
     ["route /billing", "route /orders", "route /settings"],
   );
   assert.deepStrictEqual(
+    values('<input onChange={(e) => setEmail(e.target.value)} name="email" />\n<input type="text" /><span name="other"></span>\n', "a.tsx"),
+    ["field email", "handler onChange setEmail"],
+  );
+  assert.deepStrictEqual(
     values('<input type="radio" bind:group={plan} />\n', "Plan.svelte"),
     ["field plan"],
   );
@@ -115,6 +120,7 @@ test("record reads where a form posts as a link", () => {
   const forms = '<form method="post" action="/login">\n<button formAction="/drafts">Save draft</button>\n</form>\n<form action={save}></form>\n<form action="#"></form>\n<div data-action="open"></div>\n';
   assert.deepStrictEqual(values(forms, "a.tsx"), ["link /drafts", "link /login"]);
   assert.deepStrictEqual(values('<form action="/api/subscribe" method="POST"></form>\n', "a.html"), ["link /api/subscribe"]);
+  assert.deepStrictEqual(values('<template><form :action="\'/login\'"></form><button v-bind:formAction="\'/save\'">Save</button></template>\n', "Login.vue"), ["link /login", "link /save"]);
   const started = Date.now();
   for (const src of ['<form action="'.repeat(100000), 'formAction={"/a'.repeat(100000)]) extract(src, "a.tsx");
   for (const src of ["<a " + "x=y ".repeat(50000), "<a x='".repeat(60000), "<a {".repeat(60000), '<a title="' + "<b ".repeat(80000), "<a x={" + "'a ".repeat(100000), "<a x={" + "'a' ".repeat(100000) + "} href=/x>"]) extract(src, "a.html");
@@ -135,9 +141,12 @@ test("record reads router calls without picking up ordinary push and replace cal
     'history.push("/settings");',
     'Router.push("/a");',
     'router?.push("/b");',
+    'navigate({ to: "/c" });',
+    'router.push({ pathname: "/d" });',
+    'router.replace({ pathname: "/e" });',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /a", "link /b", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
+    "link /a", "link /b", "link /c", "link /d", "link /e", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
   ]);
 
   // Flutter's Navigator and go_router (issue #1354)
