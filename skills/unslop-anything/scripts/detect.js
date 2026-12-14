@@ -2054,8 +2054,13 @@ function decorativeAnimationName(value) {
 function animationShorthand(value) {
   return splitCssValue(value, ",").map((item) => {
     const tokens = cssTokens(item);
-    const name = tokens.map(decorativeAnimationName).find(Boolean) || null;
-    const infinite = tokens.some((token) => token.toLowerCase() === "infinite");
+    // Tailwind v4 writes its looping animations as theme variables (#1567):
+    // var(--animate-ping) is "ping 1s cubic-bezier(0, 0, 0.2, 1) infinite".
+    const themeVar = tokens
+      .map((token) => /^var\(\s*--animate-(pulse|ping|bounce)\s*(?:,[\s\S]*)?\)$/i.exec(token)?.[1].toLowerCase())
+      .find(Boolean);
+    const name = themeVar || tokens.map(decorativeAnimationName).find(Boolean) || null;
+    const infinite = Boolean(themeVar) || tokens.some((token) => token.toLowerCase() === "infinite");
     return { name, infinite };
   });
 }

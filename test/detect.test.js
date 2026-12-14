@@ -9817,6 +9817,17 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   assert.deepStrictEqual(pulse(".busy { animation: loader-pulse 1s infinite; }\n", "a.css"), []);
   assert.deepStrictEqual(pulse(".loader, .badge { animation: pulse 1s infinite; }\n", "a.css"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse(".loader, .skeleton { animation: pulse 1s infinite; }\n", "a.css"), []);
+  // Tailwind v4 theme variables name the same looping keyframes (issue #1567).
+  assert.deepStrictEqual(pulse(".live-dot { animation: var(--animate-ping); }\n", "a.css"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse(".badge { animation: var(--animate-pulse); }\n", "a.css"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse(".arrow { animation: var( --animate-bounce ); }\n", "a.css"), ["decorative-pulse"]);
+  // Loading selectors keep them quiet, and spin or other custom properties stay quiet.
+  assert.deepStrictEqual(pulse(".skeleton { animation: var(--animate-pulse); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".spinner { animation: var(--animate-ping); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".loader { animation: var(--animate-bounce); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".spinner { animation: var(--animate-spin); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".badge { animation: var(--my-animation); }\n", "a.css"), []);
+  assert.deepStrictEqual(pulse(".badge { animation: var(--animate-ping-slow); }\n", "a.css"), []);
 });
 
 test("decorative-pulse reads a Tailwind arbitrary animate-[...] value that names a looping keyframe (issue #1202)", () => {
