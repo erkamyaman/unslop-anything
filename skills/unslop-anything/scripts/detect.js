@@ -6407,23 +6407,30 @@ const rules = [
 
         return hits;
       }
-      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
-        const c = m[0];
-        if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) continue;
+      const isTileClasses = (c) => {
+        if (!/\brounded-(?:md|lg|xl|2xl|3xl|full)\b/.test(c)) return false;
         // The scale names the tint and the size, so the same square written with
         // arbitrary values is the same tile: size-[40px] is what size-10 draws,
         // and bg-[#6366f1]/10 is the faint wash the /5../20 stops describe.
         const tinted =
           /\bbg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)\b/.test(c) ||
           /(?<![\w-])bg-\[[^\]\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(c);
-        if (!tinted) continue;
+        if (!tinted) return false;
         // 32-56px is the size-8..size-14 band, as the native branches read 28-56.
         const sized =
           /\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c) ||
           /(?<![\w-])(?:size|h|w)-\[(?:3[2-9]|4\d|5[0-6])px\](?![\w-])/.test(c);
-        if (!sized) continue;
-        if (!/\b(?:items-center|place-items-center|justify-center)\b/.test(c)) continue;
-        hits.push(m.index);
+        if (!sized) return false;
+        return /\b(?:items-center|place-items-center|justify-center)\b/.test(c);
+      };
+      for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        if (isTileClasses(m[0])) hits.push(m.index);
+      }
+      // A Tailwind sheet applies the tile from a class: .feature-icon { @apply flex
+      // h-12 w-12 items-center justify-center rounded-lg bg-indigo-100; }. That is
+      // the same tile as the class string in JSX (issue #1569).
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+        if (isTileClasses(m[0])) hits.push(m.index);
       }
 
       // Mantine's <ThemeIcon> draws the same tile; its default size md is 28px

@@ -1381,6 +1381,18 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
   ];
   for (const [src, file] of yes) assert.ok(flags("icon-tile", src, file), src);
   assert.deepStrictEqual(linesFor("icon-tile", tile(".feature-icon", "#eef2ff"), "site.css"), [1]);
+  // The same tile written with @apply is read like a class string (issue #1569).
+  const applied = (classes) => `.feature-icon {\n  @apply ${classes};\n}\n`;
+  assert.deepStrictEqual(
+    linesFor("icon-tile", applied("flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600"), "app.css"),
+    [2],
+  );
+  for (const classes of [
+    "flex h-12 w-12 items-center justify-center rounded-lg bg-white text-indigo-600",
+    "flex h-12 w-12 rounded-lg bg-indigo-100 text-indigo-600",
+    "flex h-20 w-20 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600",
+    "flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600",
+  ]) assert.deepStrictEqual(linesFor("icon-tile", applied(classes), "app.css"), [], classes);
 });
 
 test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fills and other sizes", () => {
