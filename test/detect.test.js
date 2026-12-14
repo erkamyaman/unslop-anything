@@ -12411,6 +12411,21 @@ test("decorative-blob flags blurred colored blobs and stays quiet otherwise (iss
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[3rem]" />\n`), [1]);
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[2.5rem]" />\n`), [1]);
   assert.deepStrictEqual(blobLines(`<div className="absolute rounded-full bg-purple-500/30 blur-[2rem]" />\n`), []);
+  // Vue :class and Angular [ngClass] (#1646).
+  const webBlobLines = (src, file) =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  assert.deepStrictEqual(
+    webBlobLines(`<template>\n  <section class="relative">\n    <div :class="['absolute -top-24 h-72 w-72 rounded-full bg-purple-500 blur-3xl', glowClass]" />\n  </section>\n</template>\n`, "Hero.vue"),
+    [3],
+  );
+  assert.deepStrictEqual(
+    webBlobLines(`<section class="relative">\n  <div [ngClass]="{ 'absolute -top-24 h-72 w-72 rounded-full bg-purple-500 blur-3xl': showGlow }"></div>\n</section>\n`, "hero.component.html"),
+    [2],
+  );
+  assert.deepStrictEqual(
+    webBlobLines(`<template>\n  <div :class="['absolute rounded-full bg-gray-400 blur-3xl', glowClass]" />\n  <div :class="['absolute rounded-full bg-purple-500 blur-sm', glowClass]" />\n</template>\n`, "Hero.vue"),
+    [],
+  );
 });
 
 test("decorative-blob reads shadcn theme colors like bg-primary/20 (issue #712)", () => {

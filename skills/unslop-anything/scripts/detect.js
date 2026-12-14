@@ -6573,7 +6573,7 @@ const rules = [
       // .glow { @apply absolute rounded-full bg-purple-500 blur-3xl; }. One that sits wholly
       // inside a class string is already read with that string. A quote pair that only covers
       // its start (content: "I'm"; @apply font-['Inter'] ...) does not hold its classes.
-      const classStrings = [...matches(/["'`][^"'`\n]{0,300}["'`]/, code)];
+      const classStrings = [...matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, code)];
       let before = -1;
       const applyLines = [...matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)].filter((a) => {
         while (before + 1 < classStrings.length && classStrings[before + 1].index < a.index) before++;
