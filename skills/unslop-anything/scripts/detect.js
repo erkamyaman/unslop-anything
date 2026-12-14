@@ -1980,7 +1980,7 @@ function isSkeletonPulse(code, m, file) {
   // and so is a literal compared with ===, !==, == or != (page === "skeleton" ? ...).
   for (const a of matches(/(?:^|\s)(?:data-slot|className|class)\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\})/i, owner)) {
     if (a[1][0] !== "{") {
-      if (/skeleton/i.test(a[1])) return true;
+      if (/\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+|skeleton/i.test(a[1])) return true;
       continue;
     }
     for (const v of matches(/"[^"]*"|'[^']*'|`[^`]*`/, a[1])) {
@@ -6748,9 +6748,18 @@ const rules = [
       const hits = [];
       // An arbitrary value that names the keyframe first, animate-[ping_1s_infinite], is the same
       // loop (#1202). animate-[spin_...] is a loader and stays quiet.
-      if (stack !== "css") for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
-        if (isSkeletonPulse(code, m, file)) continue;
-        hits.push(m.index);
+      if (stack !== "css") {
+        for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
+          if (isSkeletonPulse(code, m, file)) continue;
+          hits.push(m.index);
+        }
+
+        const classDirective = new RegExp(String.raw`(?<=[\s<])(?:class:|\[class\.)animate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
+        for(const m of matches(classDirective, code)) {
+          if(isSkeletonPulse(code, m, file)) continue;
+
+          hits.push(m.index);
+        }
       }
       // A Tailwind v3 sheet applies the loop from a class string: @apply animate-pulse
       // is the same loop as animate-pulse in a className. A rule for a skeleton keeps

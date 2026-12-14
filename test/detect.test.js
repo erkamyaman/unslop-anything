@@ -9897,6 +9897,13 @@ test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not
   // Tailwind bounce is reported like ping, guarded or not.
   assert.deepStrictEqual(pulse('<span className="animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse('<span className="motion-safe:animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);
+  // Svelte class:animate-* and Angular [class.animate-*] count too (#1651).
+  assert.deepStrictEqual(pulse('<span class:animate-bounce={unread > 0} class="rounded-full bg-red-500">{unread}</span>\n', "Badge.svelte"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<span class:animate-ping={live} />\n', "Dot.svelte"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<span class:animate-pulse={live} class="bg-red-500" />\n', "Dot.svelte"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<span [class.animate-bounce]="unread > 0" class="rounded-full bg-red-500">{{ unread }}</span>\n', "badge.component.html"), ["decorative-pulse"]);
+  assert.deepStrictEqual(pulse('<div class:animate-pulse={loading} class="h-4 w-32 rounded bg-gray-200" />\n', "Card.svelte"), []);
+  assert.deepStrictEqual(pulse('<Skeleton class:animate-pulse={loading} />\n', "Card.svelte"), []);
   // A looping CSS animation on a decorative keyframe is reported in css, guarded or not.
   const badge = ".badge { animation: pulse 2s infinite; }\n@keyframes pulse { 50% { opacity: .5; } }\n";
   assert.deepStrictEqual(pulse(badge, "a.css"), ["decorative-pulse"]);
