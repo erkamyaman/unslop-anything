@@ -7441,13 +7441,13 @@ const rules = [
         // The removal token itself, with any variants (`focus:outline-none`,
         // Tailwind v4's `focus-visible:outline-hidden`), must not count as the
         // replacement focus style it is missing.
-        const withoutMatch = around.replace(/(?<![\w:-])(?:[\w-]+:)*outline-(?:none|hidden|0)\b/g, "");
+        const withoutMatch = around.replace(/(?<![\w:-])(?:[\w-]+:)*!?outline-(?:none|hidden|0)\b!?/g, "");
         // `focus:ring-0`, `focus:shadow-none` and friends remove the focus
         // indicator just like `outline-none` does, so they are not the
         // replacement focus style either (#398). Variants may stack before
         // the focus variant (`sm:focus:ring-0`), so those are stripped too.
         // `focus:border-none` removes the border like `focus:border-0` (#1104).
-        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0|none)|outline-0)\b/g, "")
+        const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):!?(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0|none)|outline-0)\b!?/g, "")
           // A focus class that only sets z-index, ring offset, cursor or placeholder color draws nothing (#829).
           .replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):(?:-?z-|ring-offset-|cursor-|placeholder-)[^\s"'`]+/g, "");
         return /\b(?:focus|focus-visible|focus-within|group-focus-visible|peer-focus-visible):|data-\[(?:highlighted|selected|focus|focused)|aria-selected:|data-\[state=/.test(withoutRemovals);
