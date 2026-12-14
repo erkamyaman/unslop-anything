@@ -160,6 +160,17 @@ test("the README and the skill explain the unknown project kind and the exit cod
   assert.match(skillMd, /Exit code 2 means it found something[^;]*; exit code 1 means an error/);
 });
 
+test("the detector docs name every record option and what --json prints (issue #1640)", () => {
+  const paragraph = detectorMd.split("\n").find((l) => l.startsWith("`npx unslop-anything record [paths]`"));
+  assert.ok(paragraph, "docs/detector.md has no record paragraph");
+  const { spawnSync } = require("child_process");
+  const help = spawnSync(process.execPath, [path.join(root, "skills", "unslop-anything", "scripts", "record.js"), "--help"], { encoding: "utf8" }).stdout;
+  for (const option of new Set(help.match(/--[a-z]+/g))) assert.match(paragraph, new RegExp(`${option}(?![\\w-])`), `the record paragraph does not name ${option}`);
+  assert.match(paragraph, /`--file <path>`/);
+  for (const key of ["recorded", "file", "missing"]) assert.ok(paragraph.includes(`\`${key}\``), `the record paragraph does not name the JSON key ${key}`);
+  assert.match(paragraph, /exit code `1` means an error/i);
+});
+
 test("the JSX suppression form is documented and works", () => {
   const { scanSource } = require("../skills/unslop-anything/scripts/detect.js");
   assert.ok(read(path.join(reference, "tells.md")).includes("{/* unslop-anything-ignore <rule-id> */}"));
