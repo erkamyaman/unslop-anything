@@ -1586,6 +1586,8 @@ test("unvirtualized-list reads ScrollView props with tagEnd so arrows before hor
   // Vertical ScrollViews with arrow props still flag, and a self-closing ScrollView does not swallow a later one.
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)}>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [1]);
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)} horizontal={false}>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(rulesFor("<ScrollView horizontal={undefined}>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [1]);
+  assert.deepStrictEqual(scanSource("Column(Modifier.verticalScroll(state)) {\n  for(item in items) { Text(item) }\n}\n", "List.kt", { kind: "mobile" }).filter((f) => f.rule === "unvirtualized-list").map((f) => f.line), [1]);
   assert.deepStrictEqual(rulesFor("<ScrollView onScroll={(e) => log(e)} />\n<ScrollView>{items.map((i) => <Row key={i} />)}</ScrollView>\n"), [2]);
 });
 

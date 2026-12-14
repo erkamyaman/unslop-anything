@@ -5260,7 +5260,7 @@ const rules = [
           if (/\/\s*$/.test(code.slice(m.index + m[0].length, openEnd))) continue;
           // Horizontal scrollers are usually short chip rows and carousels.
           const props = code.slice(m.index, openEnd + 1);
-          if (/\bhorizontal\b(?!\s*=\s*\{\s*false\s*\})/.test(props)) continue;
+          if (/\bhorizontal\b(?!\s*=\s*\{\s*(?:false|undefined|null)\s*\})/.test(props)) continue;
           if (ownScrollViewMaps(code, openEnd + 1, budget)) hits.push(m.index);
         }
       }
@@ -5312,7 +5312,7 @@ const rules = [
           const rows = topLevelOnly(blankEffectBlocks(blankLiterals(code.slice(bodyOpen, bodyEnd), stack)), "(");
           // forEachIndexed and Compose's fastForEach/fastForEachIndexed are the same loop (issues #469, #1156), and repeat(n) { } builds n rows (issue #748);
           // the (n) is blanked above, so repeat reads as the name followed by its lambda.
-          if (/\.(?:forEach|fastForEach)(?:Indexed)?\b|\bfor\s|(?<![.\w])repeat\s*\{/.test(rows)) hits.push(m.index);
+          if (/\.(?:forEach|fastForEach)(?:Indexed)?\b|\bfor(?:\s|\()|(?<![.\w])repeat\s*\{/.test(rows)) hits.push(m.index);
         }
       }
       if (stack === "dart") {
