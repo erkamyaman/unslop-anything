@@ -5970,6 +5970,9 @@ test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () =
   assert.deepStrictEqual(rulesFor('<div className="group-hover:!scale-110">x</div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<div className="hover:!scale-100">x</div>\n'), []);
   assert.deepStrictEqual(rulesFor('<div className="hover:!-translate-y-0">x</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-105">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-y-[1.03]">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-100">x</div>\n'), []);
 });
 
 test("hover-scale flags Tailwind translate-y lifts written in px and arbitrary values (issue #246)", () => {
