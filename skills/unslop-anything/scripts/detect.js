@@ -6677,7 +6677,9 @@ const rules = [
       // is the same loop as animate-pulse in a className. A rule for a skeleton keeps
       // its pulse, and the skeleton shapes above stay quiet the same way.
       if (stack !== "dart" && stack !== "kotlin" && stack !== "swift") {
-        for (const m of matches(new RegExp(String.raw`(?<![\w-])@apply\b[^;{}\n]*\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})[^;{}\n]*`, "g"), code)) {
+        const applyLoop = new RegExp(String.raw`\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
+        for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+          if (!applyLoop.test(m[0])) continue;
           if (isSkeletonPulse(code, m, file)) continue;
           const back = code.slice(Math.max(0, m.index - 200), m.index);
           const selector = back.slice(back.lastIndexOf("}") + 1);
@@ -6778,7 +6780,9 @@ const rules = [
       // A Tailwind v3 sheet applies the animation from a class: @apply animate-bounce
       // has no motion-safe: or motion-reduce: variant on its line, and reads like the
       // same class in a className. A spinner and a skeleton keep their exemption.
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s\]"'`]+\])[^;{}\n]*/g, code)) {
+      const applyAnim = /\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s\]"'`]+\])/;
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+        if (!applyAnim.test(m[0])) continue;
         if (/\bmotion-(?:safe|reduce):/.test(m[0])) continue;
         if (isSkeletonPulse(code, m, file)) continue;
         hits.push(m.index);
@@ -7516,14 +7520,15 @@ const rules = [
       // A Tailwind v3 project keeps component classes in `@apply`, and the
       // at-rule removes the focus ring like the same classes in a class string
       // (issue #706). Each line is judged on its own, by the same rule.
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*\boutline-(?:none|hidden|0)\b[^;{}\n]*/g, code)) {
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+        const at = m[0].search(/\boutline-(?:none|hidden|0)\b/);
+        if (at === -1) continue;
         const open = code.lastIndexOf("{", m.index);
         const close = code.indexOf("}", m.index);
         const sel = code.slice(code.lastIndexOf("}", open) + 1, open);
         const applied = [...code.slice(open + 1, close === -1 ? undefined : close).matchAll(/@apply\b([^;{}\n]*)/g)].map((a) => a[1]).join(" ");
         if (keepsFocusStyle(applied)) continue;
         if (/:focus/.test(sel) && /(?<![\w:-])(?:ring|border|shadow|outline)-(?!none\b|0\b|hidden\b|offset)/.test(applied)) continue;
-        const at = m[0].search(/\boutline-(?:none|hidden|0)\b/);
         hits.push(m.index + at);
       }
       return hits;
@@ -9230,7 +9235,7 @@ const rules = [
       const patterns = {
         js: markupWeight,
         web: markupWeight,
-        css: /\bfont-weight\s*:\s*(?:900|950|black)\b|@apply\b[^;}\n]*\b(?:font-black|font-\[9[05]0\])(?![\w-])/,
+        css: /\bfont-weight\s*:\s*(?:900|950|black)\b/,
         swift: /\.fontWeight\(\s*\.black\s*\)|\.weight\(\s*\.black\s*\)|\bweight:\s*\.black\b|\b(?:UI)?Font\.Weight\.black\b/,
         kotlin: /\bFontWeight\.(?:Black|W900)\b/,
         dart: /\bFontWeight\.w900\b/,
@@ -9241,6 +9246,14 @@ const rules = [
       // the font shorthand puts the weight before the size: font: 900 48px/1.1 Inter
       const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
       const found = [re.exec(code), shorthand?.exec(code)].filter(Boolean).map((m) => m.index);
+      if (stack === "css") {
+        for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+          if (/\b(?:font-black|font-\[9[05]0\])(?![\w-])/.test(m[0])) {
+            found.push(m.index);
+            break;
+          }
+        }
+      }
 
       return found.length ? [Math.min(...found)] : [];
     },
