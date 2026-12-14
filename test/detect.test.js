@@ -3540,6 +3540,7 @@ test("hover-only ignores ordinary Tailwind hover styles", () => {
   // in a bare expression, inside one cn() call, or in a template interpolation (#1468 review).
   for (const mutuallyExclusive of [
     '<span className={isOpen ? "opacity-0" : "group-hover:opacity-100"}>x</span>',
+    '<div :class="isOpen ? \'opacity-0\' : \'group-hover:opacity-100\'">x</div>',
     '<span className={cn(isOpen ? "opacity-0" : "group-hover:opacity-100")}>x</span>',
     '<span className={`${isOpen ? "opacity-0" : "group-hover:opacity-100"}`}>x</span>',
     '<span className={a ? "opacity-0" : b ? "group-hover:opacity-100" : "x"}>x</span>',
