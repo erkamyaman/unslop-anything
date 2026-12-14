@@ -258,6 +258,7 @@ function extract(text, file) {
   // #1623: [routerLink]="['/orders', id]" links to its first quoted segment
   each(/(?<![\w:-])\[routerLink\]\s*=\s*["']\s*\[\s*["'`]([^"'`\s{}]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?:\b(?:navigate|navigateByUrl|navigateTo)|(?<![\w$])(?:\$?\w*[Rr]outer|navigation|history)\s*\??\.\s*(?:push|replace))\s*\(\s*\[?\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
+  each(/(?<![\w$])(?:\$?\w*[Rr]outer|navigation|history)\s*\??\.\s*(?:push|replace)\s*\(\s*\{\s*pathname\s*:\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
 
   // SvelteKit's goto, only where it comes from $app/navigation
   if(/["']\$app\/navigation["']/.test(code)) {
