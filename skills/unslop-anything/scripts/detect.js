@@ -4194,11 +4194,22 @@ const rules = [
       }
       // Tailwind on a button or link: bg-indigo-600, bg-violet-500, bg-[#4f46e5].
       if (stack !== "css") {
+        const cvaScopes = [];
+        for(const c of matches(/\b([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*(?:cva|tv)\s*\(/, code)) {
+          if(!/(?:btn|button)/i.test(c[1])) continue;
+
+          const open = code.indexOf("(", c.index);
+          const close = closeOf(code, open);
+          if(close > open) cvaScopes.push([open, close]);
+        }
+
         for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
           const tw = /(?<![\w-])(?:[\w-]+:)*bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8})\])(?![\w-])/.exec(m[0]);
           if (!tw || (tw[1] && !accent(tw[1]))) continue;
           if (/(?<![\w-])(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])blur-/.test(m[0])) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
+          if(!isAction && cvaScopes.some(([s, e]) => m.index > s && m.index < e)) isAction = true;
+
           if(!isAction) {
             const winStart = Math.max(0, m.index - 300);
             const before = code.slice(winStart, m.index);

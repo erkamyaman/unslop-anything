@@ -1332,6 +1332,8 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
     ['export const viewport = { themeColor: "#4f46e5" };\n', "layout.tsx"],
     ['module.exports = { theme: { extend: { colors: { primary: "#6366f1" } } } };\n', "tailwind.config.js"],
     ["const GlobalStyle = createGlobalStyle`:root { --brand: #8b5cf6; }`;\n", "GlobalStyle.ts"],
+    ['export const buttonVariants = cva("inline-flex", {\n  variants: {\n    variant: {\n      default: "bg-indigo-600 text-white",\n    },\n  },\n});\n', "button.tsx", 4],
+    ['const btn = tv({ base: "bg-violet-600 text-white" });\n', "button.ts"],
   ];
   for (const [src, file, line = 1] of yes) assert.deepStrictEqual(linesFor("default-accent", src, file), [line], src);
   const page = '<meta name="theme-color" content="#4b3ff0">\n<style>\n:root { --primary: #4b3ff0; }\n.btn { background: var(--primary); }\n</style>\n<button class="btn bg-indigo-600">Go</button>\n';
@@ -1356,6 +1358,8 @@ test("default-accent stays quiet on gradients, blobs, other blues, one-off color
     [":root { --brand: #4f46e5; }\n", "brand.css"],
     ['export const Logo = () => <a className="bg-indigo-600" href="/" />;\n', "Logo.tsx"],
     [":root { --primary: #646cff; }\na { color: #646cff; }\n", "style.css"],
+    ['export const badgeVariants = cva("inline-flex", { variants: { variant: { default: "bg-indigo-600 text-white" } } });\n', "badge.tsx"],
+    ['export const cardVariants = tv({ base: "bg-violet-600 text-white" });\n', "card.tsx"],
   ];
   for (const [src, file] of no) assert.deepStrictEqual(linesFor("default-accent", src, file), [], src);
   assert.deepStrictEqual(linesFor("template-theme", ":root { --primary: #646cff; }\na { color: #646cff; }\n", "style.css"), [1]);
