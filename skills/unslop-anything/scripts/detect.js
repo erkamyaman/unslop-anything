@@ -4154,20 +4154,23 @@ const rules = [
       const lastWord = stem.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z\d]+/).filter(Boolean).pop();
       if (/^(?:icons?|logos?|brands?)$/i.test(lastWord || "")) return [];
       if (rules.find((r) => r.id === "template-theme").find({ code, stack, file }).length) return [];
+      const twCssAccent = /^(?:var\(\s*--color-(?:indigo|violet|purple)-[5-7]00\s*(?:,[^()]*)?\)|theme\(\s*["']?(?:colors\.(?:indigo|violet|purple)\.[5-7]00|--color-(?:indigo|violet|purple)-[5-7]00)["']?\s*\))$/i;
       const accent = (value) => {
         const hex = flatCssColor(value);
-        return hex !== null && isDefaultAccent(hex);
+        if(hex !== null) return isDefaultAccent(hex);
+
+        return twCssAccent.test(value.replace(/!important/i, "").trim());
       };
       const hits = [];
       // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...
       const token = /(?<![\w-])--(?:color-|clr-|theme-)?(?:primary|accent|brand|main)(?:-color|-[5-7]00)?\s*:\s*([^;{}\n]+)/i;
       const sheets = stack === "js" ? [{ text: code, offset: 0 }] : stylesheets(code, stack);
       for (const sheet of sheets) {
-        const found = [...matches(token, sheet.text)].find((m) => accent(m[1]));
+        const props = cssCustomProperties(sheet.text);
+        const found = [...matches(token, sheet.text)].find((m) => accent(resolveCssVars(m[1], props)));
         if (found) hits.push(sheet.offset + found.index);
         if (stack === "js") continue;
         // A button or call to action painted with it, directly or through a var().
-        const props = cssCustomProperties(sheet.text);
         for (const rule of styleRules(sheet.text)) {
           if (!/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(rule.prelude)) continue;
           const decls = cssDeclarations(sheet.text.slice(rule.start, rule.end));
