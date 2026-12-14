@@ -133,10 +133,13 @@ test("record reads native handlers, test tags and routes", () => {
   // SwiftUI's trailing closure action saves the same entry as action: (issue #1411)
   const trailing = 'Button("Save") { viewModel.save() }\nButton {\n  viewModel.logOut()\n} label: {\n  Text("Log out")\n}\nButton("Empty") {}\nButton(action: viewModel.reset) { Text("Reset") }\n';
   assert.deepStrictEqual(values(trailing, "a.swift"), ["handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);
-  // SwiftUI's .onSubmit and .refreshable handlers (issue #1556); a plain
-  // refreshable flag is not a handler and stays quiet
-  const swiftui = 'TextField("Search", text: $query)\n  .onSubmit { viewModel.search() }\nList(viewModel.results) { Text($0.name) }\n  .refreshable { await viewModel.reload() }\nButton("Clear") { viewModel.clear() }\nlet refreshable = true\n';
+  // SwiftUI's .onSubmit and .refreshable handlers (issue #1556); plain
+  // declarations with those names are not handlers and stay quiet
+  const swiftui = 'TextField("Search", text: $query)\n  .onSubmit { viewModel.search() }\nList(viewModel.results) { Text($0.name) }\n  .refreshable { try? await viewModel.reload() }\nButton("Clear") { viewModel.clear() }\nlet refreshable = settings.canRefresh\nlet onSubmit = settings.canSubmit\n';
   assert.deepStrictEqual(values(swiftui, "SearchView.swift"), ["handler action viewModel.clear", "handler onSubmit viewModel.search", "handler refreshable viewModel.reload"]);
+  // a Task-wrapped call records the call inside it, for action closures too
+  const tasked = 'TextField("Search", text: $query)\n  .onSubmit { Task { await viewModel.search() } }\n  .onSubmit(of: .text) { try! viewModel.validate() }\nList(viewModel.results) { Text($0.name) }\n  .refreshable { try await viewModel.reload() }\nButton("Save") { Task { await viewModel.save() } }\n';
+  assert.deepStrictEqual(values(tasked, "SearchView.swift"), ["handler action viewModel.save", "handler onSubmit viewModel.search", "handler onSubmit viewModel.validate", "handler refreshable viewModel.reload"]);
   const started = Date.now();
   for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000)]) extract(src, "a.dart");
   for (const src of ["Button(".repeat(100000), "Button {".repeat(100000), 'Button("a") { '.repeat(50000), "Button((".repeat(100000)]) extract(src, "a.swift");

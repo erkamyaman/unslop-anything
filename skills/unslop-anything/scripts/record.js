@@ -23,13 +23,20 @@ Options:
   --json          print the result as JSON`;
 
 function callee(expression) {
-  const body = expression
+  let body = expression
     .trim()
     .replace(/^async\s+/, "")
     .replace(/^(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{?\s*/, "")
     .replace(/^function\s*\w*\s*\([^()]*\)\s*\{\s*/, "")
-    .replace(/^\{\s*/, "")
-    .replace(/^(?:await|return|void)\s+/, "");
+    .replace(/^\{\s*/, "");
+  // #1556: a Swift handler wraps its call in try/await and often a Task,
+  // so strip those prefixes to reach the call itself
+  for(let prev = ""; prev !== body; ) {
+    prev = body;
+    body = body
+      .replace(/^(?:(?:await|return|void|try)\s+|try[?!]\s*)+/, "")
+      .replace(/^Task(?:\.detached)?\s*(?:\([^()]*\))?\s*\{\s*/, "");
+  }
   // #1412: a Kotlin method reference keeps its method, vm::save and ::logOut
   const ref = /^((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*)/.exec(body);
   if(ref) {
@@ -189,14 +196,16 @@ function extract(text, file) {
     if (name) add("handler", `${m[1]} ${name}`, m.index);
   });
   if (stack === "swift" || stack === "kotlin" || stack === "dart") {
-    // #1433: Compose fields, switches and dialogs take onValueChange, onCheckedChange and onDismissRequest
-    // #1556: SwiftUI's .onSubmit and .refreshable take trailing closures too
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|onValueChange|onCheckedChange|onDismissRequest|onSubmit|refreshable|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
-      const at = m.index + m[0].length;
+    const handler = (label, at, index) => {
       const value = closureBody(code, at) ?? valueAfter(code, at);
       const name = value == null ? null : callee(value.replace(/^\(\)\s*(?:=>|\{)?\s*/, ""));
-      if (name && !/^(?:true|false|null|nil)$/.test(name)) add("handler", `${m[1]} ${name}`, m.index);
-    });
+      if (name && !/^(?:true|false|null|nil)$/.test(name)) add("handler", `${label} ${name}`, index);
+    };
+    // #1433: Compose fields, switches and dialogs take onValueChange, onCheckedChange and onDismissRequest
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onLongPress|onChanged|onSubmitted|onClick|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => handler(m[1], m.index + m[0].length, m.index));
+    // #1556: SwiftUI's .onSubmit and .refreshable are modifiers, so the dot
+    // is required; a plain `let refreshable = ...` is not a handler
+    if (stack === "swift") each(/\.\s*(onSubmit|refreshable)\b\s*(?=[{(])/, (m) => handler(m[1], m.index + m[0].length, m.index));
   }
 
   // #1411: SwiftUI's Button("Save") { ... } and Button { ... } label: pass the action as a trailing closure
