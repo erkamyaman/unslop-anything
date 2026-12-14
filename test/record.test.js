@@ -38,6 +38,10 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   );
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
   assert.deepStrictEqual(
+    values('<template><a :href="\'/orders\'" /><router-link v-bind:to="\'/settings\'" /></template>\n', "Nav.vue"),
+    ["link /orders", "link /settings"],
+  );
+  assert.deepStrictEqual(
     values('<Route element={<Orders path="/fake" />} path="/orders" />\n<Route loader={() => load()} path={"/billing"} />\n<Route title="path=\'/nope\'" path="/settings" />\n', "a.tsx"),
     ["route /billing", "route /orders", "route /settings"],
   );
