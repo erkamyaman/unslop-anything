@@ -1391,6 +1391,19 @@ test("token-sprawl reads the arbitrary radii and weights in @apply", () => {
   assert.deepStrictEqual(linesFor("token-sprawl", declared + ".card { @apply rounded-[4px/6px]; }\n", "site.css"), [8]);
 });
 
+test("token-sprawl reads the weight in the font shorthand", () => {
+  const rows = ["300 12px/1.4", "400 16px/1.5", "500 14px/1.4", "600 14px/1", "700 24px/1.2", "800 48px/1.1", "italic 650 32px/1"];
+  const sheet = (list) => list.map((r, i) => `.t${i} { font: ${r} system-ui, sans-serif; }`).join("\n") + "\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", sheet(rows), "site.css"), [7]);
+  // bold counts as 700, and the shorthand shares its count with font-weight
+  const mixed = sheet(["300 12px/1.4", "400 16px/1.5", "500 14px/1.4", "bold 14px/1"]) + ".a { font-weight: 600; }\n.b { font-weight: 650; }\n.c { font-weight: 800; }\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", mixed, "site.css"), [7]);
+  assert.deepStrictEqual(linesFor("token-sprawl", sheet(rows.map((r) => "normal " + r)), "site.css"), [7]);
+  // six weights, a size-only shorthand and a system font keep it under the limit
+  const quiet = sheet(rows.slice(0, 6)) + ".s { font: 16px/1.5 serif; }\n.m { font: menu; }\n";
+  assert.deepStrictEqual(linesFor("token-sprawl", quiet, "site.css"), []);
+});
+
 test("token-sprawl stays quiet on a real scale, pills, font files and repeats", () => {
   const scale = ["2px", "4px", "6px", "8px", "12px", "16px", "24px", "9999px", "50%", "100%", "var(--radius)", "0"].map((r, i) => `.r${i} { border-radius: ${r}; }`).join("\n") + "\n";
   assert.deepStrictEqual(linesFor("token-sprawl", scale, "site.css"), []);
