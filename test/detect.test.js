@@ -7306,6 +7306,22 @@ test("tracked-caps-label catches leading-dot Tailwind tracking and rem letter-sp
     scanSource('<p className="uppercase tracking-[0.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
     ["tracked-caps-label"],
   );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase [letter-spacing:0.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase md:[letter-spacing:.2em]">Features</p>', "Eyebrow.tsx").map((f) => f.rule),
+    ["tracked-caps-label"],
+  );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase [letter-spacing:normal]">Features</p>', "Eyebrow.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    scanSource('<p className="uppercase [letter-spacing:-0.02em]">Features</p>', "Eyebrow.tsx"),
+    [],
+  );
 
   assert.deepStrictEqual(
     scanSource(".eyebrow { text-transform: uppercase; letter-spacing: 0.12rem; }", "eyebrow.css").map((f) => f.rule),
