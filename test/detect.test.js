@@ -169,6 +169,8 @@ test("safe-area-off flags .ignoresSafeArea(edges: .vertical) and [.top, .bottom]
     'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.bottom, .top])\n',
     'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea(.vertical)\n',
     'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea([.top, .bottom])\n',
+    'VStack { Text("Hi") }\n  .ignoresSafeArea(edges: [.vertical])\n',
+    'VStack { Text("Hi") }\n  .edgesIgnoringSafeArea([.all])\n',
   ]) {
     assert.deepStrictEqual(lines(src), [2], src);
   }
