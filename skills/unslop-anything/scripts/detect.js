@@ -6250,7 +6250,11 @@ const rules = [
       // @apply text-xs uppercase tracking-widest. Reading it like a class string
       // keeps the table-header carve-outs out of scope, since the at-rule has
       // no owner tag.
-      for (const m of matches(/(?<![\w-])@apply\b(?=[^;{}\n]*\buppercase\b)[^;{}\n]*\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/g, code)) {
+      // Match each @apply span once and test the classes inside it, as status-dot
+      // does: a lookahead per @apply rereads to the end of the line every time,
+      // which is quadratic on a long line of repeated @apply (issue #1563).
+      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+        if (!/\buppercase\b/.test(m[0]) || !/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) continue;
         const sel = code.slice(code.lastIndexOf("}", m.index) + 1, code.lastIndexOf("{", m.index));
         if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])/.test(sel)) continue;
         hits.push(m.index);
