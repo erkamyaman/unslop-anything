@@ -6982,7 +6982,7 @@ const rules = [
           if (name && loading.keyframes.has(name)) continue;
         } else if (/^animation-name/.test(m[0])) {
           if (loading.animations.has(m.index)) continue;
-          if (!longhandAnimationPlays(code, m.index)) continue;
+          if (!/\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\)/.test(m[0]) && !longhandAnimationPlays(code, m.index)) continue;
         } else if (loading.animations.has(m.index)) {
           continue;
         }

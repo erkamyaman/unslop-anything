@@ -2216,6 +2216,8 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(reducedOnly('<div class:animate-wiggle={failed} />\n<style>@media (prefers-reduced-motion: reduce) { div { animation: none; } }</style>\n', "Toast.svelte"), []);
   // Tailwind v4 CSS theme variables: --animate-bounce counts, --animate-spin and unrelated vars stay quiet.
   assert.deepStrictEqual(reducedOnly(".scrollHint { animation: var(--animate-bounce); }\n", "Hero.module.css").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly(".scrollHint { animation-name: var(--animate-bounce); }\n", "Hero.module.css").map((f) => f.line), [1]);
+  assert.deepStrictEqual(reducedOnly(".icon { animation-name: var(--animate-spin); }\n", "Spinner.module.css"), []);
   assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-spin); }\n", "Spinner.module.css"), []);
   assert.deepStrictEqual(reducedOnly(".icon { animation: var(--animate-none); }\n", "None.module.css"), []);
   assert.deepStrictEqual(reducedOnly(".icon { animation: var(--my-anim); }\n", "Other.module.css"), []);
