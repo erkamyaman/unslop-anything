@@ -12436,6 +12436,11 @@ const title = "Hero";
     blob("const css = `.glow { @apply absolute rounded-full bg-purple-500 blur-3xl; }`;\n", "glow.ts"),
     ["decorative-blob"],
   );
+  // A quote pair that only covers the start of an @apply does not hide its classes.
+  assert.deepStrictEqual(
+    blob(".glow::before { content: \"I'm\"; @apply font-['Inter'] absolute rounded-full bg-purple-500 blur-3xl; }\n", "app.css"),
+    ["decorative-blob"],
+  );
 });
 
 

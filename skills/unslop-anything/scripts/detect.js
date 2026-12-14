@@ -6512,11 +6512,12 @@ const rules = [
         }
       }
       // A Tailwind @apply line has no quotes but is the same class list (#1570):
-      // .glow { @apply absolute rounded-full bg-purple-500 blur-3xl; }. One inside a
-      // class string is already read with that string.
+      // .glow { @apply absolute rounded-full bg-purple-500 blur-3xl; }. One that sits wholly
+      // inside a class string is already read with that string. A quote pair that only covers
+      // its start (content: "I'm"; @apply font-['Inter'] ...) does not hold its classes.
       const classStrings = [...matches(/["'`][^"'`\n]{0,300}["'`]/, code)];
       const applyLines = [...matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)].filter(
-        (a) => !classStrings.some((s) => a.index > s.index && a.index < s.index + s[0].length),
+        (a) => !classStrings.some((s) => a.index > s.index && a.index + a[0].length < s.index + s[0].length),
       );
       for (const m of [...classStrings, ...applyLines]) {
         const c = m[0];
