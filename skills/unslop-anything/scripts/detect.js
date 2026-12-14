@@ -792,6 +792,30 @@ function shownText(html, budget) {
   return out;
 }
 
+function applyDirectives(code, stack) {
+  const line = [...matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)];
+  const sheets = stylesheets(code, stack);
+  if (!sheets.length) return line;
+  const out = [];
+  const wrapped = /@apply\b[^;{}]*/y;
+  let s = 0;
+  let end = -1;
+  for (const m of line) {
+    if (m.index < end) continue;
+    while (s < sheets.length && sheets[s].offset + sheets[s].text.length <= m.index) s++;
+    const sheet = sheets[s];
+    if (!sheet || sheet.offset > m.index) {
+      out.push(m);
+      continue;
+    }
+    wrapped.lastIndex = m.index - sheet.offset;
+    const w = wrapped.exec(sheet.text);
+    end = m.index + w[0].length;
+    out.push(Object.assign([w[0]], { index: m.index }));
+  }
+  return out;
+}
+
 // Vuetify, Element Plus, Ionic, Quasar and Nuxt UI buttons render a button or a link (issue #1435).
 const ARROW_LABEL_TAGS = ["a", "Link", "NuxtLink", "RouterLink", "router-link", "button", "Button", "v-btn", "VBtn", "el-button", "ElButton", "ion-button", "IonButton", "q-btn", "QBtn", "UButton"];
 
@@ -3989,7 +4013,7 @@ const rules = [
       // The same classes in a stylesheet's @apply, or in a <style> block (issue #707).
       // Only CSS is read (markup text and attributes are not), and only one declaration: up to ; or } or the line end.
       for (const sheet of stylesheets(code, stack)) {
-        for (const m of matches(/@apply\b[^;}\n]*/, sheet.text)) {
+        for (const m of matches(/@apply\b[^;}]*/, sheet.text)) {
           if (/\bbg-(?:(?:gradient|linear)-|(?:radial|conic)(?=[-/!\s]|$))/.test(m[0]) && tailwindSlopStops(m[0], stack)) hits.push(sheet.offset + m.index);
         }
       }
@@ -4243,7 +4267,7 @@ const rules = [
           if(close > open) cvaScopes.push([open, close]);
         }
 
-        for (const m of matches(/["'`][^"'`\n]{0,300}["'`]/, code)) {
+        for (const m of matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, code)) {
           const tw = twAccent(m[0]);
           if (!tw) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
@@ -4584,7 +4608,7 @@ const rules = [
       // A Tailwind v3 sheet applies the dot from a class:
       // .dot { @apply h-2 w-2 rounded-full bg-green-500; }. That is the same dot as
       // the class string in JSX, judged by the same size and round checks.
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+      for (const m of applyDirectives(code, stack)) {
         const c = m[0];
         if (!/\brounded-full\b/.test(c) || /\banimate-spin\b/.test(c)) continue;
         const dim = "(?:1|1\\.5|2|2\\.5|3)(?![\\w./])";
@@ -6347,7 +6371,7 @@ const rules = [
       // Match each @apply span once and test the classes inside it, as status-dot
       // does: a lookahead per @apply rereads to the end of the line every time,
       // which is quadratic on a long line of repeated @apply (issue #1563).
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+      for (const m of applyDirectives(code, stack)) {
         if (!/\buppercase\b/.test(m[0]) || !/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) continue;
         const sel = code.slice(code.lastIndexOf("}", m.index) + 1, code.lastIndexOf("{", m.index));
         if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])/.test(sel)) continue;
@@ -6604,7 +6628,7 @@ const rules = [
           const styleMatch = /\.(?:fill|foregroundStyle|foregroundColor)\s*\(/.exec(around);
           if (!styleMatch) continue;
           const fill = around.slice(styleMatch.index, styleMatch.index + 120);
-          const tinted = isSaturated(fill) || /\.(?:indigo|purple|violet|pink|blue|teal|cyan|fuchsia|mint|orange|red|green|yellow)\b/.test(fill) || /Color\(red:\s*[\d.]+\s*,\s*green:\s*[\d.]+\s*,\s*blue:/.test(fill);
+          const tinted = hexColors(fill, "swift").some(isSaturated) || /\.(?:indigo|purple|violet|pink|blue|teal|cyan|fuchsia|mint|orange|red|green|yellow)\b/.test(fill) || /Color\(red:\s*[\d.]+\s*,\s*green:\s*[\d.]+\s*,\s*blue:/.test(fill);
           if (!tinted) continue;
           const blur = /\.blur\s*\(\s*radius:\s*(\d+(?:\.\d+)?)/.exec(around);
           if (blur && +blur[1] >= 20) hits.push(m.index);
@@ -6652,7 +6676,7 @@ const rules = [
       // its start (content: "I'm"; @apply font-['Inter'] ...) does not hold its classes.
       const classStrings = [...matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, code)];
       let before = -1;
-      const applyLines = [...matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)].filter((a) => {
+      const applyLines = [...applyDirectives(code, stack)].filter((a) => {
         while (before + 1 < classStrings.length && classStrings[before + 1].index < a.index) before++;
         const s = classStrings[before];
         return !s || a.index + a[0].length >= s.index + s[0].length;
@@ -6853,7 +6877,7 @@ const rules = [
       // its pulse, and the skeleton shapes above stay quiet the same way.
       if (stack !== "dart" && stack !== "kotlin" && stack !== "swift") {
         const applyLoop = new RegExp(String.raw`\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
-        for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+        for (const m of applyDirectives(code, stack)) {
           if (!applyLoop.test(m[0])) continue;
           if (isSkeletonPulse(code, m, file)) continue;
           const back = code.slice(Math.max(0, m.index - 200), m.index);
@@ -6956,7 +6980,7 @@ const rules = [
       // has no motion-safe: or motion-reduce: variant on its line, and reads like the
       // same class in a className. A spinner and a skeleton keep their exemption.
       const applyAnim = /\banimate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s\]"'`]+\])/;
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+      for (const m of applyDirectives(code, stack)) {
         if (!applyAnim.test(m[0])) continue;
         if (/\bmotion-(?:safe|reduce):/.test(m[0])) continue;
         if (isSkeletonPulse(code, m, file)) continue;
@@ -7712,13 +7736,13 @@ const rules = [
       // A Tailwind v3 project keeps component classes in `@apply`, and the
       // at-rule removes the focus ring like the same classes in a class string
       // (issue #706). Each line is judged on its own, by the same rule.
-      for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+      for (const m of applyDirectives(code, stack)) {
         const at = m[0].search(/\boutline-(?:none|hidden|0)\b/);
         if (at === -1) continue;
         const open = code.lastIndexOf("{", m.index);
         const close = code.indexOf("}", m.index);
         const sel = code.slice(code.lastIndexOf("}", open) + 1, open);
-        const applied = [...code.slice(open + 1, close === -1 ? undefined : close).matchAll(/@apply\b([^;{}\n]*)/g)].map((a) => a[1]).join(" ");
+        const applied = [...code.slice(open + 1, close === -1 ? undefined : close).matchAll(/@apply\b([^;{}]*)/g)].map((a) => a[1]).join(" ");
         if (keepsFocusStyle(applied)) continue;
         if (/:focus/.test(sel) && /(?<![\w:-])(?:ring|border|shadow|outline)-(?!none\b|0\b|hidden\b|offset)/.test(applied)) continue;
         hits.push(m.index + at);
@@ -9490,7 +9514,7 @@ const rules = [
       const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
       const found = [re.exec(code), shorthand?.exec(code)].filter(Boolean).map((m) => m.index);
       if (stack === "css") {
-        for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, code)) {
+        for (const m of applyDirectives(code, stack)) {
           if (/\b(?:font-black|font-\[9[05]0\])(?![\w-])/.test(m[0])) {
             found.push(m.index);
             break;
@@ -10402,6 +10426,6 @@ function main(argv) {
   return failing ? 2 : 0;
 }
 
-module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, commentStack, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, SKIP_DIRS, SKIP_FILE, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
+module.exports = { rules, scan, scanSource, blankComments, blankTemplateComments, commentStack, stringLiterals, dartRawQuote, isSlopHue, main, walk, loadConfig, ignoredPath, stackForFile, STACK_BY_EXT, SKIP_DIRS, SKIP_FILE, TEST_FILE, TEST_FILE_NATIVE, TEST_DIR };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
