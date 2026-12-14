@@ -714,6 +714,9 @@ test("edge-stripe flags a thick colored border on one side of a rounded or fille
     // The card's own @apply still counts when the rule nests another rule.
     [".card { @apply rounded-xl border-l-4 border-violet-500; &:hover { color: red; } }\n", "app.css"],
     [".card { padding: 16px; border-radius: 8px; border-left: 4px solid #6366f1; &:hover { color: red; } }\n", "card.css"],
+    [".feature-card {\n  border-left: 4px solid var(--color-indigo-500);\n  border-radius: 12px;\n  padding: 1.5rem;\n}\n", "app.css"],
+    [".feature-card {\n  border-left: 4px solid theme(colors.indigo.500);\n  border-radius: 12px;\n  padding: 1.5rem;\n}\n", "legacy.css"],
+    [".feature-card {\n  border-left: 4px solid theme('colors.emerald.500');\n  border-radius: 12px;\n  padding: 1.5rem;\n}\n", "legacy.css"],
   ];
   for (const [src, file] of yes) assert.ok(flags("edge-stripe", src, file), src);
   assert.deepStrictEqual(linesFor("edge-stripe", ".feature-card {\n  @apply rounded-xl border-l-4 border-violet-500 bg-white p-6 shadow-sm;\n}\n", "app.css"), [2]);
@@ -751,6 +754,13 @@ test("edge-stripe stays quiet on quotes, cells, focus and active states, rails, 
     [".card {\n  padding: 16px; border-radius: 8px;\n  border-left: 4px solid #e5e7eb;\n}\n", "card.css"],
     [".rail { border-left: 4px solid #6366f1; margin-left: 12px; }\n", "card.css"],
     [".card { padding: 16px; border-radius: 8px; border: 4px solid #6366f1; }\n", "card.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid var(--color-gray-300); }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid var(--color-slate-200); }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid var(--color-zinc-400); }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid var(--color-neutral-300); }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid var(--color-stone-300); }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid var(--color-black); }\n", "app.css"],
+    [".card { padding: 16px; border-radius: 8px; border-left: 4px solid var(--color-white); }\n", "app.css"],
     // Bootstrap 5 (issue #1364)
     ['<div class="card border-start border-primary rounded p-3">Fast sync</div>', "feature.html"],
     ['<div class="card border-start border-2 border-primary rounded p-3">x</div>', "feature.html"],
