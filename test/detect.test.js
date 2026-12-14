@@ -3573,6 +3573,10 @@ test("hover-only does not combine classes from separate elements", () => {
     <span className="group-hover:opacity-100">Actions</span>
   `;
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).map((f) => f.rule), []);
+  assert.deepStrictEqual(
+    scanSource("<div [ngClass]=\"{ 'opacity-0 group-hover:opacity-100': active }\">x</div>\n", "card.component.html", { kind: "mobile" }).map((f) => f.rule),
+    ["hover-only"],
+  );
 });
 
 test("hover-only stays quiet when :hover sits inside @media (hover: hover) (issue #455)", () => {
@@ -7269,6 +7273,32 @@ test("glass-everywhere counts SwiftUI Material static members (issue #746)", () 
     scanSource(inJs, "shader.js").filter((f) => f.rule === "glass-everywhere").map((f) => f.line),
     [],
   );
+});
+
+test("a wrapped @apply is read on its second line (issues #1666, #1667)", () => {
+  const rules = (src) => scanSource(src, "a.css", { kind: "web" }).map((f) => f.rule);
+  // The directive runs to its semicolon or brace, so a class on the next line counts.
+  assert.ok(rules(".dot { @apply animate-pulse\n  delay-75; }\n").includes("decorative-pulse"));
+  assert.ok(rules(".btn { @apply outline-none\n  ring-2; }\n").includes("focus-removed"));
+  assert.ok(rules(".e { @apply uppercase\n  tracking-widest; }\n").includes("tracked-caps-label"));
+  assert.ok(rules(".h { @apply font-black\n  italic; }\n").includes("heavy-weight"));
+  assert.ok(rules(".b { @apply absolute rounded-full\n  bg-purple-500 blur-3xl; }\n").includes("decorative-blob"));
+  assert.ok(rules(".g { @apply bg-gradient-to-r\n  from-purple-500 to-indigo-500; }\n").includes("slop-gradient"));
+  // A clean rule stays quiet, and the one-line form still reports.
+  assert.deepStrictEqual(rules(".x { color: red; }\n"), []);
+  assert.ok(rules(".dot { @apply animate-pulse; }\n").includes("decorative-pulse"));
+  // A directive wrapped across lines is read only in a stylesheet: in HTML markup the line still
+  // ends it (review).
+  assert.deepStrictEqual(scanSource("@apply\nanimate-ping\n", "a.html", { kind: "web" }).map((f) => f.rule), []);
+  const styleBlock = "<template><div /></template>\n<style>\n.badge { @apply rounded-full\n  animate-pulse; }\n.btn { @apply rounded-md\n  focus:outline-none; }\n.eyebrow { @apply text-xs\n  uppercase tracking-widest; }\n.dot { @apply absolute\n  h-2 w-2 rounded-full bg-green-500; }\n</style>\n";
+  assert.deepStrictEqual(
+    scanSource(styleBlock, "A.vue", { kind: "web" }).map((f) => `${f.rule}:${f.line}`).sort(),
+    ["decorative-pulse:3", "focus-removed:6", "reduced-motion:3", "status-dot:9", "tracked-caps-label:7"],
+  );
+  assert.deepStrictEqual(scanSource("<p>@apply uppercase\ntracking-widest</p>\n<p>@apply rounded-full\nh-2 w-2 bg-green-500</p>\n", "a.html", { kind: "web" }), []);
+  // The focus replacement capture spans the same directive, so a wrapped ring-2 keeps the focus.
+  assert.deepStrictEqual(rules(".btn:focus { @apply\n  outline-none ring-2; }\n"), []);
+  assert.ok(rules(".btn:focus { @apply\n  outline-none; }\n").includes("focus-removed"));
 });
 
 test("tracked-caps-label reads a prop string spacing", () => {
@@ -12526,6 +12556,8 @@ test("back-gesture catches Kotlin onKeyDown and onKeyUp that swallow KEYCODE_BAC
 test("decorative-blob reads the native blurred circle (issue #982, #983, #984)", () => {
   const rulesFor = (src, file) => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("Circle().fill(Color.indigo.opacity(0.4)).frame(width: 320, height: 320).blur(radius: 80)\n", "Hero.swift"), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor("Circle().fill(Color(0xFF6366F1)).frame(width: 300, height: 300).blur(radius: 60)\n", "Hero.swift"), ["decorative-blob"]);
+  assert.deepStrictEqual(rulesFor("Circle().fill(Color(0xFF9E9E9E)).frame(width: 300, height: 300).blur(radius: 60)\n", "Hero.swift"), []);
   assert.deepStrictEqual(rulesFor("Circle().foregroundStyle(.indigo.opacity(0.4)).frame(width: 300, height: 300).blur(radius: 60)\n", "Style.swift"), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor("Ellipse().foregroundColor(.indigo).frame(width: 300, height: 300).blur(radius: 60)\n", "Style.swift"), ["decorative-blob"]);
   assert.deepStrictEqual(rulesFor("Circle().foregroundStyle(.gray).frame(width: 300, height: 300).blur(radius: 60)\n", "Style.swift"), []);

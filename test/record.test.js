@@ -49,6 +49,38 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(values('<form onSubmit={(e) => { e.preventDefault(); }}>x</form>\n', "a.tsx"), ["handler onSubmit e.preventDefault"]);
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
   assert.deepStrictEqual(values("<input [formControlName]=\"'email'\" />\n", "form.component.html"), ["field email"]);
+  // unquoted attribute values (issue #1622)
+  assert.deepStrictEqual(
+    values('<a href=/orders>Orders</a>\n<form action=/login>\n  <input name=email id=email>\n  <button data-testid=save>Save</button>\n</form>\n', "index.html"),
+    ["field email", "id email", "link /login", "link /orders", "testid save"],
+  );
+  assert.deepStrictEqual(
+    values("<a href=/search?q=one>x</a>\n<a class=\"x y\" href = /spaced >s</a>\n<input name=email/>\n<a href=/users/{{id}}>u</a>\n<div id=user${id}></div>\n", "index.html"),
+    ["field email/", "link /search?q=one", "link /spaced"],
+  );
+  // the walk steps over framework attributes and quoted values, reads every target in a tag,
+  // keeps a trailing slash and accepts the testID alias
+  assert.deepStrictEqual(
+    values('<input (input)="update($event)" name=email id=email>\n<div data-testid=primary data-cy=secondary testID=save></div>\n<a href=/docs/>d</a>\n<input title=" name=wrong " name=city>\n<a title="<b href=/nope" href=/yes>y</a>\n', "index.html"),
+    ["field city", "field email", "handler (input) update", "id email", "link /docs/", "link /yes", "testid primary", "testid save", "testid secondary"],
+  );
+  assert.deepStrictEqual(values("<a {...props} href=/orders data-testid={id} data-cy=row>x</a>\n", "a.svelte"), ["link /orders", "testid row"]);
+  // a quoted `}` inside an expression does not end it, and inherited names such as constructor are not kinds
+  assert.deepStrictEqual(values('<a onclick={() => alert("}")} href=/orders>Orders</a>\n<a onclick={() => alert(`}${x}`)} {...rest} href=/tpl>T</a>\n', "a.svelte"), ["handler onclick alert", "handler onclick alert", "link /orders", "link /tpl"]);
+  assert.deepStrictEqual(values("<a constructor=x toString=y __proto__=z href=/ok>x</a>\n", "index.html"), ["link /ok"]);
+  assert.deepStrictEqual(values("<a href={url}>x</a>\n<a :href=url>y</a>\n<script>\nlet href = url;\nlet href=url;\nlet id=count;\nif (a<b) { let href=x; }\n</script>\n", "a.vue"), []);
+  assert.deepStrictEqual(values("<a href={url}>x</a>\n", "a.svelte"), []);
+  // React Navigation's screens are routes for any navigator, wherever name sits (issue #1632)
+  assert.deepStrictEqual(
+    values('<Stack.Navigator>\n  <Stack.Screen name="Home" component={Home} />\n  <Stack.Screen name="Profile" component={Profile} />\n</Stack.Navigator>\n<Tab.Screen component={Feed} options={{ title: "name=x" }} name="Feed" />\n<Drawer.Screen\n  name={"Settings"}\n  component={Settings}\n/>\n<RootStack.Screen options={{ name: "nope" }} name=\'Modal\' />\nconst go = () => navigation.navigate("Profile");\n', "App.tsx"),
+    ["link Profile", "route Feed", "route Home", "route Modal", "route Profile", "route Settings"],
+  );
+  assert.deepStrictEqual(values('<Screen name="x" />\n<Stack.ScreenGroup name="g" />\n<Card name="c" />\n<Stack.Screen component={X} />\n', "App.tsx"), []);
+  // the whole prop name counts (data-name is not name), and a prop may follow a braced value with no space
+  assert.deepStrictEqual(
+    values('<Stack.Screen data-name={<Ghost name="Ghost" />} name="Home" />\n<Stack.Screen component={Feed}name="Feed" />\n<Route data-path={<X path="/ghost" />} path="/orders" />\n<Route element={<Billing />}path="/billing" />\n', "App.tsx"),
+    ["route /billing", "route /orders", "route Feed", "route Home"],
+  );
   // Angular's array routerLink is read by its first quoted segment, never as `[` (issue #1623)
   assert.deepStrictEqual(
     values("<a [routerLink]=\"['/orders']\">Orders</a>\n<a [routerLink]=\"['/settings']\">Settings</a>\n<a [routerLink]=\"['/orders', id]\">Order</a>\n<a [routerLink]='[\"/billing\"]'>Billing</a>\n", "nav.component.html"),
@@ -64,11 +96,19 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   );
   assert.deepStrictEqual(values("export const Cart = component$(() => <button onClick$={() => checkout()}>Pay</button>);\n", "Cart.tsx"), ["handler onClick$ checkout"]);
   assert.deepStrictEqual(
+    values('<template><a :href="\'/orders\'" /><router-link v-bind:to="\'/settings\'" /></template>\n', "Nav.vue"),
+    ["link /orders", "link /settings"],
+  );
+  assert.deepStrictEqual(
     values('<Route element={<Orders path="/fake" />} path="/orders" />\n<Route loader={() => load()} path={"/billing"} />\n<Route title="path=\'/nope\'" path="/settings" />\n', "a.tsx"),
     ["route /billing", "route /orders", "route /settings"],
   );
+  assert.deepStrictEqual(
+    values('<input type="radio" bind:group={plan} />\n', "Plan.svelte"),
+    ["field plan"],
+  );
   const started = Date.now();
-  for (const src of ["<Route ".repeat(100000), "<Route x ".repeat(60000) + ">"]) extract(src, "a.tsx");
+  for (const src of ["<Route ".repeat(100000), "<Route x ".repeat(60000) + ">", "<Stack.Screen ".repeat(100000), "<Tab.Screen x ".repeat(60000) + ">"]) extract(src, "a.tsx");
   assert.ok(Date.now() - started < 2000, "hostile Route tags should not stall record");
 });
 
@@ -78,6 +118,7 @@ test("record reads where a form posts as a link", () => {
   assert.deepStrictEqual(values('<form action="/api/subscribe" method="POST"></form>\n', "a.html"), ["link /api/subscribe"]);
   const started = Date.now();
   for (const src of ['<form action="'.repeat(100000), 'formAction={"/a'.repeat(100000)]) extract(src, "a.tsx");
+  for (const src of ["<a " + "x=y ".repeat(50000), "<a x='".repeat(60000), "<a {".repeat(60000), '<a title="' + "<b ".repeat(80000), "<a x={" + "'a ".repeat(100000), "<a x={" + "'a' ".repeat(100000) + "} href=/x>"]) extract(src, "a.html");
   assert.ok(Date.now() - started < 2000, "hostile form actions should not stall record");
 });
 
@@ -95,9 +136,10 @@ test("record reads router calls without picking up ordinary push and replace cal
     'history.push("/settings");',
     'Router.push("/a");',
     'router?.push("/b");',
+    'navigate({ to: "/c" });',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /a", "link /b", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
+    "link /a", "link /b", "link /c", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
   ]);
 
   // Flutter's Navigator and go_router (issue #1354)
@@ -147,6 +189,21 @@ test("record reads native handlers, test tags and routes", () => {
     ["handler android:onClick onLogin", "id email", "id login_button", "id title"],
   );
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
+  // Flutter's named route table: the map's own string keys, not strings inside a builder (issue #1634)
+  assert.deepStrictEqual(
+    values("MaterialApp(\n  routes: {\n    '/': (context) => const HomePage(),\n    '/settings': (context) => const SettingsPage(),\n  },\n)\nTextButton(onPressed: () => Navigator.pushNamed(context, '/settings'), child: Text('Settings'))\n", "main.dart"),
+    ["handler onPressed Navigator.pushNamed", "link /settings", "route /", "route /settings"],
+  );
+  assert.deepStrictEqual(
+    values("CupertinoApp(routes: <String, WidgetBuilder>{\n  \"/orders\": (context) => OrdersPage(tabs: {'nope': 1}),\n  r'/raw': (_) => Raw(),\n  '/user/$id': (_) => User(),\n  Routes.home: (_) => Home(),\n  '/about': (c) { return Text('/inner: x'); },\n})\nfinal counts = {'a': 1};\n", "main.dart"),
+    ["route /about", "route /orders", "route /raw"],
+  );
+  // builder strings can't start a table or move its braces, keys may be triple-quoted, spaced before the colon,
+  // or raw with a literal `$`, and a table longer than 4000 characters is still read
+  assert.deepStrictEqual(
+    values("MaterialApp(routes: {\n  '/': (_) => Text(\"routes: {'/fake': ignored}\"),\n  '/open': (_) => Text('{'),\n  '/close': (_) => Text('}'),\n  '/path': (_) => Text(r'C:\\'),\n  '''/triple''': (_) => Triple(),\n  '/spaced'" + " ".repeat(60) + ": (_) => Spaced(),\n  r'/price/$usd': (_) => Usd(),\n  '/price/$eur': (_) => Eur(),\n  '/long': (_) => Text('" + "x".repeat(5000) + "'),\n  '/last': (_) => Last(),\n})\n", "main.dart"),
+    ["route /", "route /close", "route /last", "route /long", "route /open", "route /path", "route /price/$usd", "route /spaced", "route /triple"],
+  );
   assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\nBox(Modifier.semantics { testTag = "summary" })\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay", "testid summary"]);
   const testTagStarted = Date.now();
   for (const src of ['testTag = "'.repeat(100000), "accessibilityIdentifier = " + "a".repeat(500000)]) extract(src, "a.kt");
@@ -192,7 +249,7 @@ test("record reads native handlers, test tags and routes", () => {
   const tasked = 'TextField("Search", text: $query)\n  .onSubmit { Task { await viewModel.search() } }\n  .onSubmit(of: .text) { try! viewModel.validate() }\nList(viewModel.results) { Text($0.name) }\n  .refreshable { try await viewModel.reload() }\nButton("Save") { Task { await viewModel.save() } }\n';
   assert.deepStrictEqual(values(tasked, "SearchView.swift"), ["handler action viewModel.save", "handler onSubmit viewModel.search", "handler onSubmit viewModel.validate", "handler refreshable viewModel.reload"]);
   const started = Date.now();
-  for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000)]) extract(src, "a.dart");
+  for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000), "routes: {".repeat(100000), "routes: {".repeat(50000) + "}".repeat(50000), "routes: {" + "'a".repeat(200000) + "}", "routes: {" + "(".repeat(100000) + "}", "routes: <".repeat(100000)]) extract(src, "a.dart");
   for (const src of ["Button(".repeat(100000), "Button {".repeat(100000), 'Button("a") { '.repeat(50000), "Button((".repeat(100000), ".onSubmit {".repeat(100000), ".refreshable { ".repeat(80000), "action: #selector(".repeat(100000), "action: #selector(" + "a.".repeat(200000)]) extract(src, "a.swift");
   assert.ok(Date.now() - started < 2000, "hostile closures should not stall record");
 });
