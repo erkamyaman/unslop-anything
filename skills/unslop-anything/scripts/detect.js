@@ -1979,6 +1979,34 @@ function motionLoops(code, file) {
   return hits;
 }
 
+// A background color in a class string, with or without a variant: bg-green-500, bg-[#0f0], dark:bg-white.
+// The other bg- utilities (bg-cover, bg-clip-text, bg-gradient-to-r, bg-[url(...)]) set no color.
+const PULSE_OWN_BG = /(?<![\w-])bg-(?!(?:fixed|local|scroll|clip|origin|repeat|no-repeat|auto|cover|contain|center|top|bottom|left|right|none|gradient|linear|radial|conic|blend|opacity|size|position|attachment)(?!\w)|\[url\()[\w[]/;
+// A class string literal and nothing else: quotes of another kind inside it are fine
+// ("before:content-['']"), and a template literal with ${...} is not plain.
+const PLAIN_STRING = /^\s*(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.|\$(?!\{))*`)\s*$/;
+
+// The arguments of a cn(...) call, read once per call and kept in call[3]: where each one starts, where
+// its first nested group or tag opens (outside its strings), and whether one that is a plain string
+// carries a neutral background. A conditional argument (active && "bg-muted") may not apply, so it
+// does not count.
+function skeletonCallArgs(code, call) {
+  if (call[3]) return call[3];
+  const starts = [];
+  const nested = [];
+  let neutral = false;
+  let at = call[0] + 1;
+  // call[1] is past the closing parenthesis, or the end of the line for a call left open.
+  for (const item of expressionItems(code, at, code[call[1] - 1] === ")" ? call[1] - 1 : call[1])) {
+    starts.push(at);
+    const open = item.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, (q) => " ".repeat(q.length)).search(/[{}()[\]<]/);
+    nested.push(open < 0 ? Infinity : at + open);
+    at += item.length + 1;
+    if (!neutral && PLAIN_STRING.test(item) && /\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+/.test(item)) neutral = true;
+  }
+  return (call[3] = { starts, nested, neutral });
+}
+
 // A Tailwind animate-pulse class string that is a loading skeleton, for decorative-pulse and
 // reduced-motion. shadcn/ui's Skeleton (#497) pulses on a theme token (bg-accent, or bg-primary/10
 // in older versions) and says "skeleton" in its tag, its data-slot or its file name instead.
@@ -1995,12 +2023,20 @@ function isSkeletonPulse(code, m, file, call) {
   if (/\banimate-\[[^\]\s"'`]*,/.test(m[0].replace(/\([^)]*\)/g, "()"))) return false;
   if (/\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+|skeleton/i.test(m[0])) return true;
   // The neutral color may sit in another string of the same call: cn("h-4 animate-pulse", "bg-muted").
-  // Only an argument that is a plain string counts; a conditional one (active && "bg-muted") may not apply.
-  if (call) {
-    // call[1] is past the closing parenthesis, or the end of the line for a call left open.
-    for (const item of expressionItems(code, call[0] + 1, code[call[1] - 1] === ")" ? call[1] - 1 : call[1])) {
-      if (/^\s*(["'`])[^"'`$]*\1\s*$/.test(item) && /\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+/.test(item)) return true;
+  // Only when the pulse string has no background color of its own: in cn("bg-gray-300", "animate-pulse
+  // bg-green-500") the green wins, and that dot is what decorative-pulse is for.
+  if (call && !PULSE_OWN_BG.test(m[0]) && skeletonCallArgs(code, call).neutral) {
+    // The pulse string must be an argument of the call itself (loading && "animate-pulse" is fine),
+    // not a class string nested in one of them (cn("bg-muted", { badge: <span className="animate-pulse" /> })).
+    const { starts, nested } = call[3];
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= m.index) lo = mid;
+      else hi = mid - 1;
     }
+    if (m.index < nested[lo]) return true;
   }
   if (/(?:^|[\\/])skeleton\.[\w.]+$/i.test(file || "")) return true;
   // Otherwise, the opening tag that owns the class string: the nearest "<Name" before it whose
