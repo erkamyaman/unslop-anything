@@ -1982,7 +1982,8 @@ function motionLoops(code, file) {
 // A Tailwind animate-pulse class string that is a loading skeleton, for decorative-pulse and
 // reduced-motion. shadcn/ui's Skeleton (#497) pulses on a theme token (bg-accent, or bg-primary/10
 // in older versions) and says "skeleton" in its tag, its data-slot or its file name instead.
-function isSkeletonPulse(code, m, file) {
+// `call` is the cn(...) / clsx(...) call that holds the string, if any (tailwindCallScopes).
+function isSkeletonPulse(code, m, file, call) {
   // An arbitrary value that starts with the pulse keyframe (animate-[pulse_2s_infinite]) is the
   // same pulse as animate-pulse (#1202).
   if (!/\banimate-(?:pulse\b|\[pulse[_\]])/.test(m[0])) return false;
@@ -1993,6 +1994,14 @@ function isSkeletonPulse(code, m, file) {
   // only a pulse-only value is a skeleton. Commas inside cubic-bezier(...) do not count.
   if (/\banimate-\[[^\]\s"'`]*,/.test(m[0].replace(/\([^)]*\)/g, "()"))) return false;
   if (/\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+|skeleton/i.test(m[0])) return true;
+  // The neutral color may sit in another string of the same call: cn("h-4 animate-pulse", "bg-muted").
+  // Only an argument that is a plain string counts; a conditional one (active && "bg-muted") may not apply.
+  if (call) {
+    // call[1] is past the closing parenthesis, or the end of the line for a call left open.
+    for (const item of expressionItems(code, call[0] + 1, code[call[1] - 1] === ")" ? call[1] - 1 : call[1])) {
+      if (/^\s*(["'`])[^"'`$]*\1\s*$/.test(item) && /\bbg-(?:gray|slate|zinc|neutral|stone|muted|accent)\b|\bbg-primary\/\d+/.test(item)) return true;
+    }
+  }
   if (/(?:^|[\\/])skeleton\.[\w.]+$/i.test(file || "")) return true;
   // Otherwise, the opening tag that owns the class string: the nearest "<Name" before it whose
   // tag, read by walkTag, is still open at the string. walkTag skips quoted values and {...}
@@ -6889,8 +6898,11 @@ const rules = [
       // An arbitrary value that names the keyframe first, animate-[ping_1s_infinite], is the same
       // loop (#1202). animate-[spin_...] is a loader and stays quiet.
       if (stack !== "css") {
+        let calls;
+        const callState = { next: 0 };
         for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
-          if (isSkeletonPulse(code, m, file)) continue;
+          calls ??= tailwindCallScopes(code);
+          if (isSkeletonPulse(code, m, file, callHolding(calls, m.index, callState))) continue;
           hits.push(m.index);
         }
 
@@ -7001,7 +7013,7 @@ const rules = [
         const call = callHolding(calls, m.index, callState);
         if (call && call[2] === undefined) call[2] = /\bmotion-(?:safe|reduce):/.test(code.slice(call[0], call[1]));
         if (call ? call[2] : /\bmotion-(?:safe|reduce):/.test(m[0])) continue;
-        if (isSkeletonPulse(code, m, file)) continue;
+        if (isSkeletonPulse(code, m, file, call)) continue;
         hits.push(m.index);
         break;
       }

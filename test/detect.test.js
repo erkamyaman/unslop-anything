@@ -11903,6 +11903,30 @@ test("decorative-pulse and reduced-motion leave a role=status or aria-busy skele
   assert.deepStrictEqual(rules('<div className="h-4 w-32 rounded bg-gray-200 animate-pulse" />\n'), []);
 });
 
+test("decorative-pulse and reduced-motion read a skeleton's neutral color from another string of its cn() call", () => {
+  const rules = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
+  // The same gray bar as one string, split across the strings of one call.
+  assert.deepStrictEqual(rules('<div className="h-4 w-32 animate-pulse rounded bg-muted" />\n'), []);
+  for (const src of [
+    '<div className={cn("h-4 w-32 animate-pulse rounded", "bg-muted")} />\n',
+    '<div className={clsx("animate-pulse rounded-md", "bg-gray-200 h-4", className)} />\n',
+    '<div className={twMerge("animate-pulse", "rounded-md bg-primary/10")} />\n',
+    'const bar = cn(\n  "h-4 animate-pulse rounded",\n  "bg-slate-200",\n);\n',
+  ]) {
+    assert.deepStrictEqual(rules(src), [], src);
+  }
+  // A neutral color that applies only under a condition, a colored dot, or a gray string in
+  // another call says nothing about the pulse: both rules still report.
+  for (const src of [
+    '<div className={cn("h-4 animate-pulse rounded", active && "bg-muted")} />\n',
+    '<div className={cn("h-4 animate-pulse rounded", active ? "bg-muted" : "bg-green-500")} />\n',
+    '<span className={cn("animate-pulse rounded-full", "bg-green-500")} />\n',
+    '<div className={cn("bg-muted")}>\n  <span className={cn("animate-pulse", "bg-green-500")} />\n</div>\n',
+  ]) {
+    assert.deepStrictEqual(rules(src), ["decorative-pulse", "reduced-motion"], src);
+  }
+});
+
 test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issue #497)", () => {
   const rules = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   const shadcn = 'function Skeleton({ className, ...props }) {\n  return <div data-slot="skeleton" className={cn("bg-accent animate-pulse rounded-md", className)} {...props} />\n}\n';
