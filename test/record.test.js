@@ -50,6 +50,7 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
   assert.deepStrictEqual(values("<input [formControlName]=\"'email'\" />\n", "form.component.html"), ["field email"]);
   assert.deepStrictEqual(values("<template><input :name=\"'email'\" /><select v-bind:name=\"'plan'\"></select></template>\n", "Form.vue"), ["field email", "field plan"]);
+  assert.deepStrictEqual(values('<template><Input v-model:value="email" /><Input v-model:modelValue.trim="name" /></template>\n', "Form.vue"), ["field email", "field name"]);
   // unquoted attribute values (issue #1622)
   assert.deepStrictEqual(
     values('<a href=/orders>Orders</a>\n<form action=/login>\n  <input name=email id=email>\n  <button data-testid=save>Save</button>\n</form>\n', "index.html"),
@@ -147,11 +148,15 @@ test("record reads router calls without picking up ordinary push and replace cal
     'router.replace({ pathname: "/e" });',
     'redirect("/f");',
     'redirect("manual");',
-    'window.open("/g", "_blank");',
+    'window.location.assign("/g");',
+    'location.replace("/h");',
+    'history.pushState(null, "", "/i");',
+    'window.history.replaceState({}, "", "/j");',
+    'window.open("/k", "_blank");',
     'fs.open("/tmp/x");',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
+    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /h", "link /home", "link /i", "link /j", "link /k", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
   ]);
 
   // Flutter's Navigator and go_router (issue #1354)
