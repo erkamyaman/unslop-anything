@@ -305,6 +305,44 @@ test("record keeps Angular redirects after regex character classes and division 
   assert.deepStrictEqual(values('const quote = /["/]/g; const ratio = total / count; const routes = [{ redirectTo: "/cart" }];', "app.routes.ts"), ["link /cart"]);
 });
 
+test("record keeps static Angular route destinations separate from settings (issue #1801)", () => {
+  const file = "app.routes.ts";
+  const source = [
+    'import { Routes, provideRouter, RouterModule } from "@angular/router";',
+    'const settings = { redirectTo: "/release-notes" };',
+    'export const routes: Routes = [',
+    '  { path: "", redirectTo: "/orders" as const, data: { redirectTo: "/tooltip" } },',
+    '  { path: "nested", children: [{ path: "", redirectTo: "/nested-home" }] },',
+    '];',
+    'provideRouter([{ path: "profile", redirectTo: "/account" }]);',
+    'RouterModule.forChild([{ path: "legacy", redirectTo: "/home" }]);',
+  ].join("\n");
+
+  withProject({ [file]: source }, (root) => {
+    const result = run(root, ["."]);
+    assert.strictEqual(result.status, 0, result.stderr);
+    const record = JSON.parse(fs.readFileSync(path.join(root, ".unslop-anything/wiring.json"), "utf8"));
+    const links = record.items.filter((item) => item.kind === "link").map((item) => item.value).sort();
+    assert.deepStrictEqual(links, ["/account", "/home", "/nested-home", "/orders"]);
+
+    fs.writeFileSync(path.join(root, file), source.replace('redirectTo: "/release-notes"', 'theme: "light"'));
+    const unchanged = run(root, ["--check", "."]);
+    assert.strictEqual(unchanged.status, 0, unchanged.stdout + unchanged.stderr);
+
+    fs.writeFileSync(path.join(root, file), source.replace('"/orders"', '"/new-orders"'));
+    const changed = run(root, ["--check", ".", "--json"]);
+    assert.strictEqual(changed.status, 2, changed.stdout + changed.stderr);
+    assert.deepStrictEqual(JSON.parse(changed.stdout).missing.map((item) => item.value), ["/orders"]);
+  });
+});
+
+test("record keeps Angular redirects after division following a member or a newline (issue #1801)", () => {
+  const routes = 'const routes = [{ path: "", redirectTo: "/orders" }];';
+  for (const ratio of ['const ratio = totals.return / count; ', 'const ratio = total\n / count; ']) {
+    assert.deepStrictEqual(values(ratio + routes, "app.routes.ts"), ["link /orders"]);
+  }
+});
+
 test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('const go = () => navigateTo("/checkout");\n', "pages/cart.vue"), ["/checkout"]);

@@ -529,7 +529,7 @@ function skipSwiftRawString(text, i) {
 // JSX prose apostrophes, Swift interpolation and Swift raw strings from being
 // mistaken for ordinary quote delimiters. Callers that need true JS string offsets
 // can skip regex literals using the same slash rules as blankComments.
-function stringLiterals(code, stack, { skipJsRegex = false } = {}) {
+function stringLiterals(code, stack, { skipJsRegex = false, regexSpans } = {}) {
   const literals = [];
   let swiftIdentifier = false;
   const quoteStart = (i) =>
@@ -580,8 +580,10 @@ function stringLiterals(code, stack, { skipJsRegex = false } = {}) {
       }
     }
     if (!top) {
-      if (skipJsRegex && stack === "js" && c === "/" && isRegexStart(code, i)) {
-        i = skipRegex(code, i);
+      if (skipJsRegex && stack === "js" && c === "/" && isRegexStart(code, i, true)) {
+        const end = skipRegex(code, i);
+        if (regexSpans) regexSpans.set(i, end);
+        i = end;
         continue;
       }
       if (stack === "xml" && c === "<") {
@@ -651,15 +653,26 @@ function stringLiterals(code, stack, { skipJsRegex = false } = {}) {
 
 // A slash starts a regex literal when it follows an operator, an opening
 // bracket, a keyword such as return, or the start of the text.
-function isRegexStart(text, i) {
+function isRegexStart(text, i, continuedExpression = false) {
   let j = i - 1;
   while (j >= 0 && (text[j] === " " || text[j] === "\t")) j--;
+  if (continuedExpression && text[j] === "\n") {
+    let before = j - 1;
+    while (before >= 0 && /\s/.test(text[before])) before--;
+    // A closing block can be followed by a new statement on the next line.
+    if (text[before] !== "}") j = before;
+  }
   if (j < 0 || text[j] === "\n") return text[i + 1] !== ">";
   // Not after <, > or }: those are JSX closing tags and text such as {a}/{b}.
   if ((text[j] === "+" || text[j] === "-") && text[j - 1] === text[j]) return false;
   if ("(,=:[!&|?{;+-*%~^".includes(text[j])) return true;
   const tail = text.slice(Math.max(0, j - 6), j + 1);
-  if (/\b(?:return|typeof|case|do|else|in|void|yield|await)$/.test(tail)) return true;
+  const keyword = /(?<![\w$])(?:return|typeof|case|do|else|in|void|yield|await)$/.exec(tail);
+  if (keyword) {
+    let before = j - keyword[0].length;
+    while (before >= 0 && /\s/.test(text[before])) before--;
+    return text[before] !== ".";
+  }
   if (!/(?<![\w$.])of$/.test(tail)) return false;
   let k = j - 2;
   while (k >= 0 && (text[k] === " " || text[k] === "\t" || text[k] === "\n")) k--;
