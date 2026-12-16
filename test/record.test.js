@@ -337,6 +337,9 @@ test("record reads router calls without picking up ordinary push and replace cal
     'redirect("manual");',
     'window.location.assign("/g");',
     'location.replace("/h");',
+    'window.location = "/n";',
+    'location = "/o";',
+    'if (window.location === "/skip") {}',
     'history.pushState(null, "", "/i");',
     'window.history.replaceState({}, "", "/j");',
     'window.open("/k", "_blank");',
@@ -344,7 +347,7 @@ test("record reads router calls without picking up ordinary push and replace cal
     'router.push({ name: "Checkout" });',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /h", "link /home", "link /i", "link /j", "link /k", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link /z", "link Checkout", "link Profile",
+    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /h", "link /home", "link /i", "link /j", "link /k", "link /login", "link /n", "link /o", "link /orders", "link /settings", "link /x", "link /y", "link /z", "link Checkout", "link Profile",
   ]);
   // SvelteKit's redirect(status, path) and Next.js's permanentRedirect (issue #1768); a variable,
   // a method on another object and a non-path string keep saving nothing
