@@ -292,10 +292,11 @@ function extract(text, file) {
   }
 
   // react-hook-form's Controller, shadcn's FormField, Formik's Field and Ant Design's Form.Item name the field too;
-  // so do React-Bootstrap's Form.Control, Form.Select and Form.Check (issue #1771), not its Form.Label or Form.Group
+  // so do React-Bootstrap's Form.Control, Form.Select and Form.Check (issue #1771), not its Form.Label or Form.Group;
+  // Mantine's named PasswordInput, NumberInput and MultiSelect are fields too (issue #1798).
   let fieldUnclosed = false;
   let fieldEnd = -1;
-  each(/<(?:(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|Checkbox|Radio|Switch)\b|(?:FormField|Controller|Field|FastField|Form\.Item|Form\.Control|Form\.Select|Form\.Check|a-form-item)\b(?![.-]))/, (m) => {
+  each(/<(?:(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|PasswordInput|NumberInput|MultiSelect|Checkbox|Radio|Switch)\b|(?:FormField|Controller|Field|FastField|Form\.Item|Form\.Control|Form\.Select|Form\.Check|a-form-item)\b(?![.-]))/, (m) => {
     if(fieldUnclosed || m.index < fieldEnd) return;
 
     const tag = routeTagProps(code, m.index + m[0].length, "name");

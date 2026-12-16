@@ -432,6 +432,11 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
   assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);
   // Ant Design's Input.Password and Radio.Group keep their names
   assert.deepStrictEqual(fields('<Input.Password name="password" />\n<Radio.Group name="plan" />\n'), ["password", "plan"]);
+  assert.deepStrictEqual(
+    fields('<TextInput name="email" />\n<PasswordInput name="password" />\n<NumberInput name="age" />\n<MultiSelect name="topics" />\n'),
+    ["email", "password", "age", "topics"],
+  );
+  assert.deepStrictEqual(fields('<PasswordInputHint name="x" />\n<NumberInputLabel name="y" />\n<MultiSelectOption name="z" />\n'), []);
   // React-Bootstrap's Form.Control, Form.Select and Form.Check name their fields; Form.Label and Form.Group do not (issue #1771)
   assert.deepStrictEqual(
     fields('<Form>\n  <Form.Group controlId="email" name="group">\n    <Form.Label name="label">Email</Form.Label>\n    <Form.Control name="email" type="email" />\n  </Form.Group>\n  <Form.Select name="plan"><option>Free</option></Form.Select>\n  <Form.Check name="remember" type="checkbox" label="Remember me" />\n  <input name="coupon" />\n</Form>\n', "Login.tsx"),
