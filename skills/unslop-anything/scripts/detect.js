@@ -9340,24 +9340,41 @@ const rules = [
               return rest.startsWith("<") && !topLevelOnly(rest).includes(";") &&
                 skipTypeArguments(rest, 0) === rest.length;
             };
+            const skipQuoted = (at, end) => {
+              const quote = code[at];
+              if (proseApostrophe(code, at)) return at;
+              for (let i = at + 1; i < end; i++) {
+                if (code[i] === "\\") {
+                  if (code[i + 1] === "\r" && code[i + 2] === "\n") i += 2;
+                  else i++;
+                } else if (code[i] === "\n" || code[i] === quote) {
+                  return i + 1;
+                }
+              }
+              return end;
+            };
             const collectTagged = (from, to, depth) => {
               const delimiters = /["'`/]/g;
               delimiters.lastIndex = from;
-              for (let token; (token = delimiters.exec(code)) !== null && token.index < to; ) {
+              while (true) {
+                const token = delimiters.exec(code);
+                if (!token || token.index >= to) break;
                 const start = token.index;
                 if (token[0] !== "`") {
-                  const lineEnd = code.indexOf("\n", start);
-                  const stop = token[0] === "/" || lineEnd === -1 || lineEnd > to ? to : lineEnd;
-                  const end = token[0] === "/" && regexInExpression(code, start)
-                    ? skipRegex(code, start)
-                    : skipExpressionLiteral(code, start, stop);
+                  const end = token[0] === "/"
+                    ? (regexInExpression(code, start)
+                        ? skipRegex(code, start)
+                        : skipExpressionLiteral(code, start, to))
+                    : skipQuoted(start, to);
                   if (end > start) delimiters.lastIndex = end;
                   continue;
                 }
                 const template = readCssTemplate(code, start + 1, to);
                 if (!template) break;
                 delimiters.lastIndex = template.end;
-                const prefix = code.slice(Math.max(from, start - 256), start);
+                let prefixEnd = start;
+                while (prefixEnd > from && /\s/.test(code[prefixEnd - 1])) prefixEnd--;
+                const prefix = code.slice(Math.max(from, prefixEnd - 256), prefixEnd);
                 const matched = [...matches(templateTag, prefix)].find((m) =>
                   isStyledSuffix(prefix.slice(m.index + m[0].length).trimEnd()));
                 if (matched) {
