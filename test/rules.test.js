@@ -1572,6 +1572,10 @@ test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fil
   for (const src of [no[0], no[3], no[4]]) {
     assert.ok(!flags("icon-tile", `<style jsx>{\`${src}\`}</style>`, "Feature.tsx"), src);
   }
+  // Ordinary JS strings, CSS comments, and ${...} interpolations in tagged templates stay clean.
+  assert.ok(!flags("icon-tile", `const ex = 'css\`${tile(".feature-icon", "#eef2ff")}\`';\n`, "Ex.tsx"));
+  assert.ok(!flags("icon-tile", `const B = css\`/* ${tile(".feature-icon", "#eef2ff")} */\`;\n`, "Ex.tsx"));
+  assert.ok(flags("icon-tile", `const B = css\`\n.feature-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; color: \${theme.color}; background: #eef2ff; }\n\`;\n`, "Ex.tsx"));
 });
 
 test("decorative-blob reads a blob shaped in one rule and colored in the next", () => {

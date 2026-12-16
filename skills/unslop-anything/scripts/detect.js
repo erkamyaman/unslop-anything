@@ -6656,17 +6656,66 @@ const rules = [
         }
         if (isTileClasses(call ? code.slice(call[0], call[1]) : m[0])) hits.push(m.index);
       }
-      const tileSheets = stack === "js" ? [
-        ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => {
+      const tileSheets = [];
+      if (stack === "js") {
+        for (const m of matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)) {
           const template = /^\s*\{\s*`([\s\S]*)`\s*\}\s*$/.exec(m[1]);
-          return template ? {
-            text: template[1], offset: m.index + m[0].indexOf(">") + 1 + m[1].indexOf("`") + 1,
-          } : { text: m[1], offset: m.index + m[0].indexOf(">") + 1 };
-        }),
-        ...[...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({
-          text: m[1], offset: m.index + m[0].indexOf("`") + 1,
-        })),
-      ] : stylesheets(code, stack);
+          if (template) {
+            const bodyStart = m.index + m[0].indexOf(">") + 1 + m[1].indexOf("`") + 1;
+            const parsed = readCssTemplate(code, bodyStart, bodyStart + template[1].length + 1);
+            tileSheets.push({ text: parsed ? parsed.text : template[1], offset: bodyStart });
+          } else {
+            tileSheets.push({ text: m[1], offset: m.index + m[0].indexOf(">") + 1 });
+          }
+        }
+        const templateTag = /(?<![\w$.])(?:css|styled(?:\.[\w$]+|\s*\([^()\n]*\)))(?=[\s.<]|$)/;
+        const isStyledSuffix = (suffix) => {
+          let pos = 0;
+          const attrs = /^\s*\.attrs\s*\(/.exec(suffix);
+          if (attrs) {
+            const close = closeIndex(suffix, attrs[0].length - 1);
+            if (close === -1) return false;
+            pos = close;
+            while (pos < suffix.length && /\s/.test(suffix[pos])) pos++;
+          }
+          if (pos >= suffix.length) return true;
+          const rest = suffix.slice(pos);
+          return rest.startsWith("<") && !topLevelOnly(rest).includes(";") &&
+            skipTypeArguments(rest, 0) === rest.length;
+        };
+        const collectTagged = (from, to, depth) => {
+          const delimiters = /["'`/]/g;
+          delimiters.lastIndex = from;
+          for (let token; (token = delimiters.exec(code)) !== null && token.index < to; ) {
+            const start = token.index;
+            if (token[0] !== "`") {
+              const lineEnd = code.indexOf("\n", start);
+              const stop = token[0] === "/" || lineEnd === -1 || lineEnd > to ? to : lineEnd;
+              const end = token[0] === "/" && regexInExpression(code, start)
+                ? skipRegex(code, start)
+                : skipExpressionLiteral(code, start, stop);
+              if (end > start) delimiters.lastIndex = end;
+              continue;
+            }
+            const template = readCssTemplate(code, start + 1, to);
+            if (!template) break;
+            delimiters.lastIndex = template.end;
+            const prefix = code.slice(Math.max(from, start - 256), start);
+            const tagged = [...matches(templateTag, prefix)].some((m) =>
+              isStyledSuffix(prefix.slice(m.index + m[0].length).trimEnd()));
+            if (tagged) {
+              tileSheets.push({ text: template.text, offset: start + 1 });
+            }
+            if (depth < 8) {
+              for (const [open, close] of template.interpolations) collectTagged(open, close, depth + 1);
+            }
+          }
+        };
+        collectTagged(0, code.length, 0);
+      } else {
+        tileSheets.push(...stylesheets(code, stack));
+      }
+      for (const sheet of tileSheets) sheet.text = blankComments(sheet.text, "css");
       // A Tailwind sheet applies the tile from a class: .feature-icon { @apply flex
       // h-12 w-12 items-center justify-center rounded-lg bg-indigo-100; }. That is
       // the same tile as the class string in JSX (issue #1569). Only CSS is read (a
