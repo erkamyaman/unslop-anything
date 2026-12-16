@@ -7891,7 +7891,7 @@ const rules = [
         // MUI's <Avatar src> is an image; <Avatar>AD</Avatar> is initials and draws no picture.
         if (tag.startsWith("<Avatar") && !tag.startsWith("<Avatar.") && !/\ssrc\s*=/.test(tag)) continue;
         if (tag.startsWith("<CardMedia") && !/\scomponent\s*=\s*(?:"img"|'img'|\{\s*["'`]img["'`]\s*\})/.test(tag)) continue;
-        if (tag.startsWith("<input") && !/\stype\s*=\s*(?:"image"|'image'|image(?![\w-]))/i.test(tag)) continue;
+        if (tag.startsWith("<input") && !/\stype\s*=\s*(?:"image"|'image'|\{\s*["'`]image["'`]\s*\}|image(?![\w-]))/i.test(tag)) continue;
         // React/JSX, Svelte, and Astro omit attributes whose brace expression is
         // `undefined`, so `alt={undefined}` renders an <img> with no alt attribute
         // at all (#975). Plain HTML treats unquoted `{undefined}` as literal text.

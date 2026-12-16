@@ -3757,6 +3757,9 @@ test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   assert.deepStrictEqual(lines("<input type='image' src='/a.svg'>\n"), [1]);
   assert.deepStrictEqual(lines('<input TYPE="IMAGE" src="/a.svg">\n'), [1]);
   assert.deepStrictEqual(lines('<input type="image" src="/a.svg" />\n', "Search.tsx"), [1]);
+  assert.deepStrictEqual(lines('<input type={"image"} src="/a.svg" />\n', "Search.tsx"), [1]);
+  assert.deepStrictEqual(lines("<input type={'image'} src='/a.svg' />\n", "Search.tsx"), [1]);
+  assert.deepStrictEqual(lines('<input type={`image`} src="/a.svg" />\n', "Search.tsx"), [1]);
   // The same exceptions as <img>: alt (also empty or bound), aria-label, aria-labelledby, a spread.
   assert.deepStrictEqual(lines('<input type="image" src="/a.svg" alt="Search">\n'), []);
   assert.deepStrictEqual(lines('<input type="image" src="/a.svg" alt="">\n'), []);
