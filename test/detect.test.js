@@ -10067,6 +10067,14 @@ test("decorative-pulse reads a Tailwind @apply line in a stylesheet", () => {
 
 test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not spinners (issue #383)", () => {
   const pulse = (src, file) => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").map((f) => f.rule);
+  // A js file reads its <style> block and css/styled templates like plain css (issue #1763).
+  const lineOf = (src, file) => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
+  const jsx = (body) => `export default function Badge() {\n  return (\n    <span className="badge">\n      New\n      <style jsx>{\`\n        ${body}\n      \`}</style>\n    </span>\n  );\n}\n`;
+  assert.deepStrictEqual(lineOf(jsx(".badge {\n          animation: pulse 2s infinite;\n        }"), "Badge.tsx"), [6]);
+  assert.deepStrictEqual(lineOf('import styled from "styled-components";\n\nexport const Badge = styled.span`\n  animation: pulse 2s infinite;\n`;\n', "Styled.tsx"), [3]);
+  assert.deepStrictEqual(lineOf(jsx(".badge {\n          animation: spin 1s linear infinite;\n        }"), "Badge.tsx"), []);
+  assert.deepStrictEqual(lineOf(jsx(".skeleton {\n          animation: pulse 2s infinite;\n        }"), "Badge.tsx"), []);
+  assert.deepStrictEqual(lineOf('export const Spin = styled.span`\n  animation: spin 1s linear infinite;\n`;\n', "Styled.tsx"), []);
   // Tailwind bounce is reported like ping, guarded or not.
   assert.deepStrictEqual(pulse('<span className="animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse('<span className="motion-safe:animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);

@@ -6993,12 +6993,28 @@ const rules = [
       // keyframe name. Spinners and loaders are left alone. Guards do not matter here.
       // The lookbehind keeps a match from starting mid-rule, so a long line with no
       // braces is read once instead of once per character (#609).
-      for (const sheet of stylesheets(code, stack)) {
+      // A js file writes its CSS in a <style> block or a css/styled template, which stylesheets()
+      // does not read for that stack; a template with bare declarations is wrapped in braces so it
+      // reads as one rule (issue #1763).
+      const pulseSheets = stack !== "js"
+        ? stylesheets(code, stack)
+        : [
+            ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => ({
+              text: m[1],
+              offset: m.index + m[0].indexOf(">") + 1,
+            })),
+            ...(code.includes("`") ? [...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({
+              text: `{${m[1]}}`,
+              offset: m.index + m[0].indexOf("`"),
+            })) : []),
+          ];
+      for (const sheet of pulseSheets) {
         for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
           const body = m[1];
           const selector = m[0].slice(0, m[0].indexOf("{"));
           if (!hasDecorativeLoop(selector, body)) continue;
-          hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
+          // A <style jsx>{`...`} block leaves the opening backtick in the first selector.
+          hits.push(sheet.offset + m.index + Math.max(0, m[0].search(/[^\s`]/)));
         }
       }
       return hits;
