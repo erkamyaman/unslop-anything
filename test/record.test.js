@@ -202,6 +202,7 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
     ["testid email", "testid subscribe"],
   );
   assert.deepStrictEqual(values('<template><button :data-qa="\'save\'" /><span v-bind:data-e2e="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
+  assert.deepStrictEqual(values('<button [attr.data-testid]="\'submit\'">Send</button>\n<span [attr.data-qa]=\'"total"\'>0</span>\n', "btn.component.html"), ["testid submit", "testid total"]);
   assert.deepStrictEqual(values("<button data-qa=pay>Pay</button>\n<input data-e2e=email>\n", "index.html"), ["testid email", "testid pay"]);
   // a longer or prefixed name is a different attribute, not a test id
   assert.deepStrictEqual(values('<a data-qa-extra="x" x-data-qa="y" data-e2e-extra="z">x</a>\n', "a.tsx"), []);
