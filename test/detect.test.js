@@ -5970,6 +5970,9 @@ test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () =
   assert.deepStrictEqual(rulesFor('<div className="group-hover:!scale-110">x</div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<div className="hover:!scale-100">x</div>\n'), []);
   assert.deepStrictEqual(rulesFor('<div className="hover:!-translate-y-0">x</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-105">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-y-[1.03]">x</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-100">x</div>\n'), []);
 });
 
 test("hover-scale flags Tailwind translate-y lifts written in px and arbitrary values (issue #246)", () => {
@@ -6143,6 +6146,8 @@ test("hover-scale reads :hover in a selector list or before :not() (issue #581)"
   assert.deepStrictEqual(rulesFor(".card:hover:focus-visible {\n  transform: translateY(-4px);\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover:not(.is-disabled) {\n  scale: 1.05;\n}\n"), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor(".card:hover, .card:focus-within {\n  translate: 0 -4px;\n}\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover {\n  transform: scaleX(1.05);\n}\n"), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor(".card:hover {\n  transform: scaleY(1.05);\n}\n"), ["hover-scale"]);
   // :hover rules written in @apply (#1662).
   assert.deepStrictEqual(lines(".card:hover {\n  @apply scale-105 shadow-xl;\n}\n"), [1]);
   assert.deepStrictEqual(lines(".tile:hover {\n  @apply -translate-y-1;\n}\n"), [1]);
@@ -10145,6 +10150,9 @@ test("status-dot reads antd's Badge status dot", () => {
   // MUI's variant="dot" and Chakra's boxSize={2} + full radius are the same dot.
   assert.deepStrictEqual(rulesFor('<Badge variant="dot" color="success" />\n'), ["status-dot"]);
   assert.deepStrictEqual(rulesFor('<Box boxSize={2} borderRadius="full" bg="green.500" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: 1, borderRadius: "50%" }} />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: "1 / 1", borderRadius: "50%" }} />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: "2 / 1", borderRadius: "50%" }} />\n'), []);
   assert.deepStrictEqual(rulesFor("<Badge badgeContent={4} />\n"), []);
   assert.deepStrictEqual(rulesFor('<Box boxSize={10} borderRadius="full" bg="green.500" />\n'), []);
   // antd's own stylesheet spells the dot as a class.
