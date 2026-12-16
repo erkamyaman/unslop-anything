@@ -9168,8 +9168,16 @@ const rules = [
             accents.push(Object.assign([inner.slice(t.index, endTag + name.length + 3), name, attrs, text], { index: t.index }));
           }
         }
-        for (const c of matches(/<(span|em|i|strong|b|mark|u)\b([^<>]*)>([^<>{}]*)<\/\1\s*>/i, inner)) {
-          const [, tag, attrs, text] = c;
+        for (const t of matches(/<(span|em|i|strong|b|mark|u)(?=[\s>])/i, inner)) {
+          const tag = t[1];
+          const end = tagEnd(inner, t.index + 1);
+          if (end === -1 || inner[end - 1] === "/") continue;
+          const closeMatch = new RegExp(`</${tag}\\s*>`, "i").exec(inner.slice(end + 1));
+          if (!closeMatch) continue;
+          const text = inner.slice(end + 1, end + 1 + closeMatch.index);
+          if (/[<>{}]/.test(text)) continue;
+          const attrs = inner.slice(t.index + tag.length + 1, end);
+          const c = Object.assign([inner.slice(t.index, end + 1 + closeMatch.index + closeMatch[0].length), tag, attrs, text], { index: t.index });
           if (!/\p{L}{2}/u.test(text) || text.trim().split(/\s+/).length > 6) continue;
           // A class, not an attribute name such as data-sr-only="false".
           if (/(?:\bbg-clip-text|\btext-transparent|\bsr-only|\bnot-italic)\b(?!\s*=)/.test(attrs)) continue;
