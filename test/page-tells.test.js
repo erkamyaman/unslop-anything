@@ -711,6 +711,9 @@ test("animate-layout flags transitions and keyframes on width, height, position 
   assert.deepStrictEqual(linesFor("animate-layout", ".a { transition: opacity .2s, margin-top .2s; }\n", "a.css"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", '<div className="transition-[height] duration-200" />\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", 'const style = { transition: "height .2s ease" };\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", 'const style = { "transition": "height .2s ease" };\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<div :style="{ transition: \'width .2s ease\' }" />\n', "a.vue"), [1]);
+  assert.deepStrictEqual(linesFor("animate-layout", '<script>const s = { transitionProperty: "height" };</script>\n', "a.svelte"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", '<Box transition="height .2s ease" />\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", '<Box transitionProperty={"width"} />\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("animate-layout", '<Box transition="opacity .2s ease" />\n', "a.tsx"), []);
