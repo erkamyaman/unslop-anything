@@ -9319,24 +9319,71 @@ const rules = [
       // writes styled-components, Emotion or styled-jsx (issue #621).
       const jsSheets = stack !== "js"
         ? null
-        : [
-            ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => ({
+        : (() => {
+            const out = [...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => ({
               text: m[1],
               offset: m.index + m[0].indexOf(">") + 1,
-            })),
-            ...(hasCssTemplates ? [...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({
-              text: `styled-template {${m[1]}}`,
-              offset: m.index + m[0].indexOf("`") - "styled-template {".length + 1,
-            })) : []),
-          ];
+            }));
+            if (!hasCssTemplates) return out;
+            const templateTag = /(?<![\w$.])(?:css|styled(?:\.([\w$]+)|\s*\([^()\n]*\)))(?=[\s.<]|$)/;
+            const isStyledSuffix = (suffix) => {
+              let pos = 0;
+              const attrs = /^\s*\.attrs\s*\(/.exec(suffix);
+              if (attrs) {
+                const close = closeIndex(suffix, attrs[0].length - 1);
+                if (close === -1) return false;
+                pos = close;
+                while (pos < suffix.length && /\s/.test(suffix[pos])) pos++;
+              }
+              if (pos >= suffix.length) return true;
+              const rest = suffix.slice(pos);
+              return rest.startsWith("<") && !topLevelOnly(rest).includes(";") &&
+                skipTypeArguments(rest, 0) === rest.length;
+            };
+            const collectTagged = (from, to, depth) => {
+              const delimiters = /["'`/]/g;
+              delimiters.lastIndex = from;
+              for (let token; (token = delimiters.exec(code)) !== null && token.index < to; ) {
+                const start = token.index;
+                if (token[0] !== "`") {
+                  const lineEnd = code.indexOf("\n", start);
+                  const stop = token[0] === "/" || lineEnd === -1 || lineEnd > to ? to : lineEnd;
+                  const end = token[0] === "/" && regexInExpression(code, start)
+                    ? skipRegex(code, start)
+                    : skipExpressionLiteral(code, start, stop);
+                  if (end > start) delimiters.lastIndex = end;
+                  continue;
+                }
+                const template = readCssTemplate(code, start + 1, to);
+                if (!template) break;
+                delimiters.lastIndex = template.end;
+                const prefix = code.slice(Math.max(from, start - 256), start);
+                const matched = [...matches(templateTag, prefix)].find((m) =>
+                  isStyledSuffix(prefix.slice(m.index + m[0].length).trimEnd()));
+                if (matched) {
+                  const sel = matched[1] || "styled-template";
+                  out.push({
+                    text: `${sel} {${template.text}}`,
+                    offset: start + 1 - `${sel} {`.length,
+                  });
+                }
+                if (depth < 8) {
+                  for (const [open, close] of template.interpolations) collectTagged(open, close, depth + 1);
+                }
+              }
+            };
+            collectTagged(0, code.length, 0);
+            return out;
+          })();
       const sheets = jsSheets ?? stylesheets(code, stack);
       for (const sheet of sheets) {
-        for (const rule of styleRules(sheet.text, true)) {
+        const sheetText = blankComments(sheet.text, "css");
+        for (const rule of styleRules(sheetText, true)) {
           const selector = [...(rule.parents || []), rule.prelude].join(" ");
           if (!selector || selector.startsWith("@") || EDGE_QUIET_SELECTOR.test(selector)) continue;
           // The rule's own declarations, without the rules nested in it: a
           // card that also nests &:hover still draws its own stripe.
-          const segments = rule.ranges.map(([start, end]) => [start, sheet.text.slice(start, end)]);
+          const segments = rule.ranges.map(([start, end]) => [start, sheetText.slice(start, end)]);
           const decls = segments.flatMap(([, body]) => cssDeclarations(body));
           const sides = thickHuedSides(decls);
           if (sides.length === 1 && cssCardBox(decls)) {
