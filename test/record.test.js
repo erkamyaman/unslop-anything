@@ -36,6 +36,31 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
     values('<Button onClick={() => save(id)} testID="save">Save</Button>\n<Route path="/orders" element={<Orders />} />\nrouter.push("/home");\n<input {...register("city")} />\n', "a.tsx"),
     ["field city", "handler onClick save", "link /home", "route /orders", "testid save"],
   );
+  // #1774: preserve static link targets in Vue and JSX route objects, not nested or computed keys.
+  assert.deepStrictEqual(
+    values(`<template>
+  <RouterLink :to="{ name: 'orders' }">Orders</RouterLink>
+  <RouterLink v-bind:to="{ query: { name: 'wrong' }, path: '/about' }">About</RouterLink>
+  <RouterLink to="/help">Help</RouterLink>
+  <RouterLink :href='{ "path": "/contact" }'>Contact</RouterLink>
+  <RouterLink :to="{ name: routeName, query: { path: '/ignored' } }">Dynamic</RouterLink>
+  <RouterLink data-to="{ name: 'not-a-link' }">Other</RouterLink>
+</template>`, "Nav.vue"),
+    ["link /about", "link /contact", "link /help", "link orders"],
+  );
+  assert.deepStrictEqual(
+    values(`<nav>
+  <Link href={{ pathname: "/pricing", query: { plan: "pro" } }}>Pricing</Link>
+  <Link to={{ pathname: "/cart" }}>Cart</Link>
+  <Link href="/blog">Blog</Link>
+  <Link href={{ pathname: "/users/" + id }}>Dynamic</Link>
+  <Link href={{ query: { pathname: "/ignored" } }}>Nested</Link>
+  <Link href={{ pathname: "/ignored", } || { pathname: "/also-ignored" }}>Not a literal object</Link>
+  <Link href={enabled ? { pathname: "/ignored" } : fallback}>Conditional</Link>
+</nav>
+const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
+    ["link /blog", "link /cart", "link /pricing", "route /real-route"],
+  );
   // #1626: a leading preventDefault()/stopPropagation() on the parameter names the call after it.
   assert.deepStrictEqual(
     values('<form onSubmit={(e) => { e.preventDefault(); login(); }}>x</form>\n<button onClick={(event) => { event.stopPropagation(); remove(id); }}>x</button>\n<a onClick={function (evt) { evt.preventDefault()\n  open(); }}>x</a>\n', "a.tsx"),

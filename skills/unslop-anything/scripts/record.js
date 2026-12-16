@@ -222,6 +222,36 @@ function routeTagProps(code, from, prop = "path") {
   return null;
 }
 
+// #1774: an object-valued router prop uses its own literal destination, not one in a
+// nested query/params object. Skip nested expressions and quoted text between keys.
+function objectLinkValue(value) {
+  if (value.length > BRACE_LIMIT) return null;
+  const object = /^\s*\{([\s\S]*)\}\s*$/.exec(value);
+  if (!object) return null;
+  const body = object[1];
+  let depth = 0;
+  let entry = true;
+  let destination = null;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (depth === 0 && entry && !/\s/.test(ch)) {
+      const key = /^(?:(?:name|path|pathname)|"(?:name|path|pathname)"|'(?:name|path|pathname)')\s*:\s*(["'`])([^"'\x60\s{}\\]+)\1(?=\s*(?:,|$))/.exec(body.slice(i));
+      if (key && destination === null) destination = key[2];
+      entry = false;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      for (i++; i < body.length; i++) {
+        if (body[i] === "\\") i++;
+        else if (body[i] === ch) break;
+      }
+    } else if ("{[(".includes(ch)) depth++;
+    else if ("}])".includes(ch)) {
+      if (--depth < 0) return null;
+    } else if (ch === "," && depth === 0) entry = true;
+  }
+  return depth === 0 ? destination : null;
+}
+
 function extract(text, file) {
   const stack = stackForFile(file);
   if (!stack) return [];
@@ -461,7 +491,14 @@ function extract(text, file) {
   // ((input)="...", [prop]="...", {...props}), so a script's `let href=url;` is never read as one.
   // A value holding a template expression (`{url}`, `/users/{{id}}`, `user${id}`) is skipped
   // whole rather than recorded by its prefix.
-  if (stack === "web") {
+  const linkObjects = [];
+  const readLinkObject = (from, to, index) => {
+    const prop = code.slice(from, to);
+    if (!/^\s*\{/.test(prop)) return;
+    linkObjects.push([from, to]);
+    add("link", objectLinkValue(prop), index);
+  };
+  if (stack === "web" || stack === "js") {
     // no prototype, so `constructor=x` or `toString=x` is not read as a kind
     const kinds = Object.assign(Object.create(null), { href: "link", action: "link", formaction: "link", id: "id" });
     for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa", "data-e2e", "testid"]) kinds[name] = "testid";
@@ -496,18 +533,21 @@ function extract(text, file) {
         j++;
         while (j < code.length && /\s/.test(code[j])) j++;
         const q = code[j];
+        const boundLink = /^(?:v-bind:|:)(?:href|to)$/.test(name);
         if (q === '"' || q === "'" || q === "`") {
           const close = j < (noClose[q] ?? Infinity) ? code.indexOf(q, j + 1) : -1;
           if (close < 0) {
             noClose[q] = Math.min(noClose[q] ?? Infinity, j);
             break;
           }
+          if (boundLink) readLinkObject(j + 1, close, nameStart);
           i = close + 1;
           continue;
         }
         if (q === "{") {
           i = skipBraces(j);
           if (i < 0) break;
+          if (name === "href" || name === "to") readLinkObject(j + 1, i - 1, nameStart);
           continue;
         }
         const valueStart = j;
@@ -515,7 +555,7 @@ function extract(text, file) {
         i = j;
         const value = code.slice(valueStart, j);
         const kind = name === "name" ? (fieldTags.has(tag) ? "field" : null) : kinds[name];
-        if (!kind || /[{}"'`<]/.test(value) || (kind === "id" && value.includes("$"))) continue;
+        if (stack !== "web" || !kind || /[{}"'`<]/.test(value) || (kind === "id" && value.includes("$"))) continue;
         if ((name === "action" || name === "formaction") && value.startsWith("#")) continue;
         add(kind, value, nameStart);
       }
@@ -551,7 +591,11 @@ function extract(text, file) {
   };
   tagRoutes(/<Route\b(?=[\s/>])/, "path");
   tagRoutes(/<[A-Za-z_$][\w$]*\.Screen(?=[\s/>])/, "name");
-  each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
+  let linkObject = 0;
+  each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => {
+    while (linkObject < linkObjects.length && m.index >= linkObjects[linkObject][1]) linkObject++;
+    if (linkObject === linkObjects.length || m.index < linkObjects[linkObject][0]) add("route", m[1], m.index);
+  });
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 
   // #1634: Flutter's named route table, MaterialApp(routes: {'/settings': (context) => ...}).
