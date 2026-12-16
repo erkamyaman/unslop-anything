@@ -285,7 +285,28 @@ function extract(text, file) {
   if (stack === "dart") {
     each(/(?:\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:pushNamed|pushReplacementNamed|pushNamedAndRemoveUntil|popAndPushNamed|restorablePushNamed)\s*\(\s*(?:\w+\s*,\s*)?|(?<![\w$.])(?:context|GoRouter\s*\.\s*of\s*\(\s*\w+\s*\))\s*\.\s*(?:go|goNamed|push|pushNamed|pushReplacement|pushReplacementNamed|replace|replaceNamed)\s*\(\s*)["']([^"'\s]+)["']/, (m) => add("link", m[1], m.index));
     // Restorable variants accept type arguments; record only a complete first route argument.
-    each(/\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:restorablePushReplacementNamed|restorablePushNamedAndRemoveUntil|restorablePopAndPushNamed)(?:\s*<(?:[^<>()]|<[^<>()]*>)*>)?\s*\(\s*(?:\w+\s*,\s*)?["']([^"'\s]+)["'](?=\s*[,)])/, (m) => add("link", m[1], m.index));
+    each(/\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:restorablePushReplacementNamed|restorablePushNamedAndRemoveUntil|restorablePopAndPushNamed)\b/, (m) => {
+      let i = m.index + m[0].length;
+      while (i < code.length && /\s/.test(code[i])) i++;
+      if (code[i] === "<") {
+        let depth = 0;
+        while (i < code.length) {
+          if (code[i] === "<") depth++;
+          else if (code[i] === ">") {
+            depth--;
+            if (depth === 0) { i++; break; }
+          } else if (code[i] === "(" || code[i] === ";" || code[i] === "\n") {
+            return;
+          }
+          i++;
+        }
+        if (depth !== 0) return;
+        while (i < code.length && /\s/.test(code[i])) i++;
+      }
+      const args = /^\(\s*(?:[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*\s*,\s*)?(?:r(?:"([^"\s]+)"|'([^'\s]+)')|"([^"\s$]+)"|'([^'\s$]+)')(?=\s*[,)])/.exec(code.slice(i, i + 512));
+      const route = args && (args[1] ?? args[2] ?? args[3] ?? args[4]);
+      if (route) add("link", route, m.index);
+    });
     // #1769: GetX navigates by route name with Get.toNamed, offNamed, offAllNamed and offAndToNamed;
     // Get.to(SettingsPage()) takes a widget and names no route. Another object's Get (x.Get, x. Get) is not
     // GetX's; the string must be the whole argument ('/a' '/b' is one concatenated path) and a `$`
