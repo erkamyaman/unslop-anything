@@ -387,11 +387,12 @@ test("record reads router calls without picking up ordinary push and replace cal
   const middleware = [
     'return NextResponse.redirect(new URL("/login", request.url));',
     "return NextResponse.redirect(new URL('/account', req.nextUrl));",
+    'return NextResponse.rewrite(new URL("/maintenance", request.url));',
     'return NextResponse.redirect(new URL(next, request.url));',
     'return NextResponse.redirect(new URL("/account/" + id, request.url));',
     'res.redirect("/x");',
   ].join("\n");
-  assert.deepStrictEqual(values(middleware, "middleware.ts"), ["link /account", "link /login"]);
+  assert.deepStrictEqual(values(middleware, "middleware.ts"), ["link /account", "link /login", "link /maintenance"]);
 
   // Flutter's Navigator and go_router (issue #1354)
   const dart = [
