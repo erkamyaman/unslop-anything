@@ -381,3 +381,35 @@ test("DOM probe flags mockup and mock-up in product copy", (t) => {
     "Early mock-up data."
   ]);
 });
+
+test("DOM probe names inputs from alt or button value, not typed value or option text", (t) => {
+  const control = (tagName, attributes, extra = {}) => ({
+    tagName,
+    getAttribute: (name) => attributes[name] ?? null,
+    getBoundingClientRect: () => ({ width: 40, height: 40, right: 40 }),
+    outerHTML: `<${tagName.toLowerCase()}>`,
+    ...extra,
+  });
+  const controls = [
+    control("INPUT", { type: "text" }, { value: "jane@x.com", outerHTML: "<input typed>" }),
+    control("SELECT", {}, { textContent: "United StatesCanada", outerHTML: "<select>" }),
+    control("TEXTAREA", {}, { textContent: "draft", outerHTML: "<textarea>" }),
+    control("INPUT", { type: "image", alt: "Search" }),
+    control("INPUT", { type: "submit" }, { value: "Go" }),
+    control("INPUT", { type: "text", "aria-label": "Email" }, { value: "jane@x.com" }),
+  ];
+  globalThis.getComputedStyle = () => ({});
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: (selector) => selector.startsWith("button,") ? controls : [] },
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  assert.deepStrictEqual(require(probePath)().noName, ["<input typed>", "<select>", "<textarea>"]);
+});
