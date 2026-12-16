@@ -6656,13 +6656,24 @@ const rules = [
         }
         if (isTileClasses(call ? code.slice(call[0], call[1]) : m[0])) hits.push(m.index);
       }
+      const tileSheets = stack === "js" ? [
+        ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => {
+          const template = /^\s*\{\s*`([\s\S]*)`\s*\}\s*$/.exec(m[1]);
+          return template ? {
+            text: template[1], offset: m.index + m[0].indexOf(">") + 1 + m[1].indexOf("`") + 1,
+          } : { text: m[1], offset: m.index + m[0].indexOf(">") + 1 };
+        }),
+        ...[...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({
+          text: m[1], offset: m.index + m[0].indexOf("`") + 1,
+        })),
+      ] : stylesheets(code, stack);
       // A Tailwind sheet applies the tile from a class: .feature-icon { @apply flex
       // h-12 w-12 items-center justify-center rounded-lg bg-indigo-100; }. That is
       // the same tile as the class string in JSX (issue #1569). Only CSS is read (a
       // stylesheet, or a <style> block in a web file), so "@apply ..." text in a
       // script string is not a declaration, and one declaration is read whole: it
       // may wrap across lines and ends at its ; or the rule's }.
-      for (const sheet of stylesheets(code, stack)) {
+      for (const sheet of tileSheets) {
         for (const m of matches(/(?<![\w-])@apply\b[^;{}]*/g, sheet.text)) {
           if (isTileClasses(m[0])) hits.push(sheet.offset + m.index);
         }
@@ -6681,7 +6692,7 @@ const rules = [
       }
 
       // Plain CSS: the same tile as one rule, named as an icon (.feature-icon, .card .ic) or holding an svg, img or i.
-      for (const sheet of stylesheets(code, stack)) {
+      for (const sheet of tileSheets) {
         const props = cssCustomProperties(sheet.text);
         const sheetRules = styleRules(sheet.text);
         const holders = new Set();

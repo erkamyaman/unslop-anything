@@ -1516,6 +1516,8 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
   ];
   for (const [src, file] of yes) assert.ok(flags("icon-tile", src, file), src);
   assert.deepStrictEqual(linesFor("icon-tile", tile(".feature-icon", "#eef2ff"), "site.css"), [1]);
+  assert.deepStrictEqual(linesFor("icon-tile", `<style jsx>{\`\n${tile(".feature-icon", "#eef2ff")}\`}</style>\n`, "Feature.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("icon-tile", `const Features = styled.section\`\n${tile(".feature-icon", "#eef2ff")}\`;\n`, "Styled.tsx"), [2]);
   // The same tile written with @apply is read like a class string (issue #1569).
   const applied = (classes) => `.feature-icon {\n  @apply ${classes};\n}\n`;
   assert.deepStrictEqual(
@@ -1567,6 +1569,9 @@ test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fil
     ".feature-icon { width: 40px; height: 56px; border-radius: 10px; display: flex; align-items: center; background: #eef2ff; }\n",
   ];
   for (const src of no) assert.ok(!flags("icon-tile", src, "site.css"), src);
+  for (const src of [no[0], no[3], no[4]]) {
+    assert.ok(!flags("icon-tile", `<style jsx>{\`${src}\`}</style>`, "Feature.tsx"), src);
+  }
 });
 
 test("decorative-blob reads a blob shaped in one rule and colored in the next", () => {
