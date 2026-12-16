@@ -358,6 +358,10 @@ test("record reads native handlers, test tags and routes", () => {
   // Android View click listeners, as a trailing lambda or a listener argument (issue #1772)
   const views = "binding.loginButton.setOnClickListener { viewModel.logIn() }\nbinding.forgot.setOnLongClickListener { viewModel.showHelp(); true }\nbinding.signUp.setOnClickListener(::openSignUp)\nbinding.row.setOnClickListener { v -> viewModel.open(v.id) }\nbinding.card.setOnClickListener { _: View -> openCard() }\nbinding.close.setOnClickListener(null)\nbinding.keep.setOnLongClickListener { true }\nbinding.share.setOnClickListener({ v -> viewModel.share(v) })\nbinding.rate.setOnClickListener(View.OnClickListener { viewModel.rate() })\nval tip = \"Tap .setOnClickListener { fake() } to wire it\"\nbinding.save.setOnClickListener { viewModel.save(\"}\") }\nbinding.done.setOnClickListener { viewModel.done() }\nfun setOnClickListener(l: Listener) {}\n";
   assert.deepStrictEqual(values(views, "LoginActivity.kt"), ["handler setOnClickListener ::openSignUp", "handler setOnClickListener openCard", "handler setOnClickListener viewModel.done", "handler setOnClickListener viewModel.logIn", "handler setOnClickListener viewModel.open", "handler setOnClickListener viewModel.rate", "handler setOnClickListener viewModel.save", "handler setOnClickListener viewModel.share", "handler setOnLongClickListener viewModel.showHelp"]);
+  assert.deepStrictEqual(
+    values("binding.alerts.setOnCheckedChangeListener { _, isChecked -> viewModel.setAlerts(isChecked) }\nbinding.darkMode.setOnCheckedChangeListener(::onDarkModeChanged)\nbinding.disabled.setOnCheckedChangeListener(null)\n", "SettingsActivity.kt"),
+    ["handler setOnCheckedChangeListener ::onDarkModeChanged", "handler setOnCheckedChangeListener viewModel.setAlerts"],
+  );
   const viewsStarted = process.cpuUsage();
   for (const src of [".setOnClickListener {".repeat(100000), ".setOnClickListener(".repeat(100000), ".setOnLongClickListener { " + "a -> ".repeat(100000)]) extract(src, "a.kt");
   const viewsCpu = process.cpuUsage(viewsStarted);

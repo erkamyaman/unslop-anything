@@ -392,7 +392,7 @@ function extract(text, file) {
     // Braces are paired once, as for .onSubmit, so unclosed lambdas don't rescan each other. String
     // contents are masked first, as for Flutter's route table, so a listener named in a string is not
     // read and a brace in a string doesn't move a lambda's end.
-    if (stack === "kotlin" && /setOn(?:Long)?ClickListener/.test(code)) {
+    if (stack === "kotlin" && /setOn(?:LongClick|Click|CheckedChange)Listener/.test(code)) {
       const masked = code.split("");
       for (const lit of stringLiterals(code, "kotlin")) {
         const end = lit.closed ? lit.from + lit.contents.length + (lit.from - lit.start) : lit.from + lit.contents.length;
@@ -400,7 +400,7 @@ function extract(text, file) {
       }
       const text = masked.join("");
       const ends = braceEnds(text);
-      const listener = /\.\s*(setOnClickListener|setOnLongClickListener)\s*(?=[{(])/g;
+      const listener = /\.\s*(setOnClickListener|setOnLongClickListener|setOnCheckedChangeListener)\s*(?=[{(])/g;
       for (let m; (m = listener.exec(text)); ) {
         const at = m.index + m[0].length;
         let open = at;
