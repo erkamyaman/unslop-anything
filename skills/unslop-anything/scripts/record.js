@@ -276,6 +276,15 @@ function extract(text, file) {
   each(/(?<![\w$.])window\s*\.\s*open\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$])(?:\$?\w*[Rr]outer|navigation|history)\s*\??\.\s*(?:push|replace)\s*\(\s*\{\s*(?:pathname|name)\s*:\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
 
+  // #1801: Angular route objects name their redirect destination separately from path.
+  // Match only a whole static value, not a similarly named key, expression, or text inside another string.
+  if (stack === "js" && code.includes("redirectTo")) {
+    const literalStarts = new Set(stringLiterals(code, stack).filter((lit) => lit.closed).map((lit) => lit.from));
+    each(/(?<=[{,])\s*(redirectTo|"redirectTo"|'redirectTo')\s*:\s*(["'\x60])([^"'\x60\s{}\\]+)\2(?=\s*[,}])/d, (m) => {
+      if (literalStarts.has(m.indices[3][0])) add("link", m[3], m.indices[1][0]);
+    });
+  }
+
   // SvelteKit's goto, only where it comes from $app/navigation
   if(/["']\$app\/navigation["']/.test(code)) {
     each(/(?<![\w$.])goto\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));

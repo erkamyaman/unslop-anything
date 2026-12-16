@@ -267,6 +267,27 @@ test("record reads router calls without picking up ordinary push and replace cal
     "Get.toNamed('/account' '/nope');",
   ].join("\n");
   assert.deepStrictEqual(values(getx, "settings_button.dart").filter((v) => v.startsWith("link ")), ["link /cart", "link /home", "link /login", "link /settings", "link /tags"]);
+
+  // Angular's route config preserves literal redirect destinations separately from route paths (#1801).
+  const angularRoutes = [
+    'import { Routes } from "@angular/router";',
+    'export const routes: Routes = [',
+    '  { path: "", redirectTo: "/orders", pathMatch: "full" },',
+    '  { path: "orders", component: OrdersComponent },',
+    '  { path: "old-orders", "redirectTo": "orders" },',
+    "  { redirectTo: '/new' },",
+    '  { redirectTo: `/user/${id}` },',
+    '  { redirectTo: "/computed/" + id },',
+    '  { redirectTo: redirectForUser },',
+    '  { emailRedirectTo: "/email" },',
+    '];',
+    "// { redirectTo: '/comment' }",
+    "const example = \"{ redirectTo: '/example' }\";",
+  ].join("\n");
+  assert.deepStrictEqual(values(angularRoutes, "app.routes.ts"), [
+    "link /new", "link /orders", "link orders", "route old-orders", "route orders",
+  ]);
+
   const started = Date.now();
   for (const src of ["Navigator.of(".repeat(100000), "Navigator.of(" + "a".repeat(500000), "context.go(".repeat(100000), "Navigator . of ( x ) . pushNamed ( a , ".repeat(30000)]) extract(src, "a.dart");
   assert.ok(Date.now() - started < 2000, "hostile router calls should not stall record");
