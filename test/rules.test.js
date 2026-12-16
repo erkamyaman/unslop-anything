@@ -33,6 +33,8 @@ test("status-dot in CSS reports the width line and honours an ignore comment", (
   assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  width: 8px;\n  aspect-ratio: 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
   assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  width: 8px;\n  aspect-ratio: 1 / 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
   assert.deepStrictEqual(linesFor("status-dot", ".pill {\n  width: 8px;\n  aspect-ratio: 2 / 1;\n  border-radius: 50%;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  inline-size: 8px;\n  block-size: 8px;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
+  assert.deepStrictEqual(linesFor("status-dot", ".dot {\n  inline-size: 8px;\n  aspect-ratio: 1;\n  border-radius: 50%;\n}\n", "a.css"), [2]);
 });
 
 test("status-dot keeps widths in their own CSS block or inline style", () => {
@@ -1486,6 +1488,7 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
     [tile(".hub-ic", "linear-gradient(135deg, #eef0ff, #e0e3ff)"), "site.css"],
     [tile(".badge-glyph", "#6366f11f"), "site.css"],
     [".ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-content: center; background: #eef2ff; }\n", "site.css"],
+    [".ic { inline-size: 40px; block-size: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #eef2ff; }\n", "site.css"],
     [tile(".feature-icon", "var(--color-indigo-50)"), "app.css"],
     [tile(".feature-icon", "var(--color-emerald-100)"), "app.css"],
     [tile(".feature-icon", "theme(colors.indigo.50)"), "legacy.css"],
