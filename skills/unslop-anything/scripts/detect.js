@@ -71,7 +71,7 @@ const SKIP_DIRS = new Set([
   "DerivedData", ".gradle", ".idea", ".vscode", "coverage", "vendor", ".next",
   "www", ".unslop-anything", ".unslopovich", "Carthage", ".build", "generated", "__generated__",
 ]);
-const SKIP_FILE = /\.(?:min|d)\.[cm]?[jt]s$/i; // .d.mts, .min.cjs, .MIN.JS, ... too (issue #416)
+const SKIP_FILE = /\.(?:min|d)\.[cm]?[jt]s$|\.min\.css$/i; // .d.mts, .min.cjs, .MIN.JS, .min.css ... too (issue #416)
 
 // A bare name such as Story.tsx or Mock.ts is a real component, so a separator is required (issue #453).
 // Cypress names its component tests *.cy.tsx, so `cy` counts as a separator-delimited test marker (issue #853).

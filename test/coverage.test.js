@@ -55,6 +55,14 @@ test("files named .min.js or .d.ts are not scanned", () => {
   });
 });
 
+test("files named .min.css are not scanned in a folder but are read when named directly", () => {
+  const css = ".a{transition:all .3s}\n";
+  withTree({ "app.min.css": css, "APP.MIN.CSS": css, "app.css": css }, (root) => {
+    assert.deepStrictEqual(scanned(root), ["app.css"]);
+    assert.deepStrictEqual(scanned(root, { platform: "universal" }, [path.join(root, "app.min.css")]), ["app.min.css"]);
+  });
+});
+
 test("test files and test folders are skipped unless --include-tests is given", () => {
   const files = {
     "src/App.ts": OOPS,
