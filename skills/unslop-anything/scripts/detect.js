@@ -6820,28 +6820,81 @@ const rules = [
       }
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
       // and a non-gray background. backdrop-filter is glass-everywhere.
-      const blobSheets = stack === "js" ? [
-        ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => {
+      const blobSheets = [];
+      if (stack === "js") {
+        for (const m of matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)) {
           const template = /^\s*\{\s*`([\s\S]*)`\s*\}\s*$/.exec(m[1]);
-          return template ? {
-            text: template[1], offset: m.index + m[0].indexOf(">") + 1 + m[1].indexOf("`") + 1,
-          } : { text: m[1], offset: m.index + m[0].indexOf(">") + 1 };
-        }),
-        ...[...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({
-          text: `styled-template {${m[1]}}`,
-          offset: m.index + m[0].indexOf("`") + 1 - "styled-template {".length,
-        })),
-      ] : stylesheets(code, stack);
+          if (template) {
+            const bodyStart = m.index + m[0].indexOf(">") + 1 + m[1].indexOf("`") + 1;
+            const parsed = readCssTemplate(code, bodyStart, bodyStart + template[1].length + 1);
+            blobSheets.push({ text: parsed ? parsed.text : template[1], offset: bodyStart });
+          } else {
+            blobSheets.push({ text: m[1], offset: m.index + m[0].indexOf(">") + 1 });
+          }
+        }
+        const templateTag = /(?<![\w$.])(?:css|styled(?:\.[\w$]+|\s*\([^()\n]*\)))(?=[\s.<]|$)/;
+        const isStyledSuffix = (suffix) => {
+          let pos = 0;
+          const attrs = /^\s*\.attrs\s*\(/.exec(suffix);
+          if (attrs) {
+            const close = closeIndex(suffix, attrs[0].length - 1);
+            if (close === -1) return false;
+            pos = close;
+            while (pos < suffix.length && /\s/.test(suffix[pos])) pos++;
+          }
+          if (pos >= suffix.length) return true;
+          const rest = suffix.slice(pos);
+          return rest.startsWith("<") && !topLevelOnly(rest).includes(";") &&
+            skipTypeArguments(rest, 0) === rest.length;
+        };
+        const collectTagged = (from, to, depth) => {
+          const delimiters = /["'`/]/g;
+          delimiters.lastIndex = from;
+          let token;
+          while ((token = delimiters.exec(code)) && token.index < to) {
+            const start = token.index;
+            if (token[0] !== "`") {
+              const lineEnd = code.indexOf("\n", start);
+              const stop = token[0] === "/" || lineEnd === -1 || lineEnd > to ? to : lineEnd;
+              const end = token[0] === "/" && isRegexStart(code, start)
+                ? skipRegex(code, start)
+                : skipExpressionLiteral(code, start, stop);
+              if (end > start) delimiters.lastIndex = end;
+              continue;
+            }
+            const template = readCssTemplate(code, start + 1, to);
+            if (!template) break;
+            delimiters.lastIndex = template.end;
+            const prefix = code.slice(Math.max(from, start - 256), start);
+            const tagged = [...matches(templateTag, prefix)].some((m) =>
+              isStyledSuffix(prefix.slice(m.index + m[0].length).trimEnd()));
+            if (tagged) {
+              blobSheets.push({ text: `{${template.text}}`, offset: start, syntheticBrace: true });
+              if (depth < 8) {
+                for (const [open, close] of template.interpolations) collectTagged(open, close, depth + 1);
+              }
+            }
+          }
+        };
+        collectTagged(0, code.length, 0);
+      } else {
+        blobSheets.push(...stylesheets(code, stack));
+      }
       for (const sheet of blobSheets) {
-        for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
-          if (cssBlob(m[1])) hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
+        const text = blankComments(sheet.text, "css");
+        for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, text)) {
+          if (!cssBlob(m[1])) continue;
+          const hit = sheet.syntheticBrace && m.index === 0
+            ? sheet.offset + 1 + (m[1].length - m[1].trimStart().length)
+            : sheet.offset + m.index + m[0].length - m[0].trimStart().length;
+          hits.push(hit);
         }
         // One rule shapes and blurs .hero::before and .hero::after, and the next colors each one.
         const done = new Set();
-        eachSelectorRule(sheet.text, (selector, decls, rule) => {
+        eachSelectorRule(text, (selector, decls, rule) => {
           if (done.has(selector) || !cssBlob(decls.map(([prop, value]) => `${prop}:${value}`).join(";"))) return;
           done.add(selector);
-          if (!cssBlob(sheet.text.slice(rule.start, rule.end))) hits.push(sheet.offset + rule.at);
+          if (!cssBlob(text.slice(rule.start, rule.end))) hits.push(sheet.offset + rule.at);
         });
       }
       return hits;
