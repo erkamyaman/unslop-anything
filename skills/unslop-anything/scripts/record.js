@@ -558,7 +558,7 @@ function extract(text, file) {
   // Strings are masked first, so builder text can neither start a table nor move its braces,
   // and each map's own entries are walked once, jumping over nested brackets, so the work
   // stays linear however large the table is. Only the map's own string keys count.
-  if (stack === "dart" && /\broutes\s*:/.test(code)) {
+  if (stack === "dart" && /\broutes\s*:|\bGetPage\b/.test(code)) {
     const literalAt = new Map();
     const masked = code.split("");
     for (const lit of stringLiterals(code, "dart")) {
@@ -599,6 +599,26 @@ function extract(text, file) {
           entryStart = true;
         } else if (!/\s/.test(text[i]) && !(text[i] === "r" && literalAt.has(i + 1))) {
           entryStart = false;
+        }
+      }
+    }
+    // #1796: GetX's route list, GetPage(name: '/settings', page: ...). Only the call's own
+    // top-level `name:` argument counts, so FormBuilderTextField(name: 'email') saves nothing.
+    const getPage = /\bGetPage\s*(?:<[^<>()]*>\s*)?\(/g;
+    for (let m; (m = getPage.exec(text)); ) {
+      const open = m.index + m[0].length - 1;
+      const end = pairs.get(open);
+      if (end === undefined) continue;
+      for (let i = open + 1; i < end; i++) {
+        if (pairs.has(i)) {
+          i = pairs.get(i);
+          continue;
+        }
+        const arg = text.startsWith("name", i) && /^name\s*:\s*r?/.exec(code.slice(i, i + 400));
+        if (!arg || /[\w$]/.test(text[i - 1])) continue;
+        const found = literalAt.get(i + arg[0].length);
+        if (found && found.lit.closed && (dartRawQuote(code, found.lit.start) || !found.lit.contents.includes("$"))) {
+          add("route", found.lit.contents, i);
         }
       }
     }

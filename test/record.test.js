@@ -306,6 +306,11 @@ test("record reads native handlers, test tags and routes", () => {
     ["handler android:onClick onLogin", "id email", "id login_button", "id title"],
   );
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
+  // GetX's route list: GetPage's own name: string, before or after page:, not constants, interpolation or other name: args (issue #1796)
+  assert.deepStrictEqual(
+    values("class AppPages {\n  static final routes = [\n    GetPage(name: '/home', page: () => const HomePage()),\n    GetPage(name: '/settings', page: () => const SettingsPage()),\n    GetPage(page: () => const LoginPage(), name: '/login'),\n    GetPage(name: Routes.cart, page: () => Cart()),\n    GetPage(name: '/user/$id', page: () => User()),\n    GetPage<Home>(name: \"/typed\", page: () => Home(items: [FormBuilderTextField(name: 'inner')])),\n  ];\n}\nFormBuilderTextField(name: 'email')\n", "app_pages.dart"),
+    ["route /home", "route /login", "route /settings", "route /typed"],
+  );
   // Flutter's named route table: the map's own string keys, not strings inside a builder (issue #1634)
   assert.deepStrictEqual(
     values("MaterialApp(\n  routes: {\n    '/': (context) => const HomePage(),\n    '/settings': (context) => const SettingsPage(),\n  },\n)\nTextButton(onPressed: () => Navigator.pushNamed(context, '/settings'), child: Text('Settings'))\n", "main.dart"),
