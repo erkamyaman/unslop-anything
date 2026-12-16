@@ -9558,9 +9558,16 @@ const rules = [
       // MUI writes the same badge text in a prop: <Chip label="New" /> is self-closing and
       // <Badge badgeContent="New"> wraps an icon, so the text-between-tags match above misses
       // both (issue #1322).
-      for (const m of matches(new RegExp(String.raw`<([A-Za-z][\w.:-]*)(?![\w.:-])[^<>]*?\s(?:label|badgeContent|text|content|value)\s*=\s*(?:"|'|\{\s*["'\`])\s*${word}\s*(?:"|'|["'\`]\s*\})`), code)) {
-        if (!badgeName.test(m[1]) || renderedConditionally(code, m.index, m[0])) continue;
-        hits.push(m.index);
+      const propBudget = { spent: 0 };
+      const propBadge = new RegExp(String.raw`\s(?:label|badgeContent|text|content|value)\s*=\s*(?:"|'|\{\s*["'\`])\s*${word}\s*(?:"|'|["'\`]\s*\})`);
+      for (const m of matches(/<([A-Za-z][\w.:-]*)(?=[\s/>])/, code)) {
+        if (!badgeName.test(m[1])) continue;
+        if (propBudget.spent > SCAN_BUDGET) break;
+        const end = budgetedTagEnd(code, m.index + m[0].length, propBudget);
+        if (end === -1) break;
+        const ownTag = code.slice(m.index, end + 1);
+        if (!propBadge.test(ownTag) || renderedConditionally(code, m.index, ownTag)) continue;
+        if (!hits.includes(m.index)) hits.push(m.index);
       }
       return hits;
     },

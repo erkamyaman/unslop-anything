@@ -14181,6 +14181,10 @@ test("static-badge reads HTML tag and attribute names in any case", () => {
   assert.deepStrictEqual(lines('<SPAN CLASS="badge">New</SPAN>\n', "page.blade.php"), [1]);
   // A badge with a count in it stays quiet in any case.
   assert.deepStrictEqual(lines('<SPAN CLASS="badge">3</SPAN>\n'), []);
+  // Prop-based badges with earlier JSX expressions containing < or >.
+  assert.deepStrictEqual(lines('<Chip onClick={() => open(true)} label="New" />\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(lines('<Chip disabled={count > 0} label="Beta" />\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(lines('<Chip icon={<Star />} label="Hot" />\n', "Card.tsx"), [1]);
 });
 
 test("decorative-numbering reads HTML tag and attribute names in any case", () => {
