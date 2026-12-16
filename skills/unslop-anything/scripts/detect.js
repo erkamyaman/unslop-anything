@@ -4269,33 +4269,49 @@ const rules = [
             })),
           ]
         : stylesheets(code, stack);
+      if (stack === "js" && code.includes("`")) {
+        // Tagged CSS can contain selector rules. A styled button also gives its own declarations
+        // a selector; subtract the synthetic prefix when mapping hits back to JS (issue #1764).
+        for (const m of matches(/(?<![\w$.])(?:css|styled(?:\.([\w$]+)|\(\s*([\w$]+)\s*\)))\s*`/g, code)) {
+          const offset = m.index + m[0].length;
+          const template = readCssTemplate(code, offset, code.length);
+          if (!template) continue;
+          const prefix = /^button$/i.test(m[1] || m[2] || "") ? "button{" : "";
+          sheets.push({ text: prefix ? prefix + template.text + "}" : template.text, offset, prefix: prefix.length });
+        }
+      }
       for (const sheet of sheets) {
+        const hitAt = (index) => sheet.offset + Math.max(0, index - (sheet.prefix || 0));
         const props = cssCustomProperties(sheet.text);
         const found = [...matches(token, sheet.text)].find((m) => accent(resolveCssVars(m[1], props)));
-        if (found) hits.push(sheet.offset + found.index);
-        // In a js file the rule may still be a <style> block, whose selector names the button; only
-        // the whole-file-as-css pseudo sheet is the one that cannot use the button test.
+        if (found) hits.push(hitAt(found.index));
+        // The whole-file-as-CSS pseudo sheet only provides accent tokens, not button selectors.
         if (stack === "js" && sheet.offset === 0) continue;
         // A button or call to action painted with it, directly or through a var().
-        for (const rule of styleRules(sheet.text)) {
-          if (!/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(rule.prelude)) continue;
-          const body = sheet.text.slice(rule.start, rule.end);
-          const decls = cssDeclarations(body);
-          if (decls.some(([prop, value]) => /^background(?:-color)?$/.test(prop) && accent(resolveCssVars(value, props)))) {
-            hits.push(sheet.offset + rule.at);
-            break;
-          }
-
-          let applyHit = false;
-          for(const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, body)) {
-            if(twAccent(m[0])) {
-              hits.push(sheet.offset + rule.start + m.index);
-              applyHit = true;
+        for (const rule of styleRules(sheet.text, !!sheet.prefix)) {
+          const selector = sheet.prefix && rule.prelude.includes("&") ? nestedSelector(rule) : rule.prelude;
+          if (!/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(selector)) continue;
+          const ranges = rule.ranges || [[rule.start, rule.end]];
+          let foundBackground = false;
+          for (const [start, end] of ranges) {
+            const body = sheet.text.slice(start, end);
+            const decls = cssDeclarations(body);
+            if (decls.some(([prop, value]) => /^background(?:-color)?$/.test(prop) && accent(resolveCssVars(value, props)))) {
+              hits.push(hitAt(rule.at));
+              foundBackground = true;
               break;
             }
-          }
 
-          if(applyHit) break;
+            for(const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, body)) {
+              if(twAccent(m[0])) {
+                hits.push(hitAt(start + m.index));
+                foundBackground = true;
+                break;
+              }
+            }
+            if (foundBackground) break;
+          }
+          if (foundBackground) break;
         }
       }
       // The browser's theme color: <meta name="theme-color">, Next.js themeColor, a PWA manifest's theme_color.

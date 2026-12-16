@@ -1406,6 +1406,15 @@ test("default-accent reads a button in a js file's style block (issue #621)", ()
   assert.ok(!flags("default-accent", "<style>.box { background: #6366f1; }</style>", "A.tsx"));
   assert.ok(flags("default-accent", '<button className="bg-indigo-600">x</button>', "A.tsx"));
   assert.ok(flags("default-accent", ".btn { background: #6366f1; }", "a.css"));
+  // Tagged CSS templates retain selector line numbers and style their button owner (issue #1764).
+  const styled = 'import styled from "styled-components";\n\n';
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Button = styled.button`\n  background: #4f46e5;\n`;', "Button.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Action = styled(Button)`background: #4f46e5;`;', "Action.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Actions = styled.div`\n  .btn-primary {\n    background: #4f46e5;\n  }\n`;', "Actions.tsx"), [4]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Panel = styled.div`background: #4f46e5;`;', "Panel.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Panel = styled.button`.example { background: #4f46e5; }`;', "Panel.tsx"), []);
+  const emotion = 'import { css } from "@emotion/react";\nconst styles = css`\n  .btn-primary { background: #4f46e5; }\n`;';
+  assert.deepStrictEqual(linesFor("default-accent", emotion, "Styles.tsx"), [3]);
 });
 
 test("default-accent stays quiet on gradients, blobs, other blues, one-off colors, brand files and template themes", () => {
