@@ -222,23 +222,29 @@ function routeTagProps(code, from, prop = "path") {
   return null;
 }
 
-// #1774: an object-valued router prop uses its own literal destination, not one in a
-// nested query/params object. Skip nested expressions and quoted text between keys.
+// #1774: read the final top-level writes to an object-valued router prop. Nested
+// query/params objects are not destinations, and an unknown write can override one.
 function objectLinkValue(value) {
   if (value.length > BRACE_LIMIT) return null;
   const object = /^\s*\{([\s\S]*)\}\s*$/.exec(value);
   if (!object) return null;
   const body = object[1];
+  const destinations = new Map();
   let depth = 0;
-  let entry = true;
-  let destination = null;
+  let start = 0;
+  const readEntry = (end) => {
+    const entry = body.slice(start, end).trim();
+    if (/^(?:\.\.\.|\[|(?:get|set|async)\s+\[)/.test(entry)) {
+      destinations.clear();
+    } else {
+      const key = /^(?:(?:get|set|async)\s+)?(?:(name|path|pathname)|"(name|path|pathname)"|'(name|path|pathname)')(?=\s*(?:[:(]|$))/.exec(entry);
+      if (!key) return;
+      const literal = /^\s*:\s*(["'`])([^"'\x60\s{}\\]+)\1\s*$/.exec(entry.slice(key[0].length));
+      destinations.set(key[1] ?? key[2] ?? key[3], literal?.[2] ?? null);
+    }
+  };
   for (let i = 0; i < body.length; i++) {
     const ch = body[i];
-    if (depth === 0 && entry && !/\s/.test(ch)) {
-      const key = /^(?:(?:name|path|pathname)|"(?:name|path|pathname)"|'(?:name|path|pathname)')\s*:\s*(["'`])([^"'\x60\s{}\\]+)\1(?=\s*(?:,|$))/.exec(body.slice(i));
-      if (key && destination === null) destination = key[2];
-      entry = false;
-    }
     if (ch === '"' || ch === "'" || ch === "`") {
       for (i++; i < body.length; i++) {
         if (body[i] === "\\") i++;
@@ -247,9 +253,15 @@ function objectLinkValue(value) {
     } else if ("{[(".includes(ch)) depth++;
     else if ("}])".includes(ch)) {
       if (--depth < 0) return null;
-    } else if (ch === "," && depth === 0) entry = true;
+    } else if (ch === "," && depth === 0) {
+      readEntry(i);
+      start = i + 1;
+    }
   }
-  return depth === 0 ? destination : null;
+  if (depth !== 0) return null;
+  readEntry(body.length);
+  for (const destination of destinations.values()) if (destination !== null) return destination;
+  return null;
 }
 
 function extract(text, file) {
@@ -491,12 +503,23 @@ function extract(text, file) {
   // ((input)="...", [prop]="...", {...props}), so a script's `let href=url;` is never read as one.
   // A value holding a template expression (`{url}`, `/users/{{id}}`, `user${id}`) is skipped
   // whole rather than recorded by its prefix.
-  const linkObjects = [];
-  const readLinkObject = (from, to, index) => {
-    const prop = code.slice(from, to);
-    if (!/^\s*\{/.test(prop)) return;
-    linkObjects.push([from, to]);
-    add("link", objectLinkValue(prop), index);
+  const linkExpressions = [];
+  const readLinkExpression = (from, to, index) => {
+    linkExpressions.push([from, to]);
+    add("link", objectLinkValue(code.slice(from, to)), index);
+  };
+  // A JSX-looking JavaScript string does not contain tags or route definitions.
+  const jsStrings = stack === "js" ? stringLiterals(code, stack) : [];
+  const inJsString = (at) => {
+    let lo = 0;
+    let hi = jsStrings.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (jsStrings[mid].start < at) lo = mid + 1;
+      else hi = mid;
+    }
+    const lit = jsStrings[lo - 1];
+    return lit && at < lit.from + lit.contents.length;
   };
   if (stack === "web" || stack === "js") {
     // no prototype, so `constructor=x` or `toString=x` is not read as a kind
@@ -512,13 +535,22 @@ function extract(text, file) {
     };
     const tagStart = /<([A-Za-z][\w:.-]*)(?=[\s/>])/g;
     for (let m; (m = tagStart.exec(code)); ) {
+      if (inJsString(m.index)) continue;
       const tag = m[1].toLowerCase();
       let i = tagStart.lastIndex;
+      let nested = Infinity;
+      const skipAttributeExpression = (open) => {
+        const end = skipBraces(open);
+        // Only revisit braced JavaScript attributes that may contain JSX. The
+        // expression is already bounded by skipBraces; ordinary values stay skipped.
+        if (stack === "js" && end > open && nested === Infinity && code.slice(open + 1, end - 1).includes("<")) nested = open + 1;
+        return end;
+      };
       while (i < code.length) {
         while (i < code.length && /[\s/]/.test(code[i])) i++;
         if (i >= code.length || code[i] === ">" || code[i] === "<") break;
         if (code[i] === "{") {
-          i = skipBraces(i);
+          i = skipAttributeExpression(i);
           if (i < 0) break;
           continue;
         }
@@ -540,14 +572,14 @@ function extract(text, file) {
             noClose[q] = Math.min(noClose[q] ?? Infinity, j);
             break;
           }
-          if (boundLink) readLinkObject(j + 1, close, nameStart);
+          if (boundLink) readLinkExpression(j + 1, close, nameStart);
           i = close + 1;
           continue;
         }
         if (q === "{") {
-          i = skipBraces(j);
+          i = skipAttributeExpression(j);
           if (i < 0) break;
-          if (name === "href" || name === "to") readLinkObject(j + 1, i - 1, nameStart);
+          if (name === "href" || name === "to") readLinkExpression(j + 1, i - 1, nameStart);
           continue;
         }
         const valueStart = j;
@@ -559,8 +591,8 @@ function extract(text, file) {
         if ((name === "action" || name === "formaction") && value.startsWith("#")) continue;
         add(kind, value, nameStart);
       }
-      // what the walk read belongs to this tag: a `<` inside a value starts no tag
-      if (i > tagStart.lastIndex) tagStart.lastIndex = i;
+      const resume = nested !== Infinity ? nested : i;
+      if (resume > tagStart.lastIndex) tagStart.lastIndex = resume;
     }
   }
 
@@ -577,7 +609,7 @@ function extract(text, file) {
     let unclosed = false;
     let end = -1;
     each(re, (m) => {
-      if(unclosed || m.index < end) return;
+      if(unclosed || m.index < end || inJsString(m.index)) return;
       const tag = routeTagProps(code, m.index + m[0].length, prop);
       if(!tag) {
         unclosed = true;
@@ -591,10 +623,16 @@ function extract(text, file) {
   };
   tagRoutes(/<Route\b(?=[\s/>])/, "path");
   tagRoutes(/<[A-Za-z_$][\w$]*\.Screen(?=[\s/>])/, "name");
-  let linkObject = 0;
+  // Nested JSX can put earlier spans after later ones, and link spans can overlap.
+  // Consume the union in source order so neither case lets a link path through.
+  linkExpressions.sort((a, b) => a[0] - b[0]);
+  let linkExpression = 0;
+  let linkEnd = -1;
   each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => {
-    while (linkObject < linkObjects.length && m.index >= linkObjects[linkObject][1]) linkObject++;
-    if (linkObject === linkObjects.length || m.index < linkObjects[linkObject][0]) add("route", m[1], m.index);
+    while (linkExpression < linkExpressions.length && linkExpressions[linkExpression][0] <= m.index) {
+      linkEnd = Math.max(linkEnd, linkExpressions[linkExpression++][1]);
+    }
+    if (m.index >= linkEnd && !inJsString(m.index)) add("route", m[1], m.index);
   });
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 

@@ -27,6 +27,52 @@ function withProject(files, fn) {
 
 const run = (root, args, script = recordPath) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" });
 
+test("record uses the effective literal destination of object-valued router links", () => {
+  assert.deepStrictEqual(
+    values(`<nav>
+  <Link to={{ path: "/old", "path": "/new" }} />
+  <Link to={{ pathname: "/old-computed", pathname: routeName }} />
+  <Link to={{ pathname: "/old-shorthand", pathname }} />
+  <Link to={{ pathname: "/old-spread", ...defaults }} />
+  <Link to={{ pathname: "/old-key", [key]: dynamic }} />
+  <Link to={{ ...defaults, pathname: "/explicit" }} />
+</nav>`, "Nav.tsx"),
+    ["link /explicit", "link /new"],
+  );
+});
+
+test("record finds real nested JSX links, not examples written in strings", () => {
+  assert.deepStrictEqual(
+    values(`const example = '<Link to={{ path: "/example" }} />';
+const view = <Layout
+  header={enabled ? <Link to={{ path: "/settings" }}>Settings</Link> : null}
+  footer={'<Link to={{ path: "/example-prop" }} />'}
+  extra={<Card action={<Link href={{ pathname: "/nested" }} />} />}
+/>;
+const real = <Link to={{ path: "/real" }} />;`, "Nav.tsx"),
+    ["link /nested", "link /real", "link /settings"],
+  );
+});
+
+test("record does not treat computed link object paths as route definitions", () => {
+  assert.deepStrictEqual(
+    values(`<nav>
+  <Link to={enabled ? { path: "/a" } : { path: "/b" }} />
+  <Link to={wrap({ path: "/c" })} />
+</nav>
+const routes = [{ path: "/real" }];`, "Nav.tsx"),
+    ["route /real"],
+  );
+  assert.deepStrictEqual(
+    values(`<template>
+  <RouterLink :to="enabled ? { path: '/a' } : { path: '/b' }" />
+  <RouterLink v-bind:href="wrap({ path: '/c' })" />
+</template>
+<script>const routes = [{ path: '/real' }];</script>`, "Nav.vue"),
+    ["route /real"],
+  );
+});
+
 test("record reads links, fields, handlers, test ids, ids and routes in web markup and components", () => {
   assert.deepStrictEqual(
     values('<button onclick="toggle()">x</button>\n<a href="/x" data-testid="nav-x" @click.prevent="go(1)">y</a>\n<input name="email" id="e">\n', "a.html"),
