@@ -50,6 +50,7 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle"]);
   assert.deepStrictEqual(values("<input [formControlName]=\"'email'\" />\n", "form.component.html"), ["field email"]);
   assert.deepStrictEqual(values("<template><input :name=\"'email'\" /><select v-bind:name=\"'plan'\"></select></template>\n", "Form.vue"), ["field email", "field plan"]);
+  assert.deepStrictEqual(values('<template><Input v-model:value="email" /><Input v-model:modelValue.trim="name" /></template>\n', "Form.vue"), ["field email", "field name"]);
   assert.deepStrictEqual(values('<template><button :data-testid="\'save\'" /><span v-bind:data-cy="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
   // unquoted attribute values (issue #1622)
   assert.deepStrictEqual(
@@ -139,6 +140,7 @@ test("record reads router calls without picking up ordinary push and replace cal
     'navigate("/orders");',
     'this.router.navigateByUrl("/x");',
     'this.router.navigate(["/y"]);',
+    'this.router.createUrlTree(["/z"]);',
     'navigation.navigate("Profile");',
     'history.push("/settings");',
     'Router.push("/a");',
@@ -148,9 +150,16 @@ test("record reads router calls without picking up ordinary push and replace cal
     'router.replace({ pathname: "/e" });',
     'redirect("/f");',
     'redirect("manual");',
+    'window.location.assign("/g");',
+    'location.replace("/h");',
+    'history.pushState(null, "", "/i");',
+    'window.history.replaceState({}, "", "/j");',
+    'window.open("/k", "_blank");',
+    'fs.open("/tmp/x");',
+    'router.push({ name: "Checkout" });',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /home", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link Profile",
+    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /h", "link /home", "link /i", "link /j", "link /k", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link /z", "link Checkout", "link Profile",
   ]);
 
   // Flutter's Navigator and go_router (issue #1354)
@@ -161,11 +170,13 @@ test("record reads router calls without picking up ordinary push and replace cal
     "context.go('/profile');",
     "context.push('/orders');",
     "GoRouter.of(context).go('/cart');",
+    "context.goNamed('checkout');",
+    "GoRouter.of(context).pushNamed('details');",
     "items.push('featured');",
     "stream.go('/nope');",
   ].join("\n");
   assert.deepStrictEqual(values(dart, "a.dart"), [
-    "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings",
+    "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings", "link checkout", "link details",
   ]);
   const started = Date.now();
   for (const src of ["Navigator.of(".repeat(100000), "Navigator.of(" + "a".repeat(500000), "context.go(".repeat(100000), "Navigator . of ( x ) . pushNamed ( a , ".repeat(30000)]) extract(src, "a.dart");
