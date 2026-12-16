@@ -7312,7 +7312,7 @@ const rules = [
       // whose selectors all look like loading, and the @keyframes it names.
       const loading = loadingCssMotion(code, stack);
       // The animation-name longhand counts when its rule sets a non-zero duration (#783).
-      for (const m of matches(/@keyframes\b|(?<![\w$])(["']?)animation\1\s*:\s*["'`]?(?!none\b)(?:[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|[^;"'`\n]{0,500}?\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\))|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
+      for (const m of matches(/@keyframes\b|(?<![\w$-])(["']?)animation\1\s*:\s*["'`]?(?!none\b)(?:[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|[^;"'`\n]{0,500}?\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\))|\banimation-name\s*:\s*["'`]?(?!none\b)[^;{}]+/, code)) {
         if (/^@keyframes\b/.test(m[0])) {
           const name = /^@keyframes\s+([^\s{]+)/i.exec(code.slice(m.index))?.[1];
           if (name && loading.keyframes.has(name)) continue;

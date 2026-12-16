@@ -501,6 +501,7 @@ test("hover-scale, transition-all and the fixed rules still answer the same on n
   assert.deepStrictEqual(rule("transition-all", '<Box transition={"all 0.2s"} />', "a.tsx"), [1]);
   assert.deepStrictEqual(rule("transition-all", '<Box transitionProperty={"opacity"} />', "a.tsx"), []);
   assert.deepStrictEqual(rule("reduced-motion", ".a { animation: spin 1s linear infinite }", "a.css"), [1]);
+  assert.deepStrictEqual(rule("reduced-motion", ":root { --card-animation: fade 300ms ease; }", "a.css"), []);
   assert.deepStrictEqual(rule("reduced-motion", ".a { animation-name: none; }", "a.css"), []);
   assert.deepStrictEqual(rule("reduced-motion", "const a = 'x'; const m = useReducedMotion(); .a { animation: spin 1s }", "a.tsx"), []);
 });
