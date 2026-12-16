@@ -515,7 +515,8 @@ function extract(text, file) {
           continue;
         }
         const valueStart = j;
-        while (j < code.length && !/[\s>]/.test(code[j])) j++;
+        // Only ASCII whitespace or > ends an unquoted HTML value. A nonbreaking space can be part of a URL.
+        while (j < code.length && !/[ \t\n\f\r>]/.test(code[j])) j++;
         i = j;
         const value = code.slice(valueStart, j);
         const kind = name === "name" ? (fieldTags.has(tag) ? "field" : null) : kinds[name];
