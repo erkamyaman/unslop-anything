@@ -4299,10 +4299,11 @@ const rules = [
         }
       }
       // The browser's theme color: <meta name="theme-color">, Next.js themeColor, a PWA manifest's theme_color.
-      if (stack === "web") {
+      if (stack === "web" || stack === "js") {
         for (const m of matches(/<meta\b[^<>]*>/i, code)) {
-          const content = /\scontent\s*=\s*["']([^"']*)["']/i.exec(m[0]);
-          if (/\sname\s*=\s*["']theme-color["']/i.test(m[0]) && content && accent(content[1])) {
+          const content = /\scontent\s*=\s*(?:["']([^"']*)["']|\{\s*["'`]([^"'`]*)["'`]\s*\})/i.exec(m[0]);
+          const val = content && (content[1] ?? content[2]);
+          if (/\sname\s*=\s*(?:["']theme-color["']|\{\s*["'`]theme-color["'`]\s*\})/i.test(m[0]) && val && accent(val)) {
             hits.push(m.index);
             break;
           }

@@ -1374,6 +1374,8 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
     [".btn-primary { background-color: theme(--color-indigo-600); }\n", "v4.css"],
     ['<html><head><meta name="theme-color" content="#4f46e5"></head></html>\n', "index.html"],
     ['<meta content="#9333ea" name="theme-color" />\n', "index.html"],
+    ['<meta name="theme-color" content="#4f46e5" />\n', "_document.tsx"],
+    ['<meta name={"theme-color"} content={"#9333ea"} />\n', "root.tsx"],
     ['<button className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
     ['<button onClick={() => save()} className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
     ['<a href="/signup" class="rounded-lg bg-violet-600 px-5 py-3 text-white">Start</a>\n', "index.html"],
