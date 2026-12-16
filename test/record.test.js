@@ -243,6 +243,8 @@ test("record reads router calls without picking up ordinary push and replace cal
     "Navigator.restorablePushReplacementNamed(context, '/home');",
     "Navigator.of(context).restorablePushNamedAndRemoveUntil('/start', (route) => false);",
     "Navigator.restorablePopAndPushNamed(context, '/help');",
+    "Navigator.restorablePushReplacementNamed<void, void>(context, '/typed');",
+    "Navigator.restorablePushReplacementNamed(context, '/account' '/settings');",
     "context.go('/profile');",
     "context.push('/orders');",
     "GoRouter.of(context).go('/cart');",
@@ -252,7 +254,7 @@ test("record reads router calls without picking up ordinary push and replace cal
     "stream.go('/nope');",
   ].join("\n");
   assert.deepStrictEqual(values(dart, "a.dart"), [
-    "link /billing", "link /cart", "link /help", "link /home", "link /login", "link /orders", "link /profile", "link /settings", "link /start", "link checkout", "link details",
+    "link /billing", "link /cart", "link /help", "link /home", "link /login", "link /orders", "link /profile", "link /settings", "link /start", "link /typed", "link checkout", "link details",
   ]);
   // GetX's named navigation (issue #1769); Get.to takes a widget, and another object's toNamed is not GetX
   const getx = [
