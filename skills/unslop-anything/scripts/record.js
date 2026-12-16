@@ -293,7 +293,7 @@ function closureBody(code, at) {
 
 function routeTagProps(code, from, prop = "path", ends) {
   // the whole attribute name: `data-name=` is not `name=` (issue #1632)
-  const before = new RegExp(String.raw`(?:^|\s)(?:v-bind:|:)?${prop}\s*=\s*$`);
+  const before = new RegExp(String.raw`(?:^|\s)(?:(?:v-bind:|:)?${prop}|\[(?:attr\.)?${prop}\])\s*=\s*$`);
   let top = "";
   let depth = 0;
   let q = "";
@@ -594,7 +594,7 @@ function extract(text, file) {
     }
 
     fieldEnd = tag.end;
-    const f = /(?:^|\s)(?:v-bind:|:)?name\s*=\s*(?:\{?\s*["'`]([^"'`]+)["'`]|"\s*'([^']+)'\s*"|'\s*"([^"]+)"\s*')/.exec(tag.top);
+    const f = /(?:^|\s)(?:(?:v-bind:|:)?name|\[(?:attr\.)?name\])\s*=\s*(?:\{?\s*["'`]([^"'`]+)["'`]|"\s*'([^']+)'\s*"|'\s*"([^"]+)"\s*')/.exec(tag.top);
     if(f) add("field", f[1] ?? f[2] ?? f[3], m.index);
   });
   each(/(?<![\w-])(?:formControlName|v-model(?::[\w-]+)?(?:\.[\w]+)*|\[\(ngModel\)\]|bind:value|bind:checked|bind:group)\s*=\s*\{?\s*["'`]?([\w$.[\]]+)/, (m) => add("field", m[1], m.index));

@@ -189,6 +189,7 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
     ["link /billing", "link /help", "link /orders", "link /settings"],
   );
   assert.deepStrictEqual(values("<input [formControlName]=\"'email'\" />\n", "form.component.html"), ["field email"]);
+  assert.deepStrictEqual(values("<input [name]=\"'email'\" /><select [attr.name]='\"plan\"'></select>\n", "form.component.html"), ["field email", "field plan"]);
   assert.deepStrictEqual(values("<template><input :name=\"'email'\" /><select v-bind:name=\"'plan'\"></select></template>\n", "Form.vue"), ["field email", "field plan"]);
   assert.deepStrictEqual(values('<template><Input v-model:value="email" /><Input v-model:modelValue.trim="name" /></template>\n', "Form.vue"), ["field email", "field name"]);
   assert.deepStrictEqual(values('<template><button :data-testid="\'save\'" /><span v-bind:data-cy="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
