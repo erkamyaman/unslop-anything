@@ -10003,9 +10003,9 @@ const rules = [
       const headingAfter = (at) => /<(?:h[2-6]|CardTitle|Heading|Title|dt)\b/.test(code.slice(at, at + 300));
       const sequenceAround = (at) => SEQUENCE_SIGN.test(code.slice(Math.max(0, at - 1200), at + 1200));
       // Literal labels: >01<, >01 //<, >// 02<, >03.<, >/01< and >(01)<. Two different ones in the file make a set.
-      const literal = [...matches(/>\s*(?:\/\/?\s*|#\s*|\[\s*|\(\s*)?(0[1-9])(?:\s*(?:\/\/|\/|\.|—|–|-|\]|\)|:))?\s*<\/([A-Za-z][\w.-]*)\s*>/, code)]
-        .filter((m) => !/^(?:option|td|time|li|button|a)$/i.test(m[2]));
-      if (new Set(literal.map((m) => m[1])).size >= 2) {
+      const literal = [...matches(/>\s*(?:\{\s*(["'`])\s*(?:\/\/?\s*|#\s*|\[\s*|\(\s*)?(0[1-9])(?:\s*(?:\/\/|\/|\.|—|–|-|\]|\)|:))?\s*\1\s*\}|(?:\/\/?\s*|#\s*|\[\s*|\(\s*)?(0[1-9])(?:\s*(?:\/\/|\/|\.|—|–|-|\]|\)|:))?)\s*<\/([A-Za-z][\w.-]*)\s*>/, code)]
+        .filter((m) => !/^(?:option|td|time|li|button|a)$/i.test(m[4]));
+      if (new Set(literal.map((m) => m[2] ?? m[3])).size >= 2) {
         for (const m of literal) if (headingAfter(m.index) && !sequenceAround(m.index)) hits.push(m.index + 1);
       }
       // Computed labels inside a map: String(i + 1).padStart(2, "0"), `0${i + 1}`.

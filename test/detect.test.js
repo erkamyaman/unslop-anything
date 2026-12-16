@@ -14330,6 +14330,10 @@ test("decorative-numbering reads HTML tag and attribute names in any case", () =
   // HTML names are case-insensitive: 01, 02, 03 over <H3> headings number them the same way.
   assert.notDeepStrictEqual(lines(steps), []);
   assert.deepStrictEqual(lines(steps.toUpperCase()), lines(steps));
+  assert.deepStrictEqual(
+    lines('<div><span>{"01"}</span><h3>Plan</h3></div><div><span>{\'02\'}</span><h3>Build</h3></div>\n', "Card.tsx"),
+    [1],
+  );
   // Numbers with no heading after them stay quiet in any case.
   assert.deepStrictEqual(lines("<DIV><SPAN>01</SPAN></DIV>\n"), []);
 });
