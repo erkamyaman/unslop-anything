@@ -183,6 +183,7 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
   // A body that only cancels the event still saves it, as before.
   assert.deepStrictEqual(values('<form onSubmit={(e) => { e.preventDefault(); }}>x</form>\n', "a.tsx"), ["handler onSubmit e.preventDefault"]);
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle", "link /docs"]);
+  assert.deepStrictEqual(values("<a [href]=\"'/about'\">About</a><a [attr.href]='\"/help\"'>Help</a>\n", "a.component.html"), ["link /about", "link /help"]);
   // a bound string literal is the path, in either quote pair; an expression is not (issue #1775)
   assert.deepStrictEqual(
     values("<a [routerLink]=\"'/settings'\">Settings</a>\n<a [routerLink]='\"/billing\"'>Billing</a>\n<a [routerLink]=\"['/orders', order.id]\">This order</a>\n<a routerLink=\"/help\">Help</a>\n<a [routerLink]=\"base + '/edit'\">Edit</a>\n<a [routerLink]=\"'/a' + id\">A</a>\n", "nav.component.html"),
