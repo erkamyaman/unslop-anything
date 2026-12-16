@@ -3,7 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments, commentStack, stringLiterals, dartRawQuote } = require("./detect.js");
+const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments, commentStack, stringLiterals, dartRawQuote, jsxCanStart, regexInExpression, skipRegex } = require("./detect.js");
 
 const BRACE_LIMIT = 4000;
 
@@ -73,7 +73,7 @@ function callee(expression) {
   while (/^if\s*\(/.test(body)) {
     const end = closeParen(body, body.indexOf("("));
     if (end === -1) break;
-    body = body.slice(end).replace(/^\s*(?:\{\s*)?/, "").replace(/^return(?:@[A-Za-z_$][\w$]*)?\s*;\s*/, "").replace(/^(?:await|return|void)\s+/, "");
+    body = body.slice(end).replace(/^\s*(?:\{\s*)?/, "").replace(/^return(?:@[A-Za-z_$][\w$]*)?\s*(?:;|\r?\n)\s*/, "").replace(/^(?:await|return|void)\s+/, "");
   }
   // #1412: a Kotlin method reference keeps its method, vm::save and ::logOut
   const ref = /^((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*)/.exec(body);
@@ -129,6 +129,8 @@ function expressionBraceEnds(code) {
     else if (ch === "}" && opens.length) {
       const open = opens.pop();
       if (i - open < BRACE_LIMIT) ends.set(open, i);
+    } else if (opens.length && ch === "/" && regexInExpression(code, i)) {
+      i = skipRegex(code, i) - 1;
     } else if (opens.length && (ch === '"' || ch === "'" || ch === "`") && !(i >= (unclosed[ch] ?? Infinity))) {
       let j = i + 1;
       while (j < code.length && code[j] !== ch) j += code[j] === "\\" ? 2 : 1;
@@ -137,6 +139,146 @@ function expressionBraceEnds(code) {
     }
   }
   return ends;
+}
+
+function jsQuoteEnd(code, from) {
+  const quote = code[from];
+  for (let i = from + 1; i < code.length; i++) {
+    if (code[i] === "\\") i++;
+    else if (code[i] === quote) return i + 1;
+    else if (code[i] === "\n" || code[i] === "\r") return i;
+  }
+  return code.length;
+}
+
+// #1774: index real JSX opening tags and expression braces in one pass. JSX
+// prose is not JavaScript; quoted props are opaque, but every braced prop and
+// child can re-enter JS and contain another JSX element. No recursive rescans.
+function jsMarkup(code, allowJsx) {
+  const tags = new Set();
+  const ends = new Map();
+  const opaque = [];
+  const comments = new Map();
+  const frames = [{ kind: "code", braces: [] }];
+  const tag = /<(\/?)([A-Za-z_$][\w$:.-]*)(?=[\s/>])|<(\/?)>/y;
+  const textEnd = /[<{]/g;
+  const expression = (at) => frames.push({ kind: "code", braces: [at], expression: true });
+  const beforeComments = (at, space) => {
+    let before = at;
+    for (let i = at; i > 0;) {
+      if (comments.has(i)) before = i = comments.get(i);
+      else if (space.test(code[i - 1])) i--;
+      else break;
+    }
+    return before;
+  };
+  for (let i = 0; i < code.length;) {
+    const frame = frames[frames.length - 1];
+    const ch = code[i];
+    if (frame.kind === "template") {
+      // Only raw template text is opaque. Enter JavaScript at each unescaped ${.
+      const start = frame.start;
+      while (i < code.length && code[i] !== "`" && !code.startsWith("${", i)) {
+        i += code[i] === "\\" ? 2 : 1;
+      }
+      if (code.startsWith("${", i)) {
+        opaque.push([start, i + 1]);
+        expression(i + 1);
+        i += 2;
+      } else {
+        i = Math.min(i + 1, code.length);
+        opaque.push([start, i]);
+        frames.pop();
+      }
+      continue;
+    }
+    if (frame.kind === "tag") {
+      if (ch === '"' || ch === "'") {
+        const close = code.indexOf(ch, i + 1);
+        const stop = close === -1 ? code.length : close + 1;
+        opaque.push([i, stop]);
+        i = stop;
+        continue;
+      }
+      if (ch === "{") expression(i);
+      else if (ch === ">") {
+        frames.pop();
+        if (frame.closing) {
+          if (frames[frames.length - 1].name === frame.name) frames.pop();
+        } else {
+          if (frame.name) tags.add(frame.start);
+          if (code[i - 1] !== "/") frames.push({ kind: "text", name: frame.name });
+        }
+      } else if (ch === "<") {
+        // An unmatched tag is not allowed to swallow the next candidate.
+        frames.pop();
+        continue;
+      }
+    } else {
+      if (allowJsx && ch === "<") {
+        tag.lastIndex = i;
+        const m = tag.exec(code);
+        const before = comments.size ? beforeComments(i, /\s/) : i;
+        const tail = code.slice(Math.max(0, before - 64), before);
+        const canStart = frame.kind === "text" || jsxCanStart(code, before) ||
+          /(?:[;\n]\s*|\bexport\s+default\s*)$/.test(tail) ||
+          (before !== i && code.slice(before, i).includes("\n"));
+        if (m && canStart && !(frame.kind === "code" && (m[1] || m[3] ||
+            /^\s+extends\b/.test(code.slice(tag.lastIndex, tag.lastIndex + 32))))) {
+          frames.push({ kind: "tag", start: i, name: m[2] ?? "", closing: Boolean(m[1] || m[3]) });
+          i = m[2] ? tag.lastIndex : tag.lastIndex - 1; // fragments include their closing angle
+          continue;
+        }
+      }
+      if (frame.kind === "text") {
+        if (ch === "{") expression(i);
+        else {
+          textEnd.lastIndex = i + 1;
+          const stop = textEnd.exec(code)?.index ?? code.length;
+          opaque.push([i, stop]);
+          i = stop;
+          continue;
+        }
+      } else if (ch === "`") {
+        frames.push({ kind: "template", start: i++ });
+        continue;
+      } else if (ch === "/" && (code[i + 1] === "/" || code[i + 1] === "*")) {
+        // Mask only actual JavaScript comments, not comment-like template text.
+        const line = code[i + 1] === "/";
+        const end = code.indexOf(line ? "\n" : "*/", i + 2);
+        const stop = end === -1 ? code.length : end + (line ? 0 : 2);
+        comments.set(stop, i);
+        opaque.push([i, stop]);
+        i = stop;
+        continue;
+      } else if (ch === '"' || ch === "'" ||
+                 (ch === "/" && regexInExpression(code, comments.size ? beforeComments(i, /[ \t]/) : i))) {
+        const stop = ch === "/" ? skipRegex(code, i) : jsQuoteEnd(code, i);
+        opaque.push([i, stop]);
+        i = stop;
+        continue;
+      } else if (ch === "{") frame.braces.push(i);
+      else if (ch === "}" && frame.braces.length) {
+        const open = frame.braces.pop();
+        if (i - open < BRACE_LIMIT) ends.set(open, i);
+        if (frame.expression && frame.braces.length === 0) {
+          frames.pop();
+          const parent = frames[frames.length - 1];
+          if (parent.kind === "template") parent.start = i + 1;
+        }
+      }
+    }
+    i++;
+  }
+  // Leave the text intact for indices and attributes, except for JS comments.
+  const parts = [];
+  let start = 0;
+  for (const [to, from] of comments) {
+    parts.push(code.slice(start, from), code.slice(from, to).replace(/[^\r\n]/g, " "));
+    start = to;
+  }
+  parts.push(code.slice(start));
+  return { tags, ends, opaque, source: parts.join("") };
 }
 
 // valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
@@ -149,7 +291,7 @@ function closureBody(code, at) {
   return code.slice(at + head[0].length, at + 200);
 }
 
-function routeTagProps(code, from, prop = "path") {
+function routeTagProps(code, from, prop = "path", ends) {
   // the whole attribute name: `data-name=` is not `name=` (issue #1632)
   const before = new RegExp(String.raw`(?:^|\s)(?:v-bind:|:)?${prop}\s*=\s*$`);
   let top = "";
@@ -184,6 +326,12 @@ function routeTagProps(code, from, prop = "path") {
     }
 
     if(ch === "{") {
+      const end = ends?.get(i);
+      if (end !== undefined) {
+        top += depth === 0 && before.test(top) ? code.slice(i, end + 1) : " ";
+        i = end;
+        continue;
+      }
       if(depth === 0) {
         keepBrace = before.test(top);
       }
@@ -220,6 +368,51 @@ function routeTagProps(code, from, prop = "path") {
   }
 
   return null;
+}
+
+// #1774: read the final top-level writes to an object-valued router prop. Nested
+// query/params objects are not destinations, and an unknown write can override one.
+function objectLinkValue(value) {
+  if (value.length > BRACE_LIMIT) return null;
+  const object = /^\s*\{([\s\S]*)\}\s*$/.exec(value);
+  if (!object) return null;
+  const body = object[1];
+  const destinations = new Map();
+  let depth = 0;
+  let start = 0;
+  const readEntry = (end) => {
+    const entry = body.slice(start, end).trim();
+    if (/^(?:\.\.\.|(?:(?:get|set|async)\s+|(?:async\s*)?\*\s*)?\[)/.test(entry)) {
+      destinations.clear();
+    } else {
+      const key = /^(?:(?:get|set|async)\s+|(?:async\s*)?\*\s*)?(?:(name|path|pathname)|"(name|path|pathname)"|'(name|path|pathname)')(?=\s*(?:[:(]|$))/.exec(entry);
+      if (!key) return;
+      const literal = /^\s*:\s*(["'`])([^"'\x60\s{}\\]+)\1\s*$/.exec(entry.slice(key[0].length));
+      destinations.set(key[1] ?? key[2] ?? key[3], literal?.[2] ?? null);
+    }
+  };
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '"' || ch === "'" || ch === "`") {
+      for (i++; i < body.length; i++) {
+        if (body[i] === "\\") i++;
+        else if (body[i] === ch) break;
+      }
+    } else if (ch === "/" && regexInExpression(body, i)) {
+      i = skipRegex(body, i) - 1;
+    } else if ("{[(".includes(ch)) depth++;
+    else if ("}])".includes(ch)) {
+      if (--depth < 0) return null;
+    } else if (ch === "," && depth === 0) {
+      readEntry(i);
+      start = i + 1;
+    }
+  }
+  if (depth !== 0) return null;
+  readEntry(body.length);
+  // Router-specific precedence is unknown: do not guess from key order.
+  const [first, ...others] = destinations.values();
+  return first != null && others.every((value) => value === first) ? first : null;
 }
 
 // #1801: stay inside Angular route arrays and their children; an unrelated
@@ -306,9 +499,9 @@ function extract(text, file) {
     const v = String(value || "").trim();
     if (v && v.length <= 200 && !/\$\{|\{\{/.test(v)) items.push({ kind, value: v, line: lineOf(index) });
   };
-  const each = (re, fn) => {
+  const each = (re, fn, source = code) => {
     const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`);
-    for (let m; (m = g.exec(code)); ) {
+    for (let m; (m = g.exec(source)); ) {
       fn(m);
       if (m[0] === "") g.lastIndex++;
     }
@@ -334,6 +527,10 @@ function extract(text, file) {
   // A member call is not one even with a space after the dot (res. redirect), and the path must be the
   // whole argument, so "/account/" + id records no prefix. #1795: a typed route cast, "/login" as Route, still is one.
   each(/(?<![\w$.]|\.\s+)(?:redirect|permanentRedirect)\s*\(\s*(?:\d{3}\s*,\s*)?["'`](\/[^"'`\s]*)["'`](?=\s*(?:(?:as|satisfies)\s+[\w$]+(?:\.[\w$]+)*(?:\s*<(?:[^<>()]|<[^<>()]*>)*>)?\s*)?[,)])/, (m) => add("link", m[1], m.index));
+  // #1805: Next.js middleware redirects with NextResponse.redirect(new URL("/login", request.url));
+  // the path is new URL's first argument and must be the whole of it, so a variable or
+  // "/account/" + id records nothing, and another object's redirect is still not read
+  each(/(?<![\w$.])NextResponse\s*\.\s*redirect\s*\(\s*new\s+URL\s*\(\s*["'`](\/[^"'`\s]*)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])(?:window\.)?location\s*\.\s*(?:assign|replace)\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])(?:window\.)?history\s*\.\s*(?:pushState|replaceState)\s*\([^,()]+,[^,()]+,\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])window\s*\.\s*open\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
@@ -349,6 +546,32 @@ function extract(text, file) {
   // Flutter's Navigator and go_router (issue #1354)
   if (stack === "dart") {
     each(/(?:\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:pushNamed|pushReplacementNamed|pushNamedAndRemoveUntil|popAndPushNamed|restorablePushNamed)\s*\(\s*(?:\w+\s*,\s*)?|(?<![\w$.])(?:context|GoRouter\s*\.\s*of\s*\(\s*\w+\s*\))\s*\.\s*(?:go|goNamed|push|pushNamed|pushReplacement|pushReplacementNamed|replace|replaceNamed)\s*\(\s*)["']([^"'\s]+)["']/, (m) => add("link", m[1], m.index));
+    // Restorable variants accept type arguments; record only a complete first route argument.
+    let typeArgEnds;
+    const restorableArgs = /\(\s*(?:[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*\s*,\s*)?(?:r(?:"([^"\s]+)"|'([^'\s]+)')|"([^"\s$]+)"|'([^'\s$]+)')(?=\s*[,)])/y;
+    each(/\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:restorablePushReplacementNamed|restorablePushNamedAndRemoveUntil|restorablePopAndPushNamed)\b/, (m) => {
+      let i = m.index + m[0].length;
+      while (i < code.length && /\s/.test(code[i])) i++;
+      if (code[i] === "<") {
+        if (!typeArgEnds) {
+          typeArgEnds = new Map();
+          const opens = [];
+          for (const token of code.matchAll(/[<>;(]/g)) {
+            if (token[0] === "<") opens.push(token.index);
+            else if (token[0] === ">") {
+              if (opens.length) typeArgEnds.set(opens.pop(), token.index + 1);
+            } else opens.length = 0;
+          }
+        }
+        i = typeArgEnds.get(i);
+        if (i === undefined) return;
+        while (i < code.length && /\s/.test(code[i])) i++;
+      }
+      restorableArgs.lastIndex = i;
+      const args = restorableArgs.exec(code);
+      const route = args && (args[1] ?? args[2] ?? args[3] ?? args[4]);
+      if (route) add("link", route, m.index);
+    });
     // #1769: GetX navigates by route name with Get.toNamed, offNamed, offAllNamed and offAndToNamed;
     // Get.to(SettingsPage()) takes a widget and names no route. Another object's Get (x.Get, x. Get) is not
     // GetX's; the string must be the whole argument ('/a' '/b' is one concatenated path) and a `$`
@@ -357,10 +580,11 @@ function extract(text, file) {
   }
 
   // react-hook-form's Controller, shadcn's FormField, Formik's Field and Ant Design's Form.Item name the field too;
-  // so do React-Bootstrap's Form.Control, Form.Select and Form.Check (issue #1771), not its Form.Label or Form.Group
+  // so do React-Bootstrap's Form.Control, Form.Select and Form.Check (issue #1771), not its Form.Label or Form.Group;
+  // Mantine's named PasswordInput, NumberInput and MultiSelect are fields too (issue #1798).
   let fieldUnclosed = false;
   let fieldEnd = -1;
-  each(/<(?:(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|Checkbox|Radio|Switch)\b|(?:FormField|Controller|Field|FastField|Form\.Item|Form\.Control|Form\.Select|Form\.Check|a-form-item)\b(?![.-]))/, (m) => {
+  each(/<(?:(?:input|select|textarea|Input|Select|Textarea|TextField|TextInput|Checkbox|Radio|Switch)\b|(?:PasswordInput|NumberInput|MultiSelect)\b(?!-|\s*\.)|(?:FormField|Controller|Field|FastField|Form\.Item|Form\.Control|Form\.Select|Form\.Check|a-form-item)\b(?![.-]))/, (m) => {
     if(fieldUnclosed || m.index < fieldEnd) return;
 
     const tag = routeTagProps(code, m.index + m[0].length, "name");
@@ -380,6 +604,8 @@ function extract(text, file) {
   // and Formik's object form names it too: getFieldProps({ name: "terms", type: "checkbox" }). The string must be the
   // whole name, so a computed path ("users." + i) records nothing.
   each(/\b(?:getInputProps\s*\(|getFieldProps\s*\(\s*(?:\{\s*name\s*:\s*)?)\s*["'`]([^"'`]+)["'`](?=\s*[,)}])/, (m) => add("field", m[1], m.index));
+  // VeeValidate's hook form of the same field: useField("email") (issue #1803).
+  each(/\buseField\s*\(\s*["'`]([^"'`]+)["'`]\s*[,)]/, (m) => add("field", m[1], m.index));
 
   // #1628: Qwik's onClick$, Alpine's x-on:click and Livewire's wire:click, as detect's clickable-div reads them.
   // Livewire's own directives (wire:model, wire:key, wire:loading, ...) are not events.
@@ -403,7 +629,7 @@ function extract(text, file) {
     // #1555: Compose rows take Modifier.clickable { ... }, and combinedClickable takes onLongClick
     // #1773: Flutter's GestureDetector, TextField, PopupMenuButton, NavigationBar and Dismissible take
     // onDoubleTap, onEditingComplete, onSelected, onDestinationSelected and onDismissed
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onDoubleTap|onLongPress|onChanged|onSubmitted|onFieldSubmitted|onEditingComplete|onSaved|onRefresh|onSelected|onDestinationSelected|onDismissed|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onDoubleTap|onLongPress|onChanged|onSubmitted|onFieldSubmitted|onEditingComplete|onSaved|onRefresh|onSelected|onDestinationSelected|onDismissed|onReorder|onStepTapped|onStepContinue|onStepCancel|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
       let at = m.index + m[0].length;
       // a method declaration after its return type or keyword, void onDismissed(int d) { ... } or
       // fun onClick(v: View) { ... }, is not a callback passed to a widget
@@ -433,6 +659,29 @@ function extract(text, file) {
       // #1630: UIKit's addTarget(self, action: #selector(logIn), for: ...) and UIBarButtonItem's action:,
       // by method name: #selector(self.logIn) and #selector(resetPassword(_:)) record logIn and resetPassword
       each(/\baction\s*:\s*#selector\s*\(\s*(?:[A-Za-z_]\w*\s*\.\s*)*([A-Za-z_]\w*)/, (m) => add("handler", `action ${m[1]}`, m.index));
+      // #1802: TextField, SecureField, TextEditor and .searchable bind their value as text: $email, as
+      // v-model does on the web; a text: with no $ binding, or on any other call, is not a field.
+      // Names may be Unicode ($café) and keep subscripts ($names[0]); dots stay on one line, so a
+      // .padding() modifier on the next line is not part of the name; string literals are not read.
+      if (/\btext\s*:\s*\$/.test(code)) {
+        const inString = new Uint8Array(code.length);
+        for (const lit of stringLiterals(code, "swift")) {
+          const end = lit.closed ? lit.from + lit.contents.length + (lit.from - lit.start) : lit.from + lit.contents.length;
+          inString.fill(1, lit.start, end);
+        }
+        const name = String.raw`[\p{L}\p{Nl}_][\p{L}\p{N}\p{M}_]*(?:\[[^\[\]\n]{0,200}\])*`;
+        const binding = new RegExp(String.raw`\btext\s*:\s*\$(${name}(?:[ \t]*\.[ \t]*${name})*)`, "u");
+        let skipUntil = 0;
+        each(/(?:\b(?:TextField|SecureField|TextEditor)|\.\s*searchable)\s*\(/, (m) => {
+          const at = m.index + m[0].length - 1;
+          if (inString[m.index] || at < skipUntil) return;
+          // an unclosed call skips the window closeParen already scanned, so repeats stay linear
+          const end = closeParen(code, at);
+          skipUntil = end === -1 ? at + 4000 : end;
+          const b = binding.exec(code.slice(at, skipUntil));
+          if (b && !inString[at + b.index]) add("field", b[1].replace(/[ \t]*\.[ \t]*/g, "."), at + b.index);
+        });
+      }
       let ends;
       // #1777: a List's .onDelete and .onMove (swipe to delete, drag to reorder) take the action
       // as perform: name or a trailing closure, whose parameters (`offsets in`) are skipped
@@ -457,7 +706,7 @@ function extract(text, file) {
     // Braces are paired once, as for .onSubmit, so unclosed lambdas don't rescan each other. String
     // contents are masked first, as for Flutter's route table, so a listener named in a string is not
     // read and a brace in a string doesn't move a lambda's end.
-    if (stack === "kotlin" && /setOn(?:Long)?ClickListener/.test(code)) {
+    if (stack === "kotlin" && /setOn(?:LongClick|Click|CheckedChange)Listener/.test(code)) {
       const masked = code.split("");
       for (const lit of stringLiterals(code, "kotlin")) {
         const end = lit.closed ? lit.from + lit.contents.length + (lit.from - lit.start) : lit.from + lit.contents.length;
@@ -465,20 +714,24 @@ function extract(text, file) {
       }
       const text = masked.join("");
       const ends = braceEnds(text);
-      const listener = /\.\s*(setOnClickListener|setOnLongClickListener)\s*(?=[{(])/g;
+      const listener = /\.\s*(setOnClickListener|setOnLongClickListener|setOnCheckedChangeListener)\s*(?=[{(]|[A-Za-z_]\w*@\s*\{)/g;
       for (let m; (m = listener.exec(text)); ) {
         const at = m.index + m[0].length;
         let open = at;
-        if (text[at] === "(") {
-          const lambda = /^\(\s*(?:[A-Z][\w.]*\s*)?(?=\{)/.exec(text.slice(at, at + 200));
-          if (lambda) open = at + lambda[0].length;
+        if (text[open] === "(") {
+          const emptyParen = /^\(\s*\)\s*(?=(?:[A-Za-z_]\w*@\s*)?\{)/.exec(text.slice(open, open + 200));
+          open += emptyParen ? emptyParen[0].length : /^\(\s*/.exec(text.slice(open))[0].length;
         }
+        const sam = /^(?:(?:[A-Za-z_]\w*\.)*(?:OnClickListener|OnLongClickListener|OnCheckedChangeListener)\b\s*(?:\(\s*(?=[A-Za-z_:]|\{)|\s*(?=(?:[A-Za-z_]\w*@\s*)?\{))|[A-Z]\w*\s*(?:\(\s*)?(?=(?:[A-Za-z_]\w*@\s*)?\{))/.exec(text.slice(open, open + 200));
+        if (sam) open += sam[0].length;
+        const label = /^[A-Za-z_]\w*@\s*(?=\{)/.exec(text.slice(open, open + 200));
+        if (label) open += label[0].length;
         let value;
         if (text[open] === "{") {
           const end = ends.get(open);
           value = end === undefined ? null : text.slice(open + 1, end).replace(/^\s*(?:[A-Za-z_]\w*\s*(?::\s*[\w.?]+\s*)?(?:,\s*[A-Za-z_]\w*\s*(?::\s*[\w.?]+\s*)?)*)?->/, "");
         } else {
-          value = valueAfter(text, at + 1);
+          value = valueAfter(text, open);
         }
         const name = value == null ? null : callee(value);
         if (name && !/^(?:true|false|null|this)$/.test(name)) add("handler", `${m[1]} ${name}`, m.index);
@@ -526,74 +779,135 @@ function extract(text, file) {
   // ((input)="...", [prop]="...", {...props}), so a script's `let href=url;` is never read as one.
   // A value holding a template expression (`{url}`, `/users/{{id}}`, `user${id}`) is skipped
   // whole rather than recorded by its prefix.
-  if (stack === "web") {
+  const js = stack === "js" ? jsMarkup(text, !/\.[cm]?ts$/i.test(file)) : null;
+  const markup = js?.source ?? code;
+  const linkExpressions = [];
+  const readLinkExpression = (from, to, index) => {
+    linkExpressions.push([from, to]);
+    add("link", objectLinkValue(markup.slice(from, to)), index);
+  };
+  const inJsOpaque = (at) => {
+    if (!js) return false;
+    let lo = 0;
+    let hi = js.opaque.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (js.opaque[mid][0] <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo > 0 && at < js.opaque[lo - 1][1];
+  };
+  if (stack === "web" || stack === "js") {
     // no prototype, so `constructor=x` or `toString=x` is not read as a kind
     const kinds = Object.assign(Object.create(null), { href: "link", action: "link", formaction: "link", id: "id" });
     for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa", "data-e2e", "testid"]) kinds[name] = "testid";
     const fieldTags = new Set(["input", "select", "textarea"]);
+    // #1794: htmx request URLs can be unquoted in either spelling.
+    for (const verb of ["get", "post", "put", "patch", "delete"]) {
+      kinds[`hx-${verb}`] = kinds[`data-hx-${verb}`] = "link";
+    }
     const noClose = {};
-    let ends;
+    let ends = js?.ends;
     const skipBraces = (at) => {
-      ends ??= expressionBraceEnds(code);
+      ends ??= expressionBraceEnds(markup);
       const end = ends.get(at);
       return end === undefined ? -1 : end + 1;
     };
-    const tagStart = /<([A-Za-z][\w:.-]*)(?=[\s/>])/g;
-    for (let m; (m = tagStart.exec(code)); ) {
+    const tagStart = js ? /<([A-Za-z_$][\w$:.-]*)(?=[\s/>])/g : /<([A-Za-z][\w:.-]*)(?=[\s/>])/g;
+    for (let m; (m = tagStart.exec(markup)); ) {
+      if (js && !js.tags.has(m.index)) continue;
       const tag = m[1].toLowerCase();
       let i = tagStart.lastIndex;
-      while (i < code.length) {
-        while (i < code.length && /[\s/]/.test(code[i])) i++;
-        if (i >= code.length || code[i] === ">" || code[i] === "<") break;
-        if (code[i] === "{") {
+      while (i < markup.length) {
+        while (i < markup.length && /[\s/]/.test(markup[i])) i++;
+        if (i >= markup.length || markup[i] === ">" || markup[i] === "<") break;
+        if (markup[i] === "{") {
           i = skipBraces(i);
           if (i < 0) break;
           continue;
         }
         const nameStart = i;
-        while (i < code.length && !/[\s"'`<>=/{};]/.test(code[i])) i++;
+        while (i < markup.length && !/[\s"'`<>=/{};]/.test(markup[i])) i++;
         // a quote, `=`, `;` or `}` where a name should be: this is not markup
         if (i === nameStart) break;
-        const name = code.slice(nameStart, i).toLowerCase();
+        const name = markup.slice(nameStart, i).toLowerCase();
         let j = i;
-        while (j < code.length && /\s/.test(code[j])) j++;
-        if (code[j] !== "=") continue;
+        while (j < markup.length && /\s/.test(markup[j])) j++;
+        if (markup[j] !== "=") continue;
         j++;
-        while (j < code.length && /\s/.test(code[j])) j++;
-        const q = code[j];
+        while (j < markup.length && /\s/.test(markup[j])) j++;
+        const q = markup[j];
+        const boundLink = /^(?:v-bind:|:)(?:href|to)$/.test(name);
         if (q === '"' || q === "'" || q === "`") {
-          const close = j < (noClose[q] ?? Infinity) ? code.indexOf(q, j + 1) : -1;
+          const close = j < (noClose[q] ?? Infinity) ? markup.indexOf(q, j + 1) : -1;
           if (close < 0) {
             noClose[q] = Math.min(noClose[q] ?? Infinity, j);
             break;
           }
+          if (boundLink) readLinkExpression(j + 1, close, nameStart);
           i = close + 1;
           continue;
         }
         if (q === "{") {
           i = skipBraces(j);
           if (i < 0) break;
+          if (name === "href" || name === "to") readLinkExpression(j + 1, i - 1, nameStart);
           continue;
         }
         const valueStart = j;
-        while (j < code.length && !/[\s>]/.test(code[j])) j++;
+        // Only ASCII whitespace or > ends an unquoted HTML value. A nonbreaking space can be part of a URL.
+        while (j < markup.length && !/[ \t\n\f\r>]/.test(markup[j])) j++;
         i = j;
-        const value = code.slice(valueStart, j);
+        const value = markup.slice(valueStart, j);
         const kind = name === "name" ? (fieldTags.has(tag) ? "field" : null) : kinds[name];
-        if (!kind || /[{}"'`<]/.test(value) || (kind === "id" && value.includes("$"))) continue;
+        if (stack !== "web" || !kind || /[{}"'`<]/.test(value) || (kind === "id" && value.includes("$"))) continue;
         if ((name === "action" || name === "formaction") && value.startsWith("#")) continue;
         add(kind, value, nameStart);
       }
-      // what the walk read belongs to this tag: a `<` inside a value starts no tag
-      if (i > tagStart.lastIndex) tagStart.lastIndex = i;
+      // The JS index already distinguishes nested tags from quoted values.
+      if (!js && i > tagStart.lastIndex) tagStart.lastIndex = i;
     }
   }
 
-  // #1636: an Android XML layout declares its view ids (@+id/x or @id/x) and android:onClick methods;
-  // an id that is only referenced, like layout_constraintTop_toBottomOf="@id/x", is not a declaration
+  // #1636, #1776: Android IDs and click handlers belong to actual XML start-tag attributes,
+  // not references or example text inside another attribute.
   if (stack === "xml") {
-    each(/(?<![\w:.-])android:id\s*=\s*["']@\+?id\/([\w.]+)["']/, (m) => add("id", m[1], m.index));
-    each(/(?<![\w:.-])android:onClick\s*=\s*["']([A-Za-z_]\w*)["']/, (m) => add("handler", `android:onClick ${m[1]}`, m.index));
+    const tags = /<[A-Za-z_:][\w:.-]*(?=[\s/>])/g;
+    const attrs = /\s+([^\s"'<>/=]+)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/dy;
+    const entities = { amp: "&", apos: "'", gt: ">", lt: "<", quot: '"' };
+    const decodeXml = (value) => value.replace(/&(amp|apos|gt|lt|quot);|&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (entity, name, hex, dec) => {
+      if (name) return entities[name];
+      const point = Number.parseInt(hex ?? dec, hex ? 16 : 10);
+      return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+        ? String.fromCodePoint(point) : entity;
+    });
+
+    for (let tag; (tag = tags.exec(code)); ) {
+      attrs.lastIndex = tags.lastIndex;
+      for (let attr; (attr = attrs.exec(code)); ) {
+        tags.lastIndex = attrs.lastIndex;
+        const name = attr[1];
+        const raw = attr[2] ?? attr[3];
+        const index = attr.indices[1][0];
+        if (name === "android:id") {
+          const id = /^@\+?id\/([\w.]+)$/.exec(raw);
+          if (id) add("id", id[1], index);
+        } else if (name === "android:onClick") {
+          let handler = /^[A-Za-z_]\w*$/.test(raw) ? raw : null;
+          const value = decodeXml(raw);
+          if (value.startsWith("@{") && value.endsWith("}")) {
+            const body = value.slice(2, -1).trim();
+            const ref = /^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*::\s*([A-Za-z_$][\w$]*)$/.exec(body);
+            if (ref) handler = `${ref[1]}::${ref[2]}`;
+            else {
+              const call = /^(?:\([\w$,\s]*\)|[A-Za-z_$][\w$]*)\s*->\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/.exec(body);
+              if (call && closeParen(body, call[0].length - 1) === body.length) handler = call[1];
+            }
+          }
+          if (handler) add("handler", `android:onClick ${handler}`, index);
+        }
+      }
+    }
   }
 
   // <Route path="..."> and React Navigation's <Stack.Screen name="..."> for any navigator (issue #1632)
@@ -602,8 +916,8 @@ function extract(text, file) {
     let unclosed = false;
     let end = -1;
     each(re, (m) => {
-      if(unclosed || m.index < end) return;
-      const tag = routeTagProps(code, m.index + m[0].length, prop);
+      if(unclosed || m.index < end || (js && !js.tags.has(m.index))) return;
+      const tag = routeTagProps(markup, m.index + m[0].length, prop, js?.ends);
       if(!tag) {
         unclosed = true;
         return;
@@ -612,18 +926,28 @@ function extract(text, file) {
       end = tag.end;
       const p = value.exec(tag.top);
       if(p) add("route", p[1], m.index);
-    });
+    }, markup);
   };
   tagRoutes(/<Route\b(?=[\s/>])/, "path");
   tagRoutes(/<[A-Za-z_$][\w$]*\.Screen(?=[\s/>])/, "name");
-  each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => add("route", m[1], m.index));
+  // Nested JSX can put earlier spans after later ones, and link spans can overlap.
+  // Consume the union in source order so neither case lets a link path through.
+  linkExpressions.sort((a, b) => a[0] - b[0]);
+  let linkExpression = 0;
+  let linkEnd = -1;
+  each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => {
+    while (linkExpression < linkExpressions.length && linkExpressions[linkExpression][0] <= m.index) {
+      linkEnd = Math.max(linkEnd, linkExpressions[linkExpression++][1]);
+    }
+    if (m.index >= linkEnd && !inJsOpaque(m.index)) add("route", m[1], m.index);
+  }, markup);
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 
   // #1634: Flutter's named route table, MaterialApp(routes: {'/settings': (context) => ...}).
   // Strings are masked first, so builder text can neither start a table nor move its braces,
   // and each map's own entries are walked once, jumping over nested brackets, so the work
   // stays linear however large the table is. Only the map's own string keys count.
-  if (stack === "dart" && /\broutes\s*:/.test(code)) {
+  if (stack === "dart" && /\broutes\s*:|\bGetPage\b/.test(code)) {
     const literalAt = new Map();
     const masked = code.split("");
     for (const lit of stringLiterals(code, "dart")) {
@@ -664,6 +988,26 @@ function extract(text, file) {
           entryStart = true;
         } else if (!/\s/.test(text[i]) && !(text[i] === "r" && literalAt.has(i + 1))) {
           entryStart = false;
+        }
+      }
+    }
+    // #1796: GetX's route list, GetPage(name: '/settings', page: ...). Only the call's own
+    // top-level `name:` argument counts, so FormBuilderTextField(name: 'email') saves nothing.
+    const getPage = /\bGetPage\s*(?:<[^<>()]*>\s*)?\(/g;
+    for (let m; (m = getPage.exec(text)); ) {
+      const open = m.index + m[0].length - 1;
+      const end = pairs.get(open);
+      if (end === undefined) continue;
+      for (let i = open + 1; i < end; i++) {
+        if (pairs.has(i)) {
+          i = pairs.get(i);
+          continue;
+        }
+        const arg = text.startsWith("name", i) && /^name\s*:\s*r?/.exec(code.slice(i, i + 400));
+        if (!arg || /[\w$]/.test(text[i - 1])) continue;
+        const found = literalAt.get(i + arg[0].length);
+        if (found && found.lit.closed && (dartRawQuote(code, found.lit.start) || !found.lit.contents.includes("$"))) {
+          add("route", found.lit.contents, i);
         }
       }
     }

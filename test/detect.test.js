@@ -1050,6 +1050,8 @@ test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue
     '.hero { background-image: url("/img/seamless-bg.png"); }',
     '<a href="/blog/effortless-onboarding">Read the post</a>',
     '<div className="cutting-edge-banner">New</div>',
+    '<div className={"seamless"}>New</div>',
+    "<div className={'effortless'}>New</div>",
     '<img src="/images/all-in-one-pattern.png" alt="" />',
   ].join("\n") + "\n";
   assert.deepStrictEqual(buzz(quiet, "Hero.tsx"), []);
@@ -3420,11 +3422,11 @@ test("Vue, Svelte and Astro slop is caught", () => {
   }
 });
 
-const TEMPLATE_FILES = ["page.blade.php", "page.html.erb", "page.twig", "page.njk", "page.liquid", "page.hbs", "page.handlebars", "page.ejs"];
+const TEMPLATE_FILES = ["page.blade.php", "page.html.erb", "page.twig", "page.njk", "page.liquid", "page.hbs", "page.handlebars", "page.ejs", "page.html.heex"];
 
 test("server-rendered templates are scanned as web", () => {
   const src = '<div class="bg-gradient-to-r from-purple-500 to-pink-500">x</div>\n';
-  for (const file of [...TEMPLATE_FILES, "PAGE.BLADE.PHP"]) {
+  for (const file of [...TEMPLATE_FILES, "PAGE.BLADE.PHP", "PAGE.HEEX"]) {
     const rules = scanSource(src, file).map((f) => f.rule);
     assert.ok(rules.includes("slop-gradient"), `${file} missing slop-gradient`);
   }
@@ -3443,6 +3445,7 @@ test("template comments are blanked like HTML comments (issue #472)", () => {
     ["page.handlebars", "{{! <p>Oops! Something went wrong</p> }}"],
     ["page.ejs", "<%# <p>Oops! Something went wrong</p> %>"],
     ["page.html.erb", "<%# <p>Oops! Something went wrong</p> %>"],
+    ["page.html.heex", "<%!--\n<p>Oops! Something went wrong</p>\n--%>"],
     ["page.liquid", "{% comment %}\n<p>Oops! Something went wrong</p>\n{% endcomment %}"],
     ["page.liquid", "{%- comment -%} <p>Oops! Something went wrong</p> {%- endcomment -%}"],
     ["page.liquid", "{% # <p>Oops! Something went wrong</p> %}"],
@@ -3520,6 +3523,9 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
     // One ternary branch still pairs with the cn() arguments around it.
     '<span className={cn("opacity-0", isOpen ? "group-hover:opacity-100" : "")}>Delete</span>',
     '<span className={isOpen ? "opacity-0 group-hover:opacity-100" : "opacity-100"}>Delete</span>',
+    // Stacked variants and arbitrary zero translate resets.
+    '<span className="opacity-0 md:hover:opacity-100">Delete</span>',
+    '<span className="translate-y-2 hover:translate-y-[0px]">Lift</span>',
   ];
 
   for (const src of samples) {
@@ -3757,6 +3763,9 @@ test("img-no-alt flags <input type=\"image\"> without alt (issue #784)", () => {
   assert.deepStrictEqual(lines("<input type='image' src='/a.svg'>\n"), [1]);
   assert.deepStrictEqual(lines('<input TYPE="IMAGE" src="/a.svg">\n'), [1]);
   assert.deepStrictEqual(lines('<input type="image" src="/a.svg" />\n', "Search.tsx"), [1]);
+  assert.deepStrictEqual(lines('<input type={"image"} src="/a.svg" />\n', "Search.tsx"), [1]);
+  assert.deepStrictEqual(lines("<input type={'image'} src='/a.svg' />\n", "Search.tsx"), [1]);
+  assert.deepStrictEqual(lines('<input type={`image`} src="/a.svg" />\n', "Search.tsx"), [1]);
   // The same exceptions as <img>: alt (also empty or bound), aria-label, aria-labelledby, a spread.
   assert.deepStrictEqual(lines('<input type="image" src="/a.svg" alt="Search">\n'), []);
   assert.deepStrictEqual(lines('<input type="image" src="/a.svg" alt="">\n'), []);
@@ -5040,6 +5049,16 @@ test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () =>
   assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" fullWidth />\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<VTextField placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
+  // #1765: also check Element Plus, Quasar, Ant Design Vue, Naive UI and PrimeVue.
+  for (const tag of ["el-input", "ElInput", "q-input", "QInput", "a-input", "AInput", "n-input", "NInput", "InputText"]) {
+    assert.deepStrictEqual(rulesFor(`<${tag} placeholder="Search orders" />\n`, "a.vue"), ["placeholder-label"], tag);
+    const plainLabel = tag === "q-input" || tag === "QInput" ? [] : ["placeholder-label"];
+    assert.deepStrictEqual(rulesFor(`<${tag} label="Search orders" placeholder="Search orders" />\n`, "a.vue"), plainLabel, tag);
+    assert.deepStrictEqual(rulesFor(`<${tag} aria-label="Search orders" placeholder="Search orders" />\n`, "a.vue"), [], tag);
+  }
+  assert.deepStrictEqual(rulesFor('<el-form-item label="Email"><el-input placeholder="you@example.com" /></el-form-item>\n', "a.vue"), []);
+  assert.deepStrictEqual(rulesFor('<el-form-item><el-input placeholder="you@example.com" /></el-form-item>\n', "a.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<q-input-extra placeholder="Search orders" />\n', "a.vue"), []);
   for (const [src, file] of [
     ['<TextField label="Email" placeholder="you@x.com" />\n', "a.tsx"],
     ['<TextField label={t("email")} placeholder="you@x.com" />\n', "a.tsx"],
@@ -5063,6 +5082,90 @@ test("placeholder-label reads a label carried by the form item", () => {
   // No label prop, or an empty one, still reports.
   assert.deepStrictEqual(rulesFor('<Form.Item><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<Form.Item label=""><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), ["placeholder-label"]);
+});
+
+test("placeholder-label recognizes bound Vue form item labels (issue #1765)", () => {
+  const hits = (src) => scanSource(src, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
+  for (const [wrapper, field] of [
+    ["el-form-item", "el-input"], ["ElFormItem", "ElInput"],
+    ["a-form-item", "a-input"], ["AFormItem", "AInput"],
+    ["n-form-item", "n-input"], ["NFormItem", "NInput"],
+  ]) {
+    for (const bound of [":label", "v-bind:label"]) {
+      assert.equal(hits(`<${wrapper} ${bound}="'Email'"><${field} placeholder="Email" /></${wrapper}>`), 0, wrapper);
+      assert.equal(hits(`<${wrapper} ${bound}="t('email')"><${field} placeholder="Email" /></${wrapper}>`), 0, wrapper);
+      assert.equal(hits(`<${wrapper} ${bound}="' '"><${field} placeholder="Email" /></${wrapper}>`), 1, wrapper);
+      assert.equal(hits(`<${wrapper} ${bound}="null"><${field} placeholder="Email" /></${wrapper}>`), 1, wrapper);
+    }
+    assert.equal(hits(`<${wrapper} title=":label='fake'"><${field} placeholder="Email" /></${wrapper}>`), 1, wrapper);
+    assert.equal(hits(`<${wrapper} :label="emailLabel"><${field} /><${field} placeholder="Phone" /></${wrapper}>`), 1, wrapper);
+  }
+});
+
+test("placeholder-label counts other value controls in bound Vue form items (issue #1765)", () => {
+  const hits = (src) => scanSource(src, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
+  for (const [wrapper, input, companion] of [
+    ["el-form-item", "el-input", "el-select"],
+    ["ElFormItem", "ElInput", "ElDatePicker"],
+    ["a-form-item", "a-input", "a-select"],
+    ["NFormItem", "NInput", "NSelect"],
+    ["t-form-item", "InputText", "TTimePicker"],
+  ]) {
+    assert.equal(hits(`<${wrapper} :label="group"><${input} placeholder="Email" /><${companion} /></${wrapper}>`), 1, companion);
+    assert.equal(hits(`<${wrapper} :label="email"><${input} placeholder="Email" /><${companion}-note /></${wrapper}>`), 0, companion);
+  }
+  assert.equal(hits('<el-form-item :label="email"><el-input placeholder="Email" /><span>Hint</span><button>Clear</button></el-form-item>'), 0);
+  assert.equal(hits('<el-form-item :label="group"><el-input placeholder="Email" /><select aria-label="Country"></select></el-form-item>'), 1);
+  assert.equal(hits('<el-select placeholder="Choose" />'), 0, "companion tags are counted, not reported as inputs");
+});
+
+test("placeholder-label ignores statically hidden Quasar label slots (issue #1765)", () => {
+  const hits = (src) => scanSource(`<q-input label-slot placeholder="Email">${src}</q-input>`, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
+  for (const src of [
+    '<template #label v-if="false">Email</template>',
+    '<template #label v-show="false"><b>Email</b></template>',
+    "<template #label><span v-if='false'>Email</span></template>",
+    '<template #label><span v-show="false"><b>{{ emailLabel }}</b></span></template>',
+    '<template #label><div v-if="false"><span v-show="true">Email</span></div></template>',
+    '<template #label><span v-if="0">Email</span></template>',
+    '<template #label><span v-if="true" v-show="false">Email</span></template>',
+  ]) assert.equal(hits(src), 1, src);
+  for (const src of [
+    '<template #label v-if="true">Email</template>',
+    '<template #label><span v-show="mayShow">Email</span></template>',
+    '<template #label><span v-if="false">Hidden</span><b>Email</b></template>',
+    '<template #label><span v-show="false">Hidden</span><b>{{ emailLabel }}</b></template>',
+    `<template #label><span title='v-if="false"'>Email</span></template>`,
+  ]) assert.equal(hits(src), 0, src);
+});
+
+test("placeholder-label requires an enabled, populated Quasar label slot (issue #1765)", () => {
+  const hits = (src) => scanSource(src, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
+  assert.equal(hits('<q-input label-slot placeholder="Email"><template #label>Email</template></q-input>'), 0);
+  assert.equal(hits('<QInput :label-slot="true" placeholder="Email"><template #prepend><QIcon /></template><template v-slot:label><span>Email</span></template></QInput>'), 0);
+  assert.equal(hits('<QInput label-slot placeholder="Email"><template #label>{{ emailLabel }}</template></QInput>'), 0);
+  for (const src of [
+    '<q-input placeholder="Email"><template #label>Email</template></q-input>',
+    '<q-input :label-slot="false" placeholder="Email"><template #label>Email</template></q-input>',
+    '<q-input title="label-slot" placeholder="Email"><template #label>Email</template></q-input>',
+    '<q-input label-slot placeholder="Email" />',
+    '<q-input label=" " placeholder="Email" />',
+    '<q-input :label="null" placeholder="Email" />',
+    '<q-input label-slot placeholder="Email"><template #label> <!-- comment --> </template></q-input>',
+    '<q-input label-slot placeholder="Email"><template #label><QIcon /></template></q-input>',
+    '<q-input label-slot placeholder="Email"><template #label>{{ null }}</template></q-input>',
+    '<q-input label-slot placeholder="Email"><template #prepend><Other><template #label>Email</template></Other></template></q-input>',
+    '<q-input label-slot placeholder="Email" /><q-input label-slot><template #label>Other</template></q-input>',
+  ]) assert.equal(hits(src), 1, src);
+});
+
+test("placeholder-label does not treat PrimeVue styling wrappers as labels (issue #1765)", () => {
+  const hits = (src) => scanSource(src, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
+  for (const wrapper of ["FloatLabel", "IftaLabel"]) {
+    assert.equal(hits(`<${wrapper}><InputText id="email" placeholder="Email" /><label for="email">Email</label></${wrapper}>`), 0);
+    assert.equal(hits(`<${wrapper}><InputText placeholder="Email" /><label>Email</label></${wrapper}>`), 1);
+    assert.equal(hits(`<${wrapper}><InputText aria-label="Email" placeholder="Email" /></${wrapper}>`), 0);
+  }
 });
 
 test("placeholder-label flags inputs that use a placeholder as their only label", () => {
@@ -7535,6 +7638,10 @@ test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (iss
   );
   assert.strictEqual(
     flagged("<p style={{ 'textTransform': 'uppercase', 'letterSpacing': '0.2em' }}>Pricing</p>"),
+    1,
+  );
+  assert.strictEqual(
+    scanSource('<span :style="{ textTransform: \'uppercase\', letterSpacing: \'0.1em\' }">Overview</span>', "Card.vue").filter((f) => f.rule === "tracked-caps-label").length,
     1,
   );
 
@@ -10067,6 +10174,14 @@ test("decorative-pulse reads a Tailwind @apply line in a stylesheet", () => {
 
 test("decorative-pulse flags animate-bounce and looping CSS keyframe badges, not spinners (issue #383)", () => {
   const pulse = (src, file) => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").map((f) => f.rule);
+  // A js file reads its <style> block and css/styled templates like plain css (issue #1763).
+  const lineOf = (src, file) => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
+  const jsx = (body) => `export default function Badge() {\n  return (\n    <span className="badge">\n      New\n      <style jsx>{\`\n        ${body}\n      \`}</style>\n    </span>\n  );\n}\n`;
+  assert.deepStrictEqual(lineOf(jsx(".badge {\n          animation: pulse 2s infinite;\n        }"), "Badge.tsx"), [6]);
+  assert.deepStrictEqual(lineOf('import styled from "styled-components";\n\nexport const Badge = styled.span`\n  animation: pulse 2s infinite;\n`;\n', "Styled.tsx"), [3]);
+  assert.deepStrictEqual(lineOf(jsx(".badge {\n          animation: spin 1s linear infinite;\n        }"), "Badge.tsx"), []);
+  assert.deepStrictEqual(lineOf(jsx(".skeleton {\n          animation: pulse 2s infinite;\n        }"), "Badge.tsx"), []);
+  assert.deepStrictEqual(lineOf('export const Spin = styled.span`\n  animation: spin 1s linear infinite;\n`;\n', "Styled.tsx"), []);
   // Tailwind bounce is reported like ping, guarded or not.
   assert.deepStrictEqual(pulse('<span className="animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);
   assert.deepStrictEqual(pulse('<span className="motion-safe:animate-bounce rounded-full bg-indigo-500">New</span>', "a.tsx"), ["decorative-pulse"]);
@@ -12824,6 +12939,10 @@ test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (iss
 }
 `;
   assert.deepStrictEqual(blob(cssBlob, "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(`<style jsx>{\`\n${cssBlob}\`}</style>`, "Hero.tsx"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(`const Blob = styled.div\`\n${cssBlob.slice(cssBlob.indexOf("{") + 1, cssBlob.lastIndexOf("}"))}\`;`, "Blob.tsx"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(`<style jsx>{\`\n${cssBlob.replace("#7c3aed", "#e5e7eb")}\`}</style>`, "Hero.tsx"), []);
+  assert.deepStrictEqual(blob(`<style jsx>{\`\n${cssBlob.replace("filter: blur", "backdrop-filter: blur")}\`}</style>`, "Hero.tsx"), []);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "3rem"), "hero.css"), ["decorative-blob"]);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "2rem"), "hero.css"), []);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "var(--blur-3xl)"), "hero.css"), ["decorative-blob"]);
@@ -12879,10 +12998,26 @@ const title = "Hero";
   assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #e5e7eb; }\n`, "a.css"), []);
   assert.deepStrictEqual(blob(`.blob { position: absolute; border-radius: 8px; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
   assert.deepStrictEqual(blob(`.blob { border-radius: 50%; filter: blur(80px); background: #7c3aed; }\n`, "a.css"), []);
-  // A Tailwind @apply line is the same class list as a class string (issue #1570).
-  const applyBlob = (classes) => `.hero-glow {\n  @apply ${classes};\n}\n`;
+  // CSS comments, ordinary JS strings, generics/.attrs(), interpolations, and hit line inside template body.
+  assert.deepStrictEqual(blob(`/*\n.blob { position: absolute; border-radius: 50%; filter: blur(80px); background: #7c3aed; }\n*/\n`, "a.css"), []);
+  assert.deepStrictEqual(blob(`const ex = "styled.div\`position: absolute; border-radius: 50%; filter: blur(80px); background: #7c3aed;\`";\n`, "Ex.tsx"), []);
+  assert.deepStrictEqual(blob(`const B = styled.div\`position: absolute; border-radius: 50%; filter: blur(\${blurAmount}); background: #7c3aed;\`;\n`, "Ex.tsx"), []);
   const lines = (src, file) =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-blob").map((f) => f.line);
+  assert.deepStrictEqual(
+    lines(`const B = styled.div.attrs({ "aria-hidden": true })<{ $hue: string }>\`\n  position: \${\`absolute\`};\n  position: absolute;\n  border-radius: 50%;\n  filter: blur(80px);\n  background: #7c3aed;\n\`;\n`, "Blob.tsx"),
+    [2],
+  );
+  assert.deepStrictEqual(
+    lines(`const hasTick = (s: string) => /\`/.test(s);\nconst B = styled.div\`\n  position: absolute;\n  border-radius: 50%;\n  filter: blur(80px);\n  background: #7c3aed;\n\`;\n`, "RegexBefore.tsx"),
+    [3],
+  );
+  assert.deepStrictEqual(
+    lines(`const cls = \`hero \${css\`\n  position: absolute;\n  border-radius: 50%;\n  filter: blur(80px);\n  background: #7c3aed;\n\`}\`;\n`, "NestedCss.tsx"),
+    [2],
+  );
+  // A Tailwind @apply line is the same class list as a class string (issue #1570).
+  const applyBlob = (classes) => `.hero-glow {\n  @apply ${classes};\n}\n`;
   assert.deepStrictEqual(
     lines(applyBlob("absolute -top-24 left-1/2 -z-10 h-96 w-96 rounded-full bg-purple-500 opacity-30 blur-3xl"), "app.css"),
     [2],
@@ -13192,6 +13327,7 @@ test("invented-stat reads a statistic passed as a JSX prop on a stat component (
   assert.deepStrictEqual(lines('<StatCard title={`value="12K"`} value={stats.users} />\n'), []);
   // The data literal still reports once, not twice.
   assert.deepStrictEqual(lines('const stats = [{ value: "12K", label: "Active users" }];\n'), [1]);
+  assert.deepStrictEqual(lines('const stats = [{ "value": "12K" },\n  { \'stat\': `98%` }];\n'), [1, 2]);
 });
 
 test("invented-stat counts billions written with B, like 1.2B and $4.5B (issue #825)", () => {
@@ -14181,6 +14317,10 @@ test("static-badge reads HTML tag and attribute names in any case", () => {
   assert.deepStrictEqual(lines('<SPAN CLASS="badge">New</SPAN>\n', "page.blade.php"), [1]);
   // A badge with a count in it stays quiet in any case.
   assert.deepStrictEqual(lines('<SPAN CLASS="badge">3</SPAN>\n'), []);
+  // Prop-based badges with earlier JSX expressions containing < or >.
+  assert.deepStrictEqual(lines('<Chip onClick={() => open(true)} label="New" />\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(lines('<Chip disabled={count > 0} label="Beta" />\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(lines('<Chip icon={<Star />} label="Hot" />\n', "Card.tsx"), [1]);
 });
 
 test("decorative-numbering reads HTML tag and attribute names in any case", () => {

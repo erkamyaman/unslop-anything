@@ -2,7 +2,7 @@
 
 The detector is the part of unslop-anything that reads code. Want to fix a rule or add one? Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
-Fifty-seven rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server-rendered templates (Blade, ERB, Twig, Nunjucks, Liquid, Handlebars, EJS), CSS, and Tailwind classes. No model, no network, no dependencies. The skill runs it for you, and it works on its own too:
+Fifty-seven rules that read SwiftUI, UIKit, Compose, Android XML, React Native, Flutter, Ionic, React, Vue, Svelte, Astro, HTML, server-rendered templates (Blade, ERB, Twig, Nunjucks, Liquid, Handlebars, EJS, Phoenix `.heex`), CSS, and Tailwind classes. No model, no network, no dependencies. The skill runs it for you, and it works on its own too:
 
 ```bash
 npx unslop-anything detect src/

@@ -27,6 +27,116 @@ function withProject(files, fn) {
 
 const run = (root, args, script = recordPath) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" });
 
+test("record uses the effective literal destination of object-valued router links", () => {
+  assert.deepStrictEqual(
+    values(`<nav>
+  <Link to={{ path: "/old", "path": "/new" }} />
+  <Link to={{ pathname: "/old-computed", pathname: routeName }} />
+  <Link to={{ pathname: "/old-shorthand", pathname }} />
+  <Link to={{ pathname: "/old-spread", ...defaults }} />
+  <Link to={{ pathname: "/old-key", [key]: dynamic }} />
+  <Link to={{ ...defaults, pathname: "/explicit" }} />
+</nav>`, "Nav.tsx"),
+    ["link /explicit", "link /new"],
+  );
+});
+
+test("record does not guess destinations from competing link keys or later generator writes", () => {
+  const tsx = `const view = <nav>
+    <Link to={{ name: currentName, path: "/not-a-fallback" }} />
+    <Link to={{ pathname: "/also-ambiguous", path: currentPath }} />
+    <Link to={{ path: "/one-choice", pathname: "/another-choice" }} />
+    <Link to={{ pathname: "/overwritten", *pathname() { yield "next"; } }} />
+    <Link to={{ pathname: "/async-overwritten", async *"pathname"() { yield "next"; } }} />
+    <Link to={{ pathname: "/computed-overwrite", *[key]() { yield "next"; } }} />
+    <Link to={{ *pathname() { yield "next"; }, pathname: "/literal" }} />
+  </nav>;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["link /literal"]);
+  const vue = `<RouterLink :to="{ path: '/maybe', name: activeRoute }" />`;
+  assert.deepStrictEqual(values(vue, "Nav.vue"), []);
+});
+
+test("record sees real JSX in template substitutions without scanning raw template text", () => {
+  const tsx = [
+    'const view = `<Link to={{ path: "/raw" }} /> path: "/raw-route"',
+    '  \\${render(<Link to={{ path: "/escaped" }} />)}',
+    '  ${render(<Link to={{ path: "/rendered" }} />)}',
+    '  ${render(`// translated nested ${render(<Link to={{ path: "/nested" }} />)}`)}',
+    '  ${render(/* <Link to={{ path: "/comment" }} /> */ null)}',
+    '  ${format({ path: "/real-route" })}`;',
+    'const after = /* rendered outside a template */ <Link to={{ path: "/after" }} />;',
+  ].join("\n");
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), [
+    "link /after", "link /nested", "link /rendered", "route /real-route",
+  ]);
+});
+
+test("record preserves screen routes whose JSX receiver starts with an underscore or dollar sign", () => {
+  const tsx = `const view = <_Stack.Navigator>
+    <_Stack.Screen name="Orders" />
+    <$Stack.Screen name={"Settings"} />
+    {"<$Stack.Screen name='Example' />"}
+  </_Stack.Navigator>;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["route Orders", "route Settings"]);
+});
+
+test("record finds real nested JSX links, not examples written in strings", () => {
+  assert.deepStrictEqual(
+    values(`const example = '<Link to={{ path: "/example" }} />';
+const view = <Layout
+  header={enabled ? <Link to={{ path: "/settings" }}>Settings</Link> : null}
+  footer={'<Link to={{ path: "/example-prop" }} />'}
+  extra={<Card action={<Link href={{ pathname: "/nested" }} />} />}
+/>;
+const real = <Link to={{ path: "/real" }} />;`, "Nav.tsx"),
+    ["link /nested", "link /real", "link /settings"],
+  );
+});
+
+test("record visits JSX in every braced prop, including links surrounded by quoted prose", () => {
+  const source = `const view = <Layout
+  first={<Card extra={<Link href={{ pathname: "/first" }} />} />}
+  title="<Link href={{ pathname: '/fake-attribute' }} />"
+  second={<p>Open "<Link to={{ path: '/second' }}>Settings</Link>" now.</p>}
+  third={enabled && <><Link to={{ name: 'third' }} /></>}
+  example={'<Link to={{ path: "/fake-string" }} />'}
+/>;`;
+  assert.deepStrictEqual(values(source, "Nav.tsx"), ["link /first", "link /second", "link third"]);
+});
+
+test("record skips regex text when finding JavaScript routes and JSX tags", () => {
+  const js = `const re = /'/; const routes = [{ path: "/real" }]; const fake = /path: "fake"/;`;
+  assert.deepStrictEqual(values(js, "router.js"), ["route /real"]);
+  const tsx = `const re = /['"}]/; const view = <Link to={{ path: '/real' }} />;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["link /real"]);
+});
+
+test("record ignores regex braces in object-valued link expressions", () => {
+  const vue = `<RouterLink :to="{ path: '/vue', query: { q: /[}]/.source } }" />`;
+  assert.deepStrictEqual(values(vue, "Nav.vue"), ["link /vue"]);
+  const tsx = `const view = <Link to={{ path: '/jsx', query: { q: /}/.source, n: 6 / 3 } }} />;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["link /jsx"]);
+});
+
+test("record does not treat computed link object paths as route definitions", () => {
+  assert.deepStrictEqual(
+    values(`<nav>
+  <Link to={enabled ? { path: "/a" } : { path: "/b" }} />
+  <Link to={wrap({ path: "/c" })} />
+</nav>
+const routes = [{ path: "/real" }];`, "Nav.tsx"),
+    ["route /real"],
+  );
+  assert.deepStrictEqual(
+    values(`<template>
+  <RouterLink :to="enabled ? { path: '/a' } : { path: '/b' }" />
+  <RouterLink v-bind:href="wrap({ path: '/c' })" />
+</template>
+<script>const routes = [{ path: '/real' }];</script>`, "Nav.vue"),
+    ["route /real"],
+  );
+});
+
 test("record reads links, fields, handlers, test ids, ids and routes in web markup and components", () => {
   assert.deepStrictEqual(
     values('<button onclick="toggle()">x</button>\n<a href="/x" data-testid="nav-x" @click.prevent="go(1)">y</a>\n<input name="email" id="e">\n', "a.html"),
@@ -35,6 +145,31 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(
     values('<Button onClick={() => save(id)} testID="save">Save</Button>\n<Route path="/orders" element={<Orders />} />\nrouter.push("/home");\n<input {...register("city")} />\n', "a.tsx"),
     ["field city", "handler onClick save", "link /home", "route /orders", "testid save"],
+  );
+  // #1774: preserve static link targets in Vue and JSX route objects, not nested or computed keys.
+  assert.deepStrictEqual(
+    values(`<template>
+  <RouterLink :to="{ name: 'orders' }">Orders</RouterLink>
+  <RouterLink v-bind:to="{ query: { name: 'wrong' }, path: '/about' }">About</RouterLink>
+  <RouterLink to="/help">Help</RouterLink>
+  <RouterLink :href='{ "path": "/contact" }'>Contact</RouterLink>
+  <RouterLink :to="{ name: routeName, query: { path: '/ignored' } }">Dynamic</RouterLink>
+  <RouterLink data-to="{ name: 'not-a-link' }">Other</RouterLink>
+</template>`, "Nav.vue"),
+    ["link /about", "link /contact", "link /help", "link orders"],
+  );
+  assert.deepStrictEqual(
+    values(`<nav>
+  <Link href={{ pathname: "/pricing", query: { plan: "pro" } }}>Pricing</Link>
+  <Link to={{ pathname: "/cart" }}>Cart</Link>
+  <Link href="/blog">Blog</Link>
+  <Link href={{ pathname: "/users/" + id }}>Dynamic</Link>
+  <Link href={{ query: { pathname: "/ignored" } }}>Nested</Link>
+  <Link href={{ pathname: "/ignored", } || { pathname: "/also-ignored" }}>Not a literal object</Link>
+  <Link href={enabled ? { pathname: "/ignored" } : fallback}>Conditional</Link>
+</nav>
+const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
+    ["link /blog", "link /cart", "link /pricing", "route /real-route"],
   );
   // #1626: a leading preventDefault()/stopPropagation() on the parameter names the call after it.
   assert.deepStrictEqual(
@@ -139,6 +274,18 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
 });
 
 test("record reads htmx attributes as links (issue #1755)", () => {
+  // #1794: quoted and unquoted endpoints each produce one link.
+  assert.deepStrictEqual(
+    values('<button hx-post=/order\u00a0history\tdata-hx-get=/cart\fdata-hx-put=/cart/\u00a0{{id}}>Pay</button>', "a.html"),
+    ["link /cart", "link /order\u00a0history"],
+  );
+  for (const verb of ["get", "post", "put", "patch", "delete"]) {
+    for (const name of [`hx-${verb}`, `data-hx-${verb}`]) {
+      assert.deepStrictEqual(values(`<button ${name}=/checkout>Pay</button>`, "a.html"), ["link /checkout"]);
+      assert.deepStrictEqual(values(`<button ${name}="/checkout">Pay</button>`, "a.html"), ["link /checkout"]);
+    }
+  }
+  assert.deepStrictEqual(values('<div hx-get=/cart/{{id}} data-hx-post={url} hx-target=#list x-hx-put=/no data-hx-swap=innerHTML></div>', "a.html"), []);
   // htmx declares its request endpoint as an attribute.
   assert.deepStrictEqual(
     values('<button hx-post="/orders">Buy</button>\n<a hx-get="/cart">Cart</a>\n<form hx-put="/profile"><input name="email" /></form>\n', "a.html"),
@@ -235,11 +382,31 @@ test("record reads router calls without picking up ordinary push and replace cal
   ].join("\n");
   assert.deepStrictEqual(values(casts, "page.tsx"), ["link /a", "link /b", "link /c", "link /e", "link /f", "link /login", "link /pricing"]);
 
+  // Next.js middleware: NextResponse.redirect(new URL(path, base)) (issue #1805); a variable,
+  // a concatenation and another object's redirect keep saving nothing
+  const middleware = [
+    'return NextResponse.redirect(new URL("/login", request.url));',
+    "return NextResponse.redirect(new URL('/account', req.nextUrl));",
+    'return NextResponse.redirect(new URL(next, request.url));',
+    'return NextResponse.redirect(new URL("/account/" + id, request.url));',
+    'res.redirect("/x");',
+  ].join("\n");
+  assert.deepStrictEqual(values(middleware, "middleware.ts"), ["link /account", "link /login"]);
+
   // Flutter's Navigator and go_router (issue #1354)
   const dart = [
     "Navigator.pushNamed(context, '/settings');",
     "Navigator.of(context).pushNamed('/billing');",
     "Navigator.pushReplacementNamed(context, '/login');",
+    "Navigator.restorablePushReplacementNamed(context, '/home');",
+    "Navigator.of(context).restorablePushNamedAndRemoveUntil('/start', (route) => false);",
+    "Navigator.restorablePopAndPushNamed(context, '/help');",
+    "Navigator.restorablePushReplacementNamed<void, void>(context, '/typed');",
+    "Navigator.restorablePushReplacementNamed<Map<String, List<int>>, void>(this.context, r'/nested');",
+    "Navigator.restorablePushReplacementNamed<\n  Map<String, List<int>>,\n  void\n>(\n" + " ".repeat(512) + "context,\n  '/multiline',\n);",
+    "Navigator.restorablePushReplacementNamed(context, '/user/$id');",
+    "Navigator.restorablePushReplacementNamed(context, '/user/${id}');",
+    "Navigator.restorablePushReplacementNamed(context, '/account' '/settings');",
     "context.go('/profile');",
     "context.push('/orders');",
     "GoRouter.of(context).go('/cart');",
@@ -249,7 +416,7 @@ test("record reads router calls without picking up ordinary push and replace cal
     "stream.go('/nope');",
   ].join("\n");
   assert.deepStrictEqual(values(dart, "a.dart"), [
-    "link /billing", "link /cart", "link /login", "link /orders", "link /profile", "link /settings", "link checkout", "link details",
+    "link /billing", "link /cart", "link /help", "link /home", "link /login", "link /multiline", "link /nested", "link /orders", "link /profile", "link /settings", "link /start", "link /typed", "link checkout", "link details",
   ]);
   // GetX's named navigation (issue #1769); Get.to takes a widget, and another object's toNamed is not GetX
   const getx = [
@@ -402,12 +569,36 @@ test("record reads native handlers, test tags and routes", () => {
     values('loginButton.addTarget(self, action: #selector(logIn), for: .touchUpInside)\nforgotButton.addTarget(self, action: #selector(resetPassword(_:)), for: .touchUpInside)\nsignUp.addTarget(self, action:#selector( self.logIn ), for: .touchUpInside)\nnavigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(LoginViewController.save(_:)))\nlet close = Button(action: dismiss) { Text("Close") }\nlet unused = #selector(other)\n', "LoginViewController.swift"),
     ["handler action dismiss", "handler action logIn", "handler action logIn", "handler action resetPassword", "handler action save"],
   );
-  // an Android XML layout's own view ids and android:onClick methods; a referenced id is not saved (issue #1636)
+  // Android XML records declared view ids, plain methods and data binding handlers (issues #1636, #1776).
   assert.deepStrictEqual(
-    values('<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">\n    <EditText android:id="@+id/email" android:hint="Email" />\n    <Button android:id="@+id/login_button" android:onClick="onLogin" android:text="Log in" />\n    <TextView android:id = "@id/title" app:layout_constraintTop_toBottomOf="@id/email" tools:onClick="nope" />\n    <ListView android:id="@android:id/list" />\n    <!-- <Button android:id="@+id/old" /> -->\n</LinearLayout>\n', "res/layout/activity_login.xml"),
-    ["handler android:onClick onLogin", "id email", "id login_button", "id title"],
+    values(`<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout>
+        <EditText android:id="@+id/email" android:hint="Email" />
+        <Button android:id="@+id/login_button" android:onClick="@{() -> viewModel.logIn()}" />
+        <Button android:id="@+id/sign_up" android:onClick='@{viewModel::onSignUp}' />
+        <Button android:onClick="@{ (view) -&gt; viewModel.onDetails(view.getId(), &quot;(&quot;) }" />
+        <Button android:onClick="@{view -&gt; viewModel.onBare(view)}" />
+        <Button android:onClick="@{() -&gt; viewModel.save(&#34;(&#34;)}" />
+        <Button android:onClick="@{() -&gt; viewModel.saveHex(&#x22;(&#x22;)}" />
+        <Button android:onClick="@{&#32;view -&gt; viewModel.onRetry(view)&#32;}" />
+        <Button android:onClick="@{&#x20;viewModel::onReset&#x9;}" />
+        <Button android:id="@+id/help" android:onClick="openHelp" />
+        <Button android:onClick="@{() -> viewModel.show() ? viewModel.open() : void}" />
+        <Button android:onClick="@{viewModel.clickEnabled}" />
+        <TextView android:id = "@id/title" app:layout_constraintTop_toBottomOf="@id/email" tools:onClick="@{viewModel::nope}" />
+        <ListView android:id="@android:id/list" />
+        <!-- <Button android:id="@+id/old" android:onClick="@{() -> viewModel.obsolete()}" /> -->
+    </LinearLayout>
+</layout>
+`, "res/layout/activity_login.xml"),
+    ["handler android:onClick openHelp", "handler android:onClick viewModel.logIn", "handler android:onClick viewModel.onBare", "handler android:onClick viewModel.onDetails", "handler android:onClick viewModel.onRetry", "handler android:onClick viewModel.save", "handler android:onClick viewModel.saveHex", "handler android:onClick viewModel::onReset", "handler android:onClick viewModel::onSignUp", "id email", "id help", "id login_button", "id sign_up", "id title"],
   );
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
+  // GetX's route list: GetPage's own name: string, before or after page:, not constants, interpolation or other name: args (issue #1796)
+  assert.deepStrictEqual(
+    values("class AppPages {\n  static final routes = [\n    GetPage(name: '/home', page: () => const HomePage()),\n    GetPage(name: '/settings', page: () => const SettingsPage()),\n    GetPage(page: () => const LoginPage(), name: '/login'),\n    GetPage(name: Routes.cart, page: () => Cart()),\n    GetPage(name: '/user/$id', page: () => User()),\n    GetPage<Home>(name: \"/typed\", page: () => Home(items: [FormBuilderTextField(name: 'inner')])),\n  ];\n}\nFormBuilderTextField(name: 'email')\n", "app_pages.dart"),
+    ["route /home", "route /login", "route /settings", "route /typed"],
+  );
   // Flutter's named route table: the map's own string keys, not strings inside a builder (issue #1634)
   assert.deepStrictEqual(
     values("MaterialApp(\n  routes: {\n    '/': (context) => const HomePage(),\n    '/settings': (context) => const SettingsPage(),\n  },\n)\nTextButton(onPressed: () => Navigator.pushNamed(context, '/settings'), child: Text('Settings'))\n", "main.dart"),
@@ -460,6 +651,27 @@ test("record reads native handlers, test tags and routes", () => {
   // Android View click listeners, as a trailing lambda or a listener argument (issue #1772)
   const views = "binding.loginButton.setOnClickListener { viewModel.logIn() }\nbinding.forgot.setOnLongClickListener { viewModel.showHelp(); true }\nbinding.signUp.setOnClickListener(::openSignUp)\nbinding.row.setOnClickListener { v -> viewModel.open(v.id) }\nbinding.card.setOnClickListener { _: View -> openCard() }\nbinding.close.setOnClickListener(null)\nbinding.keep.setOnLongClickListener { true }\nbinding.share.setOnClickListener({ v -> viewModel.share(v) })\nbinding.rate.setOnClickListener(View.OnClickListener { viewModel.rate() })\nval tip = \"Tap .setOnClickListener { fake() } to wire it\"\nbinding.save.setOnClickListener { viewModel.save(\"}\") }\nbinding.done.setOnClickListener { viewModel.done() }\nfun setOnClickListener(l: Listener) {}\n";
   assert.deepStrictEqual(values(views, "LoginActivity.kt"), ["handler setOnClickListener ::openSignUp", "handler setOnClickListener openCard", "handler setOnClickListener viewModel.done", "handler setOnClickListener viewModel.logIn", "handler setOnClickListener viewModel.open", "handler setOnClickListener viewModel.rate", "handler setOnClickListener viewModel.save", "handler setOnClickListener viewModel.share", "handler setOnLongClickListener viewModel.showHelp"]);
+  assert.deepStrictEqual(
+    values("binding.alerts.setOnCheckedChangeListener { _, isChecked -> viewModel.setAlerts(isChecked) }\nbinding.darkMode.setOnCheckedChangeListener(::onDarkModeChanged)\nbinding.disabled.setOnCheckedChangeListener(null)\n", "SettingsActivity.kt"),
+    ["handler setOnCheckedChangeListener ::onDarkModeChanged", "handler setOnCheckedChangeListener viewModel.setAlerts"],
+  );
+  for (const source of [
+    "binding.a.setOnCheckedChangeListener(android.widget.CompoundButton.OnCheckedChangeListener({ _, checked -> viewModel.setAlerts(checked) }))",
+    "binding.b.setOnCheckedChangeListener() { _, checked -> viewModel.setAlerts(checked) }",
+    "binding.c.setOnCheckedChangeListener(CompoundButton.OnCheckedChangeListener({ _, checked -> viewModel.setAlerts(checked) }))",
+    "binding.d.setOnCheckedChangeListener label@{ _, checked -> viewModel.setAlerts(checked) }",
+    "binding.e.setOnCheckedChangeListener { _, checked -> if (!checked) return@setOnCheckedChangeListener\n viewModel.setAlerts(checked) }",
+    "binding.f.setOnCheckedChangeListener(label@{ _, checked -> viewModel.setAlerts(checked) })",
+    "binding.g.setOnCheckedChangeListener() label@{ _, checked -> viewModel.setAlerts(checked) }",
+    "binding.h.setOnCheckedChangeListener(CompoundButton.OnCheckedChangeListener(label@{ _, checked -> viewModel.setAlerts(checked) }))",
+    "binding.i.setOnCheckedChangeListener(CheckedCallback { _, checked -> viewModel.setAlerts(checked) })",
+  ]) {
+    assert.deepStrictEqual(values(source, "SettingsActivity.kt"), ["handler setOnCheckedChangeListener viewModel.setAlerts"], source);
+  }
+  assert.deepStrictEqual(
+    values("binding.darkMode.setOnCheckedChangeListener(CompoundButton.OnCheckedChangeListener(::onDarkModeChanged))\nbinding.a.setOnClickListener(OnClickListenerForSave)\nbinding.b.setOnClickListener(listener)\n{ unrelated() }", "SettingsActivity.kt"),
+    ["handler setOnCheckedChangeListener ::onDarkModeChanged", "handler setOnClickListener OnClickListenerForSave", "handler setOnClickListener listener"],
+  );
   const viewsStarted = process.cpuUsage();
   for (const src of [".setOnClickListener {".repeat(100000), ".setOnClickListener(".repeat(100000), ".setOnLongClickListener { " + "a -> ".repeat(100000)]) extract(src, "a.kt");
   const viewsCpu = process.cpuUsage(viewsStarted);
@@ -475,19 +687,40 @@ test("record reads native handlers, test tags and routes", () => {
   const flutterMore = "GestureDetector(onDoubleTap: _like, child: tile)\nTextField(onEditingComplete: _next)\nPopupMenuButton(onSelected: _onMenu, itemBuilder: _items)\nNavigationBar(onDestinationSelected: _goTo, destinations: tabs)\nDismissible(key: key, onDismissed: (_) => _remove(order), child: tile)\nInkWell(onTap: _open, child: tile)\nChoiceChip(selected: isOn, onSelected: null)\nfinal onSelectedColor = Colors.blue;\nvoid onDismissed(int direction) { _save(direction); }\nFuture<void> onSelected(String value) async { await _apply(value); }\n";
   assert.deepStrictEqual(values("override fun onClick(v: View) { save() }\nfun onLongClick(v: View): Boolean { return true }\nButton(onClick = { vm.pay() })\n", "a.kt"), ["handler onClick vm.pay"]);
   assert.deepStrictEqual(values(flutterMore, "order_tile.dart"), ["handler onDestinationSelected _goTo", "handler onDismissed _remove", "handler onDoubleTap _like", "handler onEditingComplete _next", "handler onSelected _onMenu", "handler onTap _open"]);
+  // ReorderableListView's onReorder and Stepper's onStepTapped, onStepContinue and onStepCancel (issue #1800)
+  const flutterSteps = "ReorderableListView(onReorder: (oldIndex, newIndex) => _move(oldIndex, newIndex), children: tiles)\nStepper(onStepTapped: _stepTapped, onStepContinue: _next, onStepCancel: _back, steps: steps)\n";
+  assert.deepStrictEqual(values(flutterSteps, "cart.dart"), ["handler onReorder _move", "handler onStepCancel _back", "handler onStepContinue _next", "handler onStepTapped _stepTapped"]);
   // SwiftUI's trailing closure action saves the same entry as action: (issue #1411)
   const trailing = 'Button("Save") { viewModel.save() }\nButton {\n  viewModel.logOut()\n} label: {\n  Text("Log out")\n}\nButton("Empty") {}\nButton(action: viewModel.reset) { Text("Reset") }\n';
   assert.deepStrictEqual(values(trailing, "a.swift"), ["handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);
   // SwiftUI's .onSubmit and .refreshable handlers (issue #1556); plain
   // declarations with those names are not handlers and stay quiet
   const swiftui = 'TextField("Search", text: $query)\n  .onSubmit { viewModel.search() }\nList(viewModel.results) { Text($0.name) }\n  .refreshable { try? await viewModel.reload() }\nButton("Clear") { viewModel.clear() }\nlet refreshable = settings.canRefresh\nlet onSubmit = settings.canSubmit\n';
-  assert.deepStrictEqual(values(swiftui, "SearchView.swift"), ["handler action viewModel.clear", "handler onSubmit viewModel.search", "handler refreshable viewModel.reload"]);
+  assert.deepStrictEqual(values(swiftui, "SearchView.swift"), ["field query", "handler action viewModel.clear", "handler onSubmit viewModel.search", "handler refreshable viewModel.reload"]);
+  // SwiftUI's TextField and SecureField bound with text: $name save the field; an unbound text: does not (issue #1802)
+  assert.deepStrictEqual(
+    values('Form {\n    TextField("Email", text: $email)\n    SecureField("Password", text: $password)\n    TextField("Name", text: $viewModel.name)\n    Text(verbatim: name)\n    Label(text: title)\n    Button("Log in") { viewModel.logIn() }\n}\n', "LoginView.swift"),
+    ["field email", "field password", "field viewModel.name", "handler action viewModel.logIn"],
+  );
+  // a binding's dots stay on one line, and text: $x inside a string literal is not a field
+  assert.deepStrictEqual(
+    values('TextField("Search", text: $query\n    .animation())\nTextField("Zip", text: $form . zip)\nText("TextField(\\"x\\", text: $draft)")\nText("\\(label) TextField(text: $note)")\nlet raw = #"TextField(text: $raw)"#\nlet doc = """\n    TextField(text: $multi)\n    """\n', "SearchView.swift"),
+    ["field form.zip", "field query"],
+  );
+  // only a text input's own text: is a field; names may be Unicode and keep their subscript
+  assert.deepStrictEqual(
+    values('saveDraft(text: $draft)\nTextField("Café", text: $café)\nTextField("名前", text: $名前)\nTextField("Name", text: $names[0])\nTextField("Name", text: $rows[i].title)\nTextEditor(text: $notes)\nList { }.searchable(text: $query)\n', "FormView.swift"),
+    ["field café", "field names[0]", "field notes", "field query", "field rows[i].title", "field 名前"],
+  );
+  const bindingStarted = process.cpuUsage();
+  for (const src of ["TextField(text: $a".repeat(100000), "TextField(text: $a" + " .b".repeat(200000), '"TextField(text: $x'.repeat(100000), "TextField(".repeat(100000) + "text: $a", "TextField(text: $a" + "[0]".repeat(200000)]) extract(src, "a.swift");
+  assert.ok(cpuMs(bindingStarted) < 2000, "hostile SwiftUI bindings should not stall record");
   // a List's .onDelete and .onMove, by name or as a trailing closure; a plain declaration stays quiet (issue #1777)
   const listActions = "List {\n    ForEach(orders) { order in\n        Text(order.title)\n    }\n    .onDelete(perform: deleteOrders)\n    .onMove(perform: moveOrders)\n}\n.refreshable { await viewModel.reload() }\nForEach(items) { Text($0.name) }\n  .onDelete { viewModel.delete(at: $0) }\n  .onMove { from, to in viewModel.move(from: from, to: to) }\nForEach(drafts) { Text($0.title) }\n  .onDelete { offsets in drafts.remove(atOffsets: offsets) }\n  .onDelete(perform: { [weak store] offsets in store?.purge(offsets) })\n  .onMove { (\n    from: IndexSet,\n    to: Int\n  ) in\n    store.reorder(from, to)\n  }\nlet onDelete = settings.canDelete\n";
   assert.deepStrictEqual(values(listActions, "OrdersView.swift"), ["handler onDelete deleteOrders", "handler onDelete drafts.remove", "handler onDelete store.purge", "handler onDelete viewModel.delete", "handler onMove moveOrders", "handler onMove store.reorder", "handler onMove viewModel.move", "handler refreshable viewModel.reload"]);
   // a Task-wrapped call records the call inside it, for action closures too
   const tasked = 'TextField("Search", text: $query)\n  .onSubmit { Task { await viewModel.search() } }\n  .onSubmit(of: .text) { try! viewModel.validate() }\nList(viewModel.results) { Text($0.name) }\n  .refreshable { try await viewModel.reload() }\nButton("Save") { Task { await viewModel.save() } }\n';
-  assert.deepStrictEqual(values(tasked, "SearchView.swift"), ["handler action viewModel.save", "handler onSubmit viewModel.search", "handler onSubmit viewModel.validate", "handler refreshable viewModel.reload"]);
+  assert.deepStrictEqual(values(tasked, "SearchView.swift"), ["field query", "handler action viewModel.save", "handler onSubmit viewModel.search", "handler onSubmit viewModel.validate", "handler refreshable viewModel.reload"]);
   const dartStarted = process.cpuUsage();
   for (const src of ["onPressed: (".repeat(100000), "onPressed: (" + "a".repeat(500000) + ") => x()", "onTap: () async => ".repeat(50000), "routes: {".repeat(100000), "routes: {".repeat(50000) + "}".repeat(50000), "routes: {" + "'a".repeat(200000) + "}", "routes: {" + "(".repeat(100000) + "}", "routes: <".repeat(100000)]) extract(src, "a.dart");
   assert.ok(cpuMs(dartStarted) < 2000, "hostile Dart closures and route tables should not stall record");
@@ -529,11 +762,22 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
     fields('<TextInput label="Email" {...form.getInputProps("email")} />\n<input {...formik.getFieldProps(\'password\')} />\n<input {...register("name")} />\n<Checkbox {...form.getInputProps("terms", { type: "checkbox" })} />\n<TextInput {...form.getInputProps(path)} />\n<input {...formik.getFieldMeta("x")} />\n<input {...formik.getFieldProps({ name: "agree", type: "checkbox" })} />\n<TextInput {...form.getInputProps("users." + index)} />\n<input {...formik.getFieldProps(`user.${i}`)} />\n'),
     ["name", "email", "password", "terms", "agree"],
   );
+  // VeeValidate's useField hook names the field it returns (issue #1803)
+  assert.deepStrictEqual(
+    fields("const email = useField('email')\nconst { value } = useField(\"password\")\nconst x = useField(name)\nconst y = useFields('email')\n"),
+    ["email", "password"],
+  );
   // A label component whose name starts the same way is not a field
   assert.deepStrictEqual(fields('<FieldLabel name="x">Email</FieldLabel>\n'), []);
   assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);
   // Ant Design's Input.Password and Radio.Group keep their names
   assert.deepStrictEqual(fields('<Input.Password name="password" />\n<Radio.Group name="plan" />\n'), ["password", "plan"]);
+  assert.deepStrictEqual(
+    fields('<TextInput name="email" />\n<PasswordInput name="password" />\n<NumberInput name="age" />\n<MultiSelect name="topics" />\n'),
+    ["email", "password", "age", "topics"],
+  );
+  assert.deepStrictEqual(fields('<PasswordInputHint name="x" />\n<NumberInputLabel name="y" />\n<MultiSelectOption name="z" />\n'), []);
+  assert.deepStrictEqual(fields('<PasswordInput.Hint name="x" />\n<NumberInput-label name="y" />\n<MultiSelect.Option name="z" />\n'), []);
   // React-Bootstrap's Form.Control, Form.Select and Form.Check name their fields; Form.Label and Form.Group do not (issue #1771)
   assert.deepStrictEqual(
     fields('<Form>\n  <Form.Group controlId="email" name="group">\n    <Form.Label name="label">Email</Form.Label>\n    <Form.Control name="email" type="email" />\n  </Form.Group>\n  <Form.Select name="plan"><option>Free</option></Form.Select>\n  <Form.Check name="remember" type="checkbox" label="Remember me" />\n  <input name="coupon" />\n</Form>\n', "Login.tsx"),
@@ -542,6 +786,29 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
   const started = Date.now();
   for (const src of ["<Controller ".repeat(100000), "<Form.Item " + "a".repeat(500000), "<FieldLabel name=".repeat(50000)]) extract(src, "a.tsx");
   assert.ok(Date.now() - started < 2000, "hostile form tags should not stall record");
+});
+
+test("record reads Android click attributes, not examples in layout text (issue #1776)", () => {
+  const file = "res/layout/activity_help.xml";
+  const xml = `<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <Button android:onClick="openHelp" />
+    <Button android:onClick="@{viewModel::onSupport}" />
+    <Button android:onClick='&#64;&#x7b;viewModel::onSupport&#125;' />
+    <TextView android:contentDescription="Example: android:onClick='@{viewModel::example}'" />
+  </layout>`;
+
+  withProject({ [file]: xml }, (root) => {
+    const result = run(root, ["."]);
+    assert.strictEqual(result.status, 0, result.stderr);
+    const record = JSON.parse(fs.readFileSync(path.join(root, ".unslop-anything/wiring.json"), "utf8"));
+    assert.deepStrictEqual(record.items.filter((item) => item.kind === "handler").map((item) => item.value).sort(), [
+      "android:onClick openHelp", "android:onClick viewModel::onSupport", "android:onClick viewModel::onSupport",
+    ]);
+
+    fs.writeFileSync(path.join(root, file), xml.replace(/Example: [^"]+/, "Example of a click listener"));
+    const check = run(root, ["--check", "."]);
+    assert.strictEqual(check.status, 0, check.stdout + check.stderr);
+  });
 });
 
 test("record skips comments and interpolated values", () => {
@@ -576,6 +843,27 @@ test("record --check passes when the wiring is kept, even moved to another file,
 
     const json = JSON.parse(run(root, ["--check", "--json"]).stdout);
     assert.deepStrictEqual(json.missing.map((m) => `${m.kind} ${m.value}`), ["handler onClick refresh"]);
+  });
+});
+
+test("record reads Phoenix templates without recording wiring inside their comments (issue #1766)", () => {
+  const template = "lib/shop_web/controllers/page_html/home.html.heex";
+  const src = `<section>
+  <%!--
+  <a href="/old-orders">Old orders</a>
+  --%>
+  <a href="/orders">Orders</a>
+</section>\n`;
+  withProject({ [template]: src }, (root) => {
+    const result = run(root, ["lib"]);
+    assert.strictEqual(result.status, 0, result.stderr);
+    const wiring = JSON.parse(fs.readFileSync(path.join(root, ".unslop-anything", "wiring.json"), "utf8"));
+    assert.deepStrictEqual(wiring.items, [
+      { kind: "file", value: template, file: template, line: 1 },
+      { kind: "link", value: "/orders", file: template, line: 5 },
+    ]);
+    const check = run(root, ["--check"]);
+    assert.strictEqual(check.status, 0, check.stderr);
   });
 });
 

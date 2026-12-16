@@ -735,6 +735,13 @@ test("edge-stripe reads a stripe in a js file's style block and styled template 
   // The same rule in a .css file reports; a <style> block and a styled-components template did not.
   assert.ok(flags("edge-stripe", '<style>.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }</style>', "A.tsx"));
   assert.ok(flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }`;", "A.tsx"));
+  assert.ok(flags("edge-stripe", "const A = styled.div`border-left: 4px solid #6366f1; border-radius: 12px; padding: 1.5rem;`;", "A.tsx"));
+  assert.ok(!flags("edge-stripe", "const A = styled.div`border-left: 4px solid #888; border-radius: 12px; padding: 1.5rem;`;", "A.tsx"));
+  assert.ok(!flags("edge-stripe", "const A = styled.div`border-left: 4px solid #6366f1; padding: 1.5rem;`;", "A.tsx"));
+  assert.ok(!flags("edge-stripe", 'const docs = "styled.div`border-left: 4px solid #6366f1; border-radius: 8px;`";', "A.tsx"));
+  assert.ok(!flags("edge-stripe", 'const docs = "line 1 \\\n  styled.div`border-left: 4px solid #6366f1; border-radius: 8px;`";', "A.tsx"));
+  assert.ok(flags("edge-stripe", `const A = styled.div${" ".repeat(300)}\`border-left: 4px solid #6366f1; border-radius: 12px;\`;`, "A.tsx"));
+  assert.ok(!flags("edge-stripe", "const Quote = styled.blockquote`border-left: 4px solid #6366f1; border-radius: 8px;`;", "A.tsx"));
   // A neutral color stays quiet in both, and the css file still reports.
   assert.ok(!flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #888; border-radius: 8px; }`;", "A.tsx"));
   assert.ok(flags("edge-stripe", ".a { border-left: 4px solid #8b5cf6; border-radius: 8px; }", "a.css"));
@@ -1374,6 +1381,8 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
     [".btn-primary { background-color: theme(--color-indigo-600); }\n", "v4.css"],
     ['<html><head><meta name="theme-color" content="#4f46e5"></head></html>\n', "index.html"],
     ['<meta content="#9333ea" name="theme-color" />\n', "index.html"],
+    ['<meta name="theme-color" content="#4f46e5" />\n', "_document.tsx"],
+    ['<meta name={"theme-color"} content={"#9333ea"} />\n', "root.tsx"],
     ['<button className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
     ['<button onClick={() => save()} className="rounded-md bg-indigo-600 px-4 py-2 text-white">Save</button>\n', "Form.tsx"],
     ['<a href="/signup" class="rounded-lg bg-violet-600 px-5 py-3 text-white">Start</a>\n', "index.html"],
@@ -1406,6 +1415,48 @@ test("default-accent reads a button in a js file's style block (issue #621)", ()
   assert.ok(!flags("default-accent", "<style>.box { background: #6366f1; }</style>", "A.tsx"));
   assert.ok(flags("default-accent", '<button className="bg-indigo-600">x</button>', "A.tsx"));
   assert.ok(flags("default-accent", ".btn { background: #6366f1; }", "a.css"));
+  // Tagged CSS templates retain selector line numbers and style their button owner (issue #1764).
+  const styled = 'import styled from "styled-components";\n\n';
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Button = styled.button`\n  background: #4f46e5;\n`;', "Button.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Action = styled(Button)`background: #4f46e5;`;', "Action.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Actions = styled.div`\n  .btn-primary {\n    background: #4f46e5;\n  }\n`;', "Actions.tsx"), [4]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Panel = styled.div`background: #4f46e5;`;', "Panel.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Panel = styled.button`.example { background: #4f46e5; }`;', "Panel.tsx"), []);
+  const emotion = 'import { css } from "@emotion/react";\nconst styles = css`\n  .btn-primary { background: #4f46e5; }\n`;';
+  assert.deepStrictEqual(linesFor("default-accent", emotion, "Styles.tsx"), [3]);
+});
+
+test("default-accent accepts styled generics and attrs chains (issue #1764 review)", () => {
+  assert.deepStrictEqual(linesFor("default-accent", 'const X = styled.button<Props<"a">>\x60background: #4f46e5;\x60;', "Button.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", 'const X = styled(Button).attrs<{kind: string}>(({kind}) => ({type: "button", title: ")" + kind})).attrs({tabIndex: 0})<Props>\x60background: #4f46e5;\x60;', "Action.tsx"), [1]);
+});
+
+test("default-accent ignores fake tags in JS literals (issue #1764 review)", () => {
+  const fake = "const example = 'styled.button\x60background: #4f46e5;\x60';";
+  assert.deepStrictEqual(linesFor("default-accent", fake, "Examples.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", fake + "\nconst X = styled.button\x60background: #4f46e5;\x60;", "Examples.tsx"), [2]);
+});
+
+test("default-accent checks tagged CSS without comment text (issue #1764 review)", () => {
+  assert.deepStrictEqual(linesFor("default-accent", "const X = styled.button\x60/* note; background: #4f46e5; */ color: red;\x60;", "Button.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", "const X = styled.button\x60/* primary action */ background: #4f46e5;\x60;", "Button.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", "const X = css\x60/* --primary: #4f46e5; @apply bg-violet-600; */ .btn { background: red; }\x60;", "Actions.tsx"), []);
+});
+
+test("default-accent preserves button ownership through CSS conditions (issue #1764 review)", () => {
+  const prefix = "const X = styled.button\x60\n";
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  @media (min-width: 600px) {\n    @supports (display: grid) { background: #4f46e5; }\n  }\n\x60;", "Button.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  & .example { background: #4f46e5; }\n  & > span { @media screen { background: #4f46e5; } }\n\x60;", "Button.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  &:hover { background: #4f46e5; }\n\x60;", "Button.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  & > .btn-confirm { background: #4f46e5; }\n\x60;", "Button.tsx"), [2]);
+});
+
+test("default-accent keeps the earliest actual declaration in styled rules (issue #1764 review)", () => {
+  const prefix = "const X = styled.button\x60\n";
+  const root = "  background: #4f46e5;\n";
+  const hover = "  &:hover { background: #4f46e5; }\n";
+  assert.deepStrictEqual(linesFor("default-accent", prefix + root + hover + "\x60;", "Button.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + hover + root + "\x60;", "Button.tsx"), [2]);
 });
 
 test("default-accent stays quiet on gradients, blobs, other blues, one-off colors, brand files and template themes", () => {
@@ -1516,6 +1567,8 @@ test("icon-tile reads a tinted rounded square written in plain CSS", () => {
   ];
   for (const [src, file] of yes) assert.ok(flags("icon-tile", src, file), src);
   assert.deepStrictEqual(linesFor("icon-tile", tile(".feature-icon", "#eef2ff"), "site.css"), [1]);
+  assert.deepStrictEqual(linesFor("icon-tile", `<style jsx>{\`\n${tile(".feature-icon", "#eef2ff")}\`}</style>\n`, "Feature.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("icon-tile", `const Features = styled.section\`\n${tile(".feature-icon", "#eef2ff")}\`;\n`, "Styled.tsx"), [2]);
   // The same tile written with @apply is read like a class string (issue #1569).
   const applied = (classes) => `.feature-icon {\n  @apply ${classes};\n}\n`;
   assert.deepStrictEqual(
@@ -1567,6 +1620,13 @@ test("icon-tile in plain CSS stays quiet on circles, avatars, solid or white fil
     ".feature-icon { width: 40px; height: 56px; border-radius: 10px; display: flex; align-items: center; background: #eef2ff; }\n",
   ];
   for (const src of no) assert.ok(!flags("icon-tile", src, "site.css"), src);
+  for (const src of [no[0], no[3], no[4]]) {
+    assert.ok(!flags("icon-tile", `<style jsx>{\`${src}\`}</style>`, "Feature.tsx"), src);
+  }
+  // Ordinary JS strings, CSS comments, and ${...} interpolations in tagged templates stay clean.
+  assert.ok(!flags("icon-tile", `const ex = 'css\`${tile(".feature-icon", "#eef2ff")}\`';\n`, "Ex.tsx"));
+  assert.ok(!flags("icon-tile", `const B = css\`/* ${tile(".feature-icon", "#eef2ff")} */\`;\n`, "Ex.tsx"));
+  assert.ok(flags("icon-tile", `const B = css\`\n.feature-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; color: \${theme.color}; background: #eef2ff; }\n\`;\n`, "Ex.tsx"));
 });
 
 test("decorative-blob reads a blob shaped in one rule and colored in the next", () => {
