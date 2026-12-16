@@ -5040,6 +5040,15 @@ test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () =>
   assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" fullWidth />\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<VTextField placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
+  // #1765: also check Element Plus, Quasar, Ant Design Vue, Naive UI and PrimeVue.
+  for (const tag of ["el-input", "ElInput", "q-input", "QInput", "a-input", "AInput", "n-input", "NInput", "InputText"]) {
+    assert.deepStrictEqual(rulesFor(`<${tag} placeholder="Search orders" />\n`, "a.vue"), ["placeholder-label"], tag);
+    assert.deepStrictEqual(rulesFor(`<${tag} label="Search orders" placeholder="Search orders" />\n`, "a.vue"), [], tag);
+    assert.deepStrictEqual(rulesFor(`<${tag} aria-label="Search orders" placeholder="Search orders" />\n`, "a.vue"), [], tag);
+  }
+  assert.deepStrictEqual(rulesFor('<el-form-item label="Email"><el-input placeholder="you@example.com" /></el-form-item>\n', "a.vue"), []);
+  assert.deepStrictEqual(rulesFor('<el-form-item><el-input placeholder="you@example.com" /></el-form-item>\n', "a.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<q-input-extra placeholder="Search orders" />\n', "a.vue"), []);
   for (const [src, file] of [
     ['<TextField label="Email" placeholder="you@x.com" />\n', "a.tsx"],
     ['<TextField label={t("email")} placeholder="you@x.com" />\n', "a.tsx"],
