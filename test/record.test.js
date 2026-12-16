@@ -477,6 +477,27 @@ test("record --check passes when the wiring is kept, even moved to another file,
   });
 });
 
+test("record reads Phoenix templates without recording wiring inside their comments (issue #1766)", () => {
+  const template = "lib/shop_web/controllers/page_html/home.html.heex";
+  const src = `<section>
+  <%!--
+  <a href="/old-orders">Old orders</a>
+  --%>
+  <a href="/orders">Orders</a>
+</section>\n`;
+  withProject({ [template]: src }, (root) => {
+    const result = run(root, ["lib"]);
+    assert.strictEqual(result.status, 0, result.stderr);
+    const wiring = JSON.parse(fs.readFileSync(path.join(root, ".unslop-anything", "wiring.json"), "utf8"));
+    assert.deepStrictEqual(wiring.items, [
+      { kind: "file", value: template, file: template, line: 1 },
+      { kind: "link", value: "/orders", file: template, line: 5 },
+    ]);
+    const check = run(root, ["--check"]);
+    assert.strictEqual(check.status, 0, check.stderr);
+  });
+});
+
 test("record --check counts a deleted file and a duplicate that lost one copy", () => {
   withProject({ "a.html": '<a href="/x">1</a>\n<a href="/x">2</a>\n', "b.html": "<p>b</p>\n" }, (root) => {
     assert.strictEqual(run(root, []).status, 0);

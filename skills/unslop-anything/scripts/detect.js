@@ -42,6 +42,7 @@ const STACK_BY_EXT = {
   ".hbs": "web",
   ".handlebars": "web",
   ".ejs": "web",
+  ".heex": "web", // Phoenix templates, including .html.heex (issue #1766).
   ".htm": "web", // issue #416
   ".xml": "xml",
   ".css": "css",
@@ -439,6 +440,7 @@ const TEMPLATE_COMMENTS = [
   [[".twig", ".njk"], [["{#", "#}"]]],
   [[".hbs", ".handlebars"], [["{{!--", "--}}"], ["{{!", "}}"]]],
   [[".ejs", ".html.erb"], [["<%#", "%>"]]],
+  [[".heex"], [["<%!--", "--%>"]]],
 ];
 
 // Issue #1538: a template asset such as theme.scss.liquid, app.mjs.twig or style.css.njk holds CSS or JS,

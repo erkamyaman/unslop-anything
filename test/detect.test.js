@@ -3420,11 +3420,11 @@ test("Vue, Svelte and Astro slop is caught", () => {
   }
 });
 
-const TEMPLATE_FILES = ["page.blade.php", "page.html.erb", "page.twig", "page.njk", "page.liquid", "page.hbs", "page.handlebars", "page.ejs"];
+const TEMPLATE_FILES = ["page.blade.php", "page.html.erb", "page.twig", "page.njk", "page.liquid", "page.hbs", "page.handlebars", "page.ejs", "page.html.heex"];
 
 test("server-rendered templates are scanned as web", () => {
   const src = '<div class="bg-gradient-to-r from-purple-500 to-pink-500">x</div>\n';
-  for (const file of [...TEMPLATE_FILES, "PAGE.BLADE.PHP"]) {
+  for (const file of [...TEMPLATE_FILES, "PAGE.BLADE.PHP", "PAGE.HEEX"]) {
     const rules = scanSource(src, file).map((f) => f.rule);
     assert.ok(rules.includes("slop-gradient"), `${file} missing slop-gradient`);
   }
@@ -3443,6 +3443,7 @@ test("template comments are blanked like HTML comments (issue #472)", () => {
     ["page.handlebars", "{{! <p>Oops! Something went wrong</p> }}"],
     ["page.ejs", "<%# <p>Oops! Something went wrong</p> %>"],
     ["page.html.erb", "<%# <p>Oops! Something went wrong</p> %>"],
+    ["page.html.heex", "<%!--\n<p>Oops! Something went wrong</p>\n--%>"],
     ["page.liquid", "{% comment %}\n<p>Oops! Something went wrong</p>\n{% endcomment %}"],
     ["page.liquid", "{%- comment -%} <p>Oops! Something went wrong</p> {%- endcomment -%}"],
     ["page.liquid", "{% # <p>Oops! Something went wrong</p> %}"],
