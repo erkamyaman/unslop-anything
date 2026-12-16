@@ -5939,7 +5939,7 @@ const rules = [
       const hidden = /(?:^|\s)(?:opacity-0|hidden|invisible|translate-[xy]-(?!0(?:\.0+)?(?=\s|$))\S+|scale-(?!100\b)\S+|rotate-(?!0\b)\S+)(?=\s|$)/;
       // A hover reveal is as often a transform as an opacity: the card lifts (translate-y-0),
       // grows (scale-100) or straightens (rotate-0) back into place (#499).
-      const revealed = /(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?:(?:opacity-100|block|inline-block|flex|inline-flex|grid|inline-grid|visible|translate-[xy]-0(?:\.0+)?|scale-100|rotate-0)(?=\s|$)/;
+      const revealed = /(?:^|\s)(?:[\w./-]+:)*(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:(?:opacity-100|block|inline-block|flex|inline-flex|grid|inline-grid|visible|translate-[xy]-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\])|scale-100|rotate-0)(?=\s|$)/;
       // A class expression is read as one scope: the strings of a quoted attribute, or the whole
       // `{...}` expression, so `className={cn("opacity-0", "group-hover:opacity-100")}` and a template
       // literal `className={`opacity-0 group-hover:opacity-100`}` report too (#1423). Quotes are

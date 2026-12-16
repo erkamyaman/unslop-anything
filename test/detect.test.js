@@ -3520,6 +3520,9 @@ test("hover-only detects Tailwind hover reveals on mobile", () => {
     // One ternary branch still pairs with the cn() arguments around it.
     '<span className={cn("opacity-0", isOpen ? "group-hover:opacity-100" : "")}>Delete</span>',
     '<span className={isOpen ? "opacity-0 group-hover:opacity-100" : "opacity-100"}>Delete</span>',
+    // Stacked variants and arbitrary zero translate resets.
+    '<span className="opacity-0 md:hover:opacity-100">Delete</span>',
+    '<span className="translate-y-2 hover:translate-y-[0px]">Lift</span>',
   ];
 
   for (const src of samples) {
