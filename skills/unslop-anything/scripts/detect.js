@@ -304,6 +304,8 @@ function followsUrlOpen(text, i) {
 
 // Replace comments with spaces, keeping offsets and newlines, so rules never
 // match commented-out code. Strings are kept.
+const NESTED_COMMENT_STACKS = new Set(["swift", "kotlin", "dart"]);
+
 function blankComments(text, stack, file = "") {
   const out = text.split("");
   const blank = (from, to) => {
@@ -381,7 +383,18 @@ function blankComments(text, stack, file = "") {
       continue;
     }
     if (c === "/" && next === "*") {
-      const end = text.indexOf("*/", i + 2);
+      let end = text.indexOf("*/", i + 2);
+      // Swift, Kotlin and Dart nest block comments: a /* inside one needs its own */.
+      if (NESTED_COMMENT_STACKS.has(stack)) {
+        let depth = 1;
+        let k = i + 2;
+        end = -1;
+        while (k < text.length) {
+          if (text.startsWith("/*", k)) { depth++; k += 2; }
+          else if (text.startsWith("*/", k)) { if (--depth === 0) { end = k; break; } k += 2; }
+          else k++;
+        }
+      }
       const stop = end === -1 ? text.length : end + 2;
       blank(i, stop);
       i = stop;

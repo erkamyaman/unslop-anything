@@ -280,3 +280,15 @@ test("Dart raw strings hide their quotes from the literal and comment scanners",
   assert.strictEqual(blankComments("var a = r'hello'; // gone\n", "dart"), "var a = r'hello';        \n");
   assert.strictEqual(blankComments("var a = r'a\\'; // gone\n", "dart"), "var a = r'a\\';        \n");
 });
+
+test("Swift, Kotlin and Dart block comments nest, other stacks end at the first */", () => {
+  const nested = (call) => `/* outer /* inner */ ${call} */\n`;
+  assert.deepStrictEqual(rulesAt(nested('Text("Oops!")') + 'Text("Hi")\n', "a.swift", "oops-error"), []);
+  assert.deepStrictEqual(rulesAt(nested('Text(text = "Oops!")') + 'Text(text = "Hi")\n', "a.kt", "oops-error"), []);
+  assert.deepStrictEqual(rulesAt(nested('Text("Oops!")') + 'Text("Hi")\n', "a.dart", "oops-error"), []);
+  // The code after the closing */ is live and still reports.
+  assert.deepStrictEqual(rulesAt(nested('Text("Oops!")') + 'Text("Oops!")\n', "a.swift", "oops-error"), [2]);
+  assert.deepStrictEqual(rulesAt('/* a */ Text("Oops!")\n', "a.swift", "oops-error"), [1]);
+  // JSX does not nest: the first */ closes the comment.
+  assert.deepStrictEqual(rulesAt(nested('<p>Oops!</p>') + 'const a = <p>Oops!</p>;\n', "a.tsx", "oops-error"), [1, 2]);
+});
