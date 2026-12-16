@@ -4065,6 +4065,7 @@ test("clickable-div treats an Angular anchor with routerLink like one with href 
   // RouterLink sets href on the <a> at render time, so it is a real link.
   assert.deepStrictEqual(lines('<a routerLink="/settings" (click)="track()">Settings</a>\n'), []);
   assert.deepStrictEqual(lines(`<a [routerLink]="['/users', id]" (click)="track()">User</a>\n`), []);
+  assert.deepStrictEqual(lines(`<a [attr.href]="'/plans'" (click)="track()">Plans</a>\n`), []);
   // Only routerLink itself counts: routerLinkActive and data-routerLink do not set href.
   assert.deepStrictEqual(lines('<a routerLinkActive="active" (click)="go()">Go</a>\n'), [1]);
   assert.deepStrictEqual(lines('<a data-routerLink="/x" (click)="go()">Go</a>\n'), [1]);
