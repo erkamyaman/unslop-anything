@@ -10145,6 +10145,9 @@ test("status-dot reads antd's Badge status dot", () => {
   // MUI's variant="dot" and Chakra's boxSize={2} + full radius are the same dot.
   assert.deepStrictEqual(rulesFor('<Badge variant="dot" color="success" />\n'), ["status-dot"]);
   assert.deepStrictEqual(rulesFor('<Box boxSize={2} borderRadius="full" bg="green.500" />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: 1, borderRadius: "50%" }} />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: "1 / 1", borderRadius: "50%" }} />\n'), ["status-dot"]);
+  assert.deepStrictEqual(rulesFor('<Box sx={{ width: 8, aspectRatio: "2 / 1", borderRadius: "50%" }} />\n'), []);
   assert.deepStrictEqual(rulesFor("<Badge badgeContent={4} />\n"), []);
   assert.deepStrictEqual(rulesFor('<Box boxSize={10} borderRadius="full" bg="green.500" />\n'), []);
   // antd's own stylesheet spells the dot as a class.
