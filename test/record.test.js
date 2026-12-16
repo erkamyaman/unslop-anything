@@ -385,6 +385,14 @@ test("record reads native handlers, test tags and routes", () => {
     values('Form {\n    TextField("Email", text: $email)\n    SecureField("Password", text: $password)\n    TextField("Name", text: $viewModel.name)\n    Text(verbatim: name)\n    Label(text: title)\n    Button("Log in") { viewModel.logIn() }\n}\n', "LoginView.swift"),
     ["field email", "field password", "field viewModel.name", "handler action viewModel.logIn"],
   );
+  // a binding's dots stay on one line, and text: $x inside a string literal is not a field
+  assert.deepStrictEqual(
+    values('TextField("Search", text: $query\n    .animation())\nTextField("Zip", text: $form . zip)\nText("Bind it with text: $draft")\nText("\\(label) text: $note")\nlet raw = #"text: $raw"#\nlet doc = """\n    text: $multi\n    """\n', "SearchView.swift"),
+    ["field form.zip", "field query"],
+  );
+  const bindingStarted = process.cpuUsage();
+  for (const src of ["text: $a".repeat(100000), "text: $a" + " .b".repeat(200000), '"text: $x'.repeat(100000)]) extract(src, "a.swift");
+  assert.ok(cpuMs(bindingStarted) < 2000, "hostile SwiftUI bindings should not stall record");
   // a List's .onDelete and .onMove, by name or as a trailing closure; a plain declaration stays quiet (issue #1777)
   const listActions = "List {\n    ForEach(orders) { order in\n        Text(order.title)\n    }\n    .onDelete(perform: deleteOrders)\n    .onMove(perform: moveOrders)\n}\n.refreshable { await viewModel.reload() }\nForEach(items) { Text($0.name) }\n  .onDelete { viewModel.delete(at: $0) }\n  .onMove { from, to in viewModel.move(from: from, to: to) }\nForEach(drafts) { Text($0.title) }\n  .onDelete { offsets in drafts.remove(atOffsets: offsets) }\n  .onDelete(perform: { [weak store] offsets in store?.purge(offsets) })\n  .onMove { (\n    from: IndexSet,\n    to: Int\n  ) in\n    store.reorder(from, to)\n  }\nlet onDelete = settings.canDelete\n";
   assert.deepStrictEqual(values(listActions, "OrdersView.swift"), ["handler onDelete deleteOrders", "handler onDelete drafts.remove", "handler onDelete store.purge", "handler onDelete viewModel.delete", "handler onMove moveOrders", "handler onMove store.reorder", "handler onMove viewModel.move", "handler refreshable viewModel.reload"]);

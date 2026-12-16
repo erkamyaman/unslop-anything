@@ -369,8 +369,19 @@ function extract(text, file) {
       // by method name: #selector(self.logIn) and #selector(resetPassword(_:)) record logIn and resetPassword
       each(/\baction\s*:\s*#selector\s*\(\s*(?:[A-Za-z_]\w*\s*\.\s*)*([A-Za-z_]\w*)/, (m) => add("handler", `action ${m[1]}`, m.index));
       // #1802: TextField and SecureField bind their value as text: $email, as v-model does on the web;
-      // a text: argument with no $ binding is a plain value, not a field
-      each(/\btext\s*:\s*\$([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)/, (m) => add("field", m[1].replace(/\s+/g, ""), m.index));
+      // a text: argument with no $ binding is a plain value, not a field. Dots stay on one line, so
+      // $query followed by a .padding() modifier on the next line is not query.padding, and a
+      // text: $x inside a string literal is not read.
+      if (/\btext\s*:\s*\$/.test(code)) {
+        const inString = new Uint8Array(code.length);
+        for (const lit of stringLiterals(code, "swift")) {
+          const end = lit.closed ? lit.from + lit.contents.length + (lit.from - lit.start) : lit.from + lit.contents.length;
+          inString.fill(1, lit.start, end);
+        }
+        each(/\btext\s*:\s*\$([A-Za-z_]\w*(?:[ \t]*\.[ \t]*[A-Za-z_]\w*)*)/, (m) => {
+          if (!inString[m.index]) add("field", m[1].replace(/[ \t]+/g, ""), m.index);
+        });
+      }
       let ends;
       // #1777: a List's .onDelete and .onMove (swipe to delete, drag to reorder) take the action
       // as perform: name or a trailing closure, whose parameters (`offsets in`) are skipped
