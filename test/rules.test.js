@@ -735,6 +735,9 @@ test("edge-stripe reads a stripe in a js file's style block and styled template 
   // The same rule in a .css file reports; a <style> block and a styled-components template did not.
   assert.ok(flags("edge-stripe", '<style>.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }</style>', "A.tsx"));
   assert.ok(flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #8b5cf6; border-radius: 8px; }`;", "A.tsx"));
+  assert.ok(flags("edge-stripe", "const A = styled.div`border-left: 4px solid #6366f1; border-radius: 12px; padding: 1.5rem;`;", "A.tsx"));
+  assert.ok(!flags("edge-stripe", "const A = styled.div`border-left: 4px solid #888; border-radius: 12px; padding: 1.5rem;`;", "A.tsx"));
+  assert.ok(!flags("edge-stripe", "const A = styled.div`border-left: 4px solid #6366f1; padding: 1.5rem;`;", "A.tsx"));
   // A neutral color stays quiet in both, and the css file still reports.
   assert.ok(!flags("edge-stripe", "const A = styled.div`.a { border-left: 4px solid #888; border-radius: 8px; }`;", "A.tsx"));
   assert.ok(flags("edge-stripe", ".a { border-left: 4px solid #8b5cf6; border-radius: 8px; }", "a.css"));

@@ -9324,7 +9324,10 @@ const rules = [
               text: m[1],
               offset: m.index + m[0].indexOf(">") + 1,
             })),
-            ...(hasCssTemplates ? [...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({ text: m[1], offset: m.index + m[0].indexOf("`") + 1 })) : []),
+            ...(hasCssTemplates ? [...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({
+              text: `styled-template {${m[1]}}`,
+              offset: m.index + m[0].indexOf("`") - "styled-template {".length + 1,
+            })) : []),
           ];
       const sheets = jsSheets ?? stylesheets(code, stack);
       for (const sheet of sheets) {
