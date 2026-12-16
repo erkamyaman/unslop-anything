@@ -6850,13 +6850,12 @@ const rules = [
         const collectTagged = (from, to, depth) => {
           const delimiters = /["'`/]/g;
           delimiters.lastIndex = from;
-          let token;
-          while ((token = delimiters.exec(code)) && token.index < to) {
+          for (let token; (token = delimiters.exec(code)) !== null && token.index < to; ) {
             const start = token.index;
             if (token[0] !== "`") {
               const lineEnd = code.indexOf("\n", start);
               const stop = token[0] === "/" || lineEnd === -1 || lineEnd > to ? to : lineEnd;
-              const end = token[0] === "/" && isRegexStart(code, start)
+              const end = token[0] === "/" && regexInExpression(code, start)
                 ? skipRegex(code, start)
                 : skipExpressionLiteral(code, start, stop);
               if (end > start) delimiters.lastIndex = end;
@@ -6870,9 +6869,9 @@ const rules = [
               isStyledSuffix(prefix.slice(m.index + m[0].length).trimEnd()));
             if (tagged) {
               blobSheets.push({ text: `{${template.text}}`, offset: start, syntheticBrace: true });
-              if (depth < 8) {
-                for (const [open, close] of template.interpolations) collectTagged(open, close, depth + 1);
-              }
+            }
+            if (depth < 8) {
+              for (const [open, close] of template.interpolations) collectTagged(open, close, depth + 1);
             }
           }
         };

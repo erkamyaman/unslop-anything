@@ -12893,6 +12893,14 @@ const title = "Hero";
     lines(`const B = styled.div.attrs({ "aria-hidden": true })<{ $hue: string }>\`\n  position: \${\`absolute\`};\n  position: absolute;\n  border-radius: 50%;\n  filter: blur(80px);\n  background: #7c3aed;\n\`;\n`, "Blob.tsx"),
     [2],
   );
+  assert.deepStrictEqual(
+    lines(`const hasTick = (s: string) => /\`/.test(s);\nconst B = styled.div\`\n  position: absolute;\n  border-radius: 50%;\n  filter: blur(80px);\n  background: #7c3aed;\n\`;\n`, "RegexBefore.tsx"),
+    [3],
+  );
+  assert.deepStrictEqual(
+    lines(`const cls = \`hero \${css\`\n  position: absolute;\n  border-radius: 50%;\n  filter: blur(80px);\n  background: #7c3aed;\n\`}\`;\n`, "NestedCss.tsx"),
+    [2],
+  );
   // A Tailwind @apply line is the same class list as a class string (issue #1570).
   const applyBlob = (classes) => `.hero-glow {\n  @apply ${classes};\n}\n`;
   assert.deepStrictEqual(
