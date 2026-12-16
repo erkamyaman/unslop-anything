@@ -5755,7 +5755,7 @@ const rules = [
       }
       const re = {
         js: /(?<![\w$-])(["']?)allowFontScaling\1\s*[=:]\s*\{?\s*false|(?<![\w$-])(["']?)maxFontSizeMultiplier\2\s*[=:]\s*\{?\s*1(?:\.0+)?(?![\d.])|(?:-webkit-)?text-size-adjust\s*:\s*none\b|(?<![\w$-])["']?(?:WebkitTextSizeAdjust|textSizeAdjust|-webkit-text-size-adjust|text-size-adjust)["']?\s*:\s*["'`]none["'`]/i,
-        dart: /textScaleFactor:\s*1(?:\.0+)?(?![\d.])|MediaQuery\.withNoTextScaling\s*\(|TextScaler\.noScaling|textScaler:\s*(?:const\s+)?TextScaler\.linear\(\s*1(?:\.0)?\s*\)/,
+        dart: /textScaleFactor:\s*1(?:\.0+)?(?![\d.])|MediaQuery\.withNoTextScaling\s*\(|TextScaler\.noScaling|textScaler:\s*(?:const\s+)?TextScaler\.linear\(\s*1(?:\.0+)?\s*\)/,
         // Issue #460: styles set the same size through <item name="android:textSize">12dp</item>.
         xml: /android:textSize(?:=["']|["'][^<>]{0,200}>\s*)\d+(?:\.\d+)?(?:dp|px|dip|pt|mm|in)\s*["'<]/,
         // Issue #554: Kotlin pins text size with fontScale = 1f, .dp.toSp(), and

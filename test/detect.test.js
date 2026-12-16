@@ -12301,6 +12301,7 @@ test("fixed-text-size catches Flutter textScaleFactor and TextScaler.linear at 1
     "final a = Text('Hi', textScaleFactor: 1.0);\n",
     "final b = Text('Hi', textScaleFactor: 1);\n",
     "final c = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0));\n",
+    "final f = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.00));\n",
   ]) assert.deepStrictEqual(lines(src), [1], src);
   for (const src of [
     "final d = Text('Hi', textScaleFactor: 1.5);\n",
