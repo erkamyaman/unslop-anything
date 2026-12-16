@@ -461,6 +461,29 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
   assert.ok(Date.now() - started < 2000, "hostile form tags should not stall record");
 });
 
+test("record reads Android click attributes, not examples in layout text (issue #1776)", () => {
+  const file = "res/layout/activity_help.xml";
+  const xml = `<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <Button android:onClick="openHelp" />
+    <Button android:onClick="@{viewModel::onSupport}" />
+    <Button android:onClick='&#64;&#x7b;viewModel::onSupport&#125;' />
+    <TextView android:contentDescription="Example: android:onClick='@{viewModel::example}'" />
+  </layout>`;
+
+  withProject({ [file]: xml }, (root) => {
+    const result = run(root, ["."]);
+    assert.strictEqual(result.status, 0, result.stderr);
+    const record = JSON.parse(fs.readFileSync(path.join(root, ".unslop-anything/wiring.json"), "utf8"));
+    assert.deepStrictEqual(record.items.filter((item) => item.kind === "handler").map((item) => item.value).sort(), [
+      "android:onClick openHelp", "android:onClick viewModel::onSupport", "android:onClick viewModel::onSupport",
+    ]);
+
+    fs.writeFileSync(path.join(root, file), xml.replace(/Example: [^"]+/, "Example of a click listener"));
+    const check = run(root, ["--check", "."]);
+    assert.strictEqual(check.status, 0, check.stdout + check.stderr);
+  });
+});
+
 test("record skips comments and interpolated values", () => {
   assert.deepStrictEqual(values('// <a href="/old">x</a>\n<a href={`/u/${id}`}>u</a>\n', "a.tsx"), []);
   // A Liquid JS or CSS asset keeps its comments too (issue #1538)

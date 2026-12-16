@@ -524,33 +524,45 @@ function extract(text, file) {
     }
   }
 
-  // #1636: an Android XML layout declares its view ids (@+id/x or @id/x) and android:onClick methods;
-  // an id that is only referenced, like layout_constraintTop_toBottomOf="@id/x", is not a declaration
+  // #1636, #1776: Android IDs and click handlers belong to actual XML start-tag attributes,
+  // not references or example text inside another attribute.
   if (stack === "xml") {
-    each(/(?<![\w:.-])android:id\s*=\s*["']@\+?id\/([\w.]+)["']/, (m) => add("id", m[1], m.index));
-    // #1776: data binding names a method reference or the single call inside a listener lambda.
-    each(/(?<![\w:.-])android:onClick\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/, (m) => {
-      const value = m[1] ?? m[2];
-      let handler = /^[A-Za-z_]\w*$/.test(value) ? value : null;
-      if (value.startsWith("@{") && value.endsWith("}")) {
-        const body = value.slice(2, -1)
-          .replace(/&(?:quot|apos);|&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (entity, hex, dec) => {
-            if (entity === "&quot;") return '"';
-            if (entity === "&apos;") return "'";
-            const point = Number.parseInt(hex ?? dec, hex ? 16 : 10);
-            return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
-              ? String.fromCodePoint(point) : entity;
-          })
-          .trim();
-        const ref = /^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*::\s*([A-Za-z_$][\w$]*)$/.exec(body);
-        if (ref) handler = `${ref[1]}::${ref[2]}`;
-        else {
-          const call = /^(?:\([\w$,\s]*\)|[A-Za-z_$][\w$]*)\s*-(?:>|&gt;)\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/.exec(body);
-          if (call && closeParen(body, call[0].length - 1) === body.length) handler = call[1];
+    const tags = /<[A-Za-z_:][\w:.-]*(?=[\s/>])/g;
+    const attrs = /\s+([^\s"'<>/=]+)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/dy;
+    const entities = { amp: "&", apos: "'", gt: ">", lt: "<", quot: '"' };
+    const decodeXml = (value) => value.replace(/&(amp|apos|gt|lt|quot);|&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (entity, name, hex, dec) => {
+      if (name) return entities[name];
+      const point = Number.parseInt(hex ?? dec, hex ? 16 : 10);
+      return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+        ? String.fromCodePoint(point) : entity;
+    });
+
+    for (let tag; (tag = tags.exec(code)); ) {
+      attrs.lastIndex = tags.lastIndex;
+      for (let attr; (attr = attrs.exec(code)); ) {
+        tags.lastIndex = attrs.lastIndex;
+        const name = attr[1];
+        const raw = attr[2] ?? attr[3];
+        const index = attr.indices[1][0];
+        if (name === "android:id") {
+          const id = /^@\+?id\/([\w.]+)$/.exec(raw);
+          if (id) add("id", id[1], index);
+        } else if (name === "android:onClick") {
+          let handler = /^[A-Za-z_]\w*$/.test(raw) ? raw : null;
+          const value = decodeXml(raw);
+          if (value.startsWith("@{") && value.endsWith("}")) {
+            const body = value.slice(2, -1).trim();
+            const ref = /^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*::\s*([A-Za-z_$][\w$]*)$/.exec(body);
+            if (ref) handler = `${ref[1]}::${ref[2]}`;
+            else {
+              const call = /^(?:\([\w$,\s]*\)|[A-Za-z_$][\w$]*)\s*->\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/.exec(body);
+              if (call && closeParen(body, call[0].length - 1) === body.length) handler = call[1];
+            }
+          }
+          if (handler) add("handler", `android:onClick ${handler}`, index);
         }
       }
-      if (handler) add("handler", `android:onClick ${handler}`, m.index);
-    });
+    }
   }
 
   // <Route path="..."> and React Navigation's <Stack.Screen name="..."> for any navigator (issue #1632)
