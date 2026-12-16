@@ -6820,7 +6820,19 @@ const rules = [
       }
       // Plain CSS (#574): position absolute/fixed, full radius, filter:blur >= 40px,
       // and a non-gray background. backdrop-filter is glass-everywhere.
-      for (const sheet of stylesheets(code, stack)) {
+      const blobSheets = stack === "js" ? [
+        ...[...matches(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, code)].map((m) => {
+          const template = /^\s*\{\s*`([\s\S]*)`\s*\}\s*$/.exec(m[1]);
+          return template ? {
+            text: template[1], offset: m.index + m[0].indexOf(">") + 1 + m[1].indexOf("`") + 1,
+          } : { text: m[1], offset: m.index + m[0].indexOf(">") + 1 };
+        }),
+        ...[...matches(/(?<![\w$.])(?:css|styled(?:\.[\w$]+|\([^()\n]*\)))\s*`([^`]*)`/g, code)].map((m) => ({
+          text: `styled-template {${m[1]}}`,
+          offset: m.index + m[0].indexOf("`") + 1 - "styled-template {".length,
+        })),
+      ] : stylesheets(code, stack);
+      for (const sheet of blobSheets) {
         for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
           if (cssBlob(m[1])) hits.push(sheet.offset + m.index + m[0].length - m[0].trimStart().length);
         }

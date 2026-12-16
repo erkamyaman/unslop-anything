@@ -12824,6 +12824,10 @@ test("decorative-blob flags plain CSS blobs in stylesheets and style blocks (iss
 }
 `;
   assert.deepStrictEqual(blob(cssBlob, "hero.css"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(`<style jsx>{\`\n${cssBlob}\`}</style>`, "Hero.tsx"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(`const Blob = styled.div\`\n${cssBlob.slice(cssBlob.indexOf("{") + 1, cssBlob.lastIndexOf("}"))}\`;`, "Blob.tsx"), ["decorative-blob"]);
+  assert.deepStrictEqual(blob(`<style jsx>{\`\n${cssBlob.replace("#7c3aed", "#e5e7eb")}\`}</style>`, "Hero.tsx"), []);
+  assert.deepStrictEqual(blob(`<style jsx>{\`\n${cssBlob.replace("filter: blur", "backdrop-filter: blur")}\`}</style>`, "Hero.tsx"), []);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "3rem"), "hero.css"), ["decorative-blob"]);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "2rem"), "hero.css"), []);
   assert.deepStrictEqual(blob(cssBlob.replace("80px", "var(--blur-3xl)"), "hero.css"), ["decorative-blob"]);
