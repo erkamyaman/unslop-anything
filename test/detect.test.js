@@ -13192,6 +13192,7 @@ test("invented-stat reads a statistic passed as a JSX prop on a stat component (
   assert.deepStrictEqual(lines('<StatCard title={`value="12K"`} value={stats.users} />\n'), []);
   // The data literal still reports once, not twice.
   assert.deepStrictEqual(lines('const stats = [{ value: "12K", label: "Active users" }];\n'), [1]);
+  assert.deepStrictEqual(lines('const stats = [{ "value": "12K" },\n  { \'stat\': `98%` }];\n'), [1, 2]);
 });
 
 test("invented-stat counts billions written with B, like 1.2B and $4.5B (issue #825)", () => {

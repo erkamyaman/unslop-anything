@@ -8659,7 +8659,7 @@ const rules = [
       // A UIKit or View-based Android screen shows its stat through a label's
       // text, like statLabel.text = "12K", which no other branch reads.
       const re = new RegExp(
-        String.raw`>\s*${stat}\s*<|\bText\(\s*(?:text\s*=\s*)?["']${stat}["']|\b(?:value|stat|metric|count|total|number|figure)\s*:\s*["']${stat}["']|\.text\s*=\s*["']${stat}["']`,
+        String.raw`>\s*${stat}\s*<|\bText\(\s*(?:text\s*=\s*)?["']${stat}["']|(?<![\w$-])(["']?)(?:value|stat|metric|count|total|number|figure)\1\s*:\s*(["'\`])${stat}\2|\.text\s*=\s*["']${stat}["']`,
         "g",
       );
       const hits = [];
