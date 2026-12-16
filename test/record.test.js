@@ -57,6 +57,20 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   assert.deepStrictEqual(values("<template><input :name=\"'email'\" /><select v-bind:name=\"'plan'\"></select></template>\n", "Form.vue"), ["field email", "field plan"]);
   assert.deepStrictEqual(values('<template><Input v-model:value="email" /><Input v-model:modelValue.trim="name" /></template>\n', "Form.vue"), ["field email", "field name"]);
   assert.deepStrictEqual(values('<template><button :data-testid="\'save\'" /><span v-bind:data-cy="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
+  // data-qa and data-e2e are test ids too, quoted, bound and unquoted (issue #1806)
+  assert.deepStrictEqual(
+    values('<button data-qa="pay-button">Pay</button>\n<a data-e2e="back-link">Back</a>\n<span data-testid="total">0</span>\n', "Checkout.tsx"),
+    ["testid back-link", "testid pay-button", "testid total"],
+  );
+  assert.deepStrictEqual(
+    values('<button data-qa="subscribe">Subscribe</button>\n<input data-e2e="email" />\n', "index.html"),
+    ["testid email", "testid subscribe"],
+  );
+  assert.deepStrictEqual(values('<template><button :data-qa="\'save\'" /><span v-bind:data-e2e="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
+  assert.deepStrictEqual(values("<button data-qa=pay>Pay</button>\n<input data-e2e=email>\n", "index.html"), ["testid email", "testid pay"]);
+  // a longer or prefixed name is a different attribute, not a test id
+  assert.deepStrictEqual(values('<a data-qa-extra="x" x-data-qa="y" data-e2e-extra="z">x</a>\n', "a.tsx"), []);
+  assert.deepStrictEqual(values("<a data-qa-extra=x x-data-e2e=y>x</a>\n", "index.html"), []);
   // unquoted attribute values (issue #1622)
   assert.deepStrictEqual(
     values('<a href=/orders>Orders</a>\n<form action=/login>\n  <input name=email id=email>\n  <button data-testid=save>Save</button>\n</form>\n', "index.html"),

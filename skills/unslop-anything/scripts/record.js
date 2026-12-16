@@ -440,8 +440,8 @@ function extract(text, file) {
     });
   }
 
-  each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|testID|testId)\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("testid", m[1], m.index));
-  each(/(?<![\w-])(?:v-bind:|:)(?:data-testid|data-test-id|data-test|data-cy|testID|testId)\s*=\s*(?:"\s*'([^'\n]+)'\s*"|'\s*"([^"\n]+)"\s*')/, (m) => add("testid", m[1] ?? m[2], m.index));
+  each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|data-qa|data-e2e|testID|testId)\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("testid", m[1], m.index));
+  each(/(?<![\w-])(?:v-bind:|:)(?:data-testid|data-test-id|data-test|data-cy|data-qa|data-e2e|testID|testId)\s*=\s*(?:"\s*'([^'\n]+)'\s*"|'\s*"([^"\n]+)"\s*')/, (m) => add("testid", m[1] ?? m[2], m.index));
   each(/\b(?:accessibilityIdentifier|testTag)\s*(?:\(\s*"([^"]+)"|=\s*"([^"]+)")/, (m) => add("testid", m[1] ?? m[2], m.index));
   each(/\b(?:Key|ValueKey)\(\s*["']([^"']+)["']\s*\)/, (m) => add("testid", m[1], m.index));
   // #1770: in Dart, a typed key, ValueKey<String>('password'), names the same test id; a trailing comma is allowed.
@@ -464,7 +464,7 @@ function extract(text, file) {
   if (stack === "web") {
     // no prototype, so `constructor=x` or `toString=x` is not read as a kind
     const kinds = Object.assign(Object.create(null), { href: "link", action: "link", formaction: "link", id: "id" });
-    for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "testid"]) kinds[name] = "testid";
+    for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa", "data-e2e", "testid"]) kinds[name] = "testid";
     const fieldTags = new Set(["input", "select", "textarea"]);
     const noClose = {};
     let ends;
