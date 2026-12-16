@@ -9526,7 +9526,7 @@ const rules = [
       // The physical offsets and corner radii are the same tell as the
       // margins (reference/rtl.md); the logical inset-inline-*, inset and
       // border-start-start-radius forms do not match (issue #1033).
-      const physicalCss = /(?<![\w-])(?:(?:margin|padding|border)-(?:left|right)\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/;
+      const physicalCss = /(?<![\w-])(?:(?:(?:scroll-)?(?:margin|padding)|border)-(?:left|right)\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/;
       const sheets = stylesheets(code, stack);
       for (const sheet of sheets) {
         const hit = physicalCss.exec(sheet.text);
@@ -9538,7 +9538,7 @@ const rules = [
       // A React inline style object is neither a class string nor a stylesheet (issue #1198):
       // style={{ marginLeft: 16 }}, paddingRight, left: 0 and textAlign: "left". The logical
       // keys (marginInlineStart, insetInlineStart, textAlign: "start") do not match.
-      const styleKey = /(?<![\w$.-])(["']?)(?:marginLeft|marginRight|paddingLeft|paddingRight|left|right|border(?:Left|Right)\w*|borderTop(?:Left|Right)Radius|borderBottom(?:Left|Right)Radius)\1\s*:|(?<![\w$.-])(["']?)(?:textAlign|float)\2\s*:\s*(["'`])(?:left|right)\3/;
+      const styleKey = /(?<![\w$.-])(["']?)(?:(?:margin|padding|scroll(?:Margin|Padding))(?:Left|Right)|left|right|border(?:Left|Right)\w*|borderTop(?:Left|Right)Radius|borderBottom(?:Left|Right)Radius)\1\s*:|(?<![\w$.-])(["']?)(?:textAlign|float)\2\s*:\s*(["'`])(?:left|right)\3/;
       // A style object inside one already read was read with it, so it is skipped: an
       // unclosed object runs to the end of the file, and reading it again per match is quadratic.
       let readTo = -1;

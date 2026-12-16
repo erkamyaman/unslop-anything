@@ -853,6 +853,9 @@ test("rtl-physical flags left, right and the corner radii in CSS on a right-to-l
   assert.deepStrictEqual(rtl(".card { border-top-right-radius: 8px; }"), [3]);
   assert.deepStrictEqual(rtl(".card { border-bottom-left-radius: 8px; }"), [3]);
   assert.deepStrictEqual(rtl(".card { border-bottom-right-radius: 8px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { scroll-margin-left: 16px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { scroll-padding-right: 16px; }"), [3]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<div dir="rtl" style={{ scrollMarginLeft: 16 }} />\n', "Card.tsx"), [1]);
   // The logical forms are what the guide asks for.
   assert.deepStrictEqual(rtl(".close { inset-inline-start: 0; inset-inline-end: 0; }"), []);
   assert.deepStrictEqual(rtl(".overlay { inset: 0; }"), []);
