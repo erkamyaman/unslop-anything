@@ -336,6 +336,37 @@ test("record keeps static Angular route destinations separate from settings (iss
   });
 });
 
+test("record recognizes aliased Angular Routes imports, not settings types (issue #1801)", () => {
+  const file = "feature.ts";
+  const source = [
+    'import type { Routes as AngularRoutes } from "@angular/router";',
+    'import { provideRouter, type Routes as ChildRoutes } from "@angular/router";',
+    'import type { Routes as SettingsRoutes } from "./settings";',
+    'const redirects: AngularRoutes = [{ path: "", redirectTo: "/orders" }];',
+    'const childRedirects: ChildRoutes = [{ path: "old", redirectTo: "/details" }];',
+    'const settings: SettingsRoutes = [{ redirectTo: "/settings-help" }];',
+    'provideRouter(redirects);',
+  ].join("\n");
+  const settings = [
+    'import type { Routes as AngularRoutes } from "./preferences";',
+    'const routes: AngularRoutes = [{ redirectTo: "/preferences-help" }];',
+  ].join("\n");
+
+  withProject({ [file]: source, "settings.routes.ts": settings }, (root) => {
+    const result = run(root, ["."]);
+    assert.strictEqual(result.status, 0, result.stderr);
+    const record = JSON.parse(fs.readFileSync(path.join(root, ".unslop-anything/wiring.json"), "utf8"));
+    assert.deepStrictEqual(record.items.filter((item) => item.kind === "link").map((item) => item.value).sort(), [
+      "/details", "/orders",
+    ]);
+
+    fs.writeFileSync(path.join(root, file), source.replace('"/orders"', '"/current-orders"'));
+    const check = run(root, ["--check", ".", "--json"]);
+    assert.strictEqual(check.status, 2, check.stdout + check.stderr);
+    assert.deepStrictEqual(JSON.parse(check.stdout).missing.map((item) => item.value), ["/orders"]);
+  });
+});
+
 test("record keeps Angular redirects after division following a member or a newline (issue #1801)", () => {
   const routes = 'const routes = [{ path: "", redirectTo: "/orders" }];';
   for (const ratio of ['const ratio = totals.return / count; ', 'const ratio = total\n / count; ']) {

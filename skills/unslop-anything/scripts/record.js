@@ -235,9 +235,22 @@ function angularRedirects(code, file, add) {
 
   const angularSource = /(?:^|[./\\-])(?:routes|routing)(?:\.module)?\.[cm]?[jt]sx?$/.test(file)
     || literals.some((lit) => lit.contents === "@angular/router");
+  // A local alias counts only if it imports Angular's Routes, not an application type.
+  const routesTypes = new Set(["Routes"]);
+  for (const m of code.matchAll(/\bimport\s+(?:type\s+)?\{([^{}]*)\}\s*from\s*(["'])@angular\/router\2/dg)) {
+    if (!literalStarts.has(m.indices[2][0] + 1)) continue;
+    for (const specifier of m[1].split(",")) {
+      const alias = /^\s*(?:type\s+)?Routes\s+as\s+([A-Za-z_$][\w$]*)\s*$/.exec(specifier);
+      if (alias) routesTypes.add(alias[1]);
+    }
+  }
+
   const routeArrays = new Set();
-  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::\s*(Routes|Route\s*\[\s*\]))?\s*=\s*(\[)/dg)) {
-    if (m[2] || (angularSource && /^(?:routes|[\w$]+Routes)$/.test(m[1]))) routeArrays.add(m.indices[3][0]);
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::\s*([A-Za-z_$][\w$]*(?:\s*\[\s*\])?))?\s*=\s*(\[)/dg)) {
+    const type = m[2];
+    const isRoutes = type ? routesTypes.has(type) || /^Route\s*\[\s*\]$/.test(type)
+      : angularSource && /^(?:routes|[\w$]+Routes)$/.test(m[1]);
+    if (isRoutes) routeArrays.add(m.indices[3][0]);
   }
   if (angularSource) {
     for (const m of code.matchAll(/(?<![\w$.])(?:provideRouter|RouterModule\s*\.\s*for(?:Root|Child))\s*\(\s*(\[)/dg)) {
