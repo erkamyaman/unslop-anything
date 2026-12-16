@@ -73,7 +73,7 @@ function callee(expression) {
   while (/^if\s*\(/.test(body)) {
     const end = closeParen(body, body.indexOf("("));
     if (end === -1) break;
-    body = body.slice(end).replace(/^\s*(?:\{\s*)?/, "").replace(/^return(?:@[A-Za-z_$][\w$]*)?\s*;\s*/, "").replace(/^(?:await|return|void)\s+/, "");
+    body = body.slice(end).replace(/^\s*(?:\{\s*)?/, "").replace(/^return(?:@[A-Za-z_$][\w$]*)?\s*(?:;|\r?\n)\s*/, "").replace(/^(?:await|return|void)\s+/, "");
   }
   // #1412: a Kotlin method reference keeps its method, vm::save and ::logOut
   const ref = /^((?:[A-Za-z_$][\w$.]*)?::[A-Za-z_$][\w$]*)/.exec(body);
@@ -400,13 +400,21 @@ function extract(text, file) {
       }
       const text = masked.join("");
       const ends = braceEnds(text);
-      const listener = /\.\s*(setOnClickListener|setOnLongClickListener|setOnCheckedChangeListener)\s*(?=[{(])/g;
+      const listener = /\.\s*(setOnClickListener|setOnLongClickListener|setOnCheckedChangeListener)\s*(?=[{(]|[A-Za-z_]\w*@\s*\{)/g;
       for (let m; (m = listener.exec(text)); ) {
         const at = m.index + m[0].length;
         let open = at;
+        const label = /^[A-Za-z_]\w*@\s*(?=\{)/.exec(text.slice(at, at + 200));
+        if (label) open += label[0].length;
         if (text[at] === "(") {
-          const lambda = /^\(\s*(?:[A-Z][\w.]*\s*)?(?=\{)/.exec(text.slice(at, at + 200));
+          const lambda = /^\(\s*(?:(?:[A-Za-z_]\w*\.)*(?:OnClickListener|OnLongClickListener|OnCheckedChangeListener)\s*(?:\(\s*)?)?(?=\{)/.exec(text.slice(at, at + 200));
           if (lambda) open = at + lambda[0].length;
+          else {
+            const close = closeParen(text, at);
+            if (close !== -1 && /^\s*\{/.test(text.slice(close, close + 200))) {
+              open = close + text.slice(close).search(/\S/);
+            }
+          }
         }
         let value;
         if (text[open] === "{") {

@@ -362,6 +362,15 @@ test("record reads native handlers, test tags and routes", () => {
     values("binding.alerts.setOnCheckedChangeListener { _, isChecked -> viewModel.setAlerts(isChecked) }\nbinding.darkMode.setOnCheckedChangeListener(::onDarkModeChanged)\nbinding.disabled.setOnCheckedChangeListener(null)\n", "SettingsActivity.kt"),
     ["handler setOnCheckedChangeListener ::onDarkModeChanged", "handler setOnCheckedChangeListener viewModel.setAlerts"],
   );
+  for (const source of [
+    "binding.a.setOnCheckedChangeListener(android.widget.CompoundButton.OnCheckedChangeListener({ _, checked -> viewModel.setAlerts(checked) }))",
+    "binding.b.setOnCheckedChangeListener() { _, checked -> viewModel.setAlerts(checked) }",
+    "binding.c.setOnCheckedChangeListener(CompoundButton.OnCheckedChangeListener({ _, checked -> viewModel.setAlerts(checked) }))",
+    "binding.d.setOnCheckedChangeListener label@{ _, checked -> viewModel.setAlerts(checked) }",
+    "binding.e.setOnCheckedChangeListener { _, checked -> if (!checked) return@setOnCheckedChangeListener\n viewModel.setAlerts(checked) }",
+  ]) {
+    assert.deepStrictEqual(values(source, "SettingsActivity.kt"), ["handler setOnCheckedChangeListener viewModel.setAlerts"], source);
+  }
   const viewsStarted = process.cpuUsage();
   for (const src of [".setOnClickListener {".repeat(100000), ".setOnClickListener(".repeat(100000), ".setOnLongClickListener { " + "a -> ".repeat(100000)]) extract(src, "a.kt");
   const viewsCpu = process.cpuUsage(viewsStarted);
