@@ -387,11 +387,16 @@ test("record reads native handlers, test tags and routes", () => {
   );
   // a binding's dots stay on one line, and text: $x inside a string literal is not a field
   assert.deepStrictEqual(
-    values('TextField("Search", text: $query\n    .animation())\nTextField("Zip", text: $form . zip)\nText("Bind it with text: $draft")\nText("\\(label) text: $note")\nlet raw = #"text: $raw"#\nlet doc = """\n    text: $multi\n    """\n', "SearchView.swift"),
+    values('TextField("Search", text: $query\n    .animation())\nTextField("Zip", text: $form . zip)\nText("TextField(\\"x\\", text: $draft)")\nText("\\(label) TextField(text: $note)")\nlet raw = #"TextField(text: $raw)"#\nlet doc = """\n    TextField(text: $multi)\n    """\n', "SearchView.swift"),
     ["field form.zip", "field query"],
   );
+  // only a text input's own text: is a field; names may be Unicode and keep their subscript
+  assert.deepStrictEqual(
+    values('saveDraft(text: $draft)\nTextField("Café", text: $café)\nTextField("名前", text: $名前)\nTextField("Name", text: $names[0])\nTextField("Name", text: $rows[i].title)\nTextEditor(text: $notes)\nList { }.searchable(text: $query)\n', "FormView.swift"),
+    ["field café", "field names[0]", "field notes", "field query", "field rows[i].title", "field 名前"],
+  );
   const bindingStarted = process.cpuUsage();
-  for (const src of ["text: $a".repeat(100000), "text: $a" + " .b".repeat(200000), '"text: $x'.repeat(100000)]) extract(src, "a.swift");
+  for (const src of ["TextField(text: $a".repeat(100000), "TextField(text: $a" + " .b".repeat(200000), '"TextField(text: $x'.repeat(100000), "TextField(".repeat(100000) + "text: $a", "TextField(text: $a" + "[0]".repeat(200000)]) extract(src, "a.swift");
   assert.ok(cpuMs(bindingStarted) < 2000, "hostile SwiftUI bindings should not stall record");
   // a List's .onDelete and .onMove, by name or as a trailing closure; a plain declaration stays quiet (issue #1777)
   const listActions = "List {\n    ForEach(orders) { order in\n        Text(order.title)\n    }\n    .onDelete(perform: deleteOrders)\n    .onMove(perform: moveOrders)\n}\n.refreshable { await viewModel.reload() }\nForEach(items) { Text($0.name) }\n  .onDelete { viewModel.delete(at: $0) }\n  .onMove { from, to in viewModel.move(from: from, to: to) }\nForEach(drafts) { Text($0.title) }\n  .onDelete { offsets in drafts.remove(atOffsets: offsets) }\n  .onDelete(perform: { [weak store] offsets in store?.purge(offsets) })\n  .onMove { (\n    from: IndexSet,\n    to: Int\n  ) in\n    store.reorder(from, to)\n  }\nlet onDelete = settings.canDelete\n";
