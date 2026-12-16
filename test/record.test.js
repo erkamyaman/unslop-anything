@@ -772,6 +772,7 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
   assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);
   // Ant Design's Input.Password and Radio.Group keep their names
   assert.deepStrictEqual(fields('<Input.Password name="password" />\n<Radio.Group name="plan" />\n'), ["password", "plan"]);
+  assert.deepStrictEqual(fields('<RadioGroup name="tier" />\n<RadioGroup.Root name="billing" />\n<CheckboxGroup name="addons" />\n'), ["tier", "billing", "addons"]);
   assert.deepStrictEqual(
     fields('<TextInput name="email" />\n<PasswordInput name="password" />\n<NumberInput name="age" />\n<MultiSelect name="topics" />\n'),
     ["email", "password", "age", "topics"],
