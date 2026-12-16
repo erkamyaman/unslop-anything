@@ -528,7 +528,21 @@ function extract(text, file) {
   // an id that is only referenced, like layout_constraintTop_toBottomOf="@id/x", is not a declaration
   if (stack === "xml") {
     each(/(?<![\w:.-])android:id\s*=\s*["']@\+?id\/([\w.]+)["']/, (m) => add("id", m[1], m.index));
-    each(/(?<![\w:.-])android:onClick\s*=\s*["']([A-Za-z_]\w*)["']/, (m) => add("handler", `android:onClick ${m[1]}`, m.index));
+    // #1776: data binding names a method reference or the single call inside a listener lambda.
+    each(/(?<![\w:.-])android:onClick\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/, (m) => {
+      const value = m[1] ?? m[2];
+      let handler = /^[A-Za-z_]\w*$/.test(value) ? value : null;
+      if (value.startsWith("@{") && value.endsWith("}")) {
+        const body = value.slice(2, -1).trim().replace(/&(?:quot|apos);/g, (entity) => entity === "&quot;" ? '"' : "'");
+        const ref = /^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*::\s*([A-Za-z_$][\w$]*)$/.exec(body);
+        if (ref) handler = `${ref[1]}::${ref[2]}`;
+        else {
+          const call = /^\([\w$,\s]*\)\s*-(?:>|&gt;)\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/.exec(body);
+          if (call && closeParen(body, call[0].length - 1) === body.length) handler = call[1];
+        }
+      }
+      if (handler) add("handler", `android:onClick ${handler}`, m.index);
+    });
   }
 
   // <Route path="..."> and React Navigation's <Stack.Screen name="..."> for any navigator (issue #1632)

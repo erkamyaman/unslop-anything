@@ -300,10 +300,24 @@ test("record reads native handlers, test tags and routes", () => {
     values('loginButton.addTarget(self, action: #selector(logIn), for: .touchUpInside)\nforgotButton.addTarget(self, action: #selector(resetPassword(_:)), for: .touchUpInside)\nsignUp.addTarget(self, action:#selector( self.logIn ), for: .touchUpInside)\nnavigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(LoginViewController.save(_:)))\nlet close = Button(action: dismiss) { Text("Close") }\nlet unused = #selector(other)\n', "LoginViewController.swift"),
     ["handler action dismiss", "handler action logIn", "handler action logIn", "handler action resetPassword", "handler action save"],
   );
-  // an Android XML layout's own view ids and android:onClick methods; a referenced id is not saved (issue #1636)
+  // Android XML records declared view ids, plain methods and data binding handlers (issues #1636, #1776).
   assert.deepStrictEqual(
-    values('<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android">\n    <EditText android:id="@+id/email" android:hint="Email" />\n    <Button android:id="@+id/login_button" android:onClick="onLogin" android:text="Log in" />\n    <TextView android:id = "@id/title" app:layout_constraintTop_toBottomOf="@id/email" tools:onClick="nope" />\n    <ListView android:id="@android:id/list" />\n    <!-- <Button android:id="@+id/old" /> -->\n</LinearLayout>\n', "res/layout/activity_login.xml"),
-    ["handler android:onClick onLogin", "id email", "id login_button", "id title"],
+    values(`<layout xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout>
+        <EditText android:id="@+id/email" android:hint="Email" />
+        <Button android:id="@+id/login_button" android:onClick="@{() -> viewModel.logIn()}" />
+        <Button android:id="@+id/sign_up" android:onClick='@{viewModel::onSignUp}' />
+        <Button android:onClick="@{ (view) -&gt; viewModel.onDetails(view.getId(), &quot;(&quot;) }" />
+        <Button android:id="@+id/help" android:onClick="openHelp" />
+        <Button android:onClick="@{() -> viewModel.show() ? viewModel.open() : void}" />
+        <Button android:onClick="@{viewModel.clickEnabled}" />
+        <TextView android:id = "@id/title" app:layout_constraintTop_toBottomOf="@id/email" tools:onClick="@{viewModel::nope}" />
+        <ListView android:id="@android:id/list" />
+        <!-- <Button android:id="@+id/old" android:onClick="@{() -> viewModel.obsolete()}" /> -->
+    </LinearLayout>
+</layout>
+`, "res/layout/activity_login.xml"),
+    ["handler android:onClick openHelp", "handler android:onClick viewModel.logIn", "handler android:onClick viewModel.onDetails", "handler android:onClick viewModel::onSignUp", "id email", "id help", "id login_button", "id sign_up", "id title"],
   );
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
   // Flutter's named route table: the map's own string keys, not strings inside a builder (issue #1634)
