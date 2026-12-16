@@ -522,6 +522,8 @@ test("placeholder-content flags stock faces, placeholder images and placeholder 
   assert.deepStrictEqual(linesFor("placeholder-content", 'Text("Signed in as John Doe")\n', "a.swift"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", "<p>Sarah Chen, CTO at Acme Inc.</p>\n", "a.html"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", "<p>Revenue $123,456</p>\n", "a.html"), [1]);
+  assert.deepStrictEqual(linesFor("placeholder-content", '<Avatar.Image src="/placeholder.png" />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("placeholder-content", '<NuxtImg src="/placeholder-user.png" />\n', "a.vue"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", '<input placeholder="John Doe">\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("placeholder-content", '<TextField placeholder={"Jane Doe"} />\n', "a.tsx"), []);
   assert.deepStrictEqual(linesFor("placeholder-content", '<p data-name="Acme">Acme</p>\n', "a.html"), []);
