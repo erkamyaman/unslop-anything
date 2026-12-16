@@ -192,6 +192,8 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
   assert.deepStrictEqual(values("<template><input :name=\"'email'\" /><select v-bind:name=\"'plan'\"></select></template>\n", "Form.vue"), ["field email", "field plan"]);
   assert.deepStrictEqual(values('<template><Input v-model:value="email" /><Input v-model:modelValue.trim="name" /></template>\n', "Form.vue"), ["field email", "field name"]);
   assert.deepStrictEqual(values('<template><button :data-testid="\'save\'" /><span v-bind:data-cy="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
+  assert.deepStrictEqual(values('<template><input :id="\'email\'" /><div v-bind:id=\'"panel"\'></div></template>\n', "Form.vue"), ["id email", "id panel"]);
+  assert.deepStrictEqual(values('<input [id]="\'email\'" /><div [attr.id]=\'"panel"\'></div>\n', "form.component.html"), ["id email", "id panel"]);
   // data-qa and data-e2e are test ids too, quoted, bound and unquoted (issue #1806)
   assert.deepStrictEqual(
     values('<button data-qa="pay-button">Pay</button>\n<a data-e2e="back-link">Back</a>\n<span data-testid="total">0</span>\n', "Checkout.tsx"),

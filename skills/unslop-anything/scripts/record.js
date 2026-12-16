@@ -772,7 +772,10 @@ function extract(text, file) {
     each(/(?<![\w:.-])(?:v-bind:|:)(?:action|formAction|formaction)\s*=\s*(?:"\s*'([^'\s{}#][^'\s{}]*)'\s*"|'\s*"([^"\s{}#][^"\s{}]*)"\s*')/, (m) => add("link", m[1] ?? m[2], m.index));
   }
 
-  if (stack === "web" || stack === "js") each(/(?<![\w:.-])id\s*=\s*\{?\s*["'`]([^"'`\s{}$]+)["'`]/, (m) => add("id", m[1], m.index));
+  if (stack === "web" || stack === "js") {
+    each(/(?<![\w:.-])id\s*=\s*\{?\s*["'`]([^"'`\s{}$]+)["'`]/, (m) => add("id", m[1], m.index));
+    each(/(?<![\w:.-])(?:(?:v-bind:|:)id|\[(?:attr\.)?id\])\s*=\s*(?:"\s*'([^'\s{}$]+)'\s*"|'\s*"([^"\s{}$]+)"\s*')/, (m) => add("id", m[1] ?? m[2], m.index));
+  }
 
   // #1622: HTML also allows an unquoted value (href=/orders), which runs to whitespace or `>`.
   // Each tag is walked attribute by attribute, stepping over quoted values and framework syntax
