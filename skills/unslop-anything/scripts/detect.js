@@ -1736,6 +1736,77 @@ function readCssTemplate(code, from, to) {
   return null;
 }
 
+// Find executable CSS tags, not documentation text in JS strings (issue #1764).
+function* buttonAccentTemplates(code) {
+  const starts = /["'`/]|(?<![\w$.])(?:css|styled)(?![\w$])/g;
+  const owner = /(?:\.\s*([\w$]+)|\(\s*([\w$]+)\s*\))/y;
+  const attrs = /\.\s*attrs(?![\w$])/y;
+  let m;
+  while ((m = starts.exec(code))) {
+    const at = m.index;
+    if (m[0] === "`") {
+      starts.lastIndex = readCssTemplate(code, at + 1, code.length)?.end ?? code.length;
+      continue;
+    }
+    if (m[0].length === 1) {
+      const newline = code.indexOf("\n", at);
+      const end = m[0] === "/" && regexInExpression(code, at)
+        ? skipRegex(code, at)
+        : skipExpressionLiteral(code, at, m[0] === "/" || newline < 0 ? code.length : newline);
+      if (end > starts.lastIndex) starts.lastIndex = end;
+      continue;
+    }
+    // Bound speculative parsing: a comparison that looks like a type argument
+    // list must not repeatedly walk the rest of a large file.
+    const suffix = code.slice(starts.lastIndex, starts.lastIndex + 4096);
+    let end = skipSpaces(suffix, 0);
+    let button = false;
+    if (m[0] === "styled") {
+      owner.lastIndex = end;
+      const match = owner.exec(suffix);
+      if (!match) continue;
+      button = /^button$/i.test(match[1] || match[2]);
+      end = skipSpaces(suffix, owner.lastIndex);
+      while (true) {
+        attrs.lastIndex = end;
+        if (!attrs.test(suffix)) break;
+        const open = skipTypeArguments(suffix, skipSpaces(suffix, attrs.lastIndex));
+        const call = open < 0 ? -1 : skipSpaces(suffix, open);
+        end = call >= 0 && suffix[call] === "(" ? closeIndex(suffix, call, true) : -1;
+        if (end < 0) break;
+        end = skipSpaces(suffix, end);
+      }
+    }
+    if (end < 0) continue;
+    const typed = skipTypeArguments(suffix, end);
+    if (typed < 0) continue;
+    const tick = skipSpaces(suffix, typed);
+    if (suffix[tick] !== "`") continue;
+    const offset = starts.lastIndex + tick + 1;
+    const template = readCssTemplate(code, offset, code.length);
+    if (!template) return;
+    starts.lastIndex = template.end;
+    yield { text: blankComments(template.text, "css"), offset, end: template.end, button };
+  }
+}
+
+const actionClass = /\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i;
+
+function taggedButtonSelector(rule) {
+  // Only grouping conditions inherit the nearest selector. A descendant
+  // such as `& > span` still targets the span, not the synthetic button.
+  const conditional = /^@(?:media|supports|container)\b/i.test(rule.prelude);
+  if (rule.prelude.startsWith("@") && !conditional) return false;
+  if (conditional && !rule.parents.length) return false;
+  const selector = nestedSelector(conditional ? { ...rule, prelude: "&" } : rule);
+  for (const branch of expressionItems(selector, 0, selector.length)) {
+    const subject = [...expressionItems(branch, 0, branch.length, /[\s>+~]+/y)].at(-1) || "";
+    const compound = topLevelOnly(topLevelOnly(subject, "("), "[");
+    if (/^button(?![\w-])/i.test(compound) || actionClass.test(compound)) return true;
+  }
+  return false;
+}
+
 // The element a focus selector styles: `.btn:focus`, `.btn:hover:focus` and
 // `.btn:focus-visible::after` all style `.btn`. With `keepStates` the other
 // states stay, since `.btn:hover:focus-visible` only styles a hovered `.btn`.
@@ -4269,34 +4340,54 @@ const rules = [
             })),
           ]
         : stylesheets(code, stack);
+      if (stack === "js" && code.includes("`")) {
+        // Template contents are scanned once as CSS (not again as raw JS);
+        // keep source offsets for token and selector reports (issue #1764).
+        const plain = [];
+        let from = 0;
+        for (const template of buttonAccentTemplates(code)) {
+          plain.push(code.slice(from, template.offset), code.slice(template.offset, template.end).replace(/[^\n]/g, " "));
+          from = template.end;
+          const prefix = template.button ? "button{" : "";
+          sheets.push({ text: prefix ? prefix + template.text + "}" : template.text, offset: template.offset, prefix: prefix.length, tagged: true });
+        }
+        if (plain.length) sheets[0].text = plain.join("") + code.slice(from);
+      }
       for (const sheet of sheets) {
+        const hitAt = (index) => sheet.offset + Math.max(0, index - (sheet.prefix || 0));
         const props = cssCustomProperties(sheet.text);
         const found = [...matches(token, sheet.text)].find((m) => accent(resolveCssVars(m[1], props)));
-        if (found) hits.push(sheet.offset + found.index);
-        // In a js file the rule may still be a <style> block, whose selector names the button; only
-        // the whole-file-as-css pseudo sheet is the one that cannot use the button test.
+        if (found) hits.push(hitAt(found.index));
+        // The whole-file-as-CSS pseudo sheet only provides accent tokens, not button selectors.
         if (stack === "js" && sheet.offset === 0) continue;
-        // A button or call to action painted with it, directly or through a var().
-        for (const rule of styleRules(sheet.text)) {
-          if (!/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(rule.prelude)) continue;
-          const body = sheet.text.slice(rule.start, rule.end);
-          const decls = cssDeclarations(body);
-          if (decls.some(([prop, value]) => /^background(?:-color)?$/.test(prop) && accent(resolveCssVars(value, props)))) {
-            hits.push(sheet.offset + rule.at);
-            break;
-          }
-
-          let applyHit = false;
-          for(const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, body)) {
-            if(twAccent(m[0])) {
-              hits.push(sheet.offset + rule.start + m.index);
-              applyHit = true;
-              break;
+        let first = null;
+        const record = (position, reportAt = position) => {
+          if (!first || position < first.position) first = { position, reportAt };
+        };
+        // styleRules yields children first. Keep the earliest actual hit, but
+        // report the selector as before for a CSS background declaration.
+        for (const rule of styleRules(sheet.text, !!sheet.tagged)) {
+          if (sheet.tagged ? !taggedButtonSelector(rule)
+            : !/(?:^|[\s>+~,(])button\b|\.(?:[\w-]*[-_])?(?:btn|button|cta)(?!\w)/i.test(rule.prelude)) continue;
+          for (const [start, end] of rule.ranges || [[rule.start, rule.end]]) {
+            const body = sheet.text.slice(start, end);
+            for (const piece of matches(/[^;]+/g, body)) {
+              const [decl] = cssDeclarations(piece[0]);
+              if (decl && /^background(?:-color)?$/.test(decl[0]) && accent(resolveCssVars(decl[1], props))) {
+                record(start + piece.index + piece[0].search(/\S/), rule.at);
+                break;
+              }
+            }
+            for (const m of matches(/(?<![\w-])@apply\b[^;{}\n]*/g, body)) {
+              if (twAccent(m[0])) {
+                record(start + m.index);
+                break;
+              }
             }
           }
-
-          if(applyHit) break;
+          if (first && !sheet.tagged) break;
         }
+        if (first) hits.push(hitAt(first.reportAt));
       }
       // The browser's theme color: <meta name="theme-color">, Next.js themeColor, a PWA manifest's theme_color.
       if (stack === "web") {
@@ -4310,32 +4401,33 @@ const rules = [
       }
       if (stack === "js") {
         const key = /(?<![\w$-])["']?(?:themeColor|theme_color|primary|accent|brand|main)["']?\s*:\s*["'`]([^"'`\n]{3,40})["'`]/;
-        const found = [...matches(key, code)].find((m) => accent(m[1]));
+        const found = [...matches(key, sheets[0].text)].find((m) => accent(m[1]));
         if (found) hits.push(found.index);
       }
       // Tailwind on a button or link: bg-indigo-600, bg-violet-500, bg-[#4f46e5].
       if (stack !== "css") {
+        const inline = stack === "js" ? sheets[0].text : code;
         const cvaScopes = [];
-        for(const c of matches(/\b([A-Za-z_$][\w$]*)\s*(?::[^=\n]{1,80})?=\s*(?:cva|tv)\s*\(/, code)) {
+        for(const c of matches(/\b([A-Za-z_$][\w$]*)\s*(?::[^=\n]{1,80})?=\s*(?:cva|tv)\s*\(/, inline)) {
           if(!/(?:btn|button)/i.test(c[1])) continue;
 
-          const open = code.indexOf("(", c.index);
-          const close = closeOf(code, open);
+          const open = inline.indexOf("(", c.index);
+          const close = closeOf(inline, open);
           if(close > open) cvaScopes.push([open, close]);
         }
 
         const inActionTag = (at) => {
           const winStart = Math.max(0, at - 300);
-          const before = code.slice(winStart, at);
+          const before = inline.slice(winStart, at);
           const owner = [...matches(/<(button|Button|a|Link|NuxtLink|RouterLink|router-link|nuxt-link)(?=[\s/>])/, before)].pop();
           if(!owner) return false;
 
-          const end = jsxTagEnd(code, winStart + owner.index + 1);
+          const end = jsxTagEnd(inline, winStart + owner.index + 1);
 
           return end === -1 || end >= at;
         };
 
-        for (const m of matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, code)) {
+        for (const m of matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, inline)) {
           const tw = twAccent(m[0]);
           if (!tw) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
@@ -4349,21 +4441,21 @@ const rules = [
           }
         }
 
-        for(const m of matches(/(?<=[\s<])(?:class:|\[class\.)([^\s=/>\]]+)/, code)) {
+        for(const m of matches(/(?<=[\s<])(?:class:|\[class\.)([^\s=/>\]]+)/, inline)) {
           if(twAccent(m[1]) && inActionTag(m.index)) {
             hits.push(m.index);
             break;
           }
         }
 
-        for(const m of matches(/(?<![\w$-])["']?(?:backgroundColor|background)["']?\s*:\s*["'`]([^"'`\n]{3,40})["'`]/, code)) {
+        for(const m of matches(/(?<![\w$-])["']?(?:backgroundColor|background)["']?\s*:\s*["'`]([^"'`\n]{3,40})["'`]/, inline)) {
           if(accent(m[1]) && inActionTag(m.index)) {
             hits.push(m.index);
             break;
           }
         }
 
-        for(const m of matches(/(?<![\w-])style\s*=\s*(["'])([^"'\n]*)\1/i, code)) {
+        for(const m of matches(/(?<![\w-])style\s*=\s*(["'])([^"'\n]*)\1/i, inline)) {
           if(!inActionTag(m.index)) continue;
 
           if(cssDeclarations(m[2]).some(([prop, value]) => /^background(?:-color)?$/.test(prop) && accent(value))) {

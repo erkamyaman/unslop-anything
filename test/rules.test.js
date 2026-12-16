@@ -1406,6 +1406,48 @@ test("default-accent reads a button in a js file's style block (issue #621)", ()
   assert.ok(!flags("default-accent", "<style>.box { background: #6366f1; }</style>", "A.tsx"));
   assert.ok(flags("default-accent", '<button className="bg-indigo-600">x</button>', "A.tsx"));
   assert.ok(flags("default-accent", ".btn { background: #6366f1; }", "a.css"));
+  // Tagged CSS templates retain selector line numbers and style their button owner (issue #1764).
+  const styled = 'import styled from "styled-components";\n\n';
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Button = styled.button`\n  background: #4f46e5;\n`;', "Button.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Action = styled(Button)`background: #4f46e5;`;', "Action.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Actions = styled.div`\n  .btn-primary {\n    background: #4f46e5;\n  }\n`;', "Actions.tsx"), [4]);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Panel = styled.div`background: #4f46e5;`;', "Panel.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", styled + 'const Panel = styled.button`.example { background: #4f46e5; }`;', "Panel.tsx"), []);
+  const emotion = 'import { css } from "@emotion/react";\nconst styles = css`\n  .btn-primary { background: #4f46e5; }\n`;';
+  assert.deepStrictEqual(linesFor("default-accent", emotion, "Styles.tsx"), [3]);
+});
+
+test("default-accent accepts styled generics and attrs chains (issue #1764 review)", () => {
+  assert.deepStrictEqual(linesFor("default-accent", 'const X = styled.button<Props<"a">>\x60background: #4f46e5;\x60;', "Button.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", 'const X = styled(Button).attrs<{kind: string}>(({kind}) => ({type: "button", title: ")" + kind})).attrs({tabIndex: 0})<Props>\x60background: #4f46e5;\x60;', "Action.tsx"), [1]);
+});
+
+test("default-accent ignores fake tags in JS literals (issue #1764 review)", () => {
+  const fake = "const example = 'styled.button\x60background: #4f46e5;\x60';";
+  assert.deepStrictEqual(linesFor("default-accent", fake, "Examples.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", fake + "\nconst X = styled.button\x60background: #4f46e5;\x60;", "Examples.tsx"), [2]);
+});
+
+test("default-accent checks tagged CSS without comment text (issue #1764 review)", () => {
+  assert.deepStrictEqual(linesFor("default-accent", "const X = styled.button\x60/* note; background: #4f46e5; */ color: red;\x60;", "Button.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", "const X = styled.button\x60/* primary action */ background: #4f46e5;\x60;", "Button.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", "const X = css\x60/* --primary: #4f46e5; @apply bg-violet-600; */ .btn { background: red; }\x60;", "Actions.tsx"), []);
+});
+
+test("default-accent preserves button ownership through CSS conditions (issue #1764 review)", () => {
+  const prefix = "const X = styled.button\x60\n";
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  @media (min-width: 600px) {\n    @supports (display: grid) { background: #4f46e5; }\n  }\n\x60;", "Button.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  & .example { background: #4f46e5; }\n  & > span { @media screen { background: #4f46e5; } }\n\x60;", "Button.tsx"), []);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  &:hover { background: #4f46e5; }\n\x60;", "Button.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + "  & > .btn-confirm { background: #4f46e5; }\n\x60;", "Button.tsx"), [2]);
+});
+
+test("default-accent keeps the earliest actual declaration in styled rules (issue #1764 review)", () => {
+  const prefix = "const X = styled.button\x60\n";
+  const root = "  background: #4f46e5;\n";
+  const hover = "  &:hover { background: #4f46e5; }\n";
+  assert.deepStrictEqual(linesFor("default-accent", prefix + root + hover + "\x60;", "Button.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", prefix + hover + root + "\x60;", "Button.tsx"), [2]);
 });
 
 test("default-accent stays quiet on gradients, blobs, other blues, one-off colors, brand files and template themes", () => {

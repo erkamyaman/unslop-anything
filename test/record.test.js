@@ -274,6 +274,18 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
 });
 
 test("record reads htmx attributes as links (issue #1755)", () => {
+  // #1794: quoted and unquoted endpoints each produce one link.
+  assert.deepStrictEqual(
+    values('<button hx-post=/order\u00a0history\tdata-hx-get=/cart\fdata-hx-put=/cart/\u00a0{{id}}>Pay</button>', "a.html"),
+    ["link /cart", "link /order\u00a0history"],
+  );
+  for (const verb of ["get", "post", "put", "patch", "delete"]) {
+    for (const name of [`hx-${verb}`, `data-hx-${verb}`]) {
+      assert.deepStrictEqual(values(`<button ${name}=/checkout>Pay</button>`, "a.html"), ["link /checkout"]);
+      assert.deepStrictEqual(values(`<button ${name}="/checkout">Pay</button>`, "a.html"), ["link /checkout"]);
+    }
+  }
+  assert.deepStrictEqual(values('<div hx-get=/cart/{{id}} data-hx-post={url} hx-target=#list x-hx-put=/no data-hx-swap=innerHTML></div>', "a.html"), []);
   // htmx declares its request endpoint as an attribute.
   assert.deepStrictEqual(
     values('<button hx-post="/orders">Buy</button>\n<a hx-get="/cart">Cart</a>\n<form hx-put="/profile"><input name="email" /></form>\n', "a.html"),
@@ -369,6 +381,17 @@ test("record reads router calls without picking up ordinary push and replace cal
     'redirect("/d" as Route + x);',
   ].join("\n");
   assert.deepStrictEqual(values(casts, "page.tsx"), ["link /a", "link /b", "link /c", "link /e", "link /f", "link /login", "link /pricing"]);
+
+  // Next.js middleware: NextResponse.redirect(new URL(path, base)) (issue #1805); a variable,
+  // a concatenation and another object's redirect keep saving nothing
+  const middleware = [
+    'return NextResponse.redirect(new URL("/login", request.url));',
+    "return NextResponse.redirect(new URL('/account', req.nextUrl));",
+    'return NextResponse.redirect(new URL(next, request.url));',
+    'return NextResponse.redirect(new URL("/account/" + id, request.url));',
+    'res.redirect("/x");',
+  ].join("\n");
+  assert.deepStrictEqual(values(middleware, "middleware.ts"), ["link /account", "link /login"]);
 
   // Flutter's Navigator and go_router (issue #1354)
   const dart = [
@@ -508,6 +531,9 @@ test("record reads native handlers, test tags and routes", () => {
   const flutterMore = "GestureDetector(onDoubleTap: _like, child: tile)\nTextField(onEditingComplete: _next)\nPopupMenuButton(onSelected: _onMenu, itemBuilder: _items)\nNavigationBar(onDestinationSelected: _goTo, destinations: tabs)\nDismissible(key: key, onDismissed: (_) => _remove(order), child: tile)\nInkWell(onTap: _open, child: tile)\nChoiceChip(selected: isOn, onSelected: null)\nfinal onSelectedColor = Colors.blue;\nvoid onDismissed(int direction) { _save(direction); }\nFuture<void> onSelected(String value) async { await _apply(value); }\n";
   assert.deepStrictEqual(values("override fun onClick(v: View) { save() }\nfun onLongClick(v: View): Boolean { return true }\nButton(onClick = { vm.pay() })\n", "a.kt"), ["handler onClick vm.pay"]);
   assert.deepStrictEqual(values(flutterMore, "order_tile.dart"), ["handler onDestinationSelected _goTo", "handler onDismissed _remove", "handler onDoubleTap _like", "handler onEditingComplete _next", "handler onSelected _onMenu", "handler onTap _open"]);
+  // ReorderableListView's onReorder and Stepper's onStepTapped, onStepContinue and onStepCancel (issue #1800)
+  const flutterSteps = "ReorderableListView(onReorder: (oldIndex, newIndex) => _move(oldIndex, newIndex), children: tiles)\nStepper(onStepTapped: _stepTapped, onStepContinue: _next, onStepCancel: _back, steps: steps)\n";
+  assert.deepStrictEqual(values(flutterSteps, "cart.dart"), ["handler onReorder _move", "handler onStepCancel _back", "handler onStepContinue _next", "handler onStepTapped _stepTapped"]);
   // SwiftUI's trailing closure action saves the same entry as action: (issue #1411)
   const trailing = 'Button("Save") { viewModel.save() }\nButton {\n  viewModel.logOut()\n} label: {\n  Text("Log out")\n}\nButton("Empty") {}\nButton(action: viewModel.reset) { Text("Reset") }\n';
   assert.deepStrictEqual(values(trailing, "a.swift"), ["handler action viewModel.logOut", "handler action viewModel.reset", "handler action viewModel.save"]);

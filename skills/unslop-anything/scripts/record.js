@@ -464,6 +464,10 @@ function extract(text, file) {
   // A member call is not one even with a space after the dot (res. redirect), and the path must be the
   // whole argument, so "/account/" + id records no prefix. #1795: a typed route cast, "/login" as Route, still is one.
   each(/(?<![\w$.]|\.\s+)(?:redirect|permanentRedirect)\s*\(\s*(?:\d{3}\s*,\s*)?["'`](\/[^"'`\s]*)["'`](?=\s*(?:(?:as|satisfies)\s+[\w$]+(?:\.[\w$]+)*(?:\s*<(?:[^<>()]|<[^<>()]*>)*>)?\s*)?[,)])/, (m) => add("link", m[1], m.index));
+  // #1805: Next.js middleware redirects with NextResponse.redirect(new URL("/login", request.url));
+  // the path is new URL's first argument and must be the whole of it, so a variable or
+  // "/account/" + id records nothing, and another object's redirect is still not read
+  each(/(?<![\w$.])NextResponse\s*\.\s*redirect\s*\(\s*new\s+URL\s*\(\s*["'`](\/[^"'`\s]*)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])(?:window\.)?location\s*\.\s*(?:assign|replace)\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])(?:window\.)?history\s*\.\s*(?:pushState|replaceState)\s*\([^,()]+,[^,()]+,\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])window\s*\.\s*open\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
@@ -531,7 +535,7 @@ function extract(text, file) {
     // #1555: Compose rows take Modifier.clickable { ... }, and combinedClickable takes onLongClick
     // #1773: Flutter's GestureDetector, TextField, PopupMenuButton, NavigationBar and Dismissible take
     // onDoubleTap, onEditingComplete, onSelected, onDestinationSelected and onDismissed
-    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onDoubleTap|onLongPress|onChanged|onSubmitted|onFieldSubmitted|onEditingComplete|onSaved|onRefresh|onSelected|onDestinationSelected|onDismissed|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
+    each(/\b(onTapGesture|onLongPressGesture|onPressed|onTap|onDoubleTap|onLongPress|onChanged|onSubmitted|onFieldSubmitted|onEditingComplete|onSaved|onRefresh|onSelected|onDestinationSelected|onDismissed|onReorder|onStepTapped|onStepContinue|onStepCancel|onClick|onLongClick|clickable|onValueChange|onCheckedChange|onDismissRequest|action)\b\s*[:=]?\s*(?=[{A-Za-z_(]|::)/, (m) => {
       let at = m.index + m[0].length;
       // a method declaration after its return type or keyword, void onDismissed(int d) { ... } or
       // fun onClick(v: View) { ... }, is not a callback passed to a widget
@@ -677,6 +681,10 @@ function extract(text, file) {
     const kinds = Object.assign(Object.create(null), { href: "link", action: "link", formaction: "link", id: "id" });
     for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa", "data-e2e", "testid"]) kinds[name] = "testid";
     const fieldTags = new Set(["input", "select", "textarea"]);
+    // #1794: htmx request URLs can be unquoted in either spelling.
+    for (const verb of ["get", "post", "put", "patch", "delete"]) {
+      kinds[`hx-${verb}`] = kinds[`data-hx-${verb}`] = "link";
+    }
     const noClose = {};
     let ends = js?.ends;
     const skipBraces = (at) => {
@@ -726,7 +734,8 @@ function extract(text, file) {
           continue;
         }
         const valueStart = j;
-        while (j < markup.length && !/[\s>]/.test(markup[j])) j++;
+        // Only ASCII whitespace or > ends an unquoted HTML value. A nonbreaking space can be part of a URL.
+        while (j < markup.length && !/[ \t\n\f\r>]/.test(markup[j])) j++;
         i = j;
         const value = markup.slice(valueStart, j);
         const kind = name === "name" ? (fieldTags.has(tag) ? "field" : null) : kinds[name];
