@@ -405,14 +405,10 @@ function extract(text, file) {
         const at = m.index + m[0].length;
         let open = at;
         if (text[open] === "(") {
-          const close = closeParen(text, open);
-          if (close !== -1 && /^\s*(?:[A-Za-z_]\w*@\s*)?\{/.test(text.slice(close, close + 200))) {
-            open = close + text.slice(close).search(/\S/);
-          } else {
-            open += /^\(\s*/.exec(text.slice(open))[0].length;
-          }
+          const emptyParen = /^\(\s*\)\s*(?=(?:[A-Za-z_]\w*@\s*)?\{)/.exec(text.slice(open, open + 200));
+          open += emptyParen ? emptyParen[0].length : /^\(\s*/.exec(text.slice(open))[0].length;
         }
-        const sam = /^(?:[A-Za-z_]\w*\.)*(?:OnClickListener|OnLongClickListener|OnCheckedChangeListener)\s*(?:\(\s*)?/.exec(text.slice(open, open + 200));
+        const sam = /^(?:(?:[A-Za-z_]\w*\.)*(?:OnClickListener|OnLongClickListener|OnCheckedChangeListener)\b\s*(?:\(\s*(?=[A-Za-z_:]|\{)|\s*(?=(?:[A-Za-z_]\w*@\s*)?\{))|[A-Z]\w*\s*(?:\(\s*)?(?=(?:[A-Za-z_]\w*@\s*)?\{))/.exec(text.slice(open, open + 200));
         if (sam) open += sam[0].length;
         const label = /^[A-Za-z_]\w*@\s*(?=\{)/.exec(text.slice(open, open + 200));
         if (label) open += label[0].length;
