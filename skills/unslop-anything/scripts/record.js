@@ -464,12 +464,12 @@ function extract(text, file) {
   if (stack === "web") {
     // no prototype, so `constructor=x` or `toString=x` is not read as a kind
     const kinds = Object.assign(Object.create(null), { href: "link", action: "link", formaction: "link", id: "id" });
+    for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "testid"]) kinds[name] = "testid";
+    const fieldTags = new Set(["input", "select", "textarea"]);
     // #1794: htmx request URLs can be unquoted in either spelling.
     for (const verb of ["get", "post", "put", "patch", "delete"]) {
       kinds[`hx-${verb}`] = kinds[`data-hx-${verb}`] = "link";
     }
-    for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "testid"]) kinds[name] = "testid";
-    const fieldTags = new Set(["input", "select", "textarea"]);
     const noClose = {};
     let ends;
     const skipBraces = (at) => {
