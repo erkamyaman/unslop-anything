@@ -6186,7 +6186,7 @@ const rules = [
         const stops = [code.indexOf("}", index), code.indexOf("`", index)].filter((i) => i !== -1);
         return code.slice(from, stops.length ? Math.min(...stops) : undefined);
       };
-      if (stack === "js") {
+      if (stack === "js" || stack === "web") {
         for (const m of matches(/(?<![\w$-])(["']?)textTransform\1\s*:\s*["'`]uppercase["'`]/, code)) {
           const around = code.slice(Math.max(0, m.index - 160), m.index + 160);
           // React Native uses a bare number with its own threshold, while web

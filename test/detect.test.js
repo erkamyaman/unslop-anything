@@ -7537,6 +7537,10 @@ test("tracked-caps-label reads quoted JS letter spacing with CSS thresholds (iss
     flagged("<p style={{ 'textTransform': 'uppercase', 'letterSpacing': '0.2em' }}>Pricing</p>"),
     1,
   );
+  assert.strictEqual(
+    scanSource('<span :style="{ textTransform: \'uppercase\', letterSpacing: \'0.1em\' }">Overview</span>', "Card.vue").filter((f) => f.rule === "tracked-caps-label").length,
+    1,
+  );
 
   for (const spacing of ['"0.01em"', '"normal"', '"-0.02em"', '"0.5px"']) {
     assert.strictEqual(
