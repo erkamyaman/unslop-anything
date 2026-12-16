@@ -6317,6 +6317,9 @@ test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", (
 
   // scale 1.02 and above, and with other keys
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1.02 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ "scale": 1.05 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scaleX: 1.05 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scaleY: 1.05 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 12 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 150 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1 }}>x</motion.div>\n'), []);
