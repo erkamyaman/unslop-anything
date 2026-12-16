@@ -8234,7 +8234,7 @@ const rules = [
         // carry a space, which the check above does not cover.
         // Only a JSX/HTML attribute counts: `const className = "revolutionary platform"` is a
         // variable, and the phrase it holds is still copy (#1270 review).
-        if (/<[^<>]*\sclass(?:Name)?\s*=\s*(?:"[^"]*|'[^']*|\{`[^`]*)$/.test(before)) continue;
+        if (/<[^<>]*\sclass(?:Name)?\s*=\s*\{?\s*(?:"[^"]*|'[^']*|`[^`]*)$/.test(before)) continue;
         hits.push(m.index);
       }
       return hits;

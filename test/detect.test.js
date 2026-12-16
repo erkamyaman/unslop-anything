@@ -1050,6 +1050,8 @@ test("buzzword-copy skips space-less phrases inside identifiers, not copy (issue
     '.hero { background-image: url("/img/seamless-bg.png"); }',
     '<a href="/blog/effortless-onboarding">Read the post</a>',
     '<div className="cutting-edge-banner">New</div>',
+    '<div className={"seamless"}>New</div>',
+    "<div className={'effortless'}>New</div>",
     '<img src="/images/all-in-one-pattern.png" alt="" />',
   ].join("\n") + "\n";
   assert.deepStrictEqual(buzz(quiet, "Hero.tsx"), []);
