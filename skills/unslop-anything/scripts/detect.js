@@ -3742,8 +3742,8 @@ function paleTint(value) {
 // flex or grid, on a pale tint. var() values are read from the stylesheet's own definitions.
 function cssIconTile(decls, props) {
   const get = (prop) => resolveCssVars(lastDeclaration(decls, prop) ?? "", props).trim().toLowerCase();
-  const width = cssPixels(get("width"));
-  if (!(width >= 28 && width <= 56) || cssPixels(get("height")) !== width) return false;
+  const width = cssPixels(get("width") || get("inline-size"));
+  if (!(width >= 28 && width <= 56) || cssPixels(get("height") || get("block-size")) !== width) return false;
   const radius = cssPixels(get("border-radius").split(/\s+/)[0]);
   if (!(radius >= 4 && radius < width / 2)) return false;
   if (!/^(?:inline-)?(?:flex|grid)$/.test(get("display"))) return false;
@@ -4607,7 +4607,11 @@ const rules = [
           const around = code.slice(Math.max(0, m.index - 120), m.index + 200);
           const rad = radiusRe.exec(around);
           if (!jsRound(rad && { 1: rad[2], 2: rad[3], 3: rad[4] }, w)) continue;
-          if ([...around.matchAll(heightRe)].some((h) => parseJsDim({ 1: h[2], 2: h[3], 3: h[4] }) === w)) hits.push(m.index);
+          const heights = [...around.matchAll(heightRe)];
+          const square = heights.length
+            ? heights.some((h) => parseJsDim({ 1: h[2], 2: h[3], 3: h[4] }) === w)
+            : /(?<![\w$-])(["']?)aspectRatio\1\s*:\s*(?:1(?![\d.])|(["'`])\s*1(?:\s*\/\s*1)?\s*\2)/.test(around);
+          if (square) hits.push(m.index);
         }
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-(?:1|1\.5|2|2\.5|3)\b[^"'`\n]*["'`]/, code)) {
           const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
@@ -4703,7 +4707,7 @@ const rules = [
             });
           });
         };
-        const widthRx = new RegExp(`(?:^|[;{"'])\\s*(?<![-\\w])width\\s*:\\s*[^;}]+`, "gi");
+        const widthRx = new RegExp(`(?:^|[;{"'])\\s*(?<![-\\w])(?:width|inline-size)\\s*:\\s*[^;}]+`, "gi");
         const scanCss = (css, offset) => {
           const seen = new Set();
           // Every width in one rule shares that rule's scope, so the rule around a match is
@@ -4714,13 +4718,13 @@ const rules = [
             if (!r || seen.has(r.key)) continue;
             seen.add(r.key);
             if (r.open !== undefined) around = r;
-            const w = measure(effective(r.text, "width"));
+            const w = measure(effective(r.text, "width") ?? effective(r.text, "inline-size"));
             if (!small(w)) continue;
-            const hDecl = effective(r.text, "height");
+            const hDecl = effective(r.text, "height") ?? effective(r.text, "block-size");
             const aspect = effective(r.text, "aspect-ratio");
             const square = hDecl ? measure(hDecl) === w : (aspect && /^1(?:\s*\/\s*1)?$/i.test(aspect.raw));
             if (!square) continue;
-            if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width/i));
+            if (round(effective(r.text, "border-radius"), w)) hits.push(offset + m.index + m[0].search(/width|inline-size/i));
           }
         };
         if (stack === "css" || stack === "web") {
