@@ -3,7 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments, commentStack, stringLiterals, dartRawQuote } = require("./detect.js");
+const { walk, loadConfig, ignoredPath, stackForFile, blankComments, blankTemplateComments, commentStack, stringLiterals, dartRawQuote, jsxCanStart, regexInExpression, skipRegex } = require("./detect.js");
 
 const BRACE_LIMIT = 4000;
 
@@ -129,6 +129,8 @@ function expressionBraceEnds(code) {
     else if (ch === "}" && opens.length) {
       const open = opens.pop();
       if (i - open < BRACE_LIMIT) ends.set(open, i);
+    } else if (opens.length && ch === "/" && regexInExpression(code, i)) {
+      i = skipRegex(code, i) - 1;
     } else if (opens.length && (ch === '"' || ch === "'" || ch === "`") && !(i >= (unclosed[ch] ?? Infinity))) {
       let j = i + 1;
       while (j < code.length && code[j] !== ch) j += code[j] === "\\" ? 2 : 1;
@@ -137,6 +139,92 @@ function expressionBraceEnds(code) {
     }
   }
   return ends;
+}
+
+function jsQuoteEnd(code, from) {
+  const quote = code[from];
+  for (let i = from + 1; i < code.length; i++) {
+    if (code[i] === "\\") i++;
+    else if (code[i] === quote) return i + 1;
+    else if ((code[i] === "\n" || code[i] === "\r") && quote !== "`") return i;
+  }
+  return code.length;
+}
+
+// #1774: index real JSX opening tags and expression braces in one pass. JSX
+// prose is not JavaScript; quoted props are opaque, but every braced prop and
+// child can re-enter JS and contain another JSX element. No recursive rescans.
+function jsMarkup(code, allowJsx) {
+  const tags = new Set();
+  const ends = new Map();
+  const opaque = [];
+  const frames = [{ kind: "code", braces: [] }];
+  const tag = /<(\/?)([A-Za-z][\w:.-]*)(?=[\s/>])|<(\/?)>/y;
+  const textEnd = /[<{]/g;
+  const expression = (at) => frames.push({ kind: "code", braces: [at], expression: true });
+  for (let i = 0; i < code.length;) {
+    const frame = frames[frames.length - 1];
+    const ch = code[i];
+    if (frame.kind === "tag") {
+      if (ch === '"' || ch === "'") {
+        const close = code.indexOf(ch, i + 1);
+        const stop = close === -1 ? code.length : close + 1;
+        opaque.push([i, stop]);
+        i = stop;
+        continue;
+      }
+      if (ch === "{") expression(i);
+      else if (ch === ">") {
+        frames.pop();
+        if (frame.closing) {
+          if (frames[frames.length - 1].name === frame.name) frames.pop();
+        } else {
+          if (frame.name) tags.add(frame.start);
+          if (code[i - 1] !== "/") frames.push({ kind: "text", name: frame.name });
+        }
+      } else if (ch === "<") {
+        // An unmatched tag is not allowed to swallow the next candidate.
+        frames.pop();
+        continue;
+      }
+    } else {
+      if (allowJsx && ch === "<") {
+        tag.lastIndex = i;
+        const m = tag.exec(code);
+        const tail = code.slice(Math.max(0, i - 64), i);
+        const canStart = frame.kind === "text" || jsxCanStart(code, i) ||
+          /(?:[;\n]\s*|\bexport\s+default\s*)$/.test(tail);
+        if (m && canStart && !(frame.kind === "code" && (m[1] || m[3] ||
+            /^\s+extends\b/.test(code.slice(tag.lastIndex, tag.lastIndex + 32))))) {
+          frames.push({ kind: "tag", start: i, name: m[2] ?? "", closing: Boolean(m[1] || m[3]) });
+          i = m[2] ? tag.lastIndex : tag.lastIndex - 1; // fragments include their closing angle
+          continue;
+        }
+      }
+      if (frame.kind === "text") {
+        if (ch === "{") expression(i);
+        else {
+          textEnd.lastIndex = i + 1;
+          const stop = textEnd.exec(code)?.index ?? code.length;
+          opaque.push([i, stop]);
+          i = stop;
+          continue;
+        }
+      } else if (ch === '"' || ch === "'" || ch === "`" || (ch === "/" && regexInExpression(code, i))) {
+        const stop = ch === "/" ? skipRegex(code, i) : jsQuoteEnd(code, i);
+        opaque.push([i, stop]);
+        i = stop;
+        continue;
+      } else if (ch === "{") frame.braces.push(i);
+      else if (ch === "}" && frame.braces.length) {
+        const open = frame.braces.pop();
+        if (i - open < BRACE_LIMIT) ends.set(open, i);
+        if (frame.expression && frame.braces.length === 0) frames.pop();
+      }
+    }
+    i++;
+  }
+  return { tags, ends, opaque };
 }
 
 // valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
@@ -149,7 +237,7 @@ function closureBody(code, at) {
   return code.slice(at + head[0].length, at + 200);
 }
 
-function routeTagProps(code, from, prop = "path") {
+function routeTagProps(code, from, prop = "path", ends) {
   // the whole attribute name: `data-name=` is not `name=` (issue #1632)
   const before = new RegExp(String.raw`(?:^|\s)(?:v-bind:|:)?${prop}\s*=\s*$`);
   let top = "";
@@ -184,6 +272,12 @@ function routeTagProps(code, from, prop = "path") {
     }
 
     if(ch === "{") {
+      const end = ends?.get(i);
+      if (end !== undefined) {
+        top += depth === 0 && before.test(top) ? code.slice(i, end + 1) : " ";
+        i = end;
+        continue;
+      }
       if(depth === 0) {
         keepBrace = before.test(top);
       }
@@ -250,6 +344,8 @@ function objectLinkValue(value) {
         if (body[i] === "\\") i++;
         else if (body[i] === ch) break;
       }
+    } else if (ch === "/" && regexInExpression(body, i)) {
+      i = skipRegex(body, i) - 1;
     } else if ("{[(".includes(ch)) depth++;
     else if ("}])".includes(ch)) {
       if (--depth < 0) return null;
@@ -508,18 +604,17 @@ function extract(text, file) {
     linkExpressions.push([from, to]);
     add("link", objectLinkValue(code.slice(from, to)), index);
   };
-  // A JSX-looking JavaScript string does not contain tags or route definitions.
-  const jsStrings = stack === "js" ? stringLiterals(code, stack) : [];
-  const inJsString = (at) => {
+  const js = stack === "js" ? jsMarkup(code, !/\.[cm]?ts$/i.test(file)) : null;
+  const inJsOpaque = (at) => {
+    if (!js) return false;
     let lo = 0;
-    let hi = jsStrings.length;
+    let hi = js.opaque.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (jsStrings[mid].start < at) lo = mid + 1;
+      if (js.opaque[mid][0] <= at) lo = mid + 1;
       else hi = mid;
     }
-    const lit = jsStrings[lo - 1];
-    return lit && at < lit.from + lit.contents.length;
+    return lo > 0 && at < js.opaque[lo - 1][1];
   };
   if (stack === "web" || stack === "js") {
     // no prototype, so `constructor=x` or `toString=x` is not read as a kind
@@ -527,7 +622,7 @@ function extract(text, file) {
     for (const name of ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa", "data-e2e", "testid"]) kinds[name] = "testid";
     const fieldTags = new Set(["input", "select", "textarea"]);
     const noClose = {};
-    let ends;
+    let ends = js?.ends;
     const skipBraces = (at) => {
       ends ??= expressionBraceEnds(code);
       const end = ends.get(at);
@@ -535,22 +630,14 @@ function extract(text, file) {
     };
     const tagStart = /<([A-Za-z][\w:.-]*)(?=[\s/>])/g;
     for (let m; (m = tagStart.exec(code)); ) {
-      if (inJsString(m.index)) continue;
+      if (js && !js.tags.has(m.index)) continue;
       const tag = m[1].toLowerCase();
       let i = tagStart.lastIndex;
-      let nested = Infinity;
-      const skipAttributeExpression = (open) => {
-        const end = skipBraces(open);
-        // Only revisit braced JavaScript attributes that may contain JSX. The
-        // expression is already bounded by skipBraces; ordinary values stay skipped.
-        if (stack === "js" && end > open && nested === Infinity && code.slice(open + 1, end - 1).includes("<")) nested = open + 1;
-        return end;
-      };
       while (i < code.length) {
         while (i < code.length && /[\s/]/.test(code[i])) i++;
         if (i >= code.length || code[i] === ">" || code[i] === "<") break;
         if (code[i] === "{") {
-          i = skipAttributeExpression(i);
+          i = skipBraces(i);
           if (i < 0) break;
           continue;
         }
@@ -577,7 +664,7 @@ function extract(text, file) {
           continue;
         }
         if (q === "{") {
-          i = skipAttributeExpression(j);
+          i = skipBraces(j);
           if (i < 0) break;
           if (name === "href" || name === "to") readLinkExpression(j + 1, i - 1, nameStart);
           continue;
@@ -591,8 +678,8 @@ function extract(text, file) {
         if ((name === "action" || name === "formaction") && value.startsWith("#")) continue;
         add(kind, value, nameStart);
       }
-      const resume = nested !== Infinity ? nested : i;
-      if (resume > tagStart.lastIndex) tagStart.lastIndex = resume;
+      // The JS index already distinguishes nested tags from quoted values.
+      if (!js && i > tagStart.lastIndex) tagStart.lastIndex = i;
     }
   }
 
@@ -609,8 +696,8 @@ function extract(text, file) {
     let unclosed = false;
     let end = -1;
     each(re, (m) => {
-      if(unclosed || m.index < end || inJsString(m.index)) return;
-      const tag = routeTagProps(code, m.index + m[0].length, prop);
+      if(unclosed || m.index < end || (js && !js.tags.has(m.index))) return;
+      const tag = routeTagProps(code, m.index + m[0].length, prop, js?.ends);
       if(!tag) {
         unclosed = true;
         return;
@@ -632,7 +719,7 @@ function extract(text, file) {
     while (linkExpression < linkExpressions.length && linkExpressions[linkExpression][0] <= m.index) {
       linkEnd = Math.max(linkEnd, linkExpressions[linkExpression++][1]);
     }
-    if (m.index >= linkEnd && !inJsString(m.index)) add("route", m[1], m.index);
+    if (m.index >= linkEnd && !inJsOpaque(m.index)) add("route", m[1], m.index);
   });
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 

@@ -54,6 +54,31 @@ const real = <Link to={{ path: "/real" }} />;`, "Nav.tsx"),
   );
 });
 
+test("record visits JSX in every braced prop, including links surrounded by quoted prose", () => {
+  const source = `const view = <Layout
+  first={<Card extra={<Link href={{ pathname: "/first" }} />} />}
+  title="<Link href={{ pathname: '/fake-attribute' }} />"
+  second={<p>Open "<Link to={{ path: '/second' }}>Settings</Link>" now.</p>}
+  third={enabled && <><Link to={{ name: 'third' }} /></>}
+  example={'<Link to={{ path: "/fake-string" }} />'}
+/>;`;
+  assert.deepStrictEqual(values(source, "Nav.tsx"), ["link /first", "link /second", "link third"]);
+});
+
+test("record skips regex text when finding JavaScript routes and JSX tags", () => {
+  const js = `const re = /'/; const routes = [{ path: "/real" }]; const fake = /path: "fake"/;`;
+  assert.deepStrictEqual(values(js, "router.js"), ["route /real"]);
+  const tsx = `const re = /['"}]/; const view = <Link to={{ path: '/real' }} />;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["link /real"]);
+});
+
+test("record ignores regex braces in object-valued link expressions", () => {
+  const vue = `<RouterLink :to="{ path: '/vue', query: { q: /[}]/.source } }" />`;
+  assert.deepStrictEqual(values(vue, "Nav.vue"), ["link /vue"]);
+  const tsx = `const view = <Link to={{ path: '/jsx', query: { q: /}/.source, n: 6 / 3 } }} />;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["link /jsx"]);
+});
+
 test("record does not treat computed link object paths as route definitions", () => {
   assert.deepStrictEqual(
     values(`<nav>
