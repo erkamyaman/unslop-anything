@@ -285,25 +285,28 @@ function extract(text, file) {
   if (stack === "dart") {
     each(/(?:\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:pushNamed|pushReplacementNamed|pushNamedAndRemoveUntil|popAndPushNamed|restorablePushNamed)\s*\(\s*(?:\w+\s*,\s*)?|(?<![\w$.])(?:context|GoRouter\s*\.\s*of\s*\(\s*\w+\s*\))\s*\.\s*(?:go|goNamed|push|pushNamed|pushReplacement|pushReplacementNamed|replace|replaceNamed)\s*\(\s*)["']([^"'\s]+)["']/, (m) => add("link", m[1], m.index));
     // Restorable variants accept type arguments; record only a complete first route argument.
+    let typeArgEnds;
+    const restorableArgs = /\(\s*(?:[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*\s*,\s*)?(?:r(?:"([^"\s]+)"|'([^'\s]+)')|"([^"\s$]+)"|'([^'\s$]+)')(?=\s*[,)])/y;
     each(/\bNavigator\s*\.\s*(?:of\s*\([^()]*\)\s*\.\s*)?(?:restorablePushReplacementNamed|restorablePushNamedAndRemoveUntil|restorablePopAndPushNamed)\b/, (m) => {
       let i = m.index + m[0].length;
       while (i < code.length && /\s/.test(code[i])) i++;
       if (code[i] === "<") {
-        let depth = 0;
-        while (i < code.length) {
-          if (code[i] === "<") depth++;
-          else if (code[i] === ">") {
-            depth--;
-            if (depth === 0) { i++; break; }
-          } else if (code[i] === "(" || code[i] === ";" || code[i] === "\n") {
-            return;
+        if (!typeArgEnds) {
+          typeArgEnds = new Map();
+          const opens = [];
+          for (const token of code.matchAll(/[<>;(]/g)) {
+            if (token[0] === "<") opens.push(token.index);
+            else if (token[0] === ">") {
+              if (opens.length) typeArgEnds.set(opens.pop(), token.index + 1);
+            } else opens.length = 0;
           }
-          i++;
         }
-        if (depth !== 0) return;
+        i = typeArgEnds.get(i);
+        if (i === undefined) return;
         while (i < code.length && /\s/.test(code[i])) i++;
       }
-      const args = /^\(\s*(?:[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*\s*,\s*)?(?:r(?:"([^"\s]+)"|'([^'\s]+)')|"([^"\s$]+)"|'([^'\s$]+)')(?=\s*[,)])/.exec(code.slice(i, i + 512));
+      restorableArgs.lastIndex = i;
+      const args = restorableArgs.exec(code);
       const route = args && (args[1] ?? args[2] ?? args[3] ?? args[4]);
       if (route) add("link", route, m.index);
     });
