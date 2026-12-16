@@ -311,6 +311,8 @@ test("record reads native handlers, test tags and routes", () => {
         <Button android:onClick="@{view -&gt; viewModel.onBare(view)}" />
         <Button android:onClick="@{() -&gt; viewModel.save(&#34;(&#34;)}" />
         <Button android:onClick="@{() -&gt; viewModel.saveHex(&#x22;(&#x22;)}" />
+        <Button android:onClick="@{&#32;view -&gt; viewModel.onRetry(view)&#32;}" />
+        <Button android:onClick="@{&#x20;viewModel::onReset&#x9;}" />
         <Button android:id="@+id/help" android:onClick="openHelp" />
         <Button android:onClick="@{() -> viewModel.show() ? viewModel.open() : void}" />
         <Button android:onClick="@{viewModel.clickEnabled}" />
@@ -320,7 +322,7 @@ test("record reads native handlers, test tags and routes", () => {
     </LinearLayout>
 </layout>
 `, "res/layout/activity_login.xml"),
-    ["handler android:onClick openHelp", "handler android:onClick viewModel.logIn", "handler android:onClick viewModel.onBare", "handler android:onClick viewModel.onDetails", "handler android:onClick viewModel.save", "handler android:onClick viewModel.saveHex", "handler android:onClick viewModel::onSignUp", "id email", "id help", "id login_button", "id sign_up", "id title"],
+    ["handler android:onClick openHelp", "handler android:onClick viewModel.logIn", "handler android:onClick viewModel.onBare", "handler android:onClick viewModel.onDetails", "handler android:onClick viewModel.onRetry", "handler android:onClick viewModel.save", "handler android:onClick viewModel.saveHex", "handler android:onClick viewModel::onReset", "handler android:onClick viewModel::onSignUp", "id email", "id help", "id login_button", "id sign_up", "id title"],
   );
   assert.deepStrictEqual(values('ElevatedButton(onPressed: _submit, key: Key("submit"), child: Text("Go"))\nGoRoute(path: "/home")\n', "a.dart"), ["handler onPressed _submit", "route /home", "testid submit"]);
   // Flutter's named route table: the map's own string keys, not strings inside a builder (issue #1634)
