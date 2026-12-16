@@ -1294,6 +1294,8 @@ test("template-punctuation reads an arrow icon component after a link or button 
     '<Button>Get started<ArrowRightIcon className="size-4" /></Button>',
     '<Link href="/pricing"><span>See pricing</span> <HiOutlineArrowNarrowRight /></Link>',
     '<button>Book a demo <Icons.ArrowRight /></button>',
+    '<a href="/docs">Read the docs <ArrowRight onClick={() => track()} /></a>',
+    '<Button>See plans <ChevronRight data-active={count > 0} /></Button>',
   ]) assert.deepStrictEqual(linesFor("template-punctuation", src, "Hero.tsx"), [1], src);
   for (const src of [
     '<button aria-label="Next slide"><ArrowRight /></button>',
