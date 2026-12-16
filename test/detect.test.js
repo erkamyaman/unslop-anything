@@ -9752,6 +9752,9 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), [2]);
   assert.deepStrictEqual(tileLines("flex h-[40px] w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), [2]);
   assert.deepStrictEqual(tileLines("grid size-[56px] place-items-center rounded-2xl bg-[rgb(99_102_241)]/10"), [2]);
+  assert.deepStrictEqual(tileLines("flex size-10 items-center justify-center rounded-[10px] bg-indigo-500/10"), [2]);
+  assert.deepStrictEqual(tileLines("flex size-10 items-center justify-center rounded-[0.75rem] bg-indigo-500/10"), [2]);
+  assert.deepStrictEqual(tileLines("flex size-10 items-center justify-center rounded-[0px] bg-indigo-500/10"), []);
   // Quiet: the same square with a solid fill, with a size outside the band the
   // scale's 8-14 classes draw, and with a minimum width rather than a size.
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]"), []);
