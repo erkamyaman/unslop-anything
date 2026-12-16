@@ -6583,6 +6583,8 @@ test("sparkle-icon flags Lucide Stars and Wand2 and Material auto_fix_high (issu
   assert.deepStrictEqual(lines(src), [1, 2, 6, 7, 8, 9]);
   assert.deepStrictEqual(lines('import { Stars } from "lucide-react-native";\n'), [1]);
   assert.deepStrictEqual(lines('import { Stars as Shine } from "@lucide/svelte";\n'), [1]);
+  assert.deepStrictEqual(lines('import { Stars } from "lucide-solid";\n<Stars />\n'), [1, 2]);
+  assert.deepStrictEqual(lines('import { Stars } from "lucide-preact";\n'), [1]);
   assert.deepStrictEqual(lines("<StarsIcon />\n<LucideStars />\n"), [1, 2]);
   assert.deepStrictEqual(lines("import { MdAutoFixHigh } from \"react-icons/md\";\n"), [1]);
   assert.deepStrictEqual(lines("<AutoFixNormalOutlined />\n"), [1]);

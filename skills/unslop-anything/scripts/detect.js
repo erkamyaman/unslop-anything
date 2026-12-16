@@ -5306,7 +5306,7 @@ const rules = [
       // Lucide's Stars is an alias of Sparkles (#408), but "Stars" is also a plain word and a
       // common rating component. It counts in a Lucide import, and as a <Stars> tag only in a
       // file that imports it from Lucide.
-      const lucideImport = /\bimport\s*\{([^}]*)\}\s*from\s*["'](?:lucide-react|lucide-react-native|lucide-vue-next|lucide-svelte|@lucide\/[\w-]+)["']/;
+      const lucideImport = /\bimport\s*\{([^}]*)\}\s*from\s*["'](?:lucide-(?:react|react-native|vue-next|svelte|angular|preact|solid)|@lucide\/[\w-]+)["']/;
       let lucideStars = false;
       for (const m of matches(lucideImport, code)) {
         let offset = m[0].indexOf("{") + 1;
@@ -5995,7 +5995,7 @@ const rules = [
       // Lucide calls the hamburger Menu (#518). "Menu" is also a plain word and a dropdown
       // component (MUI, React Native Paper), so it only counts in a Lucide import, aliased or
       // not, as sparkle-icon does for Lucide's Stars.
-      const lucideImport = /\bimport\s*\{([^}]*)\}\s*from\s*["'](?:lucide-react|lucide-react-native|lucide-vue-next|lucide-svelte|@lucide\/[\w-]+)["']/;
+      const lucideImport = /\bimport\s*\{([^}]*)\}\s*from\s*["'](?:lucide-(?:react|react-native|vue-next|svelte|angular|preact|solid)|@lucide\/[\w-]+)["']/;
       // Ionic React imports the Ionicons hamburger as a value, `icon={menuOutline}`, rather
       // than naming it in a string (#1086), as sparkle-icon reads the sparkles.
       const ioniconsImport = /\bimport\s*\{([^}]*)\}\s*from\s*["']ionicons\/icons["']/;
