@@ -293,6 +293,18 @@ test("record reads router calls without picking up ordinary push and replace cal
   assert.ok(Date.now() - started < 2000, "hostile router calls should not stall record");
 });
 
+test("record ignores Angular-looking text inside a regex literal (issue #1801)", () => {
+  assert.deepStrictEqual(values("const pattern = /{ redirectTo: 'orders' }/;", "app.routes.ts"), []);
+});
+
+test("record keeps Angular redirects after a regex containing a quote (issue #1801)", () => {
+  assert.deepStrictEqual(values('const quote = /"/; const routes = [{ redirectTo: "/orders" }];', "app.routes.ts"), ["link /orders"]);
+});
+
+test("record keeps Angular redirects after regex character classes and division (issue #1801)", () => {
+  assert.deepStrictEqual(values('const quote = /["/]/g; const ratio = total / count; const routes = [{ redirectTo: "/cart" }];', "app.routes.ts"), ["link /cart"]);
+});
+
 test("record reads Nuxt's navigateTo and SvelteKit's goto as links", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('const go = () => navigateTo("/checkout");\n', "pages/cart.vue"), ["/checkout"]);

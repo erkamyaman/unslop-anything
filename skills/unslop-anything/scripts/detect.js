@@ -527,8 +527,9 @@ function skipSwiftRawString(text, i) {
 // Collect string literal contents with their starting offsets. This is used by
 // rules that care about a whole literal rather than text inside it. It keeps
 // JSX prose apostrophes, Swift interpolation and Swift raw strings from being
-// mistaken for ordinary quote delimiters.
-function stringLiterals(code, stack) {
+// mistaken for ordinary quote delimiters. Callers that need true JS string offsets
+// can skip regex literals using the same slash rules as blankComments.
+function stringLiterals(code, stack, { skipJsRegex = false } = {}) {
   const literals = [];
   let swiftIdentifier = false;
   const quoteStart = (i) =>
@@ -579,6 +580,10 @@ function stringLiterals(code, stack) {
       }
     }
     if (!top) {
+      if (skipJsRegex && stack === "js" && c === "/" && isRegexStart(code, i)) {
+        i = skipRegex(code, i);
+        continue;
+      }
       if (stack === "xml" && c === "<") {
         xmlInTag = true;
         xmlAwaitingAttributeValue = false;
