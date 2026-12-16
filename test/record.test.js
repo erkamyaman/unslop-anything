@@ -55,6 +55,10 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   );
   assert.deepStrictEqual(values("<input [formControlName]=\"'email'\" />\n", "form.component.html"), ["field email"]);
   assert.deepStrictEqual(values("<template><input :name=\"'email'\" /><select v-bind:name=\"'plan'\"></select></template>\n", "Form.vue"), ["field email", "field plan"]);
+  assert.deepStrictEqual(
+    values("<template><router-link :to=\"{ path: '/orders' }\">O</router-link><RouterLink v-bind:to='{ name: \"Billing\" }'>B</RouterLink></template>\n", "Nav.vue"),
+    ["link /orders", "link Billing", "route /orders"],
+  );
   assert.deepStrictEqual(values('<template><Input v-model:value="email" /><Input v-model:modelValue.trim="name" /></template>\n', "Form.vue"), ["field email", "field name"]);
   assert.deepStrictEqual(values('<template><button :data-testid="\'save\'" /><span v-bind:data-cy="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
   // data-qa and data-e2e are test ids too, quoted, bound and unquoted (issue #1806)
