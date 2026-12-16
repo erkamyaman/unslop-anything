@@ -8023,6 +8023,10 @@ const rules = [
       // <Form.Item label="Email">, Element's <el-form-item label>, Ant Design Vue's
       // <a-form-item>, Naive UI's <n-form-item> and TDesign's <t-form-item> (issue #963).
       const formItems = /<(Form\.Item|FormItem|el-form-item|ElFormItem|a-form-item|AFormItem|n-form-item|NFormItem|t-form-item|TFormItem)(?=[\s/>])/g;
+      // #1765: these value controls make a bound wrapper label ambiguous, but they
+      // are not themselves placeholder-only text fields.
+      const vueControls = String.raw`(?:el|a|n|t)-(?:select|date-picker|time-picker|input-number|cascader|switch|checkbox(?:-group)?|radio(?:-group)?|slider)|(?:El|A|N|T)(?:Select|DatePicker|TimePicker|InputNumber|Cascader|Switch|Checkbox(?:Group)?|Radio(?:Group)?|Slider)`;
+      const boundFormFields = new RegExp(`<(?:${fieldNames}|select|${vueControls})(?=[\\s/>])`);
       const emptyLabel = /^(?:null|undefined|false|(["'`])\s*\1)$/;
       const hasLabelValue = (value, bound) => {
         const literal = /^(?:"([^"]*)"|'([^']*)')/.exec(value);
@@ -8044,13 +8048,22 @@ const rules = [
         if (label[1]) {
           // A shared label for a group (or a nested form item) does not name each control.
           const body = code.slice(tagClose + 1, close);
-          const fields = matches(new RegExp(`<(?:${fieldNames}|select)(?=[\\s/>])`), body);
+          const fields = matches(boundFormFields, body);
           if (fields.next().done || !fields.next().done || !matches(formItems, body).next().done) continue;
         }
         wrapped.push([m.index, close]);
       }
       // #1765: Quasar renders a custom label only when its label-slot prop is enabled.
       // Look for a non-empty, direct label slot, not a nested component's slot.
+      const staticallyHidden = (attrs) => {
+        const own = ownTagAttributeScanner(attrs, 0);
+        for (const m of matches(/(?<=\s)v-(?:if|show)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/, attrs)) {
+          if (!own(m.index)) continue;
+          const value = (m[1] ?? m[2] ?? m[3]).trim();
+          if (value === "0" || emptyLabel.test(value)) return true;
+        }
+        return false;
+      };
       const hasQuasarLabelSlot = (attrs, from, budget) => {
         const prop = ownTagAttribute(attrs, /(?<=\s)(v-bind:|:)?(?:label-slot|labelSlot)(?=[\s=/]|$)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/);
         if (!prop) return false;
@@ -8058,7 +8071,9 @@ const rules = [
         if (prop[1] ? value !== "true" : value !== "" && value !== "label-slot") return false;
         const tags = /<(\/?)([A-Za-z][\w:.-]*)(?=[\s/>])/g;
         const open = [];
-        let slot = -1;
+        let visibleFrom = -1;
+        let hiddenDepth = -1;
+        const visible = [];
         tags.lastIndex = from;
         for (let t; budget.spent <= SCAN_BUDGET && (t = tags.exec(code)); ) {
           const start = tags.lastIndex;
@@ -8068,15 +8083,27 @@ const rules = [
           from = tags.lastIndex = end + 1;
           if (t[1]) {
             if (open.pop() !== t[2]) return false;
-            if (slot !== -1 && !open.length) {
-              const body = code.slice(slot, t.index);
+            if (open.length === hiddenDepth) {
+              visibleFrom = end + 1;
+              hiddenDepth = -1;
+            }
+            if (visibleFrom !== -1 && !open.length) {
+              visible.push(code.slice(visibleFrom, t.index));
+              const body = visible.join(" ");
               return /\S/.test(shownText(body, budget)) || [...matches(/\{\{([\s\S]*?)\}\}/, body)].some((m) => {
                 const expr = m[1].trim();
                 return expr && !emptyLabel.test(expr);
               });
             }
           } else if (code[end - 1] !== "/" && !VOID_TAG.test(t[2])) {
-            if (!open.length && t[2] === "template" && ownTagAttribute(code.slice(start, end), /(?<=\s)(?:#|v-slot:)label(?=[\s=]|$)/)) slot = end + 1;
+            if (!open.length && t[2] === "template") {
+              const slotAttrs = code.slice(start, end);
+              if (ownTagAttribute(slotAttrs, /(?<=\s)(?:#|v-slot:)label(?=[\s=]|$)/) && !staticallyHidden(slotAttrs)) visibleFrom = end + 1;
+            } else if (visibleFrom !== -1 && hiddenDepth === -1 && staticallyHidden(code.slice(start, end))) {
+              // Do not count text or interpolations in a statically hidden subtree.
+              visible.push(code.slice(visibleFrom, t.index));
+              hiddenDepth = open.length;
+            }
             open.push(t[2]);
           }
         }

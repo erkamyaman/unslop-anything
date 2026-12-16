@@ -5093,6 +5093,43 @@ test("placeholder-label recognizes bound Vue form item labels (issue #1765)", ()
   }
 });
 
+test("placeholder-label counts other value controls in bound Vue form items (issue #1765)", () => {
+  const hits = (src) => scanSource(src, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
+  for (const [wrapper, input, companion] of [
+    ["el-form-item", "el-input", "el-select"],
+    ["ElFormItem", "ElInput", "ElDatePicker"],
+    ["a-form-item", "a-input", "a-select"],
+    ["NFormItem", "NInput", "NSelect"],
+    ["t-form-item", "InputText", "TTimePicker"],
+  ]) {
+    assert.equal(hits(`<${wrapper} :label="group"><${input} placeholder="Email" /><${companion} /></${wrapper}>`), 1, companion);
+    assert.equal(hits(`<${wrapper} :label="email"><${input} placeholder="Email" /><${companion}-note /></${wrapper}>`), 0, companion);
+  }
+  assert.equal(hits('<el-form-item :label="email"><el-input placeholder="Email" /><span>Hint</span><button>Clear</button></el-form-item>'), 0);
+  assert.equal(hits('<el-form-item :label="group"><el-input placeholder="Email" /><select aria-label="Country"></select></el-form-item>'), 1);
+  assert.equal(hits('<el-select placeholder="Choose" />'), 0, "companion tags are counted, not reported as inputs");
+});
+
+test("placeholder-label ignores statically hidden Quasar label slots (issue #1765)", () => {
+  const hits = (src) => scanSource(`<q-input label-slot placeholder="Email">${src}</q-input>`, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
+  for (const src of [
+    '<template #label v-if="false">Email</template>',
+    '<template #label v-show="false"><b>Email</b></template>',
+    "<template #label><span v-if='false'>Email</span></template>",
+    '<template #label><span v-show="false"><b>{{ emailLabel }}</b></span></template>',
+    '<template #label><div v-if="false"><span v-show="true">Email</span></div></template>',
+    '<template #label><span v-if="0">Email</span></template>',
+    '<template #label><span v-if="true" v-show="false">Email</span></template>',
+  ]) assert.equal(hits(src), 1, src);
+  for (const src of [
+    '<template #label v-if="true">Email</template>',
+    '<template #label><span v-show="mayShow">Email</span></template>',
+    '<template #label><span v-if="false">Hidden</span><b>Email</b></template>',
+    '<template #label><span v-show="false">Hidden</span><b>{{ emailLabel }}</b></template>',
+    `<template #label><span title='v-if="false"'>Email</span></template>`,
+  ]) assert.equal(hits(src), 0, src);
+});
+
 test("placeholder-label requires an enabled, populated Quasar label slot (issue #1765)", () => {
   const hits = (src) => scanSource(src, "a.vue", { kind: "web" }).filter((f) => f.rule === "placeholder-label").length;
   assert.equal(hits('<q-input label-slot placeholder="Email"><template #label>Email</template></q-input>'), 0);
