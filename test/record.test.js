@@ -41,6 +41,45 @@ test("record uses the effective literal destination of object-valued router link
   );
 });
 
+test("record does not guess destinations from competing link keys or later generator writes", () => {
+  const tsx = `const view = <nav>
+    <Link to={{ name: currentName, path: "/not-a-fallback" }} />
+    <Link to={{ pathname: "/also-ambiguous", path: currentPath }} />
+    <Link to={{ path: "/one-choice", pathname: "/another-choice" }} />
+    <Link to={{ pathname: "/overwritten", *pathname() { yield "next"; } }} />
+    <Link to={{ pathname: "/async-overwritten", async *"pathname"() { yield "next"; } }} />
+    <Link to={{ pathname: "/computed-overwrite", *[key]() { yield "next"; } }} />
+    <Link to={{ *pathname() { yield "next"; }, pathname: "/literal" }} />
+  </nav>;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["link /literal"]);
+  const vue = `<RouterLink :to="{ path: '/maybe', name: activeRoute }" />`;
+  assert.deepStrictEqual(values(vue, "Nav.vue"), []);
+});
+
+test("record sees real JSX in template substitutions without scanning raw template text", () => {
+  const tsx = [
+    'const view = `<Link to={{ path: "/raw" }} /> path: "/raw-route"',
+    '  \\${render(<Link to={{ path: "/escaped" }} />)}',
+    '  ${render(<Link to={{ path: "/rendered" }} />)}',
+    '  ${render(`// translated nested ${render(<Link to={{ path: "/nested" }} />)}`)}',
+    '  ${render(/* <Link to={{ path: "/comment" }} /> */ null)}',
+    '  ${format({ path: "/real-route" })}`;',
+    'const after = /* rendered outside a template */ <Link to={{ path: "/after" }} />;',
+  ].join("\n");
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), [
+    "link /after", "link /nested", "link /rendered", "route /real-route",
+  ]);
+});
+
+test("record preserves screen routes whose JSX receiver starts with an underscore or dollar sign", () => {
+  const tsx = `const view = <_Stack.Navigator>
+    <_Stack.Screen name="Orders" />
+    <$Stack.Screen name={"Settings"} />
+    {"<$Stack.Screen name='Example' />"}
+  </_Stack.Navigator>;`;
+  assert.deepStrictEqual(values(tsx, "Nav.tsx"), ["route Orders", "route Settings"]);
+});
+
 test("record finds real nested JSX links, not examples written in strings", () => {
   assert.deepStrictEqual(
     values(`const example = '<Link to={{ path: "/example" }} />';

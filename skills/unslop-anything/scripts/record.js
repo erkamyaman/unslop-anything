@@ -146,7 +146,7 @@ function jsQuoteEnd(code, from) {
   for (let i = from + 1; i < code.length; i++) {
     if (code[i] === "\\") i++;
     else if (code[i] === quote) return i + 1;
-    else if ((code[i] === "\n" || code[i] === "\r") && quote !== "`") return i;
+    else if (code[i] === "\n" || code[i] === "\r") return i;
   }
   return code.length;
 }
@@ -158,13 +158,40 @@ function jsMarkup(code, allowJsx) {
   const tags = new Set();
   const ends = new Map();
   const opaque = [];
+  const comments = new Map();
   const frames = [{ kind: "code", braces: [] }];
-  const tag = /<(\/?)([A-Za-z][\w:.-]*)(?=[\s/>])|<(\/?)>/y;
+  const tag = /<(\/?)([A-Za-z_$][\w$:.-]*)(?=[\s/>])|<(\/?)>/y;
   const textEnd = /[<{]/g;
   const expression = (at) => frames.push({ kind: "code", braces: [at], expression: true });
+  const beforeComments = (at, space) => {
+    let before = at;
+    for (let i = at; i > 0;) {
+      if (comments.has(i)) before = i = comments.get(i);
+      else if (space.test(code[i - 1])) i--;
+      else break;
+    }
+    return before;
+  };
   for (let i = 0; i < code.length;) {
     const frame = frames[frames.length - 1];
     const ch = code[i];
+    if (frame.kind === "template") {
+      // Only raw template text is opaque. Enter JavaScript at each unescaped ${.
+      const start = frame.start;
+      while (i < code.length && code[i] !== "`" && !code.startsWith("${", i)) {
+        i += code[i] === "\\" ? 2 : 1;
+      }
+      if (code.startsWith("${", i)) {
+        opaque.push([start, i + 1]);
+        expression(i + 1);
+        i += 2;
+      } else {
+        i = Math.min(i + 1, code.length);
+        opaque.push([start, i]);
+        frames.pop();
+      }
+      continue;
+    }
     if (frame.kind === "tag") {
       if (ch === '"' || ch === "'") {
         const close = code.indexOf(ch, i + 1);
@@ -191,9 +218,11 @@ function jsMarkup(code, allowJsx) {
       if (allowJsx && ch === "<") {
         tag.lastIndex = i;
         const m = tag.exec(code);
-        const tail = code.slice(Math.max(0, i - 64), i);
-        const canStart = frame.kind === "text" || jsxCanStart(code, i) ||
-          /(?:[;\n]\s*|\bexport\s+default\s*)$/.test(tail);
+        const before = comments.size ? beforeComments(i, /\s/) : i;
+        const tail = code.slice(Math.max(0, before - 64), before);
+        const canStart = frame.kind === "text" || jsxCanStart(code, before) ||
+          /(?:[;\n]\s*|\bexport\s+default\s*)$/.test(tail) ||
+          (before !== i && code.slice(before, i).includes("\n"));
         if (m && canStart && !(frame.kind === "code" && (m[1] || m[3] ||
             /^\s+extends\b/.test(code.slice(tag.lastIndex, tag.lastIndex + 32))))) {
           frames.push({ kind: "tag", start: i, name: m[2] ?? "", closing: Boolean(m[1] || m[3]) });
@@ -210,7 +239,20 @@ function jsMarkup(code, allowJsx) {
           i = stop;
           continue;
         }
-      } else if (ch === '"' || ch === "'" || ch === "`" || (ch === "/" && regexInExpression(code, i))) {
+      } else if (ch === "`") {
+        frames.push({ kind: "template", start: i++ });
+        continue;
+      } else if (ch === "/" && (code[i + 1] === "/" || code[i + 1] === "*")) {
+        // Mask only actual JavaScript comments, not comment-like template text.
+        const line = code[i + 1] === "/";
+        const end = code.indexOf(line ? "\n" : "*/", i + 2);
+        const stop = end === -1 ? code.length : end + (line ? 0 : 2);
+        comments.set(stop, i);
+        opaque.push([i, stop]);
+        i = stop;
+        continue;
+      } else if (ch === '"' || ch === "'" ||
+                 (ch === "/" && regexInExpression(code, comments.size ? beforeComments(i, /[ \t]/) : i))) {
         const stop = ch === "/" ? skipRegex(code, i) : jsQuoteEnd(code, i);
         opaque.push([i, stop]);
         i = stop;
@@ -219,12 +261,24 @@ function jsMarkup(code, allowJsx) {
       else if (ch === "}" && frame.braces.length) {
         const open = frame.braces.pop();
         if (i - open < BRACE_LIMIT) ends.set(open, i);
-        if (frame.expression && frame.braces.length === 0) frames.pop();
+        if (frame.expression && frame.braces.length === 0) {
+          frames.pop();
+          const parent = frames[frames.length - 1];
+          if (parent.kind === "template") parent.start = i + 1;
+        }
       }
     }
     i++;
   }
-  return { tags, ends, opaque };
+  // Leave the text intact for indices and attributes, except for JS comments.
+  const parts = [];
+  let start = 0;
+  for (const [to, from] of comments) {
+    parts.push(code.slice(start, from), code.slice(from, to).replace(/[^\r\n]/g, " "));
+    start = to;
+  }
+  parts.push(code.slice(start));
+  return { tags, ends, opaque, source: parts.join("") };
 }
 
 // valueAfter stops at a Dart closure's parameter list, so read past it here (issue #1355)
@@ -328,10 +382,10 @@ function objectLinkValue(value) {
   let start = 0;
   const readEntry = (end) => {
     const entry = body.slice(start, end).trim();
-    if (/^(?:\.\.\.|\[|(?:get|set|async)\s+\[)/.test(entry)) {
+    if (/^(?:\.\.\.|(?:(?:get|set|async)\s+|(?:async\s*)?\*\s*)?\[)/.test(entry)) {
       destinations.clear();
     } else {
-      const key = /^(?:(?:get|set|async)\s+)?(?:(name|path|pathname)|"(name|path|pathname)"|'(name|path|pathname)')(?=\s*(?:[:(]|$))/.exec(entry);
+      const key = /^(?:(?:get|set|async)\s+|(?:async\s*)?\*\s*)?(?:(name|path|pathname)|"(name|path|pathname)"|'(name|path|pathname)')(?=\s*(?:[:(]|$))/.exec(entry);
       if (!key) return;
       const literal = /^\s*:\s*(["'`])([^"'\x60\s{}\\]+)\1\s*$/.exec(entry.slice(key[0].length));
       destinations.set(key[1] ?? key[2] ?? key[3], literal?.[2] ?? null);
@@ -356,8 +410,9 @@ function objectLinkValue(value) {
   }
   if (depth !== 0) return null;
   readEntry(body.length);
-  for (const destination of destinations.values()) if (destination !== null) return destination;
-  return null;
+  // Router-specific precedence is unknown: do not guess from key order.
+  const [first, ...others] = destinations.values();
+  return first != null && others.every((value) => value === first) ? first : null;
 }
 
 function extract(text, file) {
@@ -381,9 +436,9 @@ function extract(text, file) {
     const v = String(value || "").trim();
     if (v && v.length <= 200 && !/\$\{|\{\{/.test(v)) items.push({ kind, value: v, line: lineOf(index) });
   };
-  const each = (re, fn) => {
+  const each = (re, fn, source = code) => {
     const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`);
-    for (let m; (m = g.exec(code)); ) {
+    for (let m; (m = g.exec(source)); ) {
       fn(m);
       if (m[0] === "") g.lastIndex++;
     }
@@ -599,12 +654,13 @@ function extract(text, file) {
   // ((input)="...", [prop]="...", {...props}), so a script's `let href=url;` is never read as one.
   // A value holding a template expression (`{url}`, `/users/{{id}}`, `user${id}`) is skipped
   // whole rather than recorded by its prefix.
+  const js = stack === "js" ? jsMarkup(text, !/\.[cm]?ts$/i.test(file)) : null;
+  const markup = js?.source ?? code;
   const linkExpressions = [];
   const readLinkExpression = (from, to, index) => {
     linkExpressions.push([from, to]);
-    add("link", objectLinkValue(code.slice(from, to)), index);
+    add("link", objectLinkValue(markup.slice(from, to)), index);
   };
-  const js = stack === "js" ? jsMarkup(code, !/\.[cm]?ts$/i.test(file)) : null;
   const inJsOpaque = (at) => {
     if (!js) return false;
     let lo = 0;
@@ -624,37 +680,37 @@ function extract(text, file) {
     const noClose = {};
     let ends = js?.ends;
     const skipBraces = (at) => {
-      ends ??= expressionBraceEnds(code);
+      ends ??= expressionBraceEnds(markup);
       const end = ends.get(at);
       return end === undefined ? -1 : end + 1;
     };
-    const tagStart = /<([A-Za-z][\w:.-]*)(?=[\s/>])/g;
-    for (let m; (m = tagStart.exec(code)); ) {
+    const tagStart = js ? /<([A-Za-z_$][\w$:.-]*)(?=[\s/>])/g : /<([A-Za-z][\w:.-]*)(?=[\s/>])/g;
+    for (let m; (m = tagStart.exec(markup)); ) {
       if (js && !js.tags.has(m.index)) continue;
       const tag = m[1].toLowerCase();
       let i = tagStart.lastIndex;
-      while (i < code.length) {
-        while (i < code.length && /[\s/]/.test(code[i])) i++;
-        if (i >= code.length || code[i] === ">" || code[i] === "<") break;
-        if (code[i] === "{") {
+      while (i < markup.length) {
+        while (i < markup.length && /[\s/]/.test(markup[i])) i++;
+        if (i >= markup.length || markup[i] === ">" || markup[i] === "<") break;
+        if (markup[i] === "{") {
           i = skipBraces(i);
           if (i < 0) break;
           continue;
         }
         const nameStart = i;
-        while (i < code.length && !/[\s"'`<>=/{};]/.test(code[i])) i++;
+        while (i < markup.length && !/[\s"'`<>=/{};]/.test(markup[i])) i++;
         // a quote, `=`, `;` or `}` where a name should be: this is not markup
         if (i === nameStart) break;
-        const name = code.slice(nameStart, i).toLowerCase();
+        const name = markup.slice(nameStart, i).toLowerCase();
         let j = i;
-        while (j < code.length && /\s/.test(code[j])) j++;
-        if (code[j] !== "=") continue;
+        while (j < markup.length && /\s/.test(markup[j])) j++;
+        if (markup[j] !== "=") continue;
         j++;
-        while (j < code.length && /\s/.test(code[j])) j++;
-        const q = code[j];
+        while (j < markup.length && /\s/.test(markup[j])) j++;
+        const q = markup[j];
         const boundLink = /^(?:v-bind:|:)(?:href|to)$/.test(name);
         if (q === '"' || q === "'" || q === "`") {
-          const close = j < (noClose[q] ?? Infinity) ? code.indexOf(q, j + 1) : -1;
+          const close = j < (noClose[q] ?? Infinity) ? markup.indexOf(q, j + 1) : -1;
           if (close < 0) {
             noClose[q] = Math.min(noClose[q] ?? Infinity, j);
             break;
@@ -670,9 +726,9 @@ function extract(text, file) {
           continue;
         }
         const valueStart = j;
-        while (j < code.length && !/[\s>]/.test(code[j])) j++;
+        while (j < markup.length && !/[\s>]/.test(markup[j])) j++;
         i = j;
-        const value = code.slice(valueStart, j);
+        const value = markup.slice(valueStart, j);
         const kind = name === "name" ? (fieldTags.has(tag) ? "field" : null) : kinds[name];
         if (stack !== "web" || !kind || /[{}"'`<]/.test(value) || (kind === "id" && value.includes("$"))) continue;
         if ((name === "action" || name === "formaction") && value.startsWith("#")) continue;
@@ -697,7 +753,7 @@ function extract(text, file) {
     let end = -1;
     each(re, (m) => {
       if(unclosed || m.index < end || (js && !js.tags.has(m.index))) return;
-      const tag = routeTagProps(code, m.index + m[0].length, prop, js?.ends);
+      const tag = routeTagProps(markup, m.index + m[0].length, prop, js?.ends);
       if(!tag) {
         unclosed = true;
         return;
@@ -706,7 +762,7 @@ function extract(text, file) {
       end = tag.end;
       const p = value.exec(tag.top);
       if(p) add("route", p[1], m.index);
-    });
+    }, markup);
   };
   tagRoutes(/<Route\b(?=[\s/>])/, "path");
   tagRoutes(/<[A-Za-z_$][\w$]*\.Screen(?=[\s/>])/, "name");
@@ -720,7 +776,7 @@ function extract(text, file) {
       linkEnd = Math.max(linkEnd, linkExpressions[linkExpression++][1]);
     }
     if (m.index >= linkEnd && !inJsOpaque(m.index)) add("route", m[1], m.index);
-  });
+  }, markup);
   each(/\bcomposable\(\s*(?:route\s*=\s*)?["']([^"']+)["']/, (m) => add("route", m[1], m.index));
 
   // #1634: Flutter's named route table, MaterialApp(routes: {'/settings': (context) => ...}).
