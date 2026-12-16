@@ -533,11 +533,18 @@ function extract(text, file) {
       const value = m[1] ?? m[2];
       let handler = /^[A-Za-z_]\w*$/.test(value) ? value : null;
       if (value.startsWith("@{") && value.endsWith("}")) {
-        const body = value.slice(2, -1).trim().replace(/&(?:quot|apos);/g, (entity) => entity === "&quot;" ? '"' : "'");
+        const body = value.slice(2, -1).trim()
+          .replace(/&(?:quot|apos);|&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (entity, hex, dec) => {
+            if (entity === "&quot;") return '"';
+            if (entity === "&apos;") return "'";
+            const point = Number.parseInt(hex ?? dec, hex ? 16 : 10);
+            return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)
+              ? String.fromCodePoint(point) : entity;
+          });
         const ref = /^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*::\s*([A-Za-z_$][\w$]*)$/.exec(body);
         if (ref) handler = `${ref[1]}::${ref[2]}`;
         else {
-          const call = /^\([\w$,\s]*\)\s*-(?:>|&gt;)\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/.exec(body);
+          const call = /^(?:\([\w$,\s]*\)|[A-Za-z_$][\w$]*)\s*-(?:>|&gt;)\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/.exec(body);
           if (call && closeParen(body, call[0].length - 1) === body.length) handler = call[1];
         }
       }
