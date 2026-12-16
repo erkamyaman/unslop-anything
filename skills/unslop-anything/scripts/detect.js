@@ -303,6 +303,13 @@ function followsUrlOpen(text, i) {
   return /\burl\($/i.test(text.slice(Math.max(0, i - 5), i));
 }
 
+// True when i sits inside an unquoted url(...) opened earlier on the same line,
+// such as the // of a base64 data URI.
+function insideUnquotedUrl(text, i) {
+  const from = Math.max(text.lastIndexOf("\n", i - 1) + 1, i - 4096);
+  return /\burl\(\s*[^)"'\s][^)\s]*$/i.test(text.slice(from, i));
+}
+
 // Replace comments with spaces, keeping offsets and newlines, so rules never
 // match commented-out code. Strings are kept.
 const NESTED_COMMENT_STACKS = new Set(["swift", "kotlin", "dart"]);
@@ -372,7 +379,7 @@ function blankComments(text, stack, file = "") {
       // protocol-relative URLs in url(...); skip the whole unquoted URL so
       // slashes in its path are not mistaken for a line comment.
       if (text[i - 1] === ":") { i += 2; continue; }
-      if ((stack === "css" || stack === "web") && followsUrlOpen(text, i)) {
+      if ((stack === "css" || stack === "web") && (followsUrlOpen(text, i) || insideUnquotedUrl(text, i))) {
         const end = text.indexOf(")", i + 2);
         i = end === -1 ? text.length : end + 1;
         continue;

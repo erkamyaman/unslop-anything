@@ -10285,6 +10285,19 @@ test("blankComments preserves protocol-relative CSS URLs without treating SCSS l
   assert.ok(!blankComments(commented, "css").includes("animation: pulse"));
 });
 
+test("blankComments keeps a // inside an unquoted url(...) such as a data URI", () => {
+  const rules = (src, file) => scanSource(src, file).filter((f) => f.rule === "transition-all").map((f) => f.rule);
+  const css = "a{background:url(data:image/png;base64,iVBOR//8AAA);transition:all 1s}";
+  assert.deepStrictEqual(rules(css, "a.css"), ["transition-all"]);
+  assert.deepStrictEqual(rules(`<style>${css}</style>`, "a.html"), ["transition-all"]);
+  assert.deepStrictEqual(rules("a{background:url(a/b//BBB);transition:all 1s}", "a.scss"), ["transition-all"]);
+  // Quiet: a real line comment after the url(...) is closed still blanks, and so does a quoted-url line.
+  assert.ok(!blankComments("a{background:url(x.png); // transition: all 1s\n}", "css").includes("transition"));
+  assert.deepStrictEqual(rules('a{background:url("a//b.png");transition:all 1s}', "a.css"), ["transition-all"]);
+  // Quiet: a JS URL( call in <script> is not a CSS url(), so its trailing comment still blanks.
+  assert.ok(!blankComments("<script>\nconst u = new URL(path, // note\n  base);\n</script>\n", "web").includes("note"));
+});
+
 test("status-dot reads antd's Badge status dot", () => {
   const rulesFor = (src) => scanSource(src, "Inbox.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Badge status="success" text="Online" />\n'), ["status-dot"]);
