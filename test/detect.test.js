@@ -2198,6 +2198,8 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.strictEqual(scanSource(repro, "a.css").filter((f) => f.rule === "reduced-motion").length, 1);
   // A @keyframes block on its own counts too.
   assert.deepStrictEqual(scanSource("@keyframes fade { from { opacity: 0; } }\n", "a.css").map((f) => f.rule), ["reduced-motion"]);
+  // CSS custom properties are not animation declarations.
+  assert.deepStrictEqual(scanSource(":root { --card-animation: fadeIn 0.3s; --card-animation-name: fadeIn; animation-duration: 0.3s; }\n", "a.css"), []);
   // A prefers-reduced-motion fallback anywhere in the file silences it.
   const guarded = "@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }\n" + repro;
   assert.deepStrictEqual(scanSource(guarded, "a.css").map((f) => f.rule), ["decorative-pulse"]);
