@@ -1969,7 +1969,7 @@ function drawsFocusIndicator(body, mixins) {
     const local = mixins.get(name);
     if (local === undefined) {
       if (names(name)) return true;
-    } else if (draws(local) || /\boutline\s*:[^;]*\b(?:solid|dashed|dotted|double|auto)\b|@include\b/i.test(local)) {
+    } else if (draws(local) || /(?<![\w-])outline\s*:[^;]*\b(?:solid|dashed|dotted|double|auto)\b|@include\b/i.test(local)) {
       return true;
     }
   }

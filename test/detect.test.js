@@ -4235,6 +4235,7 @@ test("focus-removed flags a bare focus:outline-none, not one with a ring replace
   assert.deepStrictEqual(rulesFor('<Button outline="none">Save</Button>\n'), ["focus-removed"]);
   assert.deepStrictEqual(rulesFor('<Input outline={0} />\n'), ["focus-removed"]);
   assert.deepStrictEqual(rulesFor('<Button data-outline="none">Save</Button>\n'), []);
+  assert.deepStrictEqual(scanSource("@mixin custom-focus { --my-outline: 2px solid blue; }\n.btn:focus { outline: none; @include custom-focus; }\n", "a.scss").map((f) => f.rule), ["focus-removed"]);
 });
 
 test("focus-removed treats Tailwind v4 outline-hidden like outline-none", () => {
