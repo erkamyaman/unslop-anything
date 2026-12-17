@@ -5077,11 +5077,14 @@ test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () =>
 test("placeholder-label reads a label carried by the form item", () => {
   const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Form.Item label="Email"><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), []);
+  assert.deepStrictEqual(rulesFor('<Field label="Name" hint="Your full name"><Input placeholder="Ada Lovelace" /></Field>\n', "a.tsx"), []);
   assert.deepStrictEqual(rulesFor('<el-form-item label="Email"><el-input placeholder="you@x.com" /></el-form-item>\n', "a.vue"), []);
   assert.deepStrictEqual(rulesFor('<a-form-item label="Email"><a-input placeholder="you@x.com" /></a-form-item>\n', "a.vue"), []);
-  // No label prop, or an empty one, still reports.
+  // No label prop, or an empty one, still reports, as does Formik's self-closing <Field>.
   assert.deepStrictEqual(rulesFor('<Form.Item><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<Form.Item label=""><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Field hint="Your full name"><Input placeholder="Ada Lovelace" /></Field>\n', "a.tsx"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Field name="email" placeholder="you@example.com" />\n', "a.tsx"), ["placeholder-label"]);
 });
 
 test("placeholder-label recognizes bound Vue form item labels (issue #1765)", () => {
