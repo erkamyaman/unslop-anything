@@ -7204,6 +7204,14 @@ test("glass-everywhere counts Tailwind backdrop-blur classes", () => {
   ].join("\n");
   assert.deepStrictEqual(scanSource(mixed, "a.tsx").map((f) => f.rule), ["glass-everywhere"]);
 
+  // Custom classes or CSS custom properties containing backdrop-blur are ignored.
+  const prefixed = [
+    '<div className="no-backdrop-blur-md">a</div>',
+    '<div className="my-backdrop-blur">b</div>',
+    '<div className="hover:no-backdrop-blur">c</div>',
+  ].join("\n");
+  assert.deepStrictEqual(scanSource(prefixed, "a.tsx"), []);
+
   // backdrop-blur-none removes the blur, so it does not count toward the three.
   const withNone = [
     '<div className="backdrop-blur-none">a</div>',
