@@ -535,7 +535,11 @@ function extract(text, file) {
   each(/(?<![\w$.])(?:window\.)?location\s*=(?!=)\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])(?:window\.)?history\s*\.\s*(?:pushState|replaceState)\s*\([^,()]+,[^,()]+,\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.])window\s*\.\s*open\s*\(\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
-  each(/(?<![\w$])(?:\$?\w*[Rr]outer|navigation|history)\s*\??\.\s*(?:push|replace)\s*\(\s*\{\s*(?:pathname|name)\s*:\s*["'`]([^"'`\s]+)["'`]/, (m) => add("link", m[1], m.index));
+  const linkExpressions = [];
+  each(/(?<![\w$])(?:\$?\w*[Rr]outer|navigation|history)\s*\??\.\s*(?:push|replace)\s*\(\s*\{\s*(?:path|pathname|name)\s*:\s*["'`]([^"'`\s]+)["'`]/, (m) => {
+    linkExpressions.push([m.index, m.index + m[0].length]);
+    add("link", m[1], m.index);
+  });
 
   if (stack === "js" && code.includes("redirectTo")) angularRedirects(code, file, add);
 
@@ -787,7 +791,6 @@ function extract(text, file) {
   // whole rather than recorded by its prefix.
   const js = stack === "js" ? jsMarkup(text, !/\.[cm]?ts$/i.test(file)) : null;
   const markup = js?.source ?? code;
-  const linkExpressions = [];
   const readLinkExpression = (from, to, index) => {
     linkExpressions.push([from, to]);
     add("link", objectLinkValue(markup.slice(from, to)), index);
