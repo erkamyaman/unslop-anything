@@ -2103,6 +2103,7 @@ test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and cre
   );
 
   // Near misses stay quiet.
+  assert.deepStrictEqual(lines(':root { --card-transition: all 0.2s; }\n', "a.css"), []);
   for (const src of [
     'const t = theme.transitions.create("opacity");\n',
     'const t = theme.transitions.create(["transform", "box-shadow"], { duration: 200 });\n',
