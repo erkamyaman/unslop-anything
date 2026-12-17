@@ -183,15 +183,19 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
   // A body that only cancels the event still saves it, as before.
   assert.deepStrictEqual(values('<form onSubmit={(e) => { e.preventDefault(); }}>x</form>\n', "a.tsx"), ["handler onSubmit e.preventDefault"]);
   assert.deepStrictEqual(values("<button (click)=\"palette.toggle()\" [routerLink]=\"'/docs'\">x</button>\n", "a.component.html"), ["handler (click) palette.toggle", "link /docs"]);
+  assert.deepStrictEqual(values("<a [href]=\"'/about'\">About</a><a [attr.href]='\"/help\"'>Help</a>\n", "a.component.html"), ["link /about", "link /help"]);
   // a bound string literal is the path, in either quote pair; an expression is not (issue #1775)
   assert.deepStrictEqual(
     values("<a [routerLink]=\"'/settings'\">Settings</a>\n<a [routerLink]='\"/billing\"'>Billing</a>\n<a [routerLink]=\"['/orders', order.id]\">This order</a>\n<a routerLink=\"/help\">Help</a>\n<a [routerLink]=\"base + '/edit'\">Edit</a>\n<a [routerLink]=\"'/a' + id\">A</a>\n", "nav.component.html"),
     ["link /billing", "link /help", "link /orders", "link /settings"],
   );
   assert.deepStrictEqual(values("<input [formControlName]=\"'email'\" />\n", "form.component.html"), ["field email"]);
+  assert.deepStrictEqual(values("<input [name]=\"'email'\" /><select [attr.name]='\"plan\"'></select>\n", "form.component.html"), ["field email", "field plan"]);
   assert.deepStrictEqual(values("<template><input :name=\"'email'\" /><select v-bind:name=\"'plan'\"></select></template>\n", "Form.vue"), ["field email", "field plan"]);
   assert.deepStrictEqual(values('<template><Input v-model:value="email" /><Input v-model:modelValue.trim="name" /></template>\n', "Form.vue"), ["field email", "field name"]);
   assert.deepStrictEqual(values('<template><button :data-testid="\'save\'" /><span v-bind:data-cy="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
+  assert.deepStrictEqual(values('<template><input :id="\'email\'" /><div v-bind:id=\'"panel"\'></div></template>\n', "Form.vue"), ["id email", "id panel"]);
+  assert.deepStrictEqual(values('<input [id]="\'email\'" /><div [attr.id]=\'"panel"\'></div>\n', "form.component.html"), ["id email", "id panel"]);
   // data-qa and data-e2e are test ids too, quoted, bound and unquoted (issue #1806)
   assert.deepStrictEqual(
     values('<button data-qa="pay-button">Pay</button>\n<a data-e2e="back-link">Back</a>\n<span data-testid="total">0</span>\n', "Checkout.tsx"),
@@ -202,6 +206,7 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
     ["testid email", "testid subscribe"],
   );
   assert.deepStrictEqual(values('<template><button :data-qa="\'save\'" /><span v-bind:data-e2e="\'badge\'">x</span></template>\n', "Btn.vue"), ["testid badge", "testid save"]);
+  assert.deepStrictEqual(values('<button [attr.data-testid]="\'submit\'">Send</button>\n<span [attr.data-qa]=\'"total"\'>0</span>\n', "btn.component.html"), ["testid submit", "testid total"]);
   assert.deepStrictEqual(values("<button data-qa=pay>Pay</button>\n<input data-e2e=email>\n", "index.html"), ["testid email", "testid pay"]);
   // a longer or prefixed name is a different attribute, not a test id
   assert.deepStrictEqual(values('<a data-qa-extra="x" x-data-qa="y" data-e2e-extra="z">x</a>\n', "a.tsx"), []);
@@ -309,6 +314,7 @@ test("record reads where a form posts as a link", () => {
   assert.deepStrictEqual(values(forms, "a.tsx"), ["link /drafts", "link /login"]);
   assert.deepStrictEqual(values('<form action="/api/subscribe" method="POST"></form>\n', "a.html"), ["link /api/subscribe"]);
   assert.deepStrictEqual(values('<template><form :action="\'/login\'"></form><button v-bind:formAction="\'/save\'">Save</button></template>\n', "Login.vue"), ["link /login", "link /save"]);
+  assert.deepStrictEqual(values('<form [action]="\'/login\'"></form><button [attr.formaction]=\'"/save"\'>Save</button>\n', "login.component.html"), ["link /login", "link /save"]);
   const started = Date.now();
   for (const src of ['<form action="'.repeat(100000), 'formAction={"/a'.repeat(100000)]) extract(src, "a.tsx");
   for (const src of ["<a " + "x=y ".repeat(50000), "<a x='".repeat(60000), "<a {".repeat(60000), '<a title="' + "<b ".repeat(80000), "<a x={" + "'a ".repeat(100000), "<a x={" + "'a' ".repeat(100000) + "} href=/x>"]) extract(src, "a.html");
@@ -337,6 +343,9 @@ test("record reads router calls without picking up ordinary push and replace cal
     'redirect("manual");',
     'window.location.assign("/g");',
     'location.replace("/h");',
+    'window.location = "/n";',
+    'location = "/o";',
+    'if (window.location === "/skip") {}',
     'history.pushState(null, "", "/i");',
     'window.history.replaceState({}, "", "/j");',
     'window.open("/k", "_blank");',
@@ -344,7 +353,7 @@ test("record reads router calls without picking up ordinary push and replace cal
     'router.push({ name: "Checkout" });',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
-    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /h", "link /home", "link /i", "link /j", "link /k", "link /login", "link /orders", "link /settings", "link /x", "link /y", "link /z", "link Checkout", "link Profile",
+    "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /h", "link /home", "link /i", "link /j", "link /k", "link /login", "link /n", "link /o", "link /orders", "link /settings", "link /x", "link /y", "link /z", "link Checkout", "link Profile",
   ]);
   // SvelteKit's redirect(status, path) and Next.js's permanentRedirect (issue #1768); a variable,
   // a method on another object and a non-path string keep saving nothing
@@ -387,11 +396,12 @@ test("record reads router calls without picking up ordinary push and replace cal
   const middleware = [
     'return NextResponse.redirect(new URL("/login", request.url));',
     "return NextResponse.redirect(new URL('/account', req.nextUrl));",
+    'return NextResponse.rewrite(new URL("/maintenance", request.url));',
     'return NextResponse.redirect(new URL(next, request.url));',
     'return NextResponse.redirect(new URL("/account/" + id, request.url));',
     'res.redirect("/x");',
   ].join("\n");
-  assert.deepStrictEqual(values(middleware, "middleware.ts"), ["link /account", "link /login"]);
+  assert.deepStrictEqual(values(middleware, "middleware.ts"), ["link /account", "link /login", "link /maintenance"]);
 
   // Flutter's Navigator and go_router (issue #1354)
   const dart = [
@@ -564,6 +574,7 @@ test("record reads native handlers, test tags and routes", () => {
   };
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('saveButton.accessibilityIdentifier = "loginButton"\n', "a.swift"), ["testid loginButton"]);
+  assert.deepStrictEqual(values('Text("Hi").accessibility(identifier: "greetingText")\n', "a.swift"), ["testid greetingText"]);
   // UIKit's addTarget and UIBarButtonItem take action: #selector(...), recorded by method name (issue #1630)
   assert.deepStrictEqual(
     values('loginButton.addTarget(self, action: #selector(logIn), for: .touchUpInside)\nforgotButton.addTarget(self, action: #selector(resetPassword(_:)), for: .touchUpInside)\nsignUp.addTarget(self, action:#selector( self.logIn ), for: .touchUpInside)\nnavigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(LoginViewController.save(_:)))\nlet close = Button(action: dismiss) { Text("Close") }\nlet unused = #selector(other)\n', "LoginViewController.swift"),
@@ -621,6 +632,8 @@ test("record reads native handlers, test tags and routes", () => {
   );
   assert.deepStrictEqual(values('const label = ValueKey<String>("hello");\n', "a.tsx"), []);
   assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\nBox(Modifier.semantics { testTag = "summary" })\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay", "testid summary"]);
+  assert.deepStrictEqual(values('dialog("confirm") { }\nbottomSheet(route = "filters") { }\n', "Nav.kt"), ["route confirm", "route filters"]);
+  assert.deepStrictEqual(values('dialog("Are you sure?");\n', "a.tsx"), []);
   const testTagStarted = process.cpuUsage();
   for (const src of ['testTag = "'.repeat(100000), "accessibilityIdentifier = " + "a".repeat(500000)]) extract(src, "a.kt");
   assert.ok(cpuMs(testTagStarted) < 2000, "hostile test tag assignments should not stall record");
@@ -633,9 +646,21 @@ test("record reads native handlers, test tags and routes", () => {
   // Compose fields, switches and dialogs (issue #1433)
   const compose = "OutlinedTextField(value = vm.email, onValueChange = { vm.updateEmail(it) })\nSwitch(checked = vm.alerts, onCheckedChange = { vm.toggleAlerts(it) })\nAlertDialog(onDismissRequest = onDismiss, confirmButton = {})\n";
   assert.deepStrictEqual(values(compose, "a.kt"), ["handler onCheckedChange vm.toggleAlerts", "handler onDismissRequest onDismiss", "handler onValueChange vm.updateEmail"]);
-  const composeStarted = process.cpuUsage();
-  for (const src of ["onValueChange = ".repeat(100000), "onCheckedChange = { ".repeat(50000), "onDismissRequest = " + "a".repeat(500000), "Modifier.clickable(".repeat(100000), "onLongClick(".repeat(100000), 'x.clickable("'.repeat(100000)]) extract(src, "a.kt");
-  assert.ok(cpuMs(composeStarted) < 2000, "hostile Compose handlers should not stall record");
+  // Each hostile input is measured on its own: the six together shared one 2000 ms budget, and one
+  // of them (onCheckedChange) took 40% of it, so a slow runner failed the group (issue #1793).
+  const composeInputs = {
+    "onValueChange": "onValueChange = ".repeat(100000),
+    "onCheckedChange": "onCheckedChange = { ".repeat(50000),
+    "onDismissRequest": "onDismissRequest = " + "a".repeat(500000),
+    "Modifier.clickable": "Modifier.clickable(".repeat(100000),
+    "onLongClick": "onLongClick(".repeat(100000),
+    "x.clickable": 'x.clickable("'.repeat(100000),
+  };
+  for (const [name, src] of Object.entries(composeInputs)) {
+    const started = process.cpuUsage();
+    extract(src, "a.kt");
+    assert.ok(cpuMs(started) < 2000, `hostile Compose input ${name} should not stall record`);
+  }
   // Compose Modifier.clickable's trailing lambda and combinedClickable's onLongClick (issue #1555)
   const clickable = "Row(Modifier.clickable { vm.open() }) { Text(\"Order 42\") }\nBox(Modifier.combinedClickable(onClick = { vm.open() }, onLongClick = { vm.showMenu() }))\n";
   assert.deepStrictEqual(values(clickable, "a.kt"), ["handler clickable vm.open", "handler onClick vm.open", "handler onLongClick vm.showMenu"]);
@@ -772,6 +797,7 @@ test("record reads the fields form libraries name: Controller, FormField, Field 
   assert.deepStrictEqual(fields('<Field.Label name="x">Email</Field.Label>\n'), []);
   // Ant Design's Input.Password and Radio.Group keep their names
   assert.deepStrictEqual(fields('<Input.Password name="password" />\n<Radio.Group name="plan" />\n'), ["password", "plan"]);
+  assert.deepStrictEqual(fields('<RadioGroup name="tier" />\n<RadioGroup.Root name="billing" />\n<CheckboxGroup name="addons" />\n'), ["tier", "billing", "addons"]);
   assert.deepStrictEqual(
     fields('<TextInput name="email" />\n<PasswordInput name="password" />\n<NumberInput name="age" />\n<MultiSelect name="topics" />\n'),
     ["email", "password", "age", "topics"],
