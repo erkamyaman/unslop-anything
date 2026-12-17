@@ -12677,6 +12677,8 @@ test("zoom-disabled reads user-scalable=false and any letter case (issue #514)",
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: 0.5 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: "1" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { "userScalable": "no" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource("export const viewport = { userScalable: `no` };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource("export const viewport = { maximumScale: `1` };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { "maximumScale": 1 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource("export const viewport = { userScalable: 0 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource("export const viewport = { maximumScale: 2 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), []);
