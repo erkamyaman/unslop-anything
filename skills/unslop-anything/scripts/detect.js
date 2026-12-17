@@ -8061,16 +8061,16 @@ const rules = [
       // names a style: `outline: 2px` alone resets the style to none.
       const restoresOutline = (at, end) => {
         const tail = code.slice(at + 1, end);
-        const later = /\boutline\s*:\s*([^;]*)/i.exec(tail);
+        const later = /(?<![\w-])outline\s*:\s*([^;]*)/i.exec(tail);
         if (later && /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(later[1]) && !/^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])|\btransparent\b/i.test(later[1])) return true;
         const last = (re) => [...tail.matchAll(re)].pop();
-        const style = last(/\boutline-style\s*:\s*([^;]*)/gi);
+        const style = last(/(?<![\w-])outline-style\s*:\s*([^;]*)/gi);
         if (!style || !/\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset|auto)\b/i.test(style[1])) return false;
-        const width = last(/\boutline-width\s*:\s*([^;]*)/gi);
+        const width = last(/(?<![\w-])outline-width\s*:\s*([^;]*)/gi);
         const zeroWidth = /outline\s*:\s*[0.]|outline-?width/iy;
         zeroWidth.lastIndex = at;
         if (width ? /^(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])/.test(width[1].trim()) : zeroWidth.test(code)) return false;
-        const color = last(/\boutline-color\s*:\s*([^;]*)/gi);
+        const color = last(/(?<![\w-])outline-color\s*:\s*([^;]*)/gi);
         if (color && /\btransparent\b/i.test(color[1])) return false;
         return true;
       };
