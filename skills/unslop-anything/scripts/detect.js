@@ -9591,7 +9591,7 @@ const rules = [
       // A style object inside one already read was read with it, so it is skipped: an
       // unclosed object runs to the end of the file, and reading it again per match is quadratic.
       let readTo = -1;
-      for (const m of matches(/\bstyle\s*=\s*\{\s*\{/, code)) {
+      for (const m of matches(/(?<![\w-])style\s*=\s*\{\s*\{/, code)) {
         if (m.index < readTo) continue;
         const open = m.index + m[0].length - 1;
         readTo = closeOf(code, open);

@@ -788,6 +788,7 @@ test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
   // Logical classes inside the same call or ternary stay quiet.
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ms-4 text-start")}>x</div>\n</div>;\n'), []);
   assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={open ? "ms-64" : "ms-0"}>x</div>\n</div>;\n'), []);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl" data-style={{ marginLeft: 16 }}>x</div>;\n'), []);
 });
 
 test("rtl-physical flags left and right sides on a right-to-left screen", () => {
