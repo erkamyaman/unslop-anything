@@ -6193,7 +6193,7 @@ const rules = [
       // the same platform text input Input. It counts only where one of those kits is imported,
       // because <Input> is also a web input in shadcn/ui and Ant Design, and those never sit
       // under a keyboard.
-      const kitInput = /from\s+["'](?:native-base|react-native-elements|@rneui\/[\w.-]+|@ui-kitten\/components|tamagui|@tamagui\/input|@gluestack-ui\/themed)["']/.test(code);
+      const kitInput = /from\s+["'](?:native-base|react-native-elements|@rneui\/[\w.-]+|@ui-kitten\/components|tamagui|@tamagui\/input|@gluestack-ui\/(?:themed|input))["']/.test(code);
       const input = /<TextInput\b/.exec(code) ?? (kitInput ? /<Input\b/.exec(code) : null);
       if (!input) return [];
       const where = projectRelative(file).replace(/\\/g, "/");

@@ -8466,7 +8466,7 @@ test("keyboard-cover flags NativeBase and React Native Elements Input on a scree
 test("keyboard-cover flags Tamagui and Gluestack UI Input on a screen (issue #1087)", () => {
   const rulesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
   const kit = (pkg) => `import { Input } from "${pkg}";\n\nexport default function Login() {\n  return <Input accessibilityLabel="Email" onChangeText={setEmail} />;\n}\n`;
-  for (const pkg of ["tamagui", "@tamagui/input", "@gluestack-ui/themed"]) {
+  for (const pkg of ["tamagui", "@tamagui/input", "@gluestack-ui/themed", "@gluestack-ui/input"]) {
     assert.deepStrictEqual(rulesFor(kit(pkg), "app/login.tsx"), [4], pkg);
   }
   // Gluestack UI puts the text field inside <Input><InputField /></Input>.
