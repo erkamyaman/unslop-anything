@@ -6302,7 +6302,7 @@ const rules = [
         }
       }
       // A letter-spacing longhand above the CSS threshold: 0.05em, or 1px.
-      const trackedSpacing = /letter-spacing:\s*(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px|var\(\s*--tracking-(?:wide|wider|widest)\s*\)|theme\(\s*(?:"letterSpacing\.(?:wide|wider|widest)"|'letterSpacing\.(?:wide|wider|widest)'|letterSpacing\.(?:wide|wider|widest))\s*\))/;
+      const trackedSpacing = /(?<![\w-])letter-spacing:\s*(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px|var\(\s*--tracking-(?:wide|wider|widest)\s*\)|theme\(\s*(?:"letterSpacing\.(?:wide|wider|widest)"|'letterSpacing\.(?:wide|wider|widest)'|letterSpacing\.(?:wide|wider|widest))\s*\))/;
       // The CSS declaration block that holds a property: from the nearest "{"
       // or template backtick to the nearest "}" or backtick. A styled-components
       // or Emotion tagged template carries plain kebab-case CSS inside a .tsx
