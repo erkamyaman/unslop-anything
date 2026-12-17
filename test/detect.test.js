@@ -2103,6 +2103,7 @@ test("transition-all flags MUI's transitions.create(\"all\"), [\"all\"], and cre
   );
 
   // Near misses stay quiet.
+  assert.deepStrictEqual(lines(':root { --card-transition: all 0.2s; }\n', "a.css"), []);
   for (const src of [
     'const t = theme.transitions.create("opacity");\n',
     'const t = theme.transitions.create(["transform", "box-shadow"], { duration: 200 });\n',
@@ -2198,6 +2199,8 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.strictEqual(scanSource(repro, "a.css").filter((f) => f.rule === "reduced-motion").length, 1);
   // A @keyframes block on its own counts too.
   assert.deepStrictEqual(scanSource("@keyframes fade { from { opacity: 0; } }\n", "a.css").map((f) => f.rule), ["reduced-motion"]);
+  // CSS custom properties are not animation declarations.
+  assert.deepStrictEqual(scanSource(":root { --card-animation: fadeIn 0.3s; --card-animation-name: fadeIn; animation-duration: 0.3s; }\n", "a.css"), []);
   // A prefers-reduced-motion fallback anywhere in the file silences it.
   const guarded = "@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }\n" + repro;
   assert.deepStrictEqual(scanSource(guarded, "a.css").map((f) => f.rule), ["decorative-pulse"]);
@@ -4065,6 +4068,7 @@ test("clickable-div treats an Angular anchor with routerLink like one with href 
   // RouterLink sets href on the <a> at render time, so it is a real link.
   assert.deepStrictEqual(lines('<a routerLink="/settings" (click)="track()">Settings</a>\n'), []);
   assert.deepStrictEqual(lines(`<a [routerLink]="['/users', id]" (click)="track()">User</a>\n`), []);
+  assert.deepStrictEqual(lines(`<a [attr.href]="'/plans'" (click)="track()">Plans</a>\n`), []);
   // Only routerLink itself counts: routerLinkActive and data-routerLink do not set href.
   assert.deepStrictEqual(lines('<a routerLinkActive="active" (click)="go()">Go</a>\n'), [1]);
   assert.deepStrictEqual(lines('<a data-routerLink="/x" (click)="go()">Go</a>\n'), [1]);
@@ -4281,6 +4285,28 @@ test("focus-removed reads a Tailwind @apply line like a class string (issue #706
   // A <style> block in a Vue file is read the same way.
   const vue = '<template><button class="btn">Save</button></template>\n<style>\n.btn {\n  @apply focus:outline-none;\n}\n</style>\n';
   assert.deepStrictEqual(lines(vue, "Button.vue"), [4]);
+});
+
+test("focus-removed skips hyphenated class names, paths and fractional widths around outline tokens", () => {
+  const lines = (src, file = "a.tsx") => scanSource(src, file).filter((f) => f.rule === "focus-removed").map((f) => f.line);
+  // Hyphenated custom classes, URL paths and fractional widths are not Tailwind outline removals.
+  assert.deepStrictEqual(lines('<button className="btn-outline-none">Save</button>\n'), []);
+  assert.deepStrictEqual(lines('<div className="border-outline-0">Card</div>\n'), []);
+  assert.deepStrictEqual(lines('<button className="card-outline-hidden">View</button>\n'), []);
+  assert.deepStrictEqual(lines('<button className="outline-none-custom">Save</button>\n'), []);
+  assert.deepStrictEqual(lines('<a href="/docs/outline-none">Outline docs</a>\n'), []);
+  assert.deepStrictEqual(lines('<input className="focus:outline-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="outline-none focus:outline-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="outline-none focus:ring-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('<input className="outline-none focus:border-0.5" aria-label="Search" />\n'), []);
+  assert.deepStrictEqual(lines('.btn { @apply btn-outline-none; }\n', "app.css"), []);
+  assert.deepStrictEqual(lines('.btn { @apply focus:outline-0.5; }\n', "app.css"), []);
+  assert.deepStrictEqual(lines('.btn { @apply outline-none focus:outline-0.5; }\n', "app.css"), []);
+  // Real Tailwind outline removals beside those tokens still report.
+  assert.deepStrictEqual(lines('<button className="btn-outline-none focus:outline-none">Save</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none!" aria-label="Search" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-0!" aria-label="Search" />\n'), [1]);
+  assert.deepStrictEqual(lines('.btn { @apply btn-outline-none focus:outline-none; }\n', "app.css"), [1]);
 });
 
 test("focus-removed treats focus:ring-0 and focus:shadow-none as removals, not replacements (issue #398)", () => {
@@ -5048,6 +5074,8 @@ test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () =>
   const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" fullWidth />\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<v-textarea placeholder="Bio" />\n', "a.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<VTextarea label="Bio" placeholder="Tell us about yourself" />\n', "a.vue"), []);
   assert.deepStrictEqual(rulesFor('<VTextField placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
   // #1765: also check Element Plus, Quasar, Ant Design Vue, Naive UI and PrimeVue.
   for (const tag of ["el-input", "ElInput", "q-input", "QInput", "a-input", "AInput", "n-input", "NInput", "InputText"]) {
@@ -5082,6 +5110,26 @@ test("placeholder-label reads a label carried by the form item", () => {
   // No label prop, or an empty one, still reports.
   assert.deepStrictEqual(rulesFor('<Form.Item><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<Form.Item label=""><Input placeholder="you@x.com" /></Form.Item>\n', "a.tsx"), ["placeholder-label"]);
+});
+
+test("placeholder-label reads the label of a Fluent UI <Field> wrapper (issue #1878)", () => {
+  const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<Field label="Name" hint="Your full name">\n  <Input placeholder="Ada Lovelace" />\n</Field>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Field label="Bio">\n  <Textarea placeholder="A line about you" />\n</Field>\n'), []);
+  // A <Field> with no label, an empty one, and Formik's self-closing <Field> still report.
+  assert.deepStrictEqual(rulesFor('<Field hint="Your full name">\n  <Input placeholder="Ada Lovelace" />\n</Field>\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Field label="">\n  <Input placeholder="Ada Lovelace" />\n</Field>\n'), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<Field name="email" placeholder="you@example.com" />\n'), ["placeholder-label"]);
+  // A self-closing <Field /> inside a bound form item is the labelled control, not a nested wrapper.
+  const vue = (src) => scanSource(src, "a.vue", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(vue('<el-form-item :label="name"><Field name="email" placeholder="Email" /></el-form-item>\n'), []);
+  assert.deepStrictEqual(vue('<el-form-item :label="group"><el-form-item><el-input placeholder="Email" /></el-form-item></el-form-item>\n'), ["placeholder-label"]);
+  // Many unclosed tags that all end at one far "/>" stay fast and keep reporting.
+  for (const tag of ["<Field ", "<el-form-item "]) {
+    const started = Date.now();
+    assert.deepStrictEqual(vue(`<el-form-item :label="name"><el-input placeholder="x" />${tag.repeat(20000)}/></el-form-item>\n`), ["placeholder-label"]);
+    assert.ok(Date.now() - started < 5000, `took ${Date.now() - started} ms`);
+  }
 });
 
 test("placeholder-label recognizes bound Vue form item labels (issue #1765)", () => {
@@ -5778,6 +5826,7 @@ test("glow-shadow catches Tailwind colored and arbitrary shadows while ignoring 
     '<div className="shadow-[0_2px_8px_rgba(0,0,0,0.2)]">x</div>',
   ].join("\n");
   assert.deepStrictEqual(scanSource(neutral, "a.tsx"), []);
+  assert.deepStrictEqual(scanSource(":root { --card-box-shadow: 0 0 24px #3b82f6; --glow-text-shadow: 0 0 12px #3b82f6; }\n", "a.css"), []);
 });
 
 test("glow-shadow reads a quoted boxShadow key in a style object", () => {
@@ -6317,6 +6366,9 @@ test("hover-scale flags Framer Motion whileHover scale and lift (issue #196)", (
 
   // scale 1.02 and above, and with other keys
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1.02 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ "scale": 1.05 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scaleX: 1.05 }}>x</motion.div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scaleY: 1.05 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 12 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 150 }}>x</motion.div>\n'), ["hover-scale"]);
   assert.deepStrictEqual(rulesFor('<motion.div whileHover={{ scale: 1 }}>x</motion.div>\n'), []);
@@ -6583,6 +6635,8 @@ test("sparkle-icon flags Lucide Stars and Wand2 and Material auto_fix_high (issu
   assert.deepStrictEqual(lines(src), [1, 2, 6, 7, 8, 9]);
   assert.deepStrictEqual(lines('import { Stars } from "lucide-react-native";\n'), [1]);
   assert.deepStrictEqual(lines('import { Stars as Shine } from "@lucide/svelte";\n'), [1]);
+  assert.deepStrictEqual(lines('import { Stars } from "lucide-solid";\n<Stars />\n'), [1, 2]);
+  assert.deepStrictEqual(lines('import { Stars } from "lucide-preact";\n'), [1]);
   assert.deepStrictEqual(lines("<StarsIcon />\n<LucideStars />\n"), [1, 2]);
   assert.deepStrictEqual(lines("import { MdAutoFixHigh } from \"react-icons/md\";\n"), [1]);
   assert.deepStrictEqual(lines("<AutoFixNormalOutlined />\n"), [1]);
@@ -7258,6 +7312,12 @@ test("glass-everywhere counts a -webkit-backdrop-filter next to backdrop-filter 
   ].join("\n");
   assert.deepStrictEqual(scanSource(plain, "glass.css").map((f) => f.rule), ["glass-everywhere"]);
 
+  // CSS custom properties containing backdrop-filter are not blur surfaces.
+  const customProp = [
+    ":root { --nav-backdrop-filter: blur(12px); --modal-backdrop-filter: blur(20px); --sheet-backdrop-filter: blur(8px); }",
+  ].join("\n");
+  assert.deepStrictEqual(scanSource(customProp, "glass.css").map((f) => f.rule), []);
+
   // The same pair written standard-first also counts as one surface.
   const reversed = [
     ".nav {",
@@ -7420,6 +7480,7 @@ test("a wrapped @apply is read on its second line (issues #1666, #1667)", () => 
   assert.ok(rules(".btn { @apply outline-none\n  ring-2; }\n").includes("focus-removed"));
   assert.ok(rules(".e { @apply uppercase\n  tracking-widest; }\n").includes("tracked-caps-label"));
   assert.ok(rules(".h { @apply font-black\n  italic; }\n").includes("heavy-weight"));
+  assert.deepStrictEqual(rules(":root { --my-font-weight: 900; }\n"), []);
   assert.ok(rules(".b { @apply absolute rounded-full\n  bg-purple-500 blur-3xl; }\n").includes("decorative-blob"));
   assert.ok(rules(".g { @apply bg-gradient-to-r\n  from-purple-500 to-indigo-500; }\n").includes("slop-gradient"));
   // A clean rule stays quiet, and the one-line form still reports.
@@ -8466,7 +8527,7 @@ test("keyboard-cover flags NativeBase and React Native Elements Input on a scree
 test("keyboard-cover flags Tamagui and Gluestack UI Input on a screen (issue #1087)", () => {
   const rulesFor = (src, file) => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
   const kit = (pkg) => `import { Input } from "${pkg}";\n\nexport default function Login() {\n  return <Input accessibilityLabel="Email" onChangeText={setEmail} />;\n}\n`;
-  for (const pkg of ["tamagui", "@tamagui/input", "@gluestack-ui/themed"]) {
+  for (const pkg of ["tamagui", "@tamagui/input", "@gluestack-ui/themed", "@gluestack-ui/input"]) {
     assert.deepStrictEqual(rulesFor(kit(pkg), "app/login.tsx"), [4], pkg);
   }
   // Gluestack UI puts the text field inside <Input><InputField /></Input>.
@@ -9752,6 +9813,9 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), [2]);
   assert.deepStrictEqual(tileLines("flex h-[40px] w-[40px] items-center justify-center rounded-xl bg-[#6366f1]/10"), [2]);
   assert.deepStrictEqual(tileLines("grid size-[56px] place-items-center rounded-2xl bg-[rgb(99_102_241)]/10"), [2]);
+  assert.deepStrictEqual(tileLines("flex size-10 items-center justify-center rounded-[10px] bg-indigo-500/10"), [2]);
+  assert.deepStrictEqual(tileLines("flex size-10 items-center justify-center rounded-[0.75rem] bg-indigo-500/10"), [2]);
+  assert.deepStrictEqual(tileLines("flex size-10 items-center justify-center rounded-[0px] bg-indigo-500/10"), []);
   // Quiet: the same square with a solid fill, with a size outside the band the
   // scale's 8-14 classes draw, and with a minimum width rather than a size.
   assert.deepStrictEqual(tileLines("flex size-[40px] items-center justify-center rounded-xl bg-[#6366f1]"), []);
@@ -10285,6 +10349,19 @@ test("blankComments preserves protocol-relative CSS URLs without treating SCSS l
   assert.ok(!blankComments(commented, "css").includes("animation: pulse"));
 });
 
+test("blankComments keeps a // inside an unquoted url(...) such as a data URI", () => {
+  const rules = (src, file) => scanSource(src, file).filter((f) => f.rule === "transition-all").map((f) => f.rule);
+  const css = "a{background:url(data:image/png;base64,iVBOR//8AAA);transition:all 1s}";
+  assert.deepStrictEqual(rules(css, "a.css"), ["transition-all"]);
+  assert.deepStrictEqual(rules(`<style>${css}</style>`, "a.html"), ["transition-all"]);
+  assert.deepStrictEqual(rules("a{background:url(a/b//BBB);transition:all 1s}", "a.scss"), ["transition-all"]);
+  // Quiet: a real line comment after the url(...) is closed still blanks, and so does a quoted-url line.
+  assert.ok(!blankComments("a{background:url(x.png); // transition: all 1s\n}", "css").includes("transition"));
+  assert.deepStrictEqual(rules('a{background:url("a//b.png");transition:all 1s}', "a.css"), ["transition-all"]);
+  // Quiet: a JS URL( call in <script> is not a CSS url(), so its trailing comment still blanks.
+  assert.ok(!blankComments("<script>\nconst u = new URL(path, // note\n  base);\n</script>\n", "web").includes("note"));
+});
+
 test("status-dot reads antd's Badge status dot", () => {
   const rulesFor = (src) => scanSource(src, "Inbox.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Badge status="success" text="Online" />\n'), ["status-dot"]);
@@ -10461,6 +10538,22 @@ test("status-dot stays quiet for larger round elements and non-round shapes", ()
   assert.strictEqual(dots(".box { width: 8px; height: 8px; border-radius: 2px; }", "a.css"), 0);
   assert.strictEqual(dots(".dot { width: 1rem; height: 1rem; border-radius: 9999px; }", "a.css"), 0);
   assert.strictEqual(dots('<span className="w-[40px] h-[40px] rounded-full" />', "a.tsx"), 0);
+});
+
+test("status-dot reads no dot size from a fraction or a min-/max- bound in a Tailwind class string", () => {
+  const dots = (src) => scanSource(src, "a.tsx").filter((f) => f.rule === "status-dot").length;
+  // A fraction is a share of the parent, and min-w-2 only bounds a count badge that grows with its text.
+  assert.strictEqual(dots('<div className="absolute left-1/2 top-1/2 h-1/2 w-1/2 rounded-full bg-primary/20" />'), 0);
+  assert.strictEqual(dots('<div className="h-2/3 w-2/3 rounded-full bg-muted" />'), 0);
+  assert.strictEqual(dots('<span className="size-1/2 rounded-full bg-muted" />'), 0);
+  assert.strictEqual(dots('<span className="flex min-h-2 min-w-2 rounded-full bg-red-500 px-1 text-xs">{count}</span>'), 0);
+  assert.strictEqual(dots('<span className="max-h-3 max-w-3 rounded-full bg-red-500" />'), 0);
+  // The small sizes themselves are still dots, decimal or with a variant.
+  assert.strictEqual(dots('<span className="h-2 w-2 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="h-1.5 w-1.5 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="h-2.5 w-2.5 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="size-2 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="md:h-2 md:w-2 rounded-full bg-green-500" />'), 1);
 });
 
 test("status-dot reads a Compose dot shaped with RoundedCornerShape(50) (issue #1133)", () => {
@@ -12301,6 +12394,7 @@ test("fixed-text-size catches Flutter textScaleFactor and TextScaler.linear at 1
     "final a = Text('Hi', textScaleFactor: 1.0);\n",
     "final b = Text('Hi', textScaleFactor: 1);\n",
     "final c = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.0));\n",
+    "final f = MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.00));\n",
   ]) assert.deepStrictEqual(lines(src), [1], src);
   for (const src of [
     "final d = Text('Hi', textScaleFactor: 1.5);\n",
@@ -12677,6 +12771,8 @@ test("zoom-disabled reads user-scalable=false and any letter case (issue #514)",
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: 0.5 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { maximumScale: "1" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { "userScalable": "no" };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource("export const viewport = { userScalable: `no` };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
+  assert.deepStrictEqual(scanSource("export const viewport = { maximumScale: `1` };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource('export const viewport = { "maximumScale": 1 };\n', "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource("export const viewport = { userScalable: 0 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), ["zoom-disabled"]);
   assert.deepStrictEqual(scanSource("export const viewport = { maximumScale: 2 };\n", "layout.tsx", { kind: "web" }).map((f) => f.rule), []);
@@ -13465,6 +13561,7 @@ test("back-gesture reports React Navigation headerBackVisible: false (issue #742
   assert.deepStrictEqual(lines('<Stack.Screen options={{ headerBackVisible: false }} />\n', "Layout.jsx"), [1]);
   assert.deepStrictEqual(lines('const options = { "headerBackVisible": false };\n', "OrderScreen.ts"), [1]);
   assert.deepStrictEqual(lines("const options = { 'headerBackVisible': false };\n", "OrderScreen.js"), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" headerBackVisible={false} />\n', "app/_layout.tsx"), [1]);
 
   assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: true }} />\n', "app/_layout.tsx"), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: canGoBack }} />\n', "app/_layout.tsx"), []);
@@ -14330,6 +14427,10 @@ test("decorative-numbering reads HTML tag and attribute names in any case", () =
   // HTML names are case-insensitive: 01, 02, 03 over <H3> headings number them the same way.
   assert.notDeepStrictEqual(lines(steps), []);
   assert.deepStrictEqual(lines(steps.toUpperCase()), lines(steps));
+  assert.deepStrictEqual(
+    lines('<div><span>{"01"}</span><h3>Plan</h3></div><div><span>{\'02\'}</span><h3>Build</h3></div>\n', "Card.tsx"),
+    [1],
+  );
   // Numbers with no heading after them stay quiet in any case.
   assert.deepStrictEqual(lines("<DIV><SPAN>01</SPAN></DIV>\n"), []);
 });
