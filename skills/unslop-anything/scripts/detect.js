@@ -10108,7 +10108,7 @@ const rules = [
       const found = [re.exec(code), shorthand?.exec(code)].filter(Boolean).map((m) => m.index);
       if (stack === "css") {
         for (const m of applyDirectives(code, stack)) {
-          if (/\b(?:font-black|font-\[9[05]0\])(?![\w-])/.test(m[0])) {
+          if (/(?<![\w-])(?:font-black|font-\[9[05]0\])(?![\w-])/.test(m[0])) {
             found.push(m.index);
             break;
           }

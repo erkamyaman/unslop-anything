@@ -7496,6 +7496,7 @@ test("a wrapped @apply is read on its second line (issues #1666, #1667)", () => 
   assert.ok(rules(".e { @apply uppercase\n  tracking-widest; }\n").includes("tracked-caps-label"));
   assert.ok(rules(".h { @apply font-black\n  italic; }\n").includes("heavy-weight"));
   assert.deepStrictEqual(rules(":root { --my-font-weight: 900; }\n"), []);
+  assert.deepStrictEqual(rules(".h { @apply my-font-black; }\n"), []);
   assert.ok(rules(".b { @apply absolute rounded-full\n  bg-purple-500 blur-3xl; }\n").includes("decorative-blob"));
   assert.ok(rules(".g { @apply bg-gradient-to-r\n  from-purple-500 to-indigo-500; }\n").includes("slop-gradient"));
   // A clean rule stays quiet, and the one-line form still reports.
