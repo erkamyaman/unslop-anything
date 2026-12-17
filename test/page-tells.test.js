@@ -785,6 +785,7 @@ test("rtl-physical reads the classes inside a cn() call (issue #1434)", () => {
   assert.deepStrictEqual(linesFor("rtl-physical", '<main dir="rtl" class:ms-64={open} [class.text-start]="ok">x</main>\n', "Nav.svelte"), []);
   assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={open ? "ml-64" : "ml-0"}>x</div>\n</div>;\n'), [2]);
   assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={`flex ${open ? "ml-64" : "ml-0"}`}>x</div>\n</div>;\n'), [2]);
+  assert.deepStrictEqual(lines('export const A = () => <div dir="rtl" data-class="ml-4" my-className={cn("ml-4")}>x</div>;\n'), []);
   // Logical classes inside the same call or ternary stay quiet.
   assert.deepStrictEqual(lines('export const A = () => <div dir="rtl">\n<div className={cn("ms-4 text-start")}>x</div>\n</div>;\n'), []);
   assert.deepStrictEqual(lines('export const A = ({ open }) => <div dir="rtl">\n<div className={open ? "ms-64" : "ms-0"}>x</div>\n</div>;\n'), []);

@@ -9514,7 +9514,7 @@ const rules = [
       // and ltr: variants returned above. The bare one-sided border and corner classes (border-l,
       // rounded-tr) count too; border-lime-500 and rounded-lg do not (issue #1100).
       const physical = /(?<![\w\[-])-?(?:m[lr]|p[lr]|border-[lr]|rounded-[lr]|rounded-[tb][lr]|scroll-[mp][lr])-[\w.\[\]/]+|(?<![\w\[-])(?:border-[lr]|rounded-[lr]|rounded-[tb][lr])(?![\w-])|(?<![\w-])(?:text|float)-(?:left|right)(?![\w-])|(?<![\w-])-?(?:left|right)-[\w.\[\]/]+/;
-      for (const m of matches(/(?:class|className)\s*=\s*(["'])([^"'\n]*)\1/, code)) {
+      for (const m of matches(/(?<![\w-])(?:class|className)\s*=\s*(["'])([^"'\n]*)\1/, code)) {
         const hit = physical.exec(m[2]);
         if (hit) {
           hits.push(m.index + m[0].indexOf(m[2]) + hit.index);
@@ -9551,7 +9551,7 @@ const rules = [
       // {...} puts tokens between the brace and the class string. Every string literal in the
       // expression counts, bounded so a huge object cannot be walked twice (issues #1434, #1656).
       let callEnd = -1;
-      for (const m of matches(/(?:class|className)\s*=\s*\{/, code)) {
+      for (const m of matches(/(?<![\w-])(?:class|className)\s*=\s*\{/, code)) {
         const open = code.indexOf("{", m.index);
         if (open < callEnd) continue;
         const close = closeOf(code, open);
