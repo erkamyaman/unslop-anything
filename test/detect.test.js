@@ -5048,6 +5048,8 @@ test("placeholder-label reads MUI's TextField and Vuetify's v-text-field", () =>
   const rulesFor = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<TextField placeholder="Email" fullWidth />\n', "a.tsx"), ["placeholder-label"]);
   assert.deepStrictEqual(rulesFor('<v-text-field placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<v-textarea placeholder="Bio" />\n', "a.vue"), ["placeholder-label"]);
+  assert.deepStrictEqual(rulesFor('<VTextarea label="Bio" placeholder="Tell us about yourself" />\n', "a.vue"), []);
   assert.deepStrictEqual(rulesFor('<VTextField placeholder="Email" />\n', "a.vue"), ["placeholder-label"]);
   // #1765: also check Element Plus, Quasar, Ant Design Vue, Naive UI and PrimeVue.
   for (const tag of ["el-input", "ElInput", "q-input", "QInput", "a-input", "AInput", "n-input", "NInput", "InputText"]) {
