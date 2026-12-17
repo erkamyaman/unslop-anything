@@ -2303,10 +2303,10 @@ function loadingCssMotion(code, stack) {
       const selector = m[0].slice(0, m[0].indexOf("{"));
       if (!isLoadingCssSelector(selector)) continue;
       const bodyAt = sheet.offset + m.index + m[0].indexOf("{") + 1;
-      for (const a of matches(/\banimation\s*:\s*["'`]?(?!none\b)(?:[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|[^;"'`\n]{0,500}?\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\))/, body)) {
+      for (const a of matches(/(?:(?<![\w-])|(?<=(?<![\w-])-(?:webkit|moz)-))animation\s*:\s*["'`]?(?!none\b)(?:[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|[^;"'`\n]{0,500}?\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\))/, body)) {
         animations.add(bodyAt + a.index);
       }
-      for (const a of matches(/\banimation-name\s*:/, body)) animations.add(bodyAt + a.index);
+      for (const a of matches(/(?:(?<![\w-])|(?<=(?<![\w-])-(?:webkit|moz)-))animation-name\s*:/, body)) animations.add(bodyAt + a.index);
       for (const name of cssAnimationNames(body)) keyframes.add(name);
     }
   }
