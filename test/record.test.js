@@ -564,6 +564,7 @@ test("record reads native handlers, test tags and routes", () => {
   };
   assert.deepStrictEqual(values('Button(action: save) { Text("Save") }\n.accessibilityIdentifier("saveButton")\n.onTapGesture { viewModel.open() }\n', "a.swift"), ["handler action save", "handler onTapGesture viewModel.open", "testid saveButton"]);
   assert.deepStrictEqual(values('saveButton.accessibilityIdentifier = "loginButton"\n', "a.swift"), ["testid loginButton"]);
+  assert.deepStrictEqual(values('Text("Hi").accessibility(identifier: "greetingText")\n', "a.swift"), ["testid greetingText"]);
   // UIKit's addTarget and UIBarButtonItem take action: #selector(...), recorded by method name (issue #1630)
   assert.deepStrictEqual(
     values('loginButton.addTarget(self, action: #selector(logIn), for: .touchUpInside)\nforgotButton.addTarget(self, action: #selector(resetPassword(_:)), for: .touchUpInside)\nsignUp.addTarget(self, action:#selector( self.logIn ), for: .touchUpInside)\nnavigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .save, target: self, action: #selector(LoginViewController.save(_:)))\nlet close = Button(action: dismiss) { Text("Close") }\nlet unused = #selector(other)\n', "LoginViewController.swift"),
