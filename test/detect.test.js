@@ -5778,6 +5778,7 @@ test("glow-shadow catches Tailwind colored and arbitrary shadows while ignoring 
     '<div className="shadow-[0_2px_8px_rgba(0,0,0,0.2)]">x</div>',
   ].join("\n");
   assert.deepStrictEqual(scanSource(neutral, "a.tsx"), []);
+  assert.deepStrictEqual(scanSource(":root { --card-box-shadow: 0 0 24px #3b82f6; --glow-text-shadow: 0 0 12px #3b82f6; }\n", "a.css"), []);
 });
 
 test("glow-shadow reads a quoted boxShadow key in a style object", () => {
