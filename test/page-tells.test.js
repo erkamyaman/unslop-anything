@@ -17,6 +17,8 @@ test("tracked-caps-label flags text typed in capitals with tracking, not sentenc
   assert.deepStrictEqual(linesFor("tracked-caps-label", '<p class="text-xs tracking-[0.02em]">NAVIGATION</p>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("tracked-caps-label", '<p class="text-xs tracking-widest">OK</p>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("tracked-caps-label", '<p class="text-xs tracking-widest">{label}</p>\n', "a.tsx"), []);
+  assert.deepStrictEqual(linesFor("tracked-caps-label", ".eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("tracked-caps-label", ".eyebrow { text-transform: uppercase; --eyebrow-letter-spacing: 0.1em; }\n", "a.css"), []);
 });
 
 test("hover-no-focus flags a control styled on hover in a file with no focus style", () => {
@@ -85,11 +87,14 @@ test("accent-word reads an underlined word in a heading", () => {
 
 test("accent-word flags one colored, italic or highlighted phrase inside a heading", () => {
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span class="text-indigo-600">faster</span></h1>\n', "a.html"), [1]);
+  assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span onClick={() => open(true)} className="text-indigo-600">faster</span></h1>\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span className={cn("font-semibold", "text-indigo-600")}>faster</span></h1>\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship invoices <span className={`font-semibold ${tone} text-indigo-600`}>faster</span></h1>\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", "<h2>Built for <em>busy</em> teams</h2>\n", "a.html"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", '<h1 className="text-5xl">\n  Plan <mark>less</mark> today\n</h1>\n', "a.tsx"), [2]);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Good <span style="color: #e11d48">bread</span> daily</h1>\n', "a.html"), [1]);
+  assert.deepStrictEqual(linesFor("accent-word", '<h1>Good <span style={{ "color": "#e11d48" }}>bread</span> daily</h1>\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("accent-word", '<h1>Good <span style={ { color: "#e11d48" } }>bread</span> daily</h1>\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor("accent-word", '<h1><span class="text-indigo-600">The whole heading</span></h1>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Ship <span class="bg-clip-text text-transparent bg-gradient-to-r from-sky-500 to-teal-500">faster</span></h1>\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("accent-word", '<h1>Orders <span class="sr-only">for today</span></h1>\n', "a.html"), []);
@@ -522,6 +527,8 @@ test("placeholder-content flags stock faces, placeholder images and placeholder 
   assert.deepStrictEqual(linesFor("placeholder-content", 'Text("Signed in as John Doe")\n', "a.swift"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", "<p>Sarah Chen, CTO at Acme Inc.</p>\n", "a.html"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", "<p>Revenue $123,456</p>\n", "a.html"), [1]);
+  assert.deepStrictEqual(linesFor("placeholder-content", '<Avatar.Image src="/placeholder.png" />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("placeholder-content", '<NuxtImg src="/placeholder-user.png" />\n', "a.vue"), [1]);
   assert.deepStrictEqual(linesFor("placeholder-content", '<input placeholder="John Doe">\n', "a.html"), []);
   assert.deepStrictEqual(linesFor("placeholder-content", '<TextField placeholder={"Jane Doe"} />\n', "a.tsx"), []);
   assert.deepStrictEqual(linesFor("placeholder-content", '<p data-name="Acme">Acme</p>\n', "a.html"), []);
@@ -853,6 +860,9 @@ test("rtl-physical flags left, right and the corner radii in CSS on a right-to-l
   assert.deepStrictEqual(rtl(".card { border-top-right-radius: 8px; }"), [3]);
   assert.deepStrictEqual(rtl(".card { border-bottom-left-radius: 8px; }"), [3]);
   assert.deepStrictEqual(rtl(".card { border-bottom-right-radius: 8px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { scroll-margin-left: 16px; }"), [3]);
+  assert.deepStrictEqual(rtl(".card { scroll-padding-right: 16px; }"), [3]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<div dir="rtl" style={{ scrollMarginLeft: 16 }} />\n', "Card.tsx"), [1]);
   // The logical forms are what the guide asks for.
   assert.deepStrictEqual(rtl(".close { inset-inline-start: 0; inset-inline-end: 0; }"), []);
   assert.deepStrictEqual(rtl(".overlay { inset: 0; }"), []);

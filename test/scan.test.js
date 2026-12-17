@@ -481,3 +481,45 @@ test("a skipped file is a warning in the SARIF output and does not fail the run"
     assert.strictEqual(invocation.toolExecutionNotifications[0].level, "warning");
   });
 });
+
+test("reduced-motion stays quiet when a stylesheet has a global reduced-motion reset (issue #1891)", () => {
+  const reset = (block) => `@import "tailwindcss";\n\n@media (prefers-reduced-motion: reduce) {\n${block}\n}\n`;
+  const full = "  *, *::before, *::after {\n    animation-duration: 0.01ms !important;\n    animation-iteration-count: 1 !important;\n    transition-duration: 0.01ms !important;\n  }";
+  const tree = (globals) => ({
+    "package.json": '{"dependencies":{"react":"19.0.0","react-dom":"19.0.0","tailwindcss":"4.0.0"}}',
+    "src/styles/globals.css": globals,
+    "src/components/Toast.tsx": 'export function Toast({ message }: { message: string }) {\n  return (\n    <div role="status" className="animate-in fade-in rounded-md border p-4">\n      {message}\n    </div>\n  );\n}\n',
+    "src/components/Banner.module.css": ".banner {\n  animation: slide-in 300ms ease-out;\n}\n\n@keyframes slide-in {\n  from { transform: translateY(-8px); opacity: 0; }\n  to { transform: none; opacity: 1; }\n}\n",
+  });
+  const flagged = (globals) => withTree(tree(globals), (root) => scan([root]).findings.filter((f) => f.rule === "reduced-motion").map((f) => path.basename(f.file)).sort());
+  const both = ["Banner.module.css", "Toast.tsx"];
+
+  // The reset from the issue, and the same reset written with 0s in a .scss file.
+  assert.deepStrictEqual(flagged(reset(full)), []);
+  assert.deepStrictEqual(withTree({ ...tree(""), "src/styles/globals.css": "", "src/styles/reset.scss": reset("  * { animation-duration: 0s !important; }") }, (root) => scan([root]).findings.filter((f) => f.rule === "reduced-motion")), []);
+  // Partial resets do not cover the project: no universal selector, no !important,
+  // a duration a person can see, only transitions, or the reset commented out.
+  assert.deepStrictEqual(flagged(""), both);
+  assert.deepStrictEqual(flagged(reset("  .banner { animation-duration: 0.01ms !important; }")), both);
+  assert.deepStrictEqual(flagged(reset("  *, *::before, *::after { animation-duration: 0.01ms; }")), both);
+  assert.deepStrictEqual(flagged(reset("  * { animation-duration: 200ms !important; }")), both);
+  assert.deepStrictEqual(flagged(reset("  * { transition-duration: 0.01ms !important; }")), both);
+  assert.deepStrictEqual(flagged(`/*\n${reset(full)}*/\n`), both);
+  // "screen and" still covers everyone who asks for reduced motion.
+  assert.deepStrictEqual(flagged(reset(full).replace("@media (", "@media screen and (")), []);
+  // A query that leaves some of those users out does not cover the project (PR #1892 review):
+  // negated, narrowed by width, or one entry in a list.
+  assert.deepStrictEqual(flagged(reset(full).replace("@media (", "@media not all and (")), both);
+  assert.deepStrictEqual(flagged(reset(full).replace("@media (", "@media (min-width: 40em) and (")), both);
+  assert.deepStrictEqual(flagged(reset(full).replace("@media (", "@media print, (")), both);
+  // A custom property named like the longhand sets nothing.
+  assert.deepStrictEqual(flagged(reset("  * { --animation-duration: 0s !important; }")), both);
+  // A universal rule nested under a parent selector reaches only that parent's descendants.
+  assert.deepStrictEqual(flagged(reset("  .panel {\n    * { animation-duration: 0s !important; }\n  }")), both);
+  assert.deepStrictEqual(flagged(`.panel {\n${reset("  * { animation-duration: 0s !important; }")}}\n`), both);
+  // A later important declaration wins, so the first near-zero one is not the effective duration.
+  assert.deepStrictEqual(flagged(reset("  * { animation-duration: 0s !important; animation-duration: 2s !important; }")), both);
+  assert.deepStrictEqual(flagged(reset("  * { animation-duration: 0s !important; animation: fade 2s !important; }")), both);
+  // The reset written inside a string is text, not a rule.
+  assert.deepStrictEqual(flagged(`:root {\n  --example: "${reset("* { animation-duration: 0s !important; }").replace(/\n/g, " ")}";\n}\n`), both);
+});
