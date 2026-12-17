@@ -13465,6 +13465,7 @@ test("back-gesture reports React Navigation headerBackVisible: false (issue #742
   assert.deepStrictEqual(lines('<Stack.Screen options={{ headerBackVisible: false }} />\n', "Layout.jsx"), [1]);
   assert.deepStrictEqual(lines('const options = { "headerBackVisible": false };\n', "OrderScreen.ts"), [1]);
   assert.deepStrictEqual(lines("const options = { 'headerBackVisible': false };\n", "OrderScreen.js"), [1]);
+  assert.deepStrictEqual(lines('<Stack.Screen name="checkout" headerBackVisible={false} />\n', "app/_layout.tsx"), [1]);
 
   assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: true }} />\n', "app/_layout.tsx"), []);
   assert.deepStrictEqual(lines('<Stack.Screen name="checkout" options={{ headerBackVisible: canGoBack }} />\n', "app/_layout.tsx"), []);
