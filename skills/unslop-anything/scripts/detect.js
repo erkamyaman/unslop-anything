@@ -4797,11 +4797,13 @@ const rules = [
           if (square) hits.push(m.index);
         }
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-(?:1|1\.5|2|2\.5|3)\b[^"'`\n]*["'`]/, code)) {
-          const dim = "(?:1|1\\.5|2|2\\.5|3)\\b";
-          const both = new RegExp(`\\bw-${dim}`).test(m[0]) && new RegExp(`\\bh-${dim}`).test(m[0]);
+          // As in the @apply branch below: a fraction (w-1/2, size-2/3) is a share of the parent,
+          // not a small size, and min-w-2 / max-h-2 only bound the size, so neither supplies a dimension.
+          const dim = "(?:1|1\\.5|2|2\\.5|3)(?![\\w./])";
+          const both = new RegExp(`(?<![\\w-])w-${dim}`).test(m[0]) && new RegExp(`(?<![\\w-])h-${dim}`).test(m[0]);
           // A spinner is small and round too, but it is a loading indicator, not a status dot.
           if (/\banimate-spin\b/.test(m[0])) continue;
-          if (/\brounded-full\b/.test(m[0]) && (both || new RegExp(`\\bsize-${dim}`).test(m[0]))) hits.push(m.index);
+          if (/\brounded-full\b/.test(m[0]) && (both || new RegExp(`(?<![\\w-])size-${dim}`).test(m[0]))) hits.push(m.index);
         }
         // Arbitrary Tailwind sizes: w-[6px] h-[6px] and size-[8px] with rounded-full.
         // The lookbehind keeps min-w-[8px] and max-h-[8px] from supplying a dimension.

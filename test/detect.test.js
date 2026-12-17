@@ -10463,6 +10463,22 @@ test("status-dot stays quiet for larger round elements and non-round shapes", ()
   assert.strictEqual(dots('<span className="w-[40px] h-[40px] rounded-full" />', "a.tsx"), 0);
 });
 
+test("status-dot reads no dot size from a fraction or a min-/max- bound in a Tailwind class string", () => {
+  const dots = (src) => scanSource(src, "a.tsx").filter((f) => f.rule === "status-dot").length;
+  // A fraction is a share of the parent, and min-w-2 only bounds a count badge that grows with its text.
+  assert.strictEqual(dots('<div className="absolute left-1/2 top-1/2 h-1/2 w-1/2 rounded-full bg-primary/20" />'), 0);
+  assert.strictEqual(dots('<div className="h-2/3 w-2/3 rounded-full bg-muted" />'), 0);
+  assert.strictEqual(dots('<span className="size-1/2 rounded-full bg-muted" />'), 0);
+  assert.strictEqual(dots('<span className="flex min-h-2 min-w-2 rounded-full bg-red-500 px-1 text-xs">{count}</span>'), 0);
+  assert.strictEqual(dots('<span className="max-h-3 max-w-3 rounded-full bg-red-500" />'), 0);
+  // The small sizes themselves are still dots, decimal or with a variant.
+  assert.strictEqual(dots('<span className="h-2 w-2 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="h-1.5 w-1.5 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="h-2.5 w-2.5 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="size-2 rounded-full bg-green-500" />'), 1);
+  assert.strictEqual(dots('<span className="md:h-2 md:w-2 rounded-full bg-green-500" />'), 1);
+});
+
 test("status-dot reads a Compose dot shaped with RoundedCornerShape(50) (issue #1133)", () => {
   const lines = (src) => scanSource(src, "Status.kt", { kind: "mobile" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
   for (const src of [
