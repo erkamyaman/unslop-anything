@@ -4235,6 +4235,8 @@ test("focus-removed flags a bare focus:outline-none, not one with a ring replace
   assert.deepStrictEqual(rulesFor('<Button outline="none">Save</Button>\n'), ["focus-removed"]);
   assert.deepStrictEqual(rulesFor('<Input outline={0} />\n'), ["focus-removed"]);
   assert.deepStrictEqual(rulesFor('<Button data-outline="none">Save</Button>\n'), []);
+  assert.deepStrictEqual(scanSource(".btn:focus { outline: none; --focus-box-shadow: 0 0 0 2px blue; }\n", "a.css").map((f) => f.rule), ["focus-removed"]);
+  assert.deepStrictEqual(scanSource(".btn:focus { outline: none; --focus-border-color: blue; }\n", "a.css").map((f) => f.rule), ["focus-removed"]);
 });
 
 test("focus-removed treats Tailwind v4 outline-hidden like outline-none", () => {
