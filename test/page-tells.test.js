@@ -604,6 +604,9 @@ test("hidden-at-rest reads a BEM modifier and a reveal class written first (#120
   const started = Date.now();
   assert.deepStrictEqual(check(`.reveal { opacity: 0; }\n.reveal${"--a".repeat(16)}#x { opacity: 1; }\n`), []);
   assert.ok(Date.now() - started < 1000, "hostile BEM suffix should not stall the scan");
+  // CSS custom properties named for animation-timeline do not exempt the stylesheet.
+  assert.deepStrictEqual(check(":root { --my-animation-timeline: view(); }\n.reveal { opacity: 0; }\n.reveal.is-visible { opacity: 1; }\n"), [2]);
+  assert.deepStrictEqual(check(".reveal { opacity: 0; animation-timeline: view(); }\n.reveal.is-visible { opacity: 1; }\n"), []);
 });
 
 test("hidden-at-rest respects scripting media guards (issue #1032)", () => {

@@ -9392,7 +9392,7 @@ const rules = [
         return i > 0;
       };
       for (const sheet of stylesheets(code, stack)) {
-        if (/@starting-style\b|animation-timeline\s*:/i.test(sheet.text)) continue;
+        if (/@starting-style\b|(?<![\w-])animation-timeline\s*:/i.test(sheet.text)) continue;
         const rules = styleRules(sheet.text).map((r) => ({ ...r, body: sheet.text.slice(r.start, r.end) }));
         const shown = rules.filter((r) => shows.test(r.body)).flatMap((r) => splitCssValue(r.prelude, ",").map((s) => s.trim()));
         // A no-script override keeps the same selector visible without JavaScript (#1032).
