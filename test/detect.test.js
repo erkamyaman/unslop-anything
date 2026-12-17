@@ -2214,6 +2214,7 @@ test("reduced-motion flags animations with no prefers-reduced-motion fallback (i
   assert.deepStrictEqual(scanSource('<div className="h-4 w-32 animate-pulse rounded bg-zinc-200" />', "a.tsx"), []);
   // A non-skeleton pulse still counts (and still trips decorative-pulse).
   assert.deepStrictEqual(scanSource('<span className="animate-pulse bg-emerald-400" />', "a.tsx").map((f) => f.rule), ["decorative-pulse", "reduced-motion"]);
+  assert.deepStrictEqual(scanSource('<span className="my-animate-pulse animate-pulse-slow" />', "a.tsx").filter((f) => f.rule === "decorative-pulse"), []);
   // Svelte class:animate-* and Angular [class.animate-*] count too (#1652).
   assert.deepStrictEqual(reducedOnly('<div class:animate-wiggle={failed} class="rounded-lg bg-white p-4">Saved</div>\n', "Toast.svelte").map((f) => f.line), [1]);
   assert.deepStrictEqual(reducedOnly('<div [class.animate-wiggle]="failed" class="rounded-lg bg-white p-4">Saved</div>\n', "toast.component.html").map((f) => f.line), [1]);
