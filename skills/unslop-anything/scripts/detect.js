@@ -4819,8 +4819,8 @@ const rules = [
           const dim = "(?:1|1\\.5|2|2\\.5|3)(?![\\w./])";
           const both = new RegExp(`(?<![\\w-])w-${dim}`).test(m[0]) && new RegExp(`(?<![\\w-])h-${dim}`).test(m[0]);
           // A spinner is small and round too, but it is a loading indicator, not a status dot.
-          if (/\banimate-spin\b/.test(m[0])) continue;
-          if (/\brounded-full\b/.test(m[0]) && (both || new RegExp(`(?<![\\w-])size-${dim}`).test(m[0]))) hits.push(m.index);
+          if (/(?<![\w-])animate-spin(?![\w-])/.test(m[0])) continue;
+          if (/(?<![\w-])rounded-full(?![\w-])/.test(m[0]) && (both || new RegExp(`(?<![\\w-])size-${dim}`).test(m[0]))) hits.push(m.index);
         }
         // Arbitrary Tailwind sizes: w-[6px] h-[6px] and size-[8px] with rounded-full.
         // The lookbehind keeps min-w-[8px] and max-h-[8px] from supplying a dimension.
@@ -4828,7 +4828,7 @@ const rules = [
         const tailwindSize = (name) => new RegExp(`(?<![-\\w])${name}-\\[(\\d+(?:\\.\\d+)?)(px|rem)\\]`);
         const tailwindPx = (m) => (m ? (m[2] === "rem" ? +m[1] * 16 : +m[1]) : NaN);
         for (const m of matches(/["'`][^"'`\n]*\b(?:[wh]|size)-\[\d+(?:\.\d+)?(?:px|rem)\][^"'`\n]*["'`]/, code)) {
-          if (!/\brounded-full\b/.test(m[0]) || /\banimate-spin\b/.test(m[0])) continue;
+          if (!/(?<![\w-])rounded-full(?![\w-])/.test(m[0]) || /(?<![\w-])animate-spin(?![\w-])/.test(m[0])) continue;
           const w = tailwindSize("w").exec(m[0]);
           const h = tailwindSize("h").exec(m[0]);
           const s = tailwindSize("size").exec(m[0]);
@@ -4842,7 +4842,7 @@ const rules = [
       // the class string in JSX, judged by the same size and round checks.
       for (const m of applyDirectives(code, stack)) {
         const c = m[0];
-        if (!/\brounded-full\b/.test(c) || /\banimate-spin\b/.test(c)) continue;
+        if (!/(?<![\w-])rounded-full(?![\w-])/.test(c) || /(?<![\w-])animate-spin(?![\w-])/.test(c)) continue;
         const dim = "(?:1|1\\.5|2|2\\.5|3)(?![\\w./])";
         const both = new RegExp(`(?<![\\w:-])w-${dim}`).test(c) && new RegExp(`(?<![\\w:-])h-${dim}`).test(c);
         const size = new RegExp(`(?<![\\w:-])size-${dim}`).test(c);
