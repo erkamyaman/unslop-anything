@@ -7258,6 +7258,12 @@ test("glass-everywhere counts a -webkit-backdrop-filter next to backdrop-filter 
   ].join("\n");
   assert.deepStrictEqual(scanSource(plain, "glass.css").map((f) => f.rule), ["glass-everywhere"]);
 
+  // CSS custom properties containing backdrop-filter are not blur surfaces.
+  const customProp = [
+    ":root { --nav-backdrop-filter: blur(12px); --modal-backdrop-filter: blur(20px); --sheet-backdrop-filter: blur(8px); }",
+  ].join("\n");
+  assert.deepStrictEqual(scanSource(customProp, "glass.css").map((f) => f.rule), []);
+
   // The same pair written standard-first also counts as one surface.
   const reversed = [
     ".nav {",
