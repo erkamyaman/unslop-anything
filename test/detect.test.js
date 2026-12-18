@@ -7515,6 +7515,14 @@ test("a wrapped @apply is read on its second line (issues #1666, #1667)", () => 
   assert.ok(rules(".btn:focus { @apply\n  outline-none; }\n").includes("focus-removed"));
 });
 
+test("tracked-caps-label ends the uppercase class at a token boundary (boundary)", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  // uppercase-x is a different class, not the tracked-caps utility.
+  assert.deepStrictEqual(rulesFor('<span className="uppercase-x tracking-widest">New</span>\n'), []);
+  assert.deepStrictEqual(rulesFor('<span className="myuppercase tracking-widest">New</span>\n'), []);
+  assert.deepStrictEqual(rulesFor('<span className="uppercase tracking-widest">New</span>\n'), ["tracked-caps-label"]);
+});
+
 test("tracked-caps-label reads a prop string spacing", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<Text textTransform="uppercase" letterSpacing="0.1em">Features</Text>\n'), ["tracked-caps-label"]);
