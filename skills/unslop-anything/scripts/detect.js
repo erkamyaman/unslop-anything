@@ -9237,7 +9237,7 @@ const rules = [
               .join(" ");
           }
           const classText = moduleClass ? `${staticClass} ${moduleClass[1] ?? moduleClass[2]}` : staticClass;
-          const styled = /\bstyle\s*=\s*(?:["'][^"']*\bcolor\s*:|\{\s*\{[^}]*(?<![\w$.-])(["']?)color\1\s*:)/i.test(attrs);
+          const styled = /(?<![\w-])style\s*=\s*(?:["'][^"']*\bcolor\s*:|\{\s*\{[^}]*(?<![\w$.-])(["']?)color\1\s*:)/i.test(attrs);
           if (lower === "em" || lower === "i" || lower === "mark" || lower === "u" || styled || colorClass.test(` ${classText}`)) accents.push(c);
         }
         if (!accents.length || accents.length > 2) continue;
