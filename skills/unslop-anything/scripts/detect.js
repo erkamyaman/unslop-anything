@@ -2326,7 +2326,7 @@ function longhandAnimationPlays(code, at) {
   }
   let own = code.slice(open + 1, close);
   const from = Math.max(0, at - 1000);
-  const attribute = /\bstyle\s*=\s*(["'])[^"'<>{}]*$/i.exec(code.slice(from, at));
+  const attribute = /(?<![\w-])style\s*=\s*(["'])[^"'<>{}]*$/i.exec(code.slice(from, at));
   if (attribute) {
     const start = from + attribute.index + attribute[0].indexOf(attribute[1]) + 1;
     const end = code.indexOf(attribute[1], at);
