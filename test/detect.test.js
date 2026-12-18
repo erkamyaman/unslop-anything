@@ -2689,6 +2689,7 @@ test("gradient-text flags text brushes only, not gradient backgrounds (issue #66
   assert.deepStrictEqual(scanSource(spanStyle, "a.kt").map((f) => f.rule), ["gradient-text"]);
   const copied = "Text(\"Hi\", style = MaterialTheme.typography.headlineLarge.copy(brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))))\n";
   assert.deepStrictEqual(scanSource(copied, "a.kt").map((f) => f.rule), ["gradient-text"]);
+  assert.deepStrictEqual(scanSource('<Text data-variant="gradient" data-gradient={{ from: "indigo", to: "cyan" }}>Pro</Text>\n', "a.tsx"), []);
 });
 
 test("gradient-text reads Chakra UI bgGradient with bgClip text (issue #1206)", () => {
