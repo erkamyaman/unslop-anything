@@ -124,7 +124,7 @@ test("record does not treat computed link object paths as route definitions", ()
   <Link to={enabled ? { path: "/a" } : { path: "/b" }} />
   <Link to={wrap({ path: "/c" })} />
 </nav>
-const routes = [{ path: "/real" }];`, "Nav.tsx"),
+const routes = [{ path: "/real" }, { path: "/users/" + id }];`, "Nav.tsx"),
     ["route /real"],
   );
   assert.deepStrictEqual(

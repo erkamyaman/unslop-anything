@@ -941,7 +941,7 @@ function extract(text, file) {
   linkExpressions.sort((a, b) => a[0] - b[0]);
   let linkExpression = 0;
   let linkEnd = -1;
-  each(/\bpath\s*:\s*["'`]([^"'`]*)["'`]/, (m) => {
+  each(/(?<![\w$-])path\s*:\s*["'`]([^"'`]*)["'`](?=\s*[,}])/, (m) => {
     while (linkExpression < linkExpressions.length && linkExpressions[linkExpression][0] <= m.index) {
       linkEnd = Math.max(linkEnd, linkExpressions[linkExpression++][1]);
     }
