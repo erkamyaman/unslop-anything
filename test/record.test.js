@@ -354,6 +354,8 @@ test("record reads router calls without picking up ordinary push and replace cal
     'window.open("/k", "_blank");',
     'fs.open("/tmp/x");',
     'router.push({ name: "Checkout" });',
+    'redirect({ to: "/users/" + id });',
+    'router.push({ pathname: "/orders/" + id });',
   ].join("\n");
   assert.deepStrictEqual(values(source, "a.tsx"), [
     "link /a", "link /b", "link /c", "link /d", "link /e", "link /f", "link /g", "link /h", "link /home", "link /i", "link /j", "link /k", "link /login", "link /n", "link /o", "link /orders", "link /p", "link /q", "link /settings", "link /x", "link /y", "link /z", "link Checkout", "link Profile",
