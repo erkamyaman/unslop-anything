@@ -7227,13 +7227,15 @@ const rules = [
       if (stack !== "css") {
         let calls;
         const callState = { next: 0 };
-        for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
+        // The class ends at a token boundary: animate-pulse-x is a different class, and  does
+        // not stop at the hyphen.
+        for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*\banimate-(?:(?:pulse|ping|bounce)(?![\w-])|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
           calls ??= tailwindCallScopes(code);
           if (isSkeletonPulse(code, m, file, callHolding(calls, m.index, callState))) continue;
           hits.push(m.index);
         }
 
-        const classDirective = new RegExp(String.raw`(?<=[\s<])(?:class:|\[class\.)animate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
+        const classDirective = new RegExp(String.raw`(?<=[\s<])(?:class:|\[class\.)animate-(?:(?:pulse|ping|bounce)(?![\w-])|${ARBITRARY_LOOP})`);
         for(const m of matches(classDirective, code)) {
           if(isSkeletonPulse(code, m, file)) continue;
 
@@ -7244,7 +7246,7 @@ const rules = [
       // is the same loop as animate-pulse in a className. A rule for a skeleton keeps
       // its pulse, and the skeleton shapes above stay quiet the same way.
       if (stack !== "dart" && stack !== "kotlin" && stack !== "swift") {
-        const applyLoop = new RegExp(String.raw`\banimate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
+        const applyLoop = new RegExp(String.raw`\banimate-(?:(?:pulse|ping|bounce)(?![\w-])|${ARBITRARY_LOOP})`);
         for (const m of applyDirectives(code, stack)) {
           if (!applyLoop.test(m[0])) continue;
           if (isSkeletonPulse(code, m, file)) continue;
