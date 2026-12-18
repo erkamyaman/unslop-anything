@@ -2056,7 +2056,10 @@ function cssTokens(value) {
 const ARBITRARY_LOOP = (() => {
   const token = String.raw`(?:[^\],\s()_"'\`]|\([^)\s"'\`]*\))+`;
   const animation = String.raw`(?:[^\],\s()"'\`]|\([^)\s"'\`]*\))*`;
-  return String.raw`\[(?:${animation},)*(?:pulse|ping|bounce)(?:_${token})*?_infinite(?=[_,\]])`;
+  // animate-[…_infinite]x is a different class: after the closing bracket a token boundary must
+  // follow, and the lookahead alone also matches the bracket.
+  return String.raw`\[(?:${animation},)*(?:pulse|ping|bounce)(?:_${token})*?_infinite(?=[_,\]])(?![^\s"'\`]*\]\w)`;
+
 })();
 
 const DECORATIVE_ANIMATION_NAME = /(?:^|[-_])(?:pulse|ping|bounce|glow|breathe)(?:$|[-_])/i;
