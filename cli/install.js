@@ -32,11 +32,18 @@ if (args.includes("--version") || args.includes("-v")) {
 }
 
 function homeFolder() {
-  const home = os.homedir();
-  if (!home || !path.isAbsolute(home)) {
+  let home = "";
+  try {
+    home = os.homedir();
+  } catch {
+    home = "";
+  }
+
+  if(!home || !path.isAbsolute(home)) {
     console.error("Could not find your home folder. Set HOME (USERPROFILE on Windows) to an absolute path.");
     process.exit(1);
   }
+
   return home;
 }
 
