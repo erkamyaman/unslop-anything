@@ -507,15 +507,15 @@ function extract(text, file) {
     }
   };
 
-  each(/(?<![\w:-])(?:href|to|routerLink|:href|:to|v-bind:href|v-bind:to)\s*=\s*\{?\s*["'`]([^"'`\s{}]+)["'`]/, (m) => add("link", m[1], m.index));
+  each(/(?<![\w:-])(?:href|to|routerLink|:href|:to|v-bind:href|v-bind:to)\s*=\s*(?:(["'`])([^"'`\s{}]+)\1|\{\s*(["'`])([^"'`\s{}]+)\3\s*\})/, (m) => add("link", m[2] ?? m[4], m.index));
   each(/(?<![\w:-])(?:(?:v-bind:|:)(?:href|to)|\[(?:attr\.)?href\])\s*=\s*(?:"\s*'([^'\s{}]+)'\s*"|'\s*"([^"\s{}]+)"\s*')/, (m) => add("link", m[1] ?? m[2], m.index));
   // htmx declares its request endpoint as an attribute (issue #1755): hx-get, hx-post, hx-put,
   // hx-patch and hx-delete. The attribute names the URL exactly as href or action does.
   // #1767: htmx reads the data- prefixed form too (data-hx-post), which keeps the markup valid HTML;
   // a longer attribute name (x.data-hx-post, x-hx-post) is not htmx's
-  each(/(?<![\w:.-])(?:data-)?hx-(?:get|post|put|patch|delete)\s*=\s*\{?\s*["'`]([^"'`\s{}]+)["'`]/, (m) => add("link", m[1], m.index));
+  each(/(?<![\w:.-])(?:data-)?hx-(?:get|post|put|patch|delete)\s*=\s*(?:(["'`])([^"'`\s{}]+)\1|\{\s*(["'`])([^"'`\s{}]+)\3\s*\})/, (m) => add("link", m[2] ?? m[4], m.index));
   // a bound [routerLink] value starting with `[` is Angular's array form, read below (issue #1623)
-  each(/(?<![\w:-])\[routerLink\]\s*=\s*\{?\s*["'`]([^"'`\s{}[][^"'`\s{}]*)["'`]/, (m) => add("link", m[1], m.index));
+  each(/(?<![\w:-])\[routerLink\]\s*=\s*(?:(["'`])([^"'`\s{}[][^"'`\s{}]*)\1|\{\s*(["'`])([^"'`\s{}[][^"'`\s{}]*)\3\s*\})/, (m) => add("link", m[2] ?? m[4], m.index));
   // #1623: [routerLink]="['/orders', id]" links to its first quoted segment
   each(/(?<![\w:-])\[routerLink\]\s*=\s*["']\s*\[\s*["'`]([^"'`\s{}]+)["'`]/, (m) => add("link", m[1], m.index));
   // #1775: a bound string literal, [routerLink]="'/settings'", is the plain path, as [formControlName] reads it;

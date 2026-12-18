@@ -163,6 +163,8 @@ test("record reads links, fields, handlers, test ids, ids and routes in web mark
   <Link href={{ pathname: "/pricing", query: { plan: "pro" } }}>Pricing</Link>
   <Link to={{ pathname: "/cart" }}>Cart</Link>
   <Link href="/blog">Blog</Link>
+  <Link to={"/users/" + id}>Computed</Link>
+  <a href={"/orders/" + id}>Computed</a>
   <Link href={{ pathname: "/users/" + id }}>Dynamic</Link>
   <Link href={{ query: { pathname: "/ignored" } }}>Nested</Link>
   <Link href={{ pathname: "/ignored", } || { pathname: "/also-ignored" }}>Not a literal object</Link>
