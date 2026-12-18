@@ -6267,13 +6267,13 @@ const rules = [
       let insideMuiTableHead = null;
       // `uppercase` and the tracking can sit in two strings of one cn() / clsx() call; the call
       // reports once, at its first uppercase string (issue #1143).
-      const trackingClass = /\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))|(?<![\w-])\[letter-spacing:\s*(?:\d|\.\d)/;
+      const trackingClass = /(?<![\w-])tracking-(?:(?:wide|wider|widest)(?![\w-])|\[(?:\d|\.\d))|(?<![\w-])\[letter-spacing:\s*(?:\d|\.\d)/;
       const callScopes = tailwindCallScopes(code);
       const upperState = { next: 0 };
       const splitCalls = new Set();
       // Whether a call holds a tracking class, read once per call, also when it does not.
       const callTracking = new Map();
-      for (const m of matches(/["'`][^"'`\n]*\buppercase\b[^"'`\n]*["'`]/, code)) {
+      for (const m of matches(/["'`][^"'`\n]*(?<![\w-])uppercase(?![\w-])[^"'`\n]*["'`]/, code)) {
         let tracked = trackingClass.test(m[0]);
         const call = callHolding(callScopes, m.index, upperState);
         if (call) {
@@ -6302,8 +6302,8 @@ const rules = [
       }
       if (stack === "js" || stack === "web") {
         const trackState = { next: 0 };
-        for (const m of matches(/["'`][^"'`\n]*\btracking-(?:wide|wider|widest|\[(?:0?\.(?:0[5-9]|[1-9])|[1-9])[^\]]*\])[^"'`\n]*["'`]/, code)) {
-          if (/\buppercase\b/.test(m[0]) || /\btext-(?:xl|[2-9]xl)\b/.test(m[0])) continue;
+        for (const m of matches(/["'`][^"'`\n]*(?<![\w-])tracking-(?:(?:wide|wider|widest)(?![\w-])|\[(?:0?\.(?:0[5-9]|[1-9])|[1-9])[^\]]*\])[^"'`\n]*["'`]/, code)) {
+          if (/(?<![\w-])uppercase(?![\w-])/.test(m[0]) || /(?<![\w-])text-(?:xl|[2-9]xl)(?![\w-])/.test(m[0])) continue;
           // The call was reported above with its uppercase string.
           const call = callHolding(callScopes, m.index, trackState);
           if (call && splitCalls.has(call[0])) continue;
@@ -6613,7 +6613,7 @@ const rules = [
       // does: a lookahead per @apply rereads to the end of the line every time,
       // which is quadratic on a long line of repeated @apply (issue #1563).
       for (const m of applyDirectives(code, stack)) {
-        if (!/\buppercase\b/.test(m[0]) || !/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) continue;
+        if (!/(?<![\w-])uppercase(?![\w-])/.test(m[0]) || !/(?<![\w-])tracking-(?:(?:wide|wider|widest)(?![\w-])|\[(?:\d|\.\d))/.test(m[0])) continue;
         const sel = code.slice(code.lastIndexOf("}", m.index) + 1, code.lastIndexOf("{", m.index));
         if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])/.test(sel)) continue;
         hits.push(m.index);

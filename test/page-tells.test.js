@@ -20,6 +20,8 @@ test("tracked-caps-label flags text typed in capitals with tracking, not sentenc
   assert.deepStrictEqual(linesFor("tracked-caps-label", ".eyebrow { text-transform: uppercase; letter-spacing: 0.1em; }\n", "a.css"), [1]);
   assert.deepStrictEqual(linesFor("tracked-caps-label", ".eyebrow { text-transform: uppercase; --eyebrow-letter-spacing: 0.1em; }\n", "a.css"), []);
   assert.deepStrictEqual(linesFor("tracked-caps-label", ".eyebrow { --eyebrow-text-transform: uppercase; letter-spacing: 0.1em; }\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("tracked-caps-label", '<p class="text-xs my-uppercase my-tracking-widest">NAV</p>\n', "a.html"), []);
+  assert.deepStrictEqual(linesFor("tracked-caps-label", '<p class="text-[11px] my-tracking-wider">NAVIGATION</p>\n', "a.html"), []);
 });
 
 test("hover-no-focus flags a control styled on hover in a file with no focus style", () => {
