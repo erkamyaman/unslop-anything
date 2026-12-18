@@ -413,3 +413,36 @@ test("DOM probe names inputs from alt or button value, not typed value or option
 
   assert.deepStrictEqual(require(probePath)().noName, ["<input typed>", "<select>", "<textarea>"]);
 });
+
+test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
+  const parent = {
+    tagName: "P",
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 40, height: 20, right: 40 }),
+  };
+  let seen = 0;
+  globalThis.getComputedStyle = () => ({
+    visibility: "visible",
+    display: "block",
+    fontSize: "16px",
+    color: "rgb(0, 0, 0)",
+    backgroundColor: "rgb(255, 255, 255)",
+    opacity: "1",
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({
+      nextNode: () => (seen++ === 0 ? { nodeValue: "Save changes", parentElement: parent } : null),
+    }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)({ vocab: ["", "   "] });
+  assert.deepStrictEqual(out.copy, []);
+});
