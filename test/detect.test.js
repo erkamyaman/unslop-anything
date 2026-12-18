@@ -2676,6 +2676,13 @@ test("gradient-text flags a color's .gradient in foregroundStyle (issue #788)", 
   assert.deepStrictEqual(rules("Circle()\n  .fill(.blue.gradient)\n  .background(.blue.gradient)\n"), []);
 });
 
+test("gradient-text starts bg-clip-text at a class start", () => {
+  const lines = (src) => scanSource(src, "A.tsx", { kind: "web" }).filter((f) => f.rule === "gradient-text").map((f) => f.line);
+  // xbg-clip-text is a different class, not the clip-to-text utility.
+  assert.deepStrictEqual(lines('<div className="bg-gradient-to-r from-violet-500 to-indigo-500 xbg-clip-text text-transparent">a</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className="bg-gradient-to-r from-violet-500 to-indigo-500 bg-clip-text text-transparent">a</div>\n'), [1]);
+});
+
 test("gradient-text flags text brushes only, not gradient backgrounds (issue #66)", () => {
   // Issue #66: a neutral gradient background has no text in it.
   const background = "Box(Modifier.background(brush = Brush.verticalGradient(listOf(Color.White, Color.LightGray))))\n";
