@@ -38,7 +38,7 @@ module.exports = function hook(args) {
   let settings = {};
   if (fs.existsSync(settingsPath)) {
     try {
-      settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+      settings = JSON.parse(fs.readFileSync(settingsPath, "utf8").replace(/^\uFEFF/, ""));
     } catch {
       console.error(`${settingsPath} is not valid JSON, so it was left alone. Fix it, then run this again.`);
       return 1;

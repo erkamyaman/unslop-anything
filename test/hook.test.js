@@ -258,5 +258,10 @@ test("hook refuses without the installed skill, with unreadable settings, and wi
     }
 
     assert.strictEqual(cli(["hook", "--global"], { cwd: home, home }).status, 1);
+
+    fs.writeFileSync(settingsPath, '\uFEFF{"model":"x"}\n');
+    const bom = cli(["hook"], { cwd: home, home });
+    assert.strictEqual(bom.status, 0, bom.stderr);
+    assert.strictEqual(JSON.parse(fs.readFileSync(settingsPath, "utf8")).model, "x");
   });
 });
