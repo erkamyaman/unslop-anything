@@ -6346,9 +6346,9 @@ const rules = [
         // <Text textTransform="uppercase" letterSpacing="0.1em">.
         // Issue #1205: the brace form {"uppercase"} too, and Chakra's named
         // spacing steps wide, wider and widest, as Tailwind's tracking-wide* count.
-        for (const m of matches(/textTransform\s*=\s*(?:["']uppercase["']|\{\s*(["'`])uppercase\1\s*\})/g, code)) {
+        for (const m of matches(/(?<![\w$-])textTransform\s*=\s*(?:["']uppercase["']|\{\s*(["'`])uppercase\1\s*\})/g, code)) {
           const around = code.slice(Math.max(0, m.index - 200), m.index + 200);
-          if (/letterSpacing\s*=\s*(?:(["'])(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px|wide|wider|widest)\1|\{\s*(["'`])(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px|wide|wider|widest)\2\s*\})/.test(around)) hits.push(m.index);
+          if (/(?<![\w$-])letterSpacing\s*=\s*(?:(["'])(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px|wide|wider|widest)\1|\{\s*(["'`])(?:(?:0?\.(?:0[5-9]|[1-9])\d*|[1-9][\d.]*)r?em|[1-9][\d.]*px|wide|wider|widest)\2\s*\})/.test(around)) hits.push(m.index);
         }
         // Mantine's style props abbreviate the same pair: tt="uppercase" lts="0.1em".
         for (const m of matches(/(?<![\w-])tt\s*=\s*(?:["']uppercase["']|\{\s*(["'`])uppercase\1\s*\})/g, code)) {
