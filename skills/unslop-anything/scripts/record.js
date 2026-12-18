@@ -1116,7 +1116,7 @@ function main(argv) {
 
   let record;
   try {
-    record = JSON.parse(fs.readFileSync(recordFile, "utf8"));
+    record = JSON.parse(fs.readFileSync(recordFile, "utf8").replace(/^\uFEFF/, ""));
   } catch (error) {
     if (error.code === "ENOENT") {
       console.error(`No wiring record at ${recordFile}. Run it without --check before the first edit.`);

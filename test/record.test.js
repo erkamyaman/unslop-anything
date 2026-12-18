@@ -978,3 +978,14 @@ test("record runs from the CLI and honours --file", () => {
     assert.strictEqual(run(root, ["record", "--check", "--file=wiring=v1.json"], cliPath).status, 0);
   });
 });
+
+test("record --check strips UTF-8 BOM when reading the wiring record", () => {
+  withProject({ "a.html": '<a href="/x">x</a>\n' }, (root) => {
+    assert.strictEqual(run(root, ["."]).status, 0);
+    const recordPath = path.join(root, ".unslop-anything", "wiring.json");
+    const json = fs.readFileSync(recordPath, "utf8");
+    fs.writeFileSync(recordPath, `\uFEFF${json}`);
+    const checked = run(root, ["--check"]);
+    assert.strictEqual(checked.status, 0, checked.stderr);
+  });
+});
