@@ -26,7 +26,14 @@ module.exports = function hook(args) {
   }
   const project = args.includes("--project");
   const remove = args.includes("--remove");
-  const home = os.homedir();
+  let home = "";
+  if (!project) {
+    try {
+      home = os.homedir();
+    } catch {
+      home = "";
+    }
+  }
   if (!project && (!home || !path.isAbsolute(home))) {
     console.error("Could not find your home folder. Set HOME (USERPROFILE on Windows) to an absolute path.");
     return 1;

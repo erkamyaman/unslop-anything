@@ -258,5 +258,9 @@ test("hook refuses without the installed skill, with unreadable settings, and wi
     }
 
     assert.strictEqual(cli(["hook", "--global"], { cwd: home, home }).status, 1);
+
+    const noHome = cli(["hook"], { cwd: home, home: "" });
+    assert.strictEqual(noHome.status, 1);
+    assert.match(noHome.stderr, /Could not find your home folder/);
   });
 });
