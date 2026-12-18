@@ -6171,6 +6171,16 @@ test("hover-scale flags Tailwind arbitrary scale values of 1.02 and above", () =
   assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-100">x</div>\n'), []);
 });
 
+test("hover-scale ends the utility at a token boundary", () => {
+  const rulesFor = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
+  // scale-105-x and -translate-y-1-x are different classes, not the hover utilities.
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-105-x">a</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="hover:-translate-y-1-x">a</div>\n'), []);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-105">a</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:scale-x-105">a</div>\n'), ["hover-scale"]);
+  assert.deepStrictEqual(rulesFor('<div className="hover:-translate-y-1">a</div>\n'), ["hover-scale"]);
+});
+
 test("hover-scale flags Tailwind translate-y lifts written in px and arbitrary values (issue #246)", () => {
   const lines = (src) => scanSource(src, "Feature.tsx").filter((f) => f.rule === "hover-scale").map((f) => f.line);
   const repro = [
