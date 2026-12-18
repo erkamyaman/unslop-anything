@@ -12171,6 +12171,8 @@ test("decorative-pulse and reduced-motion leave a role=status or aria-busy skele
     const found = rules(src);
     assert.ok(found.includes("decorative-pulse") && found.includes("reduced-motion"), src);
   }
+  assert.deepStrictEqual(rules('<motion.div data-role="status" animate={{ scale: [1, 1.05] }} transition={{ repeat: Infinity }} />\n'), ["decorative-pulse"]);
+  assert.deepStrictEqual(rules('<motion.div data-aria-busy="true" animate={{ scale: [1, 1.05] }} transition={{ repeat: Infinity }} />\n'), ["decorative-pulse"]);
   // A gray skeleton bar stays quiet, as before.
   assert.deepStrictEqual(rules('<div className="h-4 w-32 rounded bg-gray-200 animate-pulse" />\n'), []);
 });
