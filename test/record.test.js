@@ -636,6 +636,7 @@ test("record reads native handlers, test tags and routes", () => {
   assert.deepStrictEqual(values('const label = ValueKey<String>("hello");\n', "a.tsx"), []);
   assert.deepStrictEqual(values('composable("orders") { }\nButton(onClick = { viewModel.pay() }, modifier = Modifier.testTag("pay"))\nBox(Modifier.semantics { testTag = "summary" })\n', "a.kt"), ["handler onClick viewModel.pay", "route orders", "testid pay", "testid summary"]);
   assert.deepStrictEqual(values('dialog("confirm") { }\nbottomSheet(route = "filters") { }\n', "Nav.kt"), ["route confirm", "route filters"]);
+  assert.deepStrictEqual(values('composable("users/" + id) { }\ndialog("orders/" + id) { }\n', "Nav.kt"), []);
   assert.deepStrictEqual(values('dialog("Are you sure?");\n', "a.tsx"), []);
   const testTagStarted = process.cpuUsage();
   for (const src of ['testTag = "'.repeat(100000), "accessibilityIdentifier = " + "a".repeat(500000)]) extract(src, "a.kt");
