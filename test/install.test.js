@@ -541,3 +541,24 @@ test("--dir ~/x keeps dollar signs in the home path as they are", () => {
     rmAll(parent);
   }
 });
+
+test("SKILL.md frontmatter checks strip a leading UTF-8 BOM", () => {
+  const dir = tmp("unslop-bom-");
+  try {
+    const oldDir = path.join(dir, "unslopovich");
+    fs.mkdirSync(oldDir);
+    fs.writeFileSync(path.join(oldDir, "SKILL.md"), "\uFEFF---\nname: unslopovich\n---\n");
+    const installed = install(["--dir", dir]);
+    assert.strictEqual(installed.status, 0, installed.stderr);
+    assert.ok(!fs.existsSync(oldDir));
+
+    const skillDir = path.join(dir, "unslop-anything");
+    const md = fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8");
+    fs.writeFileSync(path.join(skillDir, "SKILL.md"), `\uFEFF${md}`);
+    const nested = install(["--dir", skillDir]);
+    assert.strictEqual(nested.status, 1);
+    assert.match(nested.stderr, /is the skill folder itself/);
+  } finally {
+    rmAll(dir);
+  }
+});

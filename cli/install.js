@@ -116,7 +116,9 @@ if (args.includes("--dir") && (args.includes("--agent") || args.includes("--proj
 function removeOldSkill(base) {
   const old = path.join(base, "unslopovich");
   try {
-    const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(path.join(old, "SKILL.md"), "utf8"));
+    const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(
+      fs.readFileSync(path.join(old, "SKILL.md"), "utf8").replace(/^\uFEFF/, ""),
+    );
     if (front && /^name:\s*unslopovich\s*$/m.test(front[1])) {
       fs.rmSync(old, { recursive: true, force: true });
     }
@@ -202,7 +204,10 @@ function copySkill(base) {
   }
   let head = null;
   try {
-    head = fs.readFileSync(path.join(base, "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    head = fs
+      .readFileSync(path.join(base, "SKILL.md"), "utf8")
+      .replace(/^\uFEFF/, "")
+      .match(/^---\r?\n([\s\S]*?)\r?\n---/);
   } catch {}
   if (head && /^name:\s*unslop-anything\s*$/m.test(head[1])) {
     throw new Error(`${base} is the skill folder itself. Pass the folder that holds it: ${path.dirname(base)}`);
