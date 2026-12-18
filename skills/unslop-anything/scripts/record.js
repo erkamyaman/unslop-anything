@@ -600,7 +600,7 @@ function extract(text, file) {
   });
   each(/(?<![\w-])(?:formControlName|v-model(?::[\w-]+)?(?:\.[\w]+)*|\[\(ngModel\)\]|bind:value|bind:checked|bind:group)\s*=\s*\{?\s*["'`]?([\w$.[\]]+)/, (m) => add("field", m[1], m.index));
   each(/(?<![\w-])\[formControlName\]\s*=\s*(?:"\s*'([^'\s{}]+)'\s*"|'\s*"([^"\s{}]+)"\s*')/, (m) => add("field", m[1] ?? m[2], m.index));
-  each(/\bregister\(\s*["'`]([^"'`]+)["'`]/, (m) => add("field", m[1], m.index));
+  each(/\bregister\(\s*["'`]([^"'`]+)["'`](?=\s*[,)])/, (m) => add("field", m[1], m.index));
   // #1778: Mantine's form.getInputProps("email") and Formik's formik.getFieldProps("password") spread a field the same way,
   // and Formik's object form names it too: getFieldProps({ name: "terms", type: "checkbox" }). The string must be the
   // whole name, so a computed path ("users." + i) records nothing.
