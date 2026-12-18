@@ -6372,7 +6372,7 @@ const rules = [
           const tag = code.slice(m.index, end === -1 ? undefined : end + 1);
           const variant = /(?<![\w-])variant\s*=\s*(?:"overline"|'overline'|\{\s*(["'])overline\1\s*\})/.exec(tag);
           if (!variant) continue;
-          if (/\btextTransform:\s*["']none["']|\bletterSpacing:\s*0(?![\d.])/.test(tag)) continue;
+          if (/(?<![\w$-])textTransform:\s*["']none["']|(?<![\w$-])letterSpacing:\s*0(?![\d.])/.test(tag)) continue;
           insideMuiTableHead ??= tableHeaderLookup(code, "TableHead(?:er)?");
           if (insideMuiTableHead(m.index)) continue;
           hits.push(m.index + variant.index);
