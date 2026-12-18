@@ -21,6 +21,14 @@ test("slop-gradient skips brand asset files, not files whose name merely contain
   }
 });
 
+test("slop-gradient ends a named stop at a token boundary", () => {
+  const lines = (src) => linesFor("slop-gradient", src, "A.tsx");
+  // from-violet-500-x is a different class, not a violet stop.
+  assert.deepStrictEqual(lines('<div className="bg-gradient-to-r from-violet-500-x to-indigo-500-x">a</div>\n'), []);
+  assert.deepStrictEqual(lines('<div className="bg-gradient-to-r from-violet-500 to-indigo-500">a</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="bg-gradient-to-r from-violet-50 to-indigo-50">a</div>\n'), [1]);
+});
+
 test("slop-gradient ignores a custom property named for a background (issue #1889)", () => {
   // A custom property whose name ends in background is not a declaration.
   assert.deepStrictEqual(linesFor("slop-gradient", ":root { --hero-background-image: linear-gradient(90deg,#8b5cf6,#6366f1); }", "a.css"), []);
