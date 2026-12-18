@@ -264,3 +264,15 @@ test("hook refuses without the installed skill, with unreadable settings, and wi
     assert.match(noHome.stderr, /Could not find your home folder/);
   });
 });
+
+test("the hook strips a leading UTF-8 BOM from stdin JSON", () => {
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    const file = path.join(root, "Error.html");
+    fs.writeFileSync(file, SLOP);
+    const out = runHook(`\uFEFF${JSON.stringify({ tool_name: "Edit", tool_input: { file_path: file } })}`);
+    assert.strictEqual(out.status, 0);
+    const context = JSON.parse(out.stdout).hookSpecificOutput;
+    assert.match(context.additionalContext, /Error\.html after the edit: 1 finding\./);
+  });
+});
