@@ -759,7 +759,7 @@ function extract(text, file) {
     });
   }
 
-  each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|data-qa|data-e2e|testID|testId)\s*=\s*\{?\s*["'`]([^"'`]+)["'`]/, (m) => add("testid", m[1], m.index));
+  each(/(?<![\w-])(?:data-testid|data-test-id|data-test|data-cy|data-qa|data-e2e|testID|testId)\s*=\s*(?:(["'`])([^"'`]+)\1|\{\s*(["'`])([^"'`]+)\3\s*\})/, (m) => add("testid", m[2] ?? m[4], m.index));
   each(/(?<![\w-])(?:v-bind:|:)(?:data-testid|data-test-id|data-test|data-cy|data-qa|data-e2e|testID|testId)\s*=\s*(?:"\s*'([^'\n]+)'\s*"|'\s*"([^"\n]+)"\s*')/, (m) => add("testid", m[1] ?? m[2], m.index));
   each(/(?<![\w-])\[attr\.(?:data-testid|data-test-id|data-test|data-cy|data-qa|data-e2e)\]\s*=\s*(?:"\s*'([^'\n]+)'\s*"|'\s*"([^"\n]+)"\s*')/, (m) => add("testid", m[1] ?? m[2], m.index));
   each(/\b(?:accessibilityIdentifier|testTag)\s*(?:\(\s*"([^"]+)"|=\s*"([^"]+)")/, (m) => add("testid", m[1] ?? m[2], m.index));

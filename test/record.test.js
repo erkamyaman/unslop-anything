@@ -198,7 +198,7 @@ const routes = [{ path: "/real-route" }];`, "Nav.tsx"),
   assert.deepStrictEqual(values('<input [id]="\'email\'" /><div [attr.id]=\'"panel"\'></div>\n', "form.component.html"), ["id email", "id panel"]);
   // data-qa and data-e2e are test ids too, quoted, bound and unquoted (issue #1806)
   assert.deepStrictEqual(
-    values('<button data-qa="pay-button">Pay</button>\n<a data-e2e="back-link">Back</a>\n<span data-testid="total">0</span>\n', "Checkout.tsx"),
+    values('<button data-qa="pay-button">Pay</button>\n<a data-e2e="back-link">Back</a>\n<span data-testid="total">0</span>\n<button data-testid={"btn-" + id}>Computed</button>\n', "Checkout.tsx"),
     ["testid back-link", "testid pay-button", "testid total"],
   );
   assert.deepStrictEqual(
