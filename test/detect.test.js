@@ -10931,6 +10931,7 @@ test("default-font flags Inter as the only font on a website", () => {
   assert.deepStrictEqual(linesFor('const s = { "fontFamily": "Inter, sans-serif" };\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor('<Text fontFamily="Inter" />\n', "a.tsx"), [1]);
   assert.deepStrictEqual(linesFor('<Text fontFamily={"Inter, sans-serif"} />\n', "a.tsx"), [1]);
+  assert.deepStrictEqual(linesFor('<Text data-fontFamily="Inter" />\n', "a.tsx"), []);
   assert.deepStrictEqual(linesFor("const s = { fontFamily: ['Inter var', 'sans-serif'] };\n", "theme.js"), [1]);
   assert.deepStrictEqual(linesFor('<style>\n  body { font-family: "Inter"; }\n</style>\n', "App.vue"), [2]);
   // An inline style ends at its attribute's quote, not in the HTML after it.
