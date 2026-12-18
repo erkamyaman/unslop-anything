@@ -310,7 +310,7 @@ test("record reads htmx attributes as links (issue #1755)", () => {
 });
 
 test("record reads where a form posts as a link", () => {
-  const forms = '<form method="post" action="/login">\n<button formAction="/drafts">Save draft</button>\n</form>\n<form action={save}></form>\n<form action="#"></form>\n<div data-action="open"></div>\n';
+  const forms = '<form method="post" action="/login">\n<button formAction="/drafts">Save draft</button>\n</form>\n<form action={save}></form>\n<form action={"/pay/" + id}></form>\n<form action="#"></form>\n<div data-action="open"></div>\n';
   assert.deepStrictEqual(values(forms, "a.tsx"), ["link /drafts", "link /login"]);
   assert.deepStrictEqual(values('<form action="/api/subscribe" method="POST"></form>\n', "a.html"), ["link /api/subscribe"]);
   assert.deepStrictEqual(values('<template><form :action="\'/login\'"></form><button v-bind:formAction="\'/save\'">Save</button></template>\n', "Login.vue"), ["link /login", "link /save"]);

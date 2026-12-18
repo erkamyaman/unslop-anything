@@ -771,7 +771,7 @@ function extract(text, file) {
 
   // where a form posts is wiring too: <form action="/login">, <button formAction="/save">
   if(stack === "js" || stack === "web") {
-    each(/(?<![\w:.-])(?:action|formAction|formaction)\s*=\s*\{?\s*["'`]([^"'`\s{}#][^"'`\s{}]*)["'`]/, (m) => add("link", m[1], m.index));
+    each(/(?<![\w:.-])(?:action|formAction|formaction)\s*=\s*(?:(["'`])([^"'`\s{}#][^"'`\s{}]*)\1|\{\s*(["'`])([^"'`\s{}#][^"'`\s{}]*)\3\s*\})/, (m) => add("link", m[2] ?? m[4], m.index));
     each(/(?<![\w:.-])(?:(?:v-bind:|:)(?:action|formAction|formaction)|\[(?:attr\.)?(?:action|formaction)\])\s*=\s*(?:"\s*'([^'\s{}#][^'\s{}]*)'\s*"|'\s*"([^"\s{}#][^"\s{}]*)"\s*')/, (m) => add("link", m[1] ?? m[2], m.index));
   }
 
