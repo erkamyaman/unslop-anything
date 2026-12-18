@@ -14070,6 +14070,7 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots(spinner), 0);
   assert.strictEqual(dots(arbitrary), 0);
   assert.strictEqual(dots(dot), 1);
+  assert.strictEqual(dots('export const B = () => <Box data-boxSize={2} data-borderRadius="full" data-bg="green.500" />;'), 0);
 });
 
 test("focus-removed reads a long cn() call or tag once and keeps each verdict (issue #738)", () => {
