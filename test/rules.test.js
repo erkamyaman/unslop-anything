@@ -501,6 +501,8 @@ test("hover-scale, transition-all and the fixed rules still answer the same on n
   assert.deepStrictEqual(rule("hover-scale", ".card:hover { color: red }\n.b { transform: scale(1.2) }", "a.css"), []);
   assert.deepStrictEqual(rule("hover-scale", ".card:hover { scale: 1.05 }", "a.css"), [1]);
   assert.deepStrictEqual(rule("hover-scale", ".card:hover { --card-transform: scale(1.05); }", "a.css"), []);
+  assert.deepStrictEqual(rule("hover-scale", '<div className="my-hover:scale-105" />', "a.tsx"), []);
+  assert.deepStrictEqual(rule("hover-scale", '<div className="md:hover:scale-105" />', "a.tsx"), [1]);
   assert.deepStrictEqual(rule("hover-scale", ".card:hover { translate: 0 -4px }", "a.css"), [1]);
   assert.deepStrictEqual(rule("hover-scale", "<motion.div whileHover={{ scale: 1.05 }} />", "a.tsx"), [1]);
   assert.deepStrictEqual(rule("hover-scale", "const s = { '&:hover': { transform: 'translateY(-2px)' } };", "a.tsx"), [1]);
