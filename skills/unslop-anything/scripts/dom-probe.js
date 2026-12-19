@@ -36,7 +36,8 @@
       var tag = e.tagName, type = (e.getAttribute("type") || "").toLowerCase();
       // an input's typed value or a select's option text is not its name; only button-like inputs use value, image inputs use alt
       var own = tag === "SELECT" || tag === "TEXTAREA" ? "" : tag === "INPUT" ? (/^(button|submit|reset)$/.test(type) ? e.value : type === "image" ? e.getAttribute("alt") : "") : e.textContent;
-      var named = (e.getAttribute("aria-label") || referencedName || own || e.getAttribute("title") || (e.labels && e.labels[0] && e.labels[0].textContent) || "").trim();
+      var tr = function (v) { return (v || "").trim(); };
+      var named = tr(e.getAttribute("aria-label")) || referencedName || tr(own) || tr(e.getAttribute("title")) || (e.labels && e.labels[0] && tr(e.labels[0].textContent)) || "";
       if (named || !e.querySelectorAll) return named;
       return [].slice.call(e.querySelectorAll("img[alt]")).map(function (i) {
         return hiddenIn(i, e) ? "" : (i.getAttribute("alt") || "").trim();

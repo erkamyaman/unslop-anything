@@ -446,3 +446,50 @@ test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
   const out = require(probePath)({ vocab: ["", "   "] });
   assert.deepStrictEqual(out.copy, []);
 });
+
+test("dom-probe falls back to title or label when aria-label or textContent is whitespace-only", (t) => {
+  const controls = [
+    {
+      tagName: "BUTTON",
+      textContent: "   ",
+      outerHTML: '<button title="Close">   </button>',
+      getAttribute: (k) => (k === "title" ? "Close" : null),
+      getBoundingClientRect: () => ({ width: 40, height: 32, right: 40 }),
+      closest: () => null,
+      matches: () => false,
+    },
+    {
+      tagName: "INPUT",
+      value: "",
+      labels: [{ textContent: "Email" }],
+      outerHTML: '<input type="text" aria-label="  " />',
+      getAttribute: (k) => (k === "aria-label" ? "  " : k === "type" ? "text" : null),
+      getBoundingClientRect: () => ({ width: 120, height: 32, right: 120 }),
+      closest: () => null,
+      matches: () => false,
+    },
+  ];
+  globalThis.getComputedStyle = () => ({
+    visibility: "visible",
+    display: "inline-block",
+    cursor: "default",
+    textOverflow: "clip",
+    opacity: "1",
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: {
+      querySelectorAll: (sel) => (sel.indexOf("button") === 0 ? controls : []),
+    },
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.deepStrictEqual(out.noName, []);
+});
