@@ -6774,7 +6774,7 @@ const rules = [
         return hits;
       }
       const isTileClasses = (c) => {
-        if (!/(?:\brounded-(?:md|lg|xl|2xl|3xl|full)|(?<![\w-])rounded-\[(?:0?\.[1-9]\d*|[1-9]\d*(?:\.\d+)?)(?:px|rem|em)\])(?![\w-])/.test(c)) return false;
+        if (!/(?<![\w-])rounded-(?:md|lg|xl|2xl|3xl|full|\[(?:0?\.[1-9]\d*|[1-9]\d*(?:\.\d+)?)(?:px|rem|em)\])(?![\w-])/.test(c)) return false;
         // The scale names the tint and the size, so the same square written with
         // arbitrary values is the same tile: size-[40px] is what size-10 draws,
         // and bg-[#6366f1]/10 is the faint wash the /5../20 stops describe.
