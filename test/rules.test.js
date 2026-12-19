@@ -1700,3 +1700,17 @@ test("edge-stripe keeps quiet on centered bars, hairlines, gray bars, overlays, 
     ".side a { border-radius: 8px; padding: 8px; }\n.side a.active::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }\n",
   ]) assert.deepStrictEqual(linesFor("edge-stripe", src, "site.css"), [], src);
 });
+
+test("vague-button checks title/label/text property names at identifier boundaries", () => {
+  const neg = `
+const cfg = {
+  subtext: "Click here",
+  helperText: "Submit",
+  "data-text": "Tap here",
+};
+`;
+  assert.deepStrictEqual(linesFor("vague-button", neg, "form.js"), []);
+
+  const pos = `const btn = { label: "Click here" };\n`;
+  assert.deepStrictEqual(linesFor("vague-button", pos, "form.js"), [1]);
+});
