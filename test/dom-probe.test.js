@@ -446,3 +446,39 @@ test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
   const out = require(probePath)({ vocab: ["", "   "] });
   assert.deepStrictEqual(out.copy, []);
 });
+
+test("dom-probe parses percentage channels and alpha in rgb() and color(srgb ...)", (t) => {
+  const parent = {
+    tagName: "P",
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 20, right: 80 }),
+  };
+  let seen = 0;
+  globalThis.getComputedStyle = () => ({
+    visibility: "visible",
+    display: "block",
+    fontSize: "16px",
+    fontWeight: "400",
+    color: "rgb(0 0 0 / 50%)",
+    backgroundColor: "color(srgb 100% 100% 100% / 100%)",
+    opacity: "1",
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({
+      nextNode: () => (seen++ === 0 ? { nodeValue: "Muted text", parentElement: parent } : null),
+    }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.contrastFailTotal, 1);
+  assert.strictEqual(out.contrastFails.length, 1);
+  assert.strictEqual(out.contrastFails[0].ratio, 3.98);
+});
