@@ -276,3 +276,29 @@ test("the hook strips a leading UTF-8 BOM from stdin JSON", () => {
     assert.match(context.additionalContext, /Error\.html after the edit: 1 finding\./);
   });
 });
+
+test("the hook strips a leading UTF-8 BOM from cached session state JSON", () => {
+  const crypto = require("crypto");
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    const file = path.join(root, "Error.html");
+    fs.writeFileSync(file, SLOP);
+    const session = `bom-state-${process.pid}-${Date.now()}`;
+    const statePath = path.join(
+      os.tmpdir(),
+      "unslop-anything-hook",
+      crypto.createHash("sha256").update(session).digest("hex").slice(0, 32) + ".json",
+    );
+    try {
+      const first = runHook({ session_id: session, tool_input: { file_path: file } });
+      assert.strictEqual(first.status, 0);
+      fs.writeFileSync(statePath, `\uFEFF${fs.readFileSync(statePath, "utf8")}`);
+      const second = runHook({ session_id: session, tool_input: { file_path: file } });
+      assert.strictEqual(second.status, 0);
+      const context = JSON.parse(second.stdout).hookSpecificOutput.additionalContext;
+      assert.match(context, /1 finding, all reported earlier in this session\.$/);
+    } finally {
+      fs.rmSync(statePath, { force: true });
+    }
+  });
+});
