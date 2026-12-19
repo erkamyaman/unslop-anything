@@ -19,7 +19,7 @@
     var box = function (e) { return e.getBoundingClientRect(); };
     var vis = function (e) { var r = box(e), s = cs(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
     var all = function (sel) { return [].slice.call(root.querySelectorAll(sel)).filter(vis); };
-    var label = function (e) { return e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/)[0] : ""); };
+    var label = function (e) { var c = e.className && typeof e.className === "string" ? e.className.trim() : ""; return e.tagName.toLowerCase() + (c ? "." + c.split(/\s+/)[0] : ""); };
     var hiddenIn = function (n, stop) {
       for (var cur = n; cur && cur !== stop; cur = cur.parentElement) {
         var st = cs(cur);
