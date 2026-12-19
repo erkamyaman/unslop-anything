@@ -56,7 +56,7 @@
     R.imgNoAlt = all("img").filter(function (e) { return e.getAttribute("alt") === null; }).length;
     R.h1 = all("h1").length;
     var seen = {};
-    controls.forEach(function (e) { if (/^(BUTTON|A)$/.test(e.tagName)) { var k = e.tagName + ":" + name(e); seen[k] = (seen[k] || 0) + 1; } });
+    controls.forEach(function (e) { if (/^(BUTTON|A)$/.test(e.tagName)) { var nm = name(e); if (nm) { var k = e.tagName + ":" + nm; seen[k] = (seen[k] || 0) + 1; } } });
     R.dupNames = Object.keys(seen).filter(function (k) { return seen[k] > 1; }).map(function (k) { return k + " x" + seen[k]; }).slice(0, 8);
     R.clickableNonControls = all("*").filter(function (e) {
       return !SEMANTIC.test(e.tagName) && !e.getAttribute("role") && cs(e).cursor === "pointer" && !e.closest("button,a,summary,label,[role=button]") &&
