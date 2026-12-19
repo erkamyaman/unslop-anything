@@ -446,3 +446,37 @@ test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
   const out = require(probePath)({ vocab: ["", "   "] });
   assert.deepStrictEqual(out.copy, []);
 });
+
+test("dom-probe treats missing or non-numeric opacity as 1 in contrast checks", (t) => {
+  const parent = {
+    tagName: "P",
+    parentElement: null,
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 20, right: 80 }),
+  };
+  let seen = 0;
+  globalThis.getComputedStyle = () => ({
+    visibility: "visible",
+    display: "block",
+    fontSize: "14px",
+    fontWeight: "400",
+    color: "rgb(200, 200, 200)",
+    backgroundColor: "rgb(255, 255, 255)",
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({
+      nextNode: () => (seen++ === 0 ? { nodeValue: "Low contrast", parentElement: parent } : null),
+    }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.contrastFailTotal, 1);
+});

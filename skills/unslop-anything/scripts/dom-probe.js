@@ -137,7 +137,7 @@
     };
     var lum = function (c) { var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
     var ratio = function (a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    var opacity = function (e) { var v = 1; for (; e; e = e.parentElement) v *= parseFloat(cs(e).opacity); return v; };
+    var opacity = function (e) { var v = 1; for (; e; e = e.parentElement) { var op = parseFloat(cs(e).opacity); if (!isNaN(op)) v *= op; } return v; };
 
     var fails = {}, sizes = {}, copy = [], questions = [], unchecked = 0, smallText = 0;
     var walker = doc.createTreeWalker(root, 4);
