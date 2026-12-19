@@ -68,9 +68,10 @@
 
     // overflow: what pushes the page wider than the window
     var W = g.innerWidth;
-    R.pageOverflow = doc.documentElement.scrollWidth - W;
-    R.overflowOffenders = [].slice.call(doc.body.querySelectorAll("*")).filter(function (e) { var r = box(e); return r.width > 0 && r.right > W + 0.5; })
-      .slice(0, 8).map(function (e) { return label(e) + " right=" + Math.round(box(e).right) + " " + cs(e).position + (e.closest("[style*='overflow']") ? " in-scroller?" : ""); });
+    R.pageOverflow = doc.documentElement ? doc.documentElement.scrollWidth - W : 0;
+    var overflowRoot = doc.body || root;
+    R.overflowOffenders = overflowRoot ? [].slice.call(overflowRoot.querySelectorAll("*")).filter(function (e) { var r = box(e); return r.width > 0 && r.right > W + 0.5; })
+      .slice(0, 8).map(function (e) { return label(e) + " right=" + Math.round(box(e).right) + " " + cs(e).position + (e.closest("[style*='overflow']") ? " in-scroller?" : ""); }) : [];
 
     // meaning by color alone: aria-hidden groups of empty, equal boxes with different fills
     R.meaningAlone = all("[aria-hidden=true]").filter(function (e) {

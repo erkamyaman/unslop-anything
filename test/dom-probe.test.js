@@ -446,3 +446,25 @@ test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
   const out = require(probePath)({ vocab: ["", "   "] });
   assert.deepStrictEqual(out.copy, []);
 });
+
+test("dom-probe handles null document.body and documentElement when root is given", (t) => {
+  const root = {
+    querySelectorAll: () => [],
+  };
+  globalThis.getComputedStyle = () => ({});
+  globalThis.document = {
+    querySelector: (sel) => (sel === "#panel" ? root : null),
+    getElementById: () => null,
+    documentElement: null,
+    body: null,
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)({ root: "#panel" });
+  assert.strictEqual(out.pageOverflow, 0);
+  assert.deepStrictEqual(out.overflowOffenders, []);
+});
