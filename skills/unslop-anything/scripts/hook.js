@@ -56,7 +56,7 @@ function configProblem(file, detect) {
 function findingKeys(file, findings) {
   let lines = [];
   try {
-    lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+    lines = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").split(/\r?\n/);
   } catch {}
   const seen = new Map();
   return findings.map((f) => {
