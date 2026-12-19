@@ -1700,3 +1700,18 @@ test("edge-stripe keeps quiet on centered bars, hairlines, gray bars, overlays, 
     ".side a { border-radius: 8px; padding: 8px; }\n.side a.active::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }\n",
   ]) assert.deepStrictEqual(linesFor("edge-stripe", src, "site.css"), [], src);
 });
+
+test("static-badge checks pill/badge classes at class token boundaries", () => {
+  assert.deepStrictEqual(
+    linesFor("static-badge", '<span className="tag-list">New</span>', "Card.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    linesFor("static-badge", '<span className="not-rounded no-text-xs no-px-2">New</span>', "Card.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    linesFor("static-badge", '<span className="badge">New</span>', "Card.tsx"),
+    [1],
+  );
+});
