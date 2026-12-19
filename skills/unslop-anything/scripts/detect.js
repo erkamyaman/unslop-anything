@@ -6616,7 +6616,7 @@ const rules = [
       // does: a lookahead per @apply rereads to the end of the line every time,
       // which is quadratic on a long line of repeated @apply (issue #1563).
       for (const m of applyDirectives(code, stack)) {
-        if (!/\buppercase\b/.test(m[0]) || !/\btracking-(?:wide|wider|widest|\[(?:\d|\.\d))/.test(m[0])) continue;
+        if (!/\buppercase\b/.test(m[0]) || !/(?<![\w-])tracking-(?:(?:wide|wider|widest)(?![\w-])|\[(?:\d|\.\d))/.test(m[0])) continue;
         const sel = code.slice(code.lastIndexOf("}", m.index) + 1, code.lastIndexOf("{", m.index));
         if (/(?:^|[\s>+~,(])th(?:ead)?(?![\w-])/.test(sel)) continue;
         hits.push(m.index);
