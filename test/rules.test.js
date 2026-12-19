@@ -1700,3 +1700,18 @@ test("edge-stripe keeps quiet on centered bars, hairlines, gray bars, overlays, 
     ".side a { border-radius: 8px; padding: 8px; }\n.side a.active::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }\n",
   ]) assert.deepStrictEqual(linesFor("edge-stripe", src, "site.css"), [], src);
 });
+
+test("tracked-caps-label requires tracking- to start at a class token boundary", () => {
+  assert.deepStrictEqual(
+    linesFor("tracked-caps-label", '<span className="uppercase no-tracking-widest">STATUS</span>', "Card.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    linesFor("tracked-caps-label", '<span className="not-tracking-wide">STATUS</span>', "Card.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    linesFor("tracked-caps-label", '<span className="uppercase tracking-widest">Status</span>', "Card.tsx"),
+    [1],
+  );
+});
