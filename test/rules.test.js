@@ -1700,3 +1700,18 @@ test("edge-stripe keeps quiet on centered bars, hairlines, gray bars, overlays, 
     ".side a { border-radius: 8px; padding: 8px; }\n.side a.active::before { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #6366f1; }\n",
   ]) assert.deepStrictEqual(linesFor("edge-stripe", src, "site.css"), [], src);
 });
+
+test("slop-gradient requires bg- gradient utilities to start at a token boundary and include to- in @apply", () => {
+  assert.deepStrictEqual(
+    linesFor("slop-gradient", '<div className="no-bg-gradient-to-r from-indigo-500 to-purple-500" />', "Hero.tsx"),
+    [],
+  );
+  assert.deepStrictEqual(
+    linesFor("slop-gradient", ".hero { @apply bg-gradient-x from-indigo-500 to-purple-500; }\n", "app.css"),
+    [],
+  );
+  assert.deepStrictEqual(
+    linesFor("slop-gradient", ".hero { @apply bg-gradient-to-r from-indigo-500 to-purple-500; }\n", "app.css"),
+    [1],
+  );
+});
