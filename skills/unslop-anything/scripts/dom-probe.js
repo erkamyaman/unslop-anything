@@ -151,7 +151,7 @@
       if (!fg || !bg) { unchecked++; }
       else {
         fg[3] *= opacity(e);
-        var rt = ratio(over(fg, bg), bg), big = fs >= 24 || (fs >= 18.66 && parseInt(s.fontWeight, 10) >= 700);
+        var rt = ratio(over(fg, bg), bg), big = fs >= 24 || (fs >= 18.66 && (parseInt(s.fontWeight, 10) >= 700 || /^bold$/i.test(s.fontWeight || "")));
         if (rt < (big ? 3 : 4.5)) {
           var key = s.color + "|" + bg.map(Math.round).join(",") + "|" + fs;
           (fails[key] = fails[key] || { n: 0, ratio: +rt.toFixed(2), size: fs, color: s.color, bg: bg.map(Math.round).join(","), sample: t.slice(0, 34) }).n++;

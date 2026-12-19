@@ -446,3 +446,37 @@ test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
   const out = require(probePath)({ vocab: ["", "   "] });
   assert.deepStrictEqual(out.copy, []);
 });
+
+test("dom-probe treats keyword bold fontWeight as large text for contrast", (t) => {
+  const parent = {
+    tagName: "H2",
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 24, right: 80 }),
+  };
+  let seen = 0;
+  globalThis.getComputedStyle = () => ({
+    visibility: "visible",
+    display: "block",
+    fontSize: "19px",
+    fontWeight: "bold",
+    color: "rgb(148, 148, 148)",
+    backgroundColor: "rgb(255, 255, 255)",
+    opacity: "1",
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({
+      nextNode: () => (seen++ === 0 ? { nodeValue: "Heading", parentElement: parent } : null),
+    }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.deepStrictEqual(out.contrastFails, []);
+});
