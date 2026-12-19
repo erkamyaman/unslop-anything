@@ -6784,7 +6784,7 @@ const rules = [
         if (!tinted) return false;
         // 32-56px is the size-8..size-14 band, as the native branches read 28-56.
         const sized =
-          /\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c) ||
+          /(?<![\w-])(?:size|h|w)-(?:8|9|10|11|12|14)(?![\w-])/.test(c) ||
           /(?<![\w-])(?:size|h|w)-\[(?:3[2-9]|4\d|5[0-6])px\](?![\w-])/.test(c);
         if (!sized) return false;
         return /\b(?:items-center|place-items-center|justify-center)\b/.test(c);
