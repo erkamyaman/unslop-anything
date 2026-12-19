@@ -276,3 +276,18 @@ test("the hook strips a leading UTF-8 BOM from stdin JSON", () => {
     assert.match(context.additionalContext, /Error\.html after the edit: 1 finding\./);
   });
 });
+
+test("the hook deduplicates line 1 findings across adding or removing a UTF-8 BOM", () => {
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    const file = path.join(root, "Error.html");
+    const session = `bom-${process.pid}-${Date.now()}`;
+    fs.writeFileSync(file, `\uFEFF${SLOP}`);
+    const first = JSON.parse(runHook({ session_id: session, tool_input: { file_path: file } }).stdout).hookSpecificOutput.additionalContext;
+    assert.match(first, /1 finding\./);
+
+    fs.writeFileSync(file, SLOP);
+    const second = JSON.parse(runHook({ session_id: session, tool_input: { file_path: file } }).stdout).hookSpecificOutput.additionalContext;
+    assert.match(second, /all reported earlier in this session\.$/);
+  });
+});
