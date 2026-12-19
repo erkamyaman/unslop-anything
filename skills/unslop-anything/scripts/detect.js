@@ -6787,7 +6787,7 @@ const rules = [
           /\b(?:size|h|w)-(?:8|9|10|11|12|14)\b/.test(c) ||
           /(?<![\w-])(?:size|h|w)-\[(?:3[2-9]|4\d|5[0-6])px\](?![\w-])/.test(c);
         if (!sized) return false;
-        return /\b(?:items-center|place-items-center|justify-center)\b/.test(c);
+        return /(?<![\w-])(?:items-center|place-items-center|justify-center)(?![\w-])/.test(c);
       };
       // The layout and the shape and tint can sit in two strings of one cn() / clsx() call; the
       // call is read whole and reports once, at its first string (issue #1571).
