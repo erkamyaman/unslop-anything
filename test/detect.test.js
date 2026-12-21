@@ -1283,6 +1283,16 @@ test("an emoji beside a number or an interpolated value and a word is still an i
   assert.deepStrictEqual(rules("console.log(`🔥 ${n} rows`)", "a.ts"), []);
 });
 
+test("emoji-icon and oops-error leave a static Logger call alone", () => {
+  const rules = (src, file = "main.ts") => scanSource(`${src}\n`, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rules('Logger.log("🚀 Backend is running");'), []);
+  assert.deepStrictEqual(rules("Logger.warn(`🔥 ${n} rows`);"), []);
+  assert.deepStrictEqual(rules('Logger.error("Something went wrong", err);'), []);
+  assert.deepStrictEqual(rules('Logger.log("started"); toast("🚀 Backend is running");'), ["emoji-icon"]);
+  assert.deepStrictEqual(rules('setLogger("🚀 Backend is running");'), ["emoji-icon"]);
+  assert.deepStrictEqual(rules('EventLogger.show("🚀 Backend is running");'), ["emoji-icon"]);
+});
+
 test("emoji-icon reads a Swift interpolation as the label beside an emoji", () => {
   const rules = (src, file = "StreakCard.swift") => scanSource(src, file, { kind: "mobile" }).map((f) => f.rule);
   // Swift spells the interpolated label \(streak), the way the file above
