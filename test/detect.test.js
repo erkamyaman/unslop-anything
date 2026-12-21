@@ -8565,6 +8565,18 @@ test("keyboard-cover flags a bare TextInput on a screen file, not in a reusable 
   assert.deepStrictEqual(rulesFor(handled, "app/login.tsx"), []);
 });
 
+test("keyboard-cover does not read a TypeScript type argument as a text input", () => {
+  const lines = (src, file = "app/login.tsx") => scanSource(src, file).filter((f) => f.rule === "keyboard-cover").map((f) => f.line);
+  assert.deepStrictEqual(lines('const ref = useRef<TextInput>(null);\ntype Handle = Pick<TextInput, "focus">;\n'), []);
+  assert.deepStrictEqual(lines('const ref = useRef<TextInput | null>(null);\nreturn <TextInput ref={ref} placeholder="Email" />;\n'), [2]);
+  assert.deepStrictEqual(lines('return<TextInput placeholder="Email" />;\n'), [1]);
+  assert.deepStrictEqual(lines('return<TextInput></TextInput>;\n'), [1]);
+  assert.deepStrictEqual(lines('<Label>Email<TextInput></TextInput></Label>\n'), [1]);
+  assert.deepStrictEqual(lines('<Label>\n  Email<TextInput>\n  </TextInput>\n</Label>\n'), [2]);
+  assert.deepStrictEqual(lines(`x = cond&&<TextInput${" ".repeat(120)}placeholder="Email" />;\n`), [1]);
+  assert.deepStrictEqual(lines('import { Input } from "native-base";\nconst ref = useRef<Input>(null);\n'), []);
+});
+
 test("keyboard-cover reads the Android manifest's soft input mode", () => {
   const manifest = (mode) => `<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n  <application>\n    <activity android:name=".Main"${mode ? ` android:windowSoftInputMode="${mode}"` : ""} />\n  </application>\n</manifest>\n`;
   const rulesFor = (mode) => scanSource(manifest(mode), "AndroidManifest.xml", { kind: "mobile" }).map((f) => f.rule);

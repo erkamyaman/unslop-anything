@@ -6357,7 +6357,25 @@ const rules = [
       // because <Input> is also a web input in shadcn/ui and Ant Design, and those never sit
       // under a keyboard.
       const kitInput = /from\s+["'](?:native-base|react-native-elements|@rneui\/[\w.-]+|@ui-kitten\/components|tamagui|@tamagui\/input|@gluestack-ui\/(?:themed|input))["']/.test(code);
-      const input = /<TextInput\b/.exec(code) ?? (kitInput ? /<Input\b/.exec(code) : null);
+      // useRef<TextInput>(null) is a type argument, not a field: a name other than return sits
+      // right before it and no attribute or child follows
+      const tagOf = (re) => {
+        const attrs = /\s+[\w{]|\s*\/>|\s*>\s*(?:<\/|\r?\n)/y;
+        for(const m of matches(re, code)) {
+          const name = /[\w$]+$/.exec(code.slice(Math.max(0, m.index - 20), m.index));
+          if(!name || name[0] === "return") {
+            return m;
+          }
+
+          attrs.lastIndex = m.index + m[0].length;
+          if(attrs.test(code)) {
+            return m;
+          }
+        }
+
+        return null;
+      };
+      const input = tagOf(/<TextInput\b/) ?? (kitInput ? tagOf(/<Input\b/) : null);
       if (!input) return [];
       const where = projectRelative(file).replace(/\\/g, "/");
       const name = path.basename(where).replace(/\.[^.]+$/, "");
