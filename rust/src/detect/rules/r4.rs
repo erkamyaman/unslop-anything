@@ -560,7 +560,7 @@ pub fn reduced_motion(ctx: &Ctx) -> Vec<i64> {
     let code = ctx.code;
     let stack = ctx.stack;
     let file = ctx.file;
-    if re!(r#"prefers-reduced-motion|\breduceMotionChanged\b"#, "").test(code) {
+    if re!(r#"prefers-reduced-motion|\breduceMotionChanged\b"#, "").test(&blank_comments(code, stack, None)) {
         return vec![];
     }
     let unquoted = blank_literals(code, stack, true);
@@ -1469,5 +1469,19 @@ mod tests {
                 assert_eq!(rule(id)(&ctx), want.to_vec(), "{id} on {}", lossy(&code));
             }
         }
+    }
+
+    #[test]
+    fn reduced_motion_ignores_commented_prefers_reduced_motion() {
+        let code = s("/* TODO: prefers-reduced-motion */\n.card { animation: fade 0.3s ease; }");
+        let file = s("a.css");
+        assert_eq!(
+            reduced_motion(&Ctx {
+                code: &code,
+                stack: "css",
+                file: &file,
+            }),
+            vec![43]
+        );
     }
 }
