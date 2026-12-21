@@ -284,7 +284,7 @@ fn branch_scopes(scope: &[u16]) -> Vec<S> {
 
 pub fn hover_only(ctx: &Ctx) -> Vec<i64> {
     let code = ctx.code;
-    if re!(r"hover:\s*hover").test(code) {
+    if re!(r"hover:\s*hover").test(&blank_comments(code, ctx.stack, None)) {
         return vec![];
     }
     let mut found: Vec<i64> = matches(
@@ -1700,6 +1700,14 @@ mod tests {
                 ".feature .ic { display:flex; width:40px; height:40px; align-items:center; justify-content:center; border-radius:12px; background:#eef2ff }\n.card > svg { }\n/* İ😀 */ .card { width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:rgba(99,102,241,.12) }"
             ),
             vec![0, 165]
+        );
+    }
+
+    #[test]
+    fn hover_only_ignores_commented_media_hover() {
+        assert_eq!(
+            run(hover_only, "css", "x.css", "/* @media (hover: hover) */\n.card:hover { color: red; }"),
+            vec![33]
         );
     }
 }
