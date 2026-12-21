@@ -10787,6 +10787,11 @@ function scanSource(text, file, options = {}) {
   // Android's tools: attributes exist only in the layout preview; the build strips them and the
   // user never sees the value. Keep the offsets, blank the value (issue #1041).
   if (stack === "xml") code = code.replace(/(\s)tools:[\w-]+\s*=\s*(?:"[^"]*"|'[^']*')/g, (m) => m.replace(/[^\n]/g, " "));
+  // MediaWiki's qqq locale documents each message for translators, so none of it is copy
+  if(stack === "localized" && /(?:^|[\\/])qqq\.lproj[\\/]/.test(options.path ?? file)) {
+    return [];
+  }
+
   // an ARB "@key" description or an xcstrings "comment" is a note for translators, not copy (#1158)
   if(stack === "localized") {
     code = blankResourceMetadata(code);
@@ -10950,7 +10955,7 @@ function scan(targets, opts = {}) {
       if (!opts.platform && kind === "web" && ["swift", "kotlin", "dart", "xml"].includes(stackForFile(file))) {
         kind = "unknown";
       }
-      for (const finding of scanSource(text, rel, { ignoreRules, kind })) {
+      for (const finding of scanSource(text, rel, { ignoreRules, kind, path: real })) {
         const key = JSON.stringify([finding.file, finding.rule, finding.line, finding.message]);
         if (reported.has(key)) continue;
         reported.add(key);

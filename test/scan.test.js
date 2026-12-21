@@ -130,6 +130,17 @@ test("ignorePaths gives the same result from any directory below the config", ()
   });
 });
 
+test("qqq.lproj is left out when the scan runs inside that folder too", () => {
+  const note = '"a" = "Informs the user that an error occurred while saving.";\n';
+  withTree({ "qqq.lproj/Localizable.strings": note, "en.lproj/Localizable.strings": note }, (root) => {
+    const rulesIn = (cwd, target) => JSON.parse(detect(["--json", target], cwd).stdout).findings.map((f) => f.rule);
+    assert.deepStrictEqual(rulesIn(root, "qqq.lproj"), []);
+    assert.deepStrictEqual(rulesIn(path.join(root, "qqq.lproj"), "."), []);
+    assert.deepStrictEqual(rulesIn(path.join(root, "qqq.lproj"), "Localizable.strings"), []);
+    assert.deepStrictEqual(rulesIn(path.join(root, "en.lproj"), "."), ["oops-error"]);
+  });
+});
+
 test("a target reached through a symlink keeps its own path and ignorePaths (issue #452)", (t) => {
   // Issue #452: paths are also compared resolved, but a symlinked target is
   // still shown and matched by the path it was given.
