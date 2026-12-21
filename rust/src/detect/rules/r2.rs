@@ -158,8 +158,9 @@ pub fn nested_cards(ctx: &Ctx) -> Vec<i64> {
 }
 
 pub fn glass_everywhere(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
     let stack = ctx.stack;
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     let base: Vec<M> = matches(
         &re!(r#"\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|<BlurView\b|(?<![\w$])<GlassView\b|\bUIBlurEffect\(|\bUIGlassEffect\(|(?<![\w$])<VibrancyView\b|(?:(?<![\w-])|(?<=(?<![\w-])-webkit-))backdrop-filter(?!\s*:\s*none\b)|BackdropFilter\(|ImageFilter\.blur|\.glassEffect\(|\.hazeEffect\(|\.hazeChild\(|(?<![\w-])backdrop-blur(?!-(?:none|0)\b)|\bbackdropFilter\b(?!["']?\s*:\s*["'`]none["'`])"#),
         code,
@@ -1456,5 +1457,11 @@ mod tests {
     fn sparkle_icon_on_long_blank_runs() {
         let code = format!("const a = \"Oops\";\n{}", " ".repeat(200_000));
         assert_eq!(run("sparkle-icon", "js", "a.ts", &code), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn glass_everywhere_ignores_comments() {
+        let code = "/* backdrop-filter: blur(8px); backdrop-filter: blur(12px); backdrop-filter: blur(16px); */\n.card { backdrop-filter: blur(8px); }";
+        assert_eq!(run("glass-everywhere", "css", "a.css", code), Vec::<i64>::new());
     }
 }
