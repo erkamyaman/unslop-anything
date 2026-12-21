@@ -972,7 +972,7 @@ pub fn heavy_weight(ctx: &Ctx) -> Vec<i64> {
 }
 
 pub fn off_grid_spacing(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
+    let code = &blank_comments(ctx.code, ctx.stack, None);
     let re = re!(
         r"(?<![\w-])(?:[\w-]+:){0,8}-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[-?(\d+(?:\.\d+)?|\.\d+)(px|rem)\](?![\w-])",
         "g"
@@ -1439,6 +1439,20 @@ mod tests {
         assert_eq!(
             read_literals(&s("{cn(\"badge\", 'x\\'y', `a${b}c`, // \"no\"\n /* 'no' */ \"😀\")}")),
             vec![s("badge"), s("x'y"), s("a c"), s("😀")]
+        );
+    }
+
+    #[test]
+    fn off_grid_spacing_ignores_comments() {
+        let code = s("// p-[5px]\n/* m-[7px] */\nexport const x = <div className=\"p-[8px]\" />;");
+        let file = s("a.tsx");
+        assert_eq!(
+            off_grid_spacing(&Ctx {
+                code: &code,
+                stack: "js",
+                file: &file,
+            }),
+            Vec::<i64>::new()
         );
     }
 }
