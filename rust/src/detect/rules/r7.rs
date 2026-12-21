@@ -1002,7 +1002,8 @@ pub fn token_sprawl(ctx: &Ctx) -> Vec<i64> {
     let mut weights: HashSet<u64> = HashSet::new();
     let mut hits: Vec<i64> = Vec::new();
     for sheet in stylesheets(code, stack) {
-        let faces: Vec<Span> = matches(&re!(r"@font-face\s*\{[^{}]*\}", "i"), &sheet.text)
+        let css = blank_comments(&sheet.text, "css", None);
+        let faces: Vec<Span> = matches(&re!(r"@font-face\s*\{[^{}]*\}", "i"), &css)
             .map(|m| (m.idx(), mend(&m)))
             .collect();
         let mut face = 0;
@@ -1011,7 +1012,7 @@ pub fn token_sprawl(ctx: &Ctx) -> Vec<i64> {
                 r"(?<![\w-])(border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius|font-weight|font)\s*:\s*([^;{}]*)",
                 "i"
             ),
-            &sheet.text,
+            &css,
         ) {
             while face < faces.len() && faces[face].1 <= m.idx() {
                 face += 1;
@@ -1072,7 +1073,7 @@ pub fn token_sprawl(ctx: &Ctx) -> Vec<i64> {
                 }
             }
         }
-        for m in matches(&re!(r"@apply\b[^;{}]*", "gi"), &sheet.text) {
+        for m in matches(&re!(r"@apply\b[^;{}]*", "gi"), &css) {
             for a in match_all(m.s(), &re!(r"(?<![\w-])(rounded(?:-[trblse]{1,2})?|font)-\[([^\][\s]+)\]", "g")) {
                 if re!(r"^font$", "i").is_match(g(&a, 1)) {
                     if !re!(r"^\d{1,4}(?:\.\d+)?$").is_match(g(&a, 2)) {
@@ -1439,6 +1440,20 @@ mod tests {
         assert_eq!(
             read_literals(&s("{cn(\"badge\", 'x\\'y', `a${b}c`, // \"no\"\n /* 'no' */ \"😀\")}")),
             vec![s("badge"), s("x'y"), s("a c"), s("😀")]
+        );
+    }
+
+    #[test]
+    fn token_sprawl_ignores_css_comments() {
+        let code = s("/* font-weight: 100; font-weight: 200; font-weight: 300; font-weight: 400; font-weight: 500; font-weight: 600; */\n.a { font-weight: 700; }");
+        let file = s("a.css");
+        assert_eq!(
+            token_sprawl(&Ctx {
+                code: &code,
+                stack: "css",
+                file: &file,
+            }),
+            Vec::<i64>::new()
         );
     }
 }
