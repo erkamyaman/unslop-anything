@@ -458,9 +458,10 @@ pub fn hover_scale(ctx: &Ctx) -> Vec<i64> {
 }
 
 pub fn decorative_pulse(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
     let stack = ctx.stack;
     let file = ctx.file;
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     let mut hits: Vec<i64> = Vec::new();
     if stack != "css" {
         let mut calls: Option<Vec<CallScope>> = None;
@@ -1469,5 +1470,19 @@ mod tests {
                 assert_eq!(rule(id)(&ctx), want.to_vec(), "{id} on {}", lossy(&code));
             }
         }
+    }
+
+    #[test]
+    fn decorative_pulse_ignores_comments() {
+        let code = s("// <span className=\"animate-pulse\" />\n/* <div class=\"animate-bounce\" /> */\nexport const ok = 1;");
+        let file = s("a.tsx");
+        assert_eq!(
+            decorative_pulse(&Ctx {
+                code: &code,
+                stack: "js",
+                file: &file,
+            }),
+            Vec::<i64>::new()
+        );
     }
 }
