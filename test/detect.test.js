@@ -14592,6 +14592,31 @@ test("decorative-numbering reads HTML tag and attribute names in any case", () =
   assert.deepStrictEqual(lines("<DIV><SPAN>01</SPAN></DIV>\n"), []);
 });
 
+test("clickable-div leaves a handler that only stops the event alone", () => {
+  const flags = (src, file = "a.tsx") => scanSource(`${src}\n`, file, { kind: "web" }).filter((f) => f.rule === "clickable-div").length;
+  for(const [src, file] of [
+    ["<div onClick={(e) => e.stopPropagation()}>x</div>"],
+    ["<div onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()}>x</div>"],
+    ["<td onClick={e => { e.preventDefault(); e.stopPropagation(); }}>x</td>"],
+    ['<div (click)="$event.stopPropagation()">x</div>', "a.component.html"],
+    ['<div onclick="event.stopPropagation()">x</div>', "a.html"],
+  ]) {
+    assert.strictEqual(flags(src, file), 0, src);
+  }
+
+  for(const [src, file] of [
+    ["<div onClick={(e) => { e.stopPropagation(); open(); }}>x</div>"],
+    ["<div onClick={(e) => e.stopPropagation() || open()}>x</div>"],
+    ["<div onClick={open} icon={<Icon onClick={(e) => e.stopPropagation()} />}>x</div>"],
+    ["<div onClick={stopPropagation}>x</div>"],
+    ['<span className="cursor-pointer" onClick={(e) => e.stopPropagation()}>x</span>'],
+    ['<span role="button" onClick={(e) => e.stopPropagation()}>x</span>'],
+    ['<div (click)="$event.stopPropagation(); open()">x</div>', "a.component.html"],
+  ]) {
+    assert.strictEqual(flags(src, file), 1, src);
+  }
+});
+
 test("clickable-div reads an unquoted role value in any case", () => {
   const lines = (src, file = "index.html") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "clickable-div").map((f) => f.line);

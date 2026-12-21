@@ -1164,6 +1164,36 @@ function skipExpressionLiteral(text, at, end) {
   return at;
 }
 
+// onClick={(e) => e.stopPropagation()} keeps a click from reaching the parent. The element has no action of its own.
+function onlyStopsEvent(tag, from, count) {
+  const handler = /\s(?:on[cC]lick\$?|@click|v-on:click|x-on:click|on:click|\(click\))\s*=\s*["'{]$/;
+  const stop = /^\s*(?:(?:\([^()=]*\)|[\w$]+)\s*=>\s*)?(?:\{\s*)?(?:[\w$]+\.(?:stopPropagation|preventDefault)\(\)[\s;]*)+(?:\}\s*)?$/;
+  let stops = 0;
+  let quoteStart = -1;
+  const readValue = (open, close) => {
+    if(handler.test(tag.slice(Math.max(0, open - 40), open)) && stop.test(tag.slice(open, close))) {
+      stops++;
+    }
+  };
+
+  walkTag(tag, from, (i, quote) => {
+    if(!quote) {
+      return;
+    }
+
+    if(quoteStart === -1) {
+      quoteStart = i;
+    }
+
+    if(tag[i] === quote) {
+      readValue(quoteStart, i);
+      quoteStart = -1;
+    }
+  }, readValue);
+
+  return stops === count;
+}
+
 // An empty element marked aria-hidden is a modal backdrop: the dialog closes with Escape
 // and its own button, so the click is not the only way in (issue #1363).
 function isEmptyBackdrop(code, name, end, own) {
@@ -7932,6 +7962,12 @@ const rules = [
         const clickedElsewhere = ([, name, modifiers]) =>
           (name === "@click" || name === "x-on:click") && /\.(?:outside|away)(?![\w-])/.test(modifiers);
         if (handlers.every(clickedElsewhere)) continue;
+        // A pointer cursor or a button role says it is a click target all the same, such as a dialog's trigger.
+        const clickTarget = /(?<![\w-])cursor-pointer(?![\w-])|(?<![\w-])cursor\s*:\s*["']?pointer|(?<![\w-])role\s*=\s*\{?\s*["']button/.test(tag);
+        if(!clickTarget && onlyStopsEvent(tag, m[0].length, handlers.length)) {
+          continue;
+        }
+
         // Angular's routerLink / [routerLink] sets href on the anchor when it renders (#464).
         // The attribute names come from `top`, so an `href=` written inside another attribute's
         // quoted text (`title="Use href=/plans"`) does not exempt the anchor.
