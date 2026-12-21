@@ -1315,14 +1315,25 @@ pub fn status_dot(ctx: &Ctx) -> Vec<i64> {
         ) {
             hits.push(b.idx());
         }
-        for b in matches(
-            &re!(
-                r#"<Box\b[^>]*(?<![\w-])boxSize\s*=\s*\{\s*2(?:\s*\.\s*0)?\s*\}[^>]*(?<![\w-])borderRadius\s*=\s*["']full["'][^>]*(?<![\w-])bg\s*=\s*["'](?:green|emerald|teal|blue|indigo|purple|red|orange|yellow|pink)\.\d{3}["']"#,
-                "g"
-            ),
-            code,
-        ) {
-            hits.push(b.idx());
+        for b in matches(&re!(r"<(?:Circle|Box)(?=[\s/>])", "g"), code) {
+            let end = tag_end(code, b.idx() + b.len() as i64, None);
+            if end == -1 {
+                continue;
+            }
+            let own = sub(code, b.idx(), end + 1);
+            let is_box = starts_with(own, w!("<Box"))
+                && own_tag_attribute(own, &re!(r"\sboxSize\s*=\s*\{\s*2(?:\s*\.\s*0)?\s*\}")).is_some()
+                && own_tag_attribute(own, &re!(r#"\sborderRadius\s*=\s*["']full["']"#)).is_some()
+                && own_tag_attribute(
+                    own,
+                    &re!(r#"\sbg\s*=\s*["'](?:green|emerald|teal|blue|indigo|purple|red|orange|yellow|pink)\.\d{3}["']"#),
+                )
+                .is_some();
+            let is_small = own_tag_attribute(own, &re!(r#"\s(?:size|boxSize|w|width)\s*=\s*["'](?:8px|0\.5rem)["']"#)).is_some()
+                && own_tag_attribute(own, &re!(r#"\s(?:bg|background)\s*=\s*["'][a-z]+\.\d{3}["']"#)).is_some();
+            if is_box || is_small {
+                hits.push(b.idx());
+            }
         }
         let daisy_dot_colors = [
             "badge-success",
@@ -1351,15 +1362,7 @@ pub fn status_dot(ctx: &Ctx) -> Vec<i64> {
                 hits.push(literal.start);
             }
         }
-        for b in matches(
-            &re!(
-                r#"<(?:Circle|Box)\b[^>]*\b(?:size|boxSize|w|width)\s*=\s*["'](?:8px|0\.5rem)["'][^>]*\b(?:bg|background)\s*=\s*["'][a-z]+\.\d{3}["']"#,
-                "g"
-            ),
-            code,
-        ) {
-            hits.push(b.idx());
-        }
+
     }
     if stack == "js" || stack == "web" {
         for m in matches(
@@ -2043,6 +2046,13 @@ mod tests {
                 "web",
                 "a.html",
                 &[12],
+            ),
+            (
+                "status-dot",
+                "<Box bg=\"green.500\" boxSize={2} borderRadius=\"full\" /><Circle bg=\"red.500\" size=\"8px\" />",
+                "js",
+                "a.jsx",
+                &[0, 54],
             ),
         ];
         for (id, code, stack, file, want) in cases {
