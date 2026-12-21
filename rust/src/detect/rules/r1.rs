@@ -675,7 +675,8 @@ fn first_family(value: &[u16]) -> S {
 }
 
 pub fn default_font(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
+    let uncommented = blank_comments(ctx.code, ctx.stack, None);
+    let code = &uncommented[..];
     let mut inter: Vec<i64> = Vec::new();
     let mut others: HashSet<S> = HashSet::new();
     for m in matches(&re!(r#"\bimport\s*\{([^}]*)\}\s*from\s*["']next\/font\/google["']"#), code) {
@@ -2043,6 +2044,13 @@ mod tests {
                 "web",
                 "a.html",
                 &[12],
+            ),
+            (
+                "default-font",
+                "/* font-family: Inter; */\n// import { Inter } from 'next/font/google'\nexport const ok = 1;",
+                "js",
+                "a.tsx",
+                &[],
             ),
         ];
         for (id, code, stack, file, want) in cases {
