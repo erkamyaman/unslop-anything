@@ -528,7 +528,7 @@ pub fn default_accent(ctx: &Ctx) -> Vec<i64> {
                 for piece in matches(&re!(r"[^;]+", "g"), body) {
                     let decls = css_declarations(piece.s());
                     if let Some(decl) = decls.first()
-                        && re!(r"^background(?:-color)?$").is_match(&decl.0)
+                        && re!(r"^background(?:-color)?$", "i").is_match(&decl.0)
                         && accent(&resolve_css_vars(&decl.1, &props))
                     {
                         record(&mut first, start + piece.idx() + search(piece.s(), &re!(r"\S")), rule.at);
@@ -2043,6 +2043,13 @@ mod tests {
                 "web",
                 "a.html",
                 &[12],
+            ),
+            (
+                "default-accent",
+                "button { Background-Color: #6366f1; }",
+                "css",
+                "a.css",
+                &[0],
             ),
         ];
         for (id, code, stack, file, want) in cases {
