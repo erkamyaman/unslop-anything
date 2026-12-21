@@ -10283,6 +10283,12 @@ const rules = [
       const tag = /<((?:[\w.]*CountUp[\w]*)|NumberTicker|AnimatedCounter|vue3-autocounter|Vue3Autocounter|count-up|countup|count-to|CountTo)(?=[\s/>])/g;
       let unclosed = false;
       for (const m of matches(tag, code)) {
+        // Subject<CountUpdate> is a type argument, not a tag: a name sits right before it and no attribute follows.
+        const next = m.index + m[0].length;
+        if(/\w/.test(code[m.index - 1] ?? "") && !/^(?:\s+[\w:@{]|\s*\/>)/.test(code.slice(next, next + 100))) {
+          continue;
+        }
+
         const end = unclosed ? -1 : walkTag(code, m.index + m[0].length);
         if (end === -1) unclosed = true;
         const own = end === -1 ? "" : code.slice(m.index, end + 1);

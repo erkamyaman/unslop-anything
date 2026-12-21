@@ -2042,6 +2042,16 @@ test("back-gesture flags Dart PopScope with canPop: false and null callback", ()
   assert.deepStrictEqual(linesFor("back-gesture", "PopScope(canPop: false, onPopInvokedWithResult: null, child: child)", "a.dart"), [1]);
 });
 
+test("count-up does not read a TypeScript type argument as a tag", () => {
+  const flags = (src) => scanSource(src, "stats.tsx", { kind: "web" }).filter((f) => f.rule === "count-up").length;
+  assert.strictEqual(flags("const updates = new Subject<CountUpdate>();\n"), 0);
+  assert.strictEqual(flags("const ref = useRef<CountUp | null>(null);\n"), 0);
+  assert.strictEqual(flags("<p><CountUp end={100} /></p>\n"), 1);
+  assert.strictEqual(flags("<p>$<CountUp end={100} /></p>\n"), 1);
+  assert.strictEqual(flags("<p>Over<CountUp end={100} /></p>\n"), 1);
+  assert.strictEqual(flags("return<CountUp end={100} />;\n"), 1);
+});
+
 test("count-up flags CountUp when preserveValue is explicitly false", () => {
   assert.deepStrictEqual(linesFor("count-up", "<CountUp end={100} preserveValue={false} />", "Stats.tsx"), [1]);
   assert.deepStrictEqual(linesFor("count-up", '<count-up :end-val="100" :preserve-value="false" />', "Stats.vue"), [1]);
