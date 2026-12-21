@@ -951,7 +951,8 @@ pub fn heavy_weight(ctx: &Ctx) -> Vec<i64> {
     } else {
         None
     };
-    let mut found: Vec<i64> = [re.find(code), shorthand.and_then(|r| r.find(code))]
+    let uncommented = blank_comments(code, stack, None);
+    let mut found: Vec<i64> = [re.find(&uncommented), shorthand.and_then(|r| r.find(&uncommented))]
         .into_iter()
         .flatten()
         .map(|m| m.idx())
@@ -1439,6 +1440,30 @@ mod tests {
         assert_eq!(
             read_literals(&s("{cn(\"badge\", 'x\\'y', `a${b}c`, // \"no\"\n /* 'no' */ \"😀\")}")),
             vec![s("badge"), s("x'y"), s("a c"), s("😀")]
+        );
+    }
+
+    #[test]
+    fn heavy_weight_ignores_comments() {
+        let css = s("/* font-weight: 900; */\n.a { font-weight: 600; }");
+        let css_file = s("a.css");
+        assert_eq!(
+            heavy_weight(&Ctx {
+                code: &css,
+                stack: "css",
+                file: &css_file,
+            }),
+            Vec::<i64>::new()
+        );
+        let js = s("// font-black\nexport const x = <h1 className=\"font-bold\">Hi</h1>;");
+        let js_file = s("a.tsx");
+        assert_eq!(
+            heavy_weight(&Ctx {
+                code: &js,
+                stack: "js",
+                file: &js_file,
+            }),
+            Vec::<i64>::new()
         );
     }
 }
