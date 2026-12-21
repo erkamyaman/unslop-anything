@@ -162,7 +162,7 @@ pub fn decorative_blob(ctx: &Ctx) -> Vec<i64> {
                 }
                 i += 1;
             }
-            if !any_saturated(&hex_colors(&args, stack)) && !re!(r#"Color\.(?:Indigo|Purple|Violet|Pink|Blue|Fuchsia)"#, "").test(&bg) {
+            if !any_saturated(&hex_colors(&args, stack)) && !re!(r#"Color\.(?:Indigo|Purple|Violet|Pink|Blue|Fuchsia)"#, "").test(&args) {
                 continue;
             }
             hits.push(m.idx());
@@ -1469,5 +1469,28 @@ mod tests {
                 assert_eq!(rule(id)(&ctx), want.to_vec(), "{id} on {}", lossy(&code));
             }
         }
+    }
+
+    #[test]
+    fn decorative_blob_kotlin_checks_background_args() {
+        let safe = s("Box(Modifier.blur(24.dp).clip(CircleShape).background(Color.White)) { Text(color = Color.Purple) }");
+        let file = s("a.kt");
+        assert_eq!(
+            decorative_blob(&Ctx {
+                code: &safe,
+                stack: "kotlin",
+                file: &file,
+            }),
+            Vec::<i64>::new()
+        );
+        let flagged = s("Box(Modifier.blur(24.dp).clip(CircleShape).background(Color.Purple))");
+        assert_eq!(
+            decorative_blob(&Ctx {
+                code: &flagged,
+                stack: "kotlin",
+                file: &file,
+            }),
+            vec![0]
+        );
     }
 }
