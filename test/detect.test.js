@@ -566,6 +566,21 @@ test("oops-error ignores log calls and thrown errors", () => {
   assert.deepStrictEqual(scanSource('const msg = "Oops, something went wrong";\n', "a.ts").map((f) => f.rule), ["oops-error"]);
 });
 
+test("oops-error and emoji-icon leave logging helpers alone", () => {
+  const rules = (src, file = "a.ts") => scanSource(src, file).map((f) => f.rule);
+  assert.deepStrictEqual(rules("logError('An error occurred while saving the config', error);\n"), []);
+  assert.deepStrictEqual(rules("logWarning('Something went wrong', e);\n"), []);
+  assert.deepStrictEqual(rules("logInfo('\u{1F3AF} Top optimization targets');\n"), []);
+  assert.deepStrictEqual(rules("this.logService.error('An error occurred', err);\n"), []);
+  assert.deepStrictEqual(rules('DDLogError("Something went wrong: \\(error)")\n', "a.swift"), []);
+  assert.deepStrictEqual(rules("showError('Something went wrong');\n"), ["oops-error"]);
+  assert.deepStrictEqual(rules("catalogError('Something went wrong');\n"), ["oops-error"]);
+  assert.deepStrictEqual(rules("this.dialogService.open({ title: 'Something went wrong' });\n"), ["oops-error"]);
+  assert.deepStrictEqual(rules("$logError('Something went wrong');\n"), ["oops-error"]);
+  assert.deepStrictEqual(rules("this.appLogService.error('Something went wrong');\n"), []);
+  assert.deepStrictEqual(rules("toast('\u{1F3AF} Top optimization targets');\n"), ["emoji-icon"]);
+});
+
 test("oops-error reads one adverb between went or gone and wrong (issue #1188)", () => {
   const lines = (src) => scanSource(src, "Error.tsx", { kind: "web" }).filter((f) => f.rule === "oops-error").map((f) => f.line);
   for (const adverb of ["terribly", "horribly", "seriously", "very", "badly", "really"]) {
