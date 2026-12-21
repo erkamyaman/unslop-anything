@@ -12387,6 +12387,17 @@ test("decorative-pulse and reduced-motion leave a role=status or aria-busy skele
   assert.deepStrictEqual(rules('<div className="h-4 w-32 rounded bg-gray-200 animate-pulse" />\n'), []);
 });
 
+test("decorative-pulse reads daisyUI's base colors and a prefixed neutral palette as a skeleton", () => {
+  const pulse = (src, file = "a.tsx") => scanSource(src, file).filter((f) => f.rule === "decorative-pulse").length;
+  assert.strictEqual(pulse('<div className="h-4 w-48 animate-pulse rounded bg-base-300" />\n'), 0);
+  assert.strictEqual(pulse('<template>\n  <div class="h-5 w-11/12 rounded bg-n-slate-3 animate-pulse" />\n</template>\n', "Card.vue"), 0);
+  assert.strictEqual(pulse('<div className={cn("h-4 animate-pulse", "bg-base-200")} />\n'), 0);
+  assert.strictEqual(pulse('<span className="animate-pulse rounded-full bg-n-ruby-9" />\n'), 1);
+  assert.strictEqual(pulse('<span className="animate-pulse rounded-full bg-base-content" />\n'), 1);
+  assert.strictEqual(pulse('<span className="animate-pulse rounded-full bg-database-500" />\n'), 1);
+  assert.strictEqual(pulse('<span class="size-1.5 rounded-full {loading ? \'bg-base-300\' : \'animate-pulse bg-red-500\'}"></span>\n', "Rec.svelte"), 1);
+});
+
 test("decorative-pulse and reduced-motion read a skeleton's neutral color from another string of its cn() call", () => {
   const rules = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule).filter((r) => r === "decorative-pulse" || r === "reduced-motion");
   // The same gray bar as one string, split across the strings of one call.

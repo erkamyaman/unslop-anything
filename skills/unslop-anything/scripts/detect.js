@@ -2146,6 +2146,8 @@ function motionLoops(code, file) {
 
 // A background color in a class string, with or without a variant: bg-green-500, bg-[#0f0], dark:bg-white.
 // The other bg- utilities (bg-cover, bg-clip-text, bg-gradient-to-r, bg-[url(...)]) set no color.
+// A skeleton's gray: Tailwind's neutral palettes, a prefixed one like bg-n-slate-3, and daisyUI's bg-base-200.
+const SKELETON_BG = /(?<![\w-])(?:tw-)?bg-(?:(?:n-)?(?:gray|slate|zinc|neutral|stone|muted|accent)(?:-\d+)?|base-\d+|primary\/\d+)(?![\w-])/i;
 const PULSE_OWN_BG = /(?<![\w-])bg-(?!(?:fixed|local|scroll|clip|origin|repeat|no-repeat|auto|cover|contain|center|top|bottom|left|right|none|gradient|linear|radial|conic|blend|opacity|size|position|attachment)(?!\w)|\[url\()[\w[]/;
 // A class string literal and nothing else: quotes of another kind inside it are fine
 // ("before:content-['']"), and a template literal with ${...} is not plain.
@@ -2167,7 +2169,7 @@ function skeletonCallArgs(code, call) {
     const open = item.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, (q) => " ".repeat(q.length)).search(/[{}()[\]<]/);
     nested.push(open < 0 ? Infinity : at + open);
     at += item.length + 1;
-    if (!neutral && PLAIN_STRING.test(item) && /(?<![\w-])(?:tw-)?bg-(?:(?:gray|slate|zinc|neutral|stone|muted|accent)(?:-\d+)?|primary\/\d+)(?![\w-])/.test(item)) neutral = true;
+    if (!neutral && PLAIN_STRING.test(item) && SKELETON_BG.test(item)) neutral = true;
   }
   return (call[3] = { starts, nested, neutral });
 }
@@ -2186,7 +2188,7 @@ function isSkeletonPulse(code, m, file, call) {
   // A comma outside parentheses starts a second animation (animate-[pulse_2s_infinite,bounce_1s_infinite]):
   // only a pulse-only value is a skeleton. Commas inside cubic-bezier(...) do not count.
   if (/(?<![\w/-])animate-\[[^\]\s"'`]*,/.test(m[0].replace(/\([^)]*\)/g, "()"))) return false;
-  if (/(?<![\w-])(?:tw-)?bg-(?:(?:gray|slate|zinc|neutral|stone|muted|accent)(?:-\d+)?|primary\/\d+)(?![\w-])|skeleton/i.test(m[0])) return true;
+  if (SKELETON_BG.test(m[0]) || /skeleton/i.test(m[0])) return true;
   // The neutral color may sit in another string of the same call: cn("h-4 animate-pulse", "bg-muted").
   // Only when the pulse string has no background color of its own: in cn("bg-gray-300", "animate-pulse
   // bg-green-500") the green wins, and that dot is what decorative-pulse is for.
@@ -2220,7 +2222,8 @@ function isSkeletonPulse(code, m, file, call) {
   // and so is a literal compared with ===, !==, == or != (page === "skeleton" ? ...).
   for (const a of matches(/(?:^|\s)(?:data-slot|className|class)\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\})/i, owner)) {
     if (a[1][0] !== "{") {
-      if (/(?<![\w-])(?:tw-)?bg-(?:(?:gray|slate|zinc|neutral|stone|muted|accent)(?:-\d+)?|primary\/\d+)(?![\w-])|skeleton/i.test(a[1])) return true;
+      // a pulse string with a color of its own keeps it, whatever gray the rest of the class has
+      if ((SKELETON_BG.test(a[1]) && !PULSE_OWN_BG.test(m[0])) || /skeleton/i.test(a[1])) return true;
       continue;
     }
     for (const v of matches(/"[^"]*"|'[^']*'|`[^`]*`/, a[1])) {
