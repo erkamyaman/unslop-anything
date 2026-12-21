@@ -8161,9 +8161,20 @@ const rules = [
       // A rule inside `@media print` does not cover a removal on screen.
       const covers = (key, rule) => visibleFor.has(key) && [...visibleFor.get(key).values()].some((conditions) => conditions.every((c) => rule.conditions.includes(c)));
       const fileHasFocusVisible = /focus-visible/.test(code);
+      // An image takes no focus, and ::-moz-focus-inner is Firefox's old inner border, not the outline.
+      const unfocusable = (s) => /^(?!@)(?:[^]*[\s>+~])?img(?:[.#][\w-]+)*$|::-moz-focus-inner$/i.test(s);
       for (const at of removals) {
         const rule = ruleAt(at);
+        if(rule?.parts.every(unfocusable)) {
+          continue;
+        }
+
         if (!rule) {
+          const tag = ownerTag(code, at, true);
+          if(tag && /^<img(?![\w.:-])/i.test(tag) && !/tabindex|contenteditable|\{\s*\.\.\./i.test(tag)) {
+            continue;
+          }
+
           if (!fileHasFocusVisible) hits.push(at);
           continue;
         }

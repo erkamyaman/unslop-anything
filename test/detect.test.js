@@ -14494,6 +14494,33 @@ test("img-no-alt flags Vue :alt and v-bind:alt bound to undefined or null", () =
   assert.deepStrictEqual(lines('<img src="/a.png" :alt="\'\'" />\n'), []);
 });
 
+test("focus-removed leaves an image and ::-moz-focus-inner alone", () => {
+  const flags = (src, file = "a.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "focus-removed").length;
+  for(const [src, file] of [
+    ["img { border: 0; outline: none; }\n"],
+    [".email td img.logo, .footer > img { outline: none; }\n"],
+    ["button::-moz-focus-inner { outline: 0; }\n"],
+    ['<img alt="Logo" src="logo.png" style="border:0;outline:none;">\n', "email.html"],
+    ['const Logo = () => <img alt="" src={logo} style={{ outline: "none" }} />;\n', "Logo.tsx"],
+  ]) {
+    assert.strictEqual(flags(src, file), 0, src);
+  }
+
+  for(const [src, file] of [
+    ["img, a { outline: none; }\n"],
+    ["img:focus { outline: none; }\n"],
+    ["img[tabindex] { outline: none; }\n"],
+    [".img { outline: none; }\n"],
+    ["img + a { outline: none; }\n"],
+    ["@mixin img { outline: none; }\n", "a.scss"],
+    ['const Zoom = (props) => <img alt="" {...props} style={{ outline: "none" }} />;\n', "Zoom.tsx"],
+    ['<img alt="Zoom" tabindex="0" style="outline:none">\n', "a.html"],
+    ['<a href="/"><img alt="Home" src="a.png"></a><a href="/x" style="outline:none">x</a>\n', "a.html"],
+  ]) {
+    assert.strictEqual(flags(src, file), 1, src);
+  }
+});
+
 test("focus-removed skips the focus-visible polyfill's own rule", () => {
   const lines = (src, file = "app.css") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "focus-removed").map((f) => f.line);
