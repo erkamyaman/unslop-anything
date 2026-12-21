@@ -385,16 +385,17 @@ pub fn safe_area_off(ctx: &Ctx) -> Vec<i64> {
         ]),
         "",
     );
-    for m in matches(&safe_area_re, code) {
+    let swift_code = blank_literals(&blank_comments(code, "swift", None), "swift", false);
+    for m in matches(&safe_area_re, &swift_code) {
         if is_background_safe_area(code, m.idx()) {
             continue;
         }
         hits.push(m.idx());
     }
-    if !re!(r"\bsafeAreaLayoutGuide\b|\bsafeAreaInsets\b").test(code) {
+    if !re!(r"\bsafeAreaLayoutGuide\b|\bsafeAreaInsets\b").test(&swift_code) {
         for m in matches(
             &re!(r"\.contentInsetAdjustmentBehavior\s*=\s*(?:UIScrollView\.ContentInsetAdjustmentBehavior)?\.\s*never\b"),
-            &blank_literals(code, "swift", false),
+            &swift_code,
         ) {
             hits.push(m.idx());
         }
@@ -1700,6 +1701,19 @@ mod tests {
                 ".feature .ic { display:flex; width:40px; height:40px; align-items:center; justify-content:center; border-radius:12px; background:#eef2ff }\n.card > svg { }\n/* İ😀 */ .card { width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:rgba(99,102,241,.12) }"
             ),
             vec![0, 165]
+        );
+    }
+
+    #[test]
+    fn safe_area_off_ignores_comments_and_strings() {
+        assert_eq!(
+            run(
+                safe_area_off,
+                "swift",
+                "x.swift",
+                "// Text(\"hi\").ignoresSafeArea()\nlet s = \".edgesIgnoringSafeArea(.all)\"\nText(\"hi\").ignoresSafeArea()"
+            ),
+            vec![81]
         );
     }
 }
