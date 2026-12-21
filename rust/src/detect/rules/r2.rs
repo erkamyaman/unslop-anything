@@ -803,7 +803,8 @@ pub fn fixed_text_size(ctx: &Ctx) -> Vec<i64> {
     let code = ctx.code;
     let stack = ctx.stack;
     if stack == "css" || stack == "web" {
-        return matches(&re!(r"(?:-webkit-)?text-size-adjust\s*:\s*none\b", "gi"), code)
+        let stripped = blank_comments(code, stack, None);
+        return matches(&re!(r"(?:-webkit-)?text-size-adjust\s*:\s*none\b", "gi"), &stripped)
             .map(|m| m.idx())
             .collect();
     }
@@ -1456,5 +1457,13 @@ mod tests {
     fn sparkle_icon_on_long_blank_runs() {
         let code = format!("const a = \"Oops\";\n{}", " ".repeat(200_000));
         assert_eq!(run("sparkle-icon", "js", "a.ts", &code), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn fixed_text_size_ignores_comments() {
+        let code = "/* -webkit-text-size-adjust: none; */\nbody { text-size-adjust: 100%; }";
+        assert_eq!(run("fixed-text-size", "css", "a.css", code), Vec::<i64>::new());
+        let html = "<!-- text-size-adjust: none -->\n<style>/* text-size-adjust: none */</style>";
+        assert_eq!(run("fixed-text-size", "web", "a.html", html), Vec::<i64>::new());
     }
 }
