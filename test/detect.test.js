@@ -5420,6 +5420,21 @@ test("placeholder-label accepts FieldLabel, FormLabel and InputLabel wrapping an
   assert.deepStrictEqual(rulesFor('<FormLabel>Email</FormLabel>\n<Input placeholder="you@example.com" />\n'), ["placeholder-label"]);
 });
 
+test("placeholder-label accepts a wrapper that draws the label and names the input's id", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "placeholder-label").map((f) => f.line);
+  assert.deepStrictEqual(lines('<SettingField label={$i18n.t("Public key")} forId="public-key">\n  <textarea id="public-key" placeholder="Paste the key"></textarea>\n</SettingField>\n', "Key.svelte"), []);
+  assert.deepStrictEqual(lines('<FormRow label="Email" htmlFor="email" />\n<input id="email" placeholder="you@example.com" />\n', "Signup.tsx"), []);
+  // no label, an empty label, or another id still reports
+  assert.deepStrictEqual(lines('<SettingField forId="public-key">\n  <textarea id="public-key" placeholder="Paste the key"></textarea>\n</SettingField>\n', "Key.svelte"), [2]);
+  assert.deepStrictEqual(lines('<FormRow label="" htmlFor="email" />\n<input id="email" placeholder="you@example.com" />\n', "Signup.tsx"), [2]);
+  assert.deepStrictEqual(lines('<FormRow label="Email" htmlFor="email" />\n<input id="name" placeholder="Your name" />\n', "Signup.tsx"), [2]);
+  assert.deepStrictEqual(lines('<FormRow label="Email" title="htmlFor=email" />\n<input id="email" placeholder="you@example.com" />\n', "Signup.tsx"), [2]);
+  const vue = (wrapper) => `<template>\n  ${wrapper}\n    <input id="email" placeholder="you@example.com" />\n  </setting-field>\n</template>\n`;
+  assert.deepStrictEqual(lines(vue('<setting-field label="Email" for="email">'), "Form.vue"), []);
+  assert.deepStrictEqual(lines(vue('<setting-field label="Email" for="name">'), "Form.vue"), [3]);
+  assert.deepStrictEqual(lines(vue('<setting-field label="Email" :for="email">'), "Form.vue"), [3]);
+});
+
 test("placeholder-label reads Angular [placeholder] and [attr.placeholder] bindings (issue #710)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "web" })
     .filter((f) => f.rule === "placeholder-label").map((f) => f.line);

@@ -8527,6 +8527,29 @@ const rules = [
         }
         wrapped.push([m.index, close]);
       }
+
+      // a wrapper that draws the label and names the input's id labels it the same way:
+      // <SettingField label="Name" forId="name"> or <FormRow label="Email" htmlFor="email" />
+      const wrapperBudget = { spent: 0 };
+      // a Vue bound target is an expression, not the id itself, so only a literal one counts
+      for(const m of /\s(?:htmlFor|forId|for)\s*=/.test(code) ? matches(/<(?:[A-Z][\w.]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?=\s)/, code) : []) {
+        if(wrapperBudget.spent > SCAN_BUDGET) {
+          break;
+        }
+
+        const tagClose = budgetedTagEnd(code, m.index + m[0].length, wrapperBudget);
+        if(tagClose === -1) {
+          continue;
+        }
+
+        const tag = code.slice(m.index, tagClose);
+        const target = ownTagAttribute(tag, /\s(?:htmlFor|forId|for)\s*=\s*("[^"]+"|'[^']+'|\{[^{}]+\})/);
+        const label = target && ownTagAttribute(tag, /(?<=\s)(v-bind:|:)?label\s*=\s*/);
+        if(label && hasLabelValue(tag.slice(label.index + label[0].length), label[1])) {
+          labelledBy.add(labelKey(target[1]));
+        }
+      }
+
       // #1765: Quasar renders a custom label only when its label-slot prop is enabled.
       // Look for a non-empty, direct label slot, not a nested component's slot.
       const staticallyHidden = (attrs) => {
