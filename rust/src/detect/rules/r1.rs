@@ -383,7 +383,9 @@ pub fn gradient_text(ctx: &Ctx) -> Vec<i64> {
 }
 
 pub fn template_theme(ctx: &Ctx) -> Vec<i64> {
-    let (code, stack, file) = (ctx.code, ctx.stack, ctx.file);
+    let (stack, file) = (ctx.stack, ctx.file);
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     let re = if stack == "xml" {
         re!(r"#(?:[fF]{2})?(?:6200[eE][eE]|3700[bB]3|[bB][bB]86[fF][cC])\b")
     } else {
@@ -2043,6 +2045,13 @@ mod tests {
                 "web",
                 "a.html",
                 &[12],
+            ),
+            (
+                "template-theme",
+                "/* #6200ee */\n// Get started by editing\nexport const ok = 1;",
+                "js",
+                "a.tsx",
+                &[],
             ),
         ];
         for (id, code, stack, file, want) in cases {
