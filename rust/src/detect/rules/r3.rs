@@ -97,7 +97,7 @@ pub fn drawer_nav(ctx: &Ctx) -> Vec<i64> {
 }
 
 pub fn breadcrumbs_in_app(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
+    let code = &blank_comments(ctx.code, ctx.stack, None);
     let mut decl = re!(r"\b(?:interface|class|struct|type|enum|function|fun|data\s+class|const|let|var|val|object|protocol)\s+$");
     let sentry =
         re!(r#"\bimport\s+io\.sentry\.|(?:^|\n)[ \t]*(?:@\w+[ \t]+)*import[ \t]+Sentry\b|\bimport\s+["']package:sentry(?:_flutter)?\/"#)
@@ -1700,6 +1700,14 @@ mod tests {
                 ".feature .ic { display:flex; width:40px; height:40px; align-items:center; justify-content:center; border-radius:12px; background:#eef2ff }\n.card > svg { }\n/* İ😀 */ .card { width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:rgba(99,102,241,.12) }"
             ),
             vec![0, 165]
+        );
+    }
+
+    #[test]
+    fn breadcrumbs_in_app_ignores_comments() {
+        assert_eq!(
+            run(breadcrumbs_in_app, "js", "a.tsx", "// <Breadcrumb />\n/* <Breadcrumbs /> */\nexport const ok = 1;"),
+            Vec::<i64>::new()
         );
     }
 }
