@@ -600,8 +600,9 @@ fn decl_block(code: &[u16], index: i64) -> S {
 }
 
 pub fn tracked_caps_label(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
     let stack = ctx.stack;
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     let mut hits: Vec<i64> = Vec::new();
     let mut inside_table_header = table_header_lookup(code, None);
     let mut inside_mui_table_head: Option<TableHeaderLookup> = None;
@@ -1700,6 +1701,19 @@ mod tests {
                 ".feature .ic { display:flex; width:40px; height:40px; align-items:center; justify-content:center; border-radius:12px; background:#eef2ff }\n.card > svg { }\n/* İ😀 */ .card { width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:rgba(99,102,241,.12) }"
             ),
             vec![0, 165]
+        );
+    }
+
+    #[test]
+    fn tracked_caps_label_ignores_comments() {
+        assert_eq!(
+            run(
+                tracked_caps_label,
+                "js",
+                "a.tsx",
+                "// <span className=\"uppercase tracking-wider\">Status</span>\nexport const ok = 1;"
+            ),
+            Vec::<i64>::new()
         );
     }
 }
