@@ -573,6 +573,27 @@ test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone 
   assert.deepStrictEqual(linesFor(rule, 'Text("Signed in as Jane Doe")\n', "ProfileScreen.kt"), [1]);
 });
 
+test("placeholder-content leaves sample data in SwiftUI and Compose previews alone", () => {
+  const rule = "placeholder-content";
+  const swiftPreview = '#Preview {\n  ProfileView(name: "Jane Doe")\n}\n';
+  assert.deepStrictEqual(linesFor(rule, swiftPreview, "ProfileView.swift"), []);
+  assert.deepStrictEqual(linesFor(rule, 'struct ProfileView_Previews: PreviewProvider {\n  static var previews: some View {\n    ProfileView(name: "Jane Doe")\n  }\n}\n', "ProfileView.swift"), []);
+  assert.deepStrictEqual(linesFor(rule, '@Preview(showBackground = true)\n@Composable\nprivate fun ProfilePreview() {\n  Profile(name = "John Doe")\n}\n', "Profile.kt"), []);
+  assert.deepStrictEqual(linesFor(rule, '@PreviewLightDark\n@Composable\nfun ProfilePreview() {\n  Profile(name = "John Doe")\n}\n', "Profile.kt"), []);
+  assert.deepStrictEqual(linesFor(rule, '@DevicePreviews\n@Composable\nfun ProfilePreview() {\n  Profile(name = "John Doe")\n}\n', "Profile.kt"), []);
+  assert.deepStrictEqual(linesFor(rule, '@androidx.compose.ui.tooling.preview.Preview\n@Composable\nfun ProfilePreview() {\n  Profile(name = "John Doe")\n}\n', "Profile.kt"), []);
+  assert.deepStrictEqual(linesFor(rule, '@Preview\n@Composable\nfun ProfilePreview(@PreviewParameter(NameProvider::class) name: String) {\n  Profile(name = "John Doe")\n}\n', "Profile.kt"), []);
+  assert.deepStrictEqual(linesFor(rule, '#Preview(\n  "Dark"\n) {\n  ProfileView(name: "Jane Doe")\n}\n', "ProfileView.swift"), []);
+
+  // the screen itself still reports, before and after a preview
+  assert.deepStrictEqual(linesFor(rule, `Text("Signed in as Jane Doe")\n${swiftPreview}Text("John Doe")\n`, "ProfileView.swift"), [1, 5]);
+  assert.deepStrictEqual(linesFor(rule, '@Composable\nfun Profile() {\n  Text("John Doe")\n}\n@Preview\n@Composable\nfun ProfilePreview() {\n  Profile()\n}\n', "Profile.kt"), [3]);
+  assert.deepStrictEqual(linesFor(rule, 'fun showPreview() {\n  Text("John Doe")\n}\n', "Profile.kt"), [2]);
+  assert.deepStrictEqual(linesFor(rule, '@RequiresPreviewOptIn\n@Composable\nfun Profile() {\n  Text("John Doe")\n}\n', "Profile.kt"), [4]);
+  assert.deepStrictEqual(linesFor(rule, '@Preview\n@Composable\nfun ProfilePreview() {\n  Profile()\n}\n@Composable\nfun Profile() {\n  Text("John Doe")\n}\n', "Profile.kt"), [8]);
+  assert.deepStrictEqual(linesFor(rule, '@PreviewParameter\nval name = "John Doe"\n', "Profile.kt"), [2]);
+});
+
 test("placeholder-content stays fast on a long line with many placeholder names (issue #1418)", () => {
   const src = "export const A = () => <ul>" + "<li>John Doe</li>".repeat(20000) + "</ul>;\n";
   const started = Date.now();

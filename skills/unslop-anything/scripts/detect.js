@@ -3623,6 +3623,27 @@ function skipSpaces(text, i) {
   return i;
 }
 
+// The bodies of SwiftUI's #Preview and PreviewProvider, and of a Compose function under @Preview
+// or a multipreview annotation such as @PreviewLightDark: they only run in the IDE's preview.
+function previewRanges(code, stack) {
+  const re = {
+    swift: /#Preview\b[^{]{0,200}\{|:\s*PreviewProvider\b[^{\n]{0,200}\{/g,
+    kotlin: /@(?:[\w.]*\.)?(?:\w*Previews?|Preview\w*)(?![\w.])(?:\s*\((?:[^()]|\([^()]*\))*\))?(?:\s*@[\w.]+(?:\s*\((?:[^()]|\([^()]*\))*\))?){0,8}\s*(?:(?:private|internal|public)\s+)?fun\s+\w+\s*\((?:[^()]|\([^()]*\))*\)\s*(?::\s*Unit\s*)?\{/g,
+  }[stack];
+  const ranges = [];
+  if(!re) {
+    return ranges;
+  }
+
+  for(let m; (m = re.exec(code)); ) {
+    const end = closeOf(code, m.index + m[0].length - 1);
+    ranges.push([m.index, end === -1 ? code.length : end]);
+    re.lastIndex = Math.max(re.lastIndex, end);
+  }
+
+  return ranges;
+}
+
 // Blank the bodies of LazyVStack, LazyHStack, LazyVGrid and LazyHGrid so their rows do not count (issue #844).
 function withoutLazyBodies(text, budget = { spent: 0 }) {
   // SwiftUI's List is lazy too, so a ForEach inside one draws its rows on demand (#1159 follow-up).
@@ -5883,13 +5904,7 @@ const rules = [
           accessibility4: 10, accessibility5: 11,
         };
         const dynSize = "(?:DynamicTypeSize\\s*\\.\\s*|\\.)(xSmall|small|medium|large|xLarge|xxLarge|xxxLarge|accessibility[1-5])\\b";
-        const previews = [];
-        const preview = /#Preview\b[^{\n]{0,200}\{|:\s*PreviewProvider\b[^{\n]{0,200}\{/g;
-        for (let p; (p = preview.exec(code)); ) {
-          const end = closeOf(code, p.index + p[0].length - 1);
-          previews.push([p.index, end]);
-          preview.lastIndex = end;
-        }
+        const previews = previewRanges(code, "swift");
         const inPreview = (i) => previews.some(([a, b]) => i > a && i < b);
         for (const m of matches(/\.dynamicTypeSize\s*\(([^()\n]{0,200})\)/, code)) {
           if (inPreview(m.index)) continue;
@@ -9485,7 +9500,7 @@ const rules = [
     severity: "noticeable",
     message: "Placeholder people or content: a random-avatar service, a placeholder image, Lorem ipsum, John Doe, Acme, or 123,456.",
     fix: "Use the real person, picture, or number, or mark the slot as a placeholder for the owner to fill. Never put a made-up face beside a quote.",
-    find({ code }) {
+    find({ code, stack }) {
       const hits = [];
       const inPlaceholder = (index) => {
         // #1418: only the last 300 characters of the line, so a long line with many hits is not quadratic
@@ -9524,7 +9539,23 @@ const rules = [
           if (own(src.index)) hits.push(start + src.index + 1);
         }
       }
-      return hits;
+
+      // sample data in a SwiftUI or Compose preview only shows in the IDE
+      const previews = previewRanges(code, stack);
+      if(!previews.length) {
+        return hits;
+      }
+
+      // both run in source order, so one pass drops the hits inside a preview
+      let idx = 0;
+
+      return hits.sort((a, b) => a - b).filter((at) => {
+        while(idx < previews.length && previews[idx][1] <= at) {
+          idx++;
+        }
+
+        return !(idx < previews.length && at > previews[idx][0]);
+      });
     },
   },
   {
