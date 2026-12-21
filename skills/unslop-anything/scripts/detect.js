@@ -6840,6 +6840,13 @@ const rules = [
           /(?<![\w-])(?:tw-)?(?:size|h|w)-(?:8|9|10|11|12|14)(?![\w-])/.test(c) ||
           /(?<![\w-])(?:size|h|w)-\[(?:3[2-9]|4\d|5[0-6])px\](?![\w-])/.test(c);
         if (!sized) return false;
+        // Side padding with no fixed width is a button sized by its label, not a square.
+        const fixedWidth = /(?<![\w-])(?:tw-)?(?:size-|w-(?!(?:full|auto|fit)(?![\w-])))/.test(c);
+        const padded = /(?<![\w-])(?:tw-)?px-(?!0(?![\w.]))/.test(c);
+        if(padded && !fixedWidth) {
+          return false;
+        }
+
         return /\b(?:items-center|place-items-center|justify-center)\b/.test(c);
       };
       // The layout and the shape and tint can sit in two strings of one cn() / clsx() call; the

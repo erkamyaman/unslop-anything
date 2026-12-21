@@ -9983,6 +9983,18 @@ test("icon-tile reads a web tile written with arbitrary Tailwind values", () => 
   assert.deepStrictEqual(boundLines("Feature.vue", `<template>\n  <div :class="['flex h-12 w-12 rounded-lg bg-indigo-100', size]">\n    <ZapIcon />\n  </div>\n</template>\n`), []);
 });
 
+test("icon-tile leaves a tinted button with side padding and no fixed width alone", () => {
+  const flags = (classes) => scanSource(`<button className="${classes}">Save</button>\n`, "a.tsx", { kind: "web" }).filter((f) => f.rule === "icon-tile").length;
+  const look = "flex items-center justify-center rounded-md bg-primary/10";
+  for(const size of ["h-10 px-4", "h-[44px] px-[16px]", "h-10 w-full px-4", "h-9 min-w-24 px-3"]) {
+    assert.strictEqual(flags(`${size} ${look}`), 0, size);
+  }
+
+  for(const size of ["h-10 w-10", "size-10", "h-10 w-10 px-2", "size-10 px-2", "h-[40px] w-[40px] px-2", "h-10", "h-10 px-0"]) {
+    assert.strictEqual(flags(`${size} ${look}`), 1, size);
+  }
+});
+
 test("icon-tile reads Mantine's ThemeIcon", () => {
   const tiles = (src) => scanSource(src, "Features.tsx", { kind: "web" }).filter((f) => f.rule === "icon-tile").length;
   for(const src of [
