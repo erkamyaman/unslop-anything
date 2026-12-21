@@ -324,8 +324,9 @@ pub fn hover_only(ctx: &Ctx) -> Vec<i64> {
 }
 
 pub fn keyboard_cover(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
     let stack = ctx.stack;
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     if stack == "dart" {
         if !re!(r"\b(?:Cupertino)?TextField\s*\(|\bTextFormField\s*\(").test(code) {
             return vec![];
@@ -1700,6 +1701,19 @@ mod tests {
                 ".feature .ic { display:flex; width:40px; height:40px; align-items:center; justify-content:center; border-radius:12px; background:#eef2ff }\n.card > svg { }\n/* İ😀 */ .card { width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:rgba(99,102,241,.12) }"
             ),
             vec![0, 165]
+        );
+    }
+
+    #[test]
+    fn keyboard_cover_ignores_comments() {
+        assert_eq!(
+            run(
+                keyboard_cover,
+                "js",
+                "screens/Login.tsx",
+                "// TODO: wrap with KeyboardAvoidingView\n<ScrollView><TextInput /></ScrollView>"
+            ),
+            vec![52]
         );
     }
 }
