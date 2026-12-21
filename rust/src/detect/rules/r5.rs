@@ -307,8 +307,9 @@ fn polyfilled(s: &[u16]) -> bool {
 }
 
 pub fn focus_removed(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
     let stack = ctx.stack;
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     let mut hits = Vec::new();
     let calls = tailwind_call_scopes(code);
     let mut call_state = CallState { next: 0 };
@@ -1358,6 +1359,19 @@ mod tests {
                 "a.html"
             ),
             Vec::<i64>::from([3, 31, 64])
+        );
+    }
+
+    #[test]
+    fn focus_removed_ignores_comments() {
+        assert_eq!(
+            run(
+                focus_removed,
+                "/* a:focus { outline: none; } */\n// className=\"outline-none\"\nexport const ok = 1;",
+                "js",
+                "a.tsx"
+            ),
+            Vec::<i64>::new()
         );
     }
 }
