@@ -6711,6 +6711,17 @@ test("sparkle-icon flags the singular and combined icon names", () => {
   assert.deepStrictEqual(rulesFor("<SparkleCounter />\n"), []);
 });
 
+test("sparkle-icon leaves a sparkle emoji in a log call alone, as emoji-icon does", () => {
+  const sparkles = (src, file = "build.ts") => scanSource(src, file).filter((f) => f.rule === "sparkle-icon").length;
+  assert.strictEqual(sparkles('console.log("\u2728 Done!");\n'), 0);
+  assert.strictEqual(sparkles("console.log(`\\n\u2728 Generated ${count} icons`);\n"), 0);
+  assert.strictEqual(sparkles('logger.info("\u2728 ready");\n'), 0);
+  assert.strictEqual(sparkles('print("\u2728 ready")\n', "a.swift"), 0);
+  assert.strictEqual(sparkles("<span>\u2728 New</span>\n", "Badge.tsx"), 1);
+  assert.strictEqual(sparkles('toast("\u2728 Saved");\n'), 1);
+  assert.strictEqual(sparkles('console.log("Sparkles");\n<Sparkles />\n', "a.tsx"), 2);
+});
+
 test("sparkle-icon skips auto_fix_* used as a key or a variable name (issue #476)", () => {
   const lines = (src, file = "config.tsx") => scanSource(src, file).filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
   const src = [

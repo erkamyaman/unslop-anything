@@ -5444,6 +5444,8 @@ const rules = [
       // it is read, so a long comment after `import` does not hide it.
       const swiftImport = /^[ \t]*(?:@\w+[ \t]+)*(?:(?:public|package|internal|fileprivate|private)[ \t]+)?import[ \t]+$/;
       const hits = [...matches(re, code)]
+        // a sparkle emoji in a log line is console output, the way emoji-icon reads the other emoji
+        .filter((m) => m[0] !== "✨" || !insideLogCall(code, m.index, stack))
         .filter((m) => !(stack === "swift" && m[0] === "Sparkle"
           && /^[ \t]*(?:;[ \t]*)?(?:\/\/[^\n]*)?(?:\r?\n|$)/.test(code.slice(m.index + m[0].length, m.index + m[0].length + 200))
           && swiftImport.test(code.slice(code.lastIndexOf("\n", m.index - 1) + 1, m.index))))
