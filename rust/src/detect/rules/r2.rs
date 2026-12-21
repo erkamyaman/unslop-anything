@@ -969,8 +969,9 @@ fn skip_type_space(dart_code: &[u16], mut index: i64) -> i64 {
 }
 
 pub fn back_gesture(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
     let stack = ctx.stack;
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     let re = match stack {
         "swift" => re!(
             r"interactivePopGestureRecognizer[?!]?\.isEnabled\s*=\s*false\b|\.navigationBarBackButtonHidden\(\s*(?:true)?\s*\)|(?:\bnavigationItem\s*\.\s*|(?<![\w.]))(?:hidesBackButton\s*=\s*true\b|setHidesBackButton\(\s*true\s*,)"
@@ -1456,5 +1457,11 @@ mod tests {
     fn sparkle_icon_on_long_blank_runs() {
         let code = format!("const a = \"Oops\";\n{}", " ".repeat(200_000));
         assert_eq!(run("sparkle-icon", "js", "a.ts", &code), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn back_gesture_ignores_comments() {
+        let code = "// gestureEnabled: false\n/* BackHandler.addEventListener('hardwareBackPress', () => true) */\nexport const ok = 1;";
+        assert_eq!(run("back-gesture", "js", "a.tsx", code), Vec::<i64>::new());
     }
 }
