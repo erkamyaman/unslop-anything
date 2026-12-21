@@ -340,7 +340,7 @@ pub fn decorative_blob(ctx: &Ctx) -> Vec<i64> {
 }
 
 pub fn transition_all(ctx: &Ctx) -> Vec<i64> {
-    let code = ctx.code;
+    let code = &blank_comments(ctx.code, ctx.stack, None);
     match matches(&re!(r#"(?<![\w-])transition-all(?![\w-])|(?<![\w-])transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(["']?)transition(?:-property|Property)?\1\s*(?:=\s*(?:\{\s*)?["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w$-])(["']?)transition\2\s*:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\3(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\4(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))"#, ""), code).next() {
         None => vec![],
         Some(m) => vec![m.idx()],
@@ -1469,5 +1469,19 @@ mod tests {
                 assert_eq!(rule(id)(&ctx), want.to_vec(), "{id} on {}", lossy(&code));
             }
         }
+    }
+
+    #[test]
+    fn transition_all_ignores_comments() {
+        let code = s("/* transition: all 0.2s; */\n.a { transition: opacity 0.2s; }");
+        let file = s("a.css");
+        assert_eq!(
+            transition_all(&Ctx {
+                code: &code,
+                stack: "css",
+                file: &file,
+            }),
+            Vec::<i64>::new()
+        );
     }
 }
