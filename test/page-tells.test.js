@@ -321,6 +321,16 @@ test("placeholder-content reads literal v0 image sources but leaves fallbacks al
   assert.ok(!flagged('<img data-src="/placeholder.svg" src="/cover.jpg" />'));
 });
 
+test("template-punctuation leaves an icon-only button with a screen reader label alone", () => {
+  const rule = "template-punctuation";
+  assert.deepStrictEqual(linesFor(rule, '<Button size="icon">\n  <span className="sr-only">Go to next page</span>\n  <IconChevronRight />\n</Button>\n', "Pager.tsx"), []);
+  assert.deepStrictEqual(linesFor(rule, '<button><span class="visually-hidden">Go to next page</span><ChevronRight /></button>\n', "Pager.tsx"), []);
+  assert.deepStrictEqual(linesFor(rule, '<Button><span className="md:sr-only">See plans</span> <ChevronRight /></Button>\n', "Pager.tsx"), [1]);
+  assert.deepStrictEqual(linesFor(rule, '<Button><span className="font-medium">See plans</span> <ChevronRight /></Button>\n', "Pager.tsx"), [1]);
+  assert.deepStrictEqual(linesFor(rule, '<Button><span className="sr-only md:not-sr-only">See plans</span> <ChevronRight /></Button>\n', "Pager.tsx"), [1]);
+  assert.deepStrictEqual(linesFor(rule, '<Button><span title="sr-only" className="font-medium">See plans</span> <ChevronRight /></Button>\n', "Pager.tsx"), [1]);
+});
+
 test("template-punctuation reads an arrow in its own span at the end of a label (issue #1027)", () => {
   const flagged = [
     ['<a href="/docs">Read the docs <span aria-hidden="true">→</span></a>\n', "a.html", 1],
