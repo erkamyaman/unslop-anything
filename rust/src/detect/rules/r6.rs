@@ -717,7 +717,11 @@ pub fn hover_no_focus(ctx: &Ctx) -> Vec<i64> {
     let code = ctx.code;
     let stack = ctx.stack;
     let sheets = stylesheets(code, stack);
-    if sheets.is_empty() || sheets.iter().any(|s| re!(r":focus(?:-visible|-within)?(?![\w-])").test(&s.text)) {
+    if sheets.is_empty()
+        || sheets
+            .iter()
+            .any(|s| re!(r":focus(?:-visible|-within)?(?![\w-])").test(&blank_comments(&s.text, "css", None)))
+    {
         return vec![];
     }
     let control = re!(
@@ -738,7 +742,8 @@ pub fn hover_no_focus(ctx: &Ctx) -> Vec<i64> {
                 continue;
             }
             if !re!(
-                r"(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|stroke|filter)\s*:"
+                r"(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|stroke|filter)\s*:",
+                "i"
             )
             .test(sub(&sheet.text, rule.start, rule.end))
             {
@@ -1398,5 +1403,11 @@ mod tests {
         assert_eq!(run(hidden_at_rest, "css", "a.css", code), vec![10, 70]);
         let code = "<style>.aos-init{opacity:0}.aos-animate{opacity:1} .slide-up{opacity:0 !important}.is-in .slide-up{opacity:1 !important}</style>";
         assert_eq!(run(hidden_at_rest, "web", "a.html", code), vec![17, 61]);
+    }
+
+    #[test]
+    fn hover_no_focus_ignores_comments_and_case() {
+        let code = "/* TODO: add :focus */\na:hover { Color: red; }";
+        assert_eq!(run(hover_no_focus, "css", "a.css", code), vec![0]);
     }
 }
