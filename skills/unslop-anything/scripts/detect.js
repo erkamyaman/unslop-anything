@@ -2213,6 +2213,22 @@ function ownerTag(code, index, raw = false) {
   return null;
 }
 
+// The dot in <RadioGroup.Indicator> or <DropdownMenu.ItemIndicator> is the control's selected mark.
+function insideSelectionIndicator(code, index) {
+  const before = code.slice(Math.max(0, index - 1000), index);
+  const open = [...before.matchAll(/<([A-Za-z][\w.]*)/g)].filter((m) => /Radio[\w.]*Indicator$|^(?:[\w.]*(?:Menu|Select|Listbox|Combobox)[\w.]*)?ItemIndicator$/.test(m[1])).pop();
+  if(!open) {
+    return false;
+  }
+
+  const end = walkTag(before, open.index + open[0].length);
+  if(end === -1) {
+    return true;
+  }
+
+  return before[end - 1] !== "/" && !before.includes(`</${open[1]}`, end);
+}
+
 // A function that says whether an index sits inside a table header element: the nearest <thead>
 // or <TableHeader> tag before it is an opening one. A generic cell component (TableCell) is a
 // column header only in this context (#500). The tags are listed once, then looked up by binary
@@ -4868,7 +4884,7 @@ const rules = [
           const both = new RegExp(`(?<![\\w-])w-${dim}`).test(m[0]) && new RegExp(`(?<![\\w-])h-${dim}`).test(m[0]);
           // A spinner is small and round too, but it is a loading indicator, not a status dot.
           if (/(?<![\w-])animate-spin(?![\w-])/.test(m[0])) continue;
-          if (/(?<![\w-])rounded-full(?![\w-])/.test(m[0]) && (both || new RegExp(`(?<![\\w-])size-${dim}`).test(m[0]))) hits.push(m.index);
+          if (/(?<![\w-])rounded-full(?![\w-])/.test(m[0]) && (both || new RegExp(`(?<![\\w-])size-${dim}`).test(m[0])) && !insideSelectionIndicator(code, m.index)) hits.push(m.index);
         }
         // Arbitrary Tailwind sizes: w-[6px] h-[6px] and size-[8px] with rounded-full.
         // The lookbehind keeps min-w-[8px] and max-h-[8px] from supplying a dimension.
@@ -4882,7 +4898,7 @@ const rules = [
           const s = tailwindSize("size").exec(m[0]);
           const width = w ? tailwindPx(w) : tailwindPx(s);
           const height = h ? tailwindPx(h) : tailwindPx(s);
-          if (small(width) && width === height) hits.push(m.index);
+          if (small(width) && width === height && !insideSelectionIndicator(code, m.index)) hits.push(m.index);
         }
       }
       // A Tailwind v3 sheet applies the dot from a class:

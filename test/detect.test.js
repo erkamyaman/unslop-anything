@@ -14195,6 +14195,31 @@ test("clickable-div ignores handler names inside quoted attribute values (issue 
   ), [1, 2, 3, 4, 5]);
 });
 
+test("status-dot leaves the dot inside a radio or menu item indicator alone", () => {
+  const flags = (src) => scanSource(src, "radio-group.tsx", { kind: "web" }).filter((f) => f.rule === "status-dot").length;
+  for(const src of [
+    '<RadioGroupPrimitive.Indicator className="flex size-4"><span className="size-2 rounded-full bg-primary" /></RadioGroupPrimitive.Indicator>\n',
+    '<RadioGroup.Indicator className="after:h-2 after:w-2 after:rounded-full after:bg-white" />\n',
+    '<Radio.Indicator className="size-[8px] rounded-full bg-white" />\n',
+    '<DropdownMenuPrimitive.ItemIndicator>\n  <span className="h-2 w-2 rounded-full bg-current" />\n</DropdownMenuPrimitive.ItemIndicator>\n',
+  ]) {
+    assert.strictEqual(flags(src), 0, src);
+  }
+
+  const dot = '<span className="size-2 rounded-full bg-green-500" />';
+  for(const src of [
+    dot,
+    `<RadioGroup.Indicator />${dot}`,
+    `<RadioGroup.Indicator><Check /></RadioGroup.Indicator>${dot}`,
+    `<RadioGroup.Item value="a">${dot}</RadioGroup.Item>`,
+    `<StatusIndicator>${dot}</StatusIndicator>`,
+    `<TimelineItemIndicator>${dot}</TimelineItemIndicator>`,
+    `<Stepper.ItemIndicator>${dot}</Stepper.ItemIndicator>`,
+  ]) {
+    assert.strictEqual(flags(`${src}\n`), 1, src);
+  }
+});
+
 test("status-dot ignores Tailwind spinners (animate-spin), which are loading indicators", () => {
   const dots = (src) => scanSource(src, "Spinner.tsx").filter((f) => f.rule === "status-dot").length;
   const spinner = 'export const S = () => <span className="w-3 h-3 border-2 border-t-slate-500 rounded-full animate-spin" />;';
