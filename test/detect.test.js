@@ -7571,6 +7571,16 @@ test("glass-everywhere counts SwiftUI Material static members (issue #746)", () 
   );
 });
 
+test("heavy-weight leaves the weight a font face declares alone", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "heavy-weight").map((f) => f.line);
+  const face = '@font-face {\n  font-family: "Roboto";\n  font-weight: 900;\n  src: url(roboto-black.woff2);\n}\n';
+  assert.deepStrictEqual(lines(face, "fonts.css"), []);
+  assert.deepStrictEqual(lines(`<style>\n${face}</style>\n`, "index.html"), []);
+  assert.deepStrictEqual(lines("const styles = css`\n@font-face { src: url(${base}black.woff2); font-weight: 900; }\n`;\n", "fonts.ts"), []);
+  assert.deepStrictEqual(lines(`${face}h1 { font-weight: 900; }\n`, "fonts.css"), [6]);
+  assert.deepStrictEqual(lines(`h1 { font-weight: 900; }\n${face}`, "fonts.css"), [1]);
+});
+
 test("heavy-weight does not read a percent sign after font-black", () => {
   const rules = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
   // font-black% is not the class; the token ends after the word.

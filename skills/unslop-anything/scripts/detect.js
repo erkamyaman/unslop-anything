@@ -10166,7 +10166,9 @@ const rules = [
       if (!re) return [];
       // the font shorthand puts the weight before the size: font: 900 48px/1.1 Inter
       const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
-      const found = [re.exec(code), shorthand?.exec(code)].filter(Boolean).map((m) => m.index);
+      // A weight in @font-face says which font file to load, not a choice of weight.
+      const text = shorthand ? code.replace(/@font-face\s*\{(?:[$#]\{[^{}]*\}|[^{}])*\}/gi, (face) => " ".repeat(face.length)) : code;
+      const found = [re.exec(text), shorthand?.exec(text)].filter(Boolean).map((m) => m.index);
       if (stack === "css") {
         for (const m of applyDirectives(code, stack)) {
           if (/(?<![\w-])(?:font-black|font-\[9[05]0\])(?![\w-])/.test(m[0])) {
