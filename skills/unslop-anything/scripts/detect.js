@@ -10461,16 +10461,28 @@ const rules = [
       // the escaped dash of a Kotlin, Dart, JS or Swift string (issue #1349)
       const escapedDash = between(String.raw`|\\u(?:2014|\{2014\})`);
       const endDash = new RegExp(String.raw`[\p{L}\p{N}%)]\s?(?:${marks})\s*$`, "u");
+      // in Russian, Ukrainian and the other Cyrillic languages the dash is grammar, not style,
+      // so a dash whose nearest letter before it is Cyrillic is skipped: "Скидка 50% — только"
+      const styleDash = (re, text) => {
+        for(const d of matches(re, text)) {
+          const letter = /\p{L}(?=\P{L}*$)/u.exec(text.slice(0, d.index + 1).replace(/&#?\w+;/g, " "));
+          if(!letter || !/\p{Script=Cyrillic}/u.test(letter[0])) {
+            return d;
+          }
+        }
+
+        return null;
+      };
       for (const run of uiTextRuns(code, stack)) {
         // An object key (description: "...") is as often page metadata or a server message as copy.
         if (run.kind === "key") continue;
         if (run.tag && /^(?:title|code|pre|kbd|samp|blockquote|q|cite|script|style)$/i.test(run.tag)) continue;
         const text = run.text.trim();
         if (text.length > 160 || /[;=]/.test(text.replace(/&#?\w+;/g, ""))) continue;
-        let m = (run.escapes ? escapedDash : dash).exec(run.text);
+        let m = styleDash(run.escapes ? escapedDash : dash, run.text);
         if (!m && run.kind === "markup") {
           const after = code.slice(run.start + run.text.length);
-          if (/^(?:<(?!\/)|\{)/.test(after)) m = endDash.exec(run.text);
+          if (/^(?:<(?!\/)|\{)/.test(after)) m = styleDash(endDash, run.text);
         }
         if (m && shownRun(code, stack, run.start + m.index)) hits.push(run.start + m.index + 1);
       }

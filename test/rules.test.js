@@ -1408,6 +1408,24 @@ test("em-dash flags an em dash between words in short interface copy", () => {
   }
 });
 
+test("em-dash leaves the dash Cyrillic grammar needs alone", () => {
+  for (const [src, file] of [
+    ['"subheading" = "Вікіпедія — це спільний проєкт";', "uk.lproj/Localizable.strings"],
+    ['"proverb" = "Время — деньги";', "ru.lproj/Localizable.strings"],
+    ["<p>Москва — столица России</p>", "About.tsx"],
+    ['"sale" = "Скидка 50% — только сегодня";', "ru.lproj/Localizable.strings"],
+    [`<p>Скидка${" ".repeat(41)}50% — только сегодня</p>`, "Sale.tsx"],
+    ["<p>Скидка&nbsp;50% — только сегодня</p>", "sale.html"],
+  ]) assert.ok(!flags("em-dash", src, file), src);
+  for (const [src, file] of [
+    ['"hero" = "Your week — sorted";', "en.lproj/Localizable.strings"],
+    ["<p>Fast deploys — no config.</p>", "Hero.tsx"],
+    ["<p>Ship fast — Быстро</p>", "Hero.tsx"],
+  ]) assert.ok(flags("em-dash", src, file), src);
+  // a Cyrillic dash first does not hide a later English one in the same text
+  assert.deepStrictEqual(scanSource("<p>\n  Время — деньги,\n  fast deploys — no config\n</p>\n", "Hero.tsx").filter((f) => f.rule === "em-dash").map((f) => f.line), [3]);
+});
+
 test("em-dash flags a dash right before an inline tag or expression (issue #1315)", () => {
   for (const [src, file] of [
     ['<p>Ship faster &mdash; <span className="text-primary">without the chaos</span></p>', "Hero.tsx"],
