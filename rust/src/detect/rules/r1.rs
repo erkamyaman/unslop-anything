@@ -199,7 +199,9 @@ fn gradient_matches(code: &[u16]) -> Vec<M> {
 }
 
 pub fn gradient_text(ctx: &Ctx) -> Vec<i64> {
-    let (code, stack) = (ctx.code, ctx.stack);
+    let stack = ctx.stack;
+    let uncommented = blank_comments(ctx.code, stack, None);
+    let code = &uncommented[..];
     let mut hits = Vec::new();
     for m in gradient_matches(code) {
         if re!(r"background-clip").is_match(m.s()) && inside_supports_condition(code, m.idx()) {
@@ -2043,6 +2045,13 @@ mod tests {
                 "web",
                 "a.html",
                 &[12],
+            ),
+            (
+                "gradient-text",
+                "// bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-purple-500\nexport const ok = 1;",
+                "js",
+                "a.tsx",
+                &[],
             ),
         ];
         for (id, code, stack, file, want) in cases {
