@@ -1952,11 +1952,35 @@ function nestedSelector(rule) {
   return selectors.join(", ");
 }
 
+// A border color, or a border shorthand with a visible style and width, on any side.
+function drawsBorder(css) {
+  for(const m of matches(/(?<![\w$@-])border(?:-(?:top|right|bottom|left|(?:block|inline)(?:-(?:start|end))?))?(-color)?\s*:([^;]*)/i, css)) {
+    const value = m[2].trim();
+    if(!value || /^transparent\b/i.test(value)) {
+      continue;
+    }
+
+    if(m[1]) {
+      return true;
+    }
+
+    // the zeros in rgb(0 0 0) are not a width
+    const parts = value.replace(/\([^()]*\)/g, "");
+    const visible = /(?<![\w-])(?:solid|dashed|dotted|double|groove|ridge|inset|outset)(?![\w-])/i.test(parts);
+    const hidden = /(?<![\w-])transparent(?![\w-])|(?<![\w.#-])(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?(?![\w.])/i.test(parts);
+    if(visible && !hidden) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 // Whether a focus rule draws something in place of the outline: a ring, a
-// border color, or a mixin or utility for one. A mixin defined in the same
+// border, or a mixin or utility for one. A mixin defined in the same
 // file is judged by its body, one from another file by its name.
 function drawsFocusIndicator(body, mixins) {
-  const draws = (css) => /(?:(?<![\w-])|(?<=(?<![\w-])-(?:webkit|moz)-))box-shadow\s*:\s*(?!none\b)(?![^;]*\btransparent\b)[^;\s]|(?<![\w-])border-color\s*:\s*(?!transparent\b)[^;\s]/i.test(css);
+  const draws = (css) => /(?:(?<![\w-])|(?<=(?<![\w-])-(?:webkit|moz)-))box-shadow\s*:\s*(?!none\b)(?![^;]*\btransparent\b)[^;\s]/i.test(css) || drawsBorder(css);
   const names = (name) =>
     /focus|outline|shadow|border|(?<![a-z])ring(?![a-z])/i.test(name) && !/none|reset|remove|transparent|(?<![a-z])no(?![a-z])|-0$/i.test(name);
   if (draws(body)) return true;

@@ -9875,6 +9875,38 @@ test("focus-removed judges a CSS outline: none by its own rule, not the whole fi
   assert.deepStrictEqual(lines(".btn:focus { outline: none; @include spacing(2); }\n", "a.scss"), [1]);
 });
 
+test("focus-removed accepts a border shorthand or a single border side as the focus style", () => {
+  const flags = (css) => scanSource(css, "focus.css", { kind: "web" }).filter((f) => f.rule === "focus-removed").length;
+  for(const border of [
+    "border: 1px solid #2563eb",
+    "border: solid 0.5px rgb(0 0 0 / 50%)",
+    "border-bottom: 1px solid var(--c-text-base)",
+    "border-inline-start: 2px dashed red",
+    "border-bottom-color: #2563eb",
+  ]) {
+    assert.strictEqual(flags(`.field:focus { outline: none; ${border}; }\n`), 0, border);
+  }
+
+  for(const border of [
+    "border: none",
+    "border: 0",
+    "border: 0 solid red",
+    "border: solid 0px red",
+    "border: 1px solid transparent",
+    "border-bottom: 1px var(--solid)",
+    "border-bottom-color: transparent",
+    "border-bottom-left-radius: 4px",
+    "--border: 1px solid red",
+    "$border: 1px solid red",
+    "@border: 1px solid red",
+  ]) {
+    assert.strictEqual(flags(`.field:focus { outline: none; ${border}; }\n`), 1, border);
+  }
+
+  // a border on the resting state is not a focus style
+  assert.strictEqual(flags(".field { outline: none; border: 1px solid #ccc; }\n"), 1);
+});
+
 test("focus-removed leaves a decimal outline width like outline: 0.125rem alone (issue #359)", () => {
   const focusLines = (src) =>
     scanSource(src, "focus.css", { kind: "web" }).filter((f) => f.rule === "focus-removed").map((f) => f.line);
