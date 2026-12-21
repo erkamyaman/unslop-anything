@@ -3294,6 +3294,20 @@ function isGlowValue(value, stack) {
 
 const SCAN_BUDGET = 10_000_000;
 
+// input:-webkit-autofill { -webkit-background-clip: text } clips away the browser's autofill color. No gradient is drawn.
+function hidesAutofillBackground(code, index) {
+  const before = code.slice(Math.max(0, index - 1000), index);
+  const open = before.lastIndexOf("{");
+  const selector = before.slice(0, Math.max(open, 0)).split(/[{};]/).pop();
+  if(!splitCssValue(selector, ",").every((s) => /(?<!:not\([^()]*):(?:-webkit-)?autofill(?![\w-])/.test(s))) {
+    return false;
+  }
+
+  const rest = code.slice(index, index + 1000).split("}")[0];
+
+  return !/gradient\(/i.test(before.slice(open) + rest);
+}
+
 // HTML reads tag and attribute names in any case: <IMG ALT="Logo"> is <img alt="Logo">.
 // In an HTML file or template, lower each name written all in capitals, outside the quoted
 // values, so a rule's lowercase patterns read it. A name with a lowercase letter is left as it
@@ -4249,6 +4263,10 @@ const rules = [
         // background-clip: text inside an @supports condition is a feature test, not a declaration:
         // the gradient inside the block reports on its own line (issue #1136), as glass-everywhere does.
         if (/background-clip/.test(m[0]) && insideSupportsCondition(code, m.index)) continue;
+        if(/background-clip/.test(m[0]) && hidesAutofillBackground(code, m.index)) {
+          continue;
+        }
+
         // A Flutter ShaderMask is gradient text only when its child is text. A fade over an
         // image or a list (BlendMode.dstIn) has no text in it (issue #1080).
         if (/^ShaderMask/.test(m[0])) {

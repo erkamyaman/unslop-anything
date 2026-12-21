@@ -3008,6 +3008,19 @@ test("gradient-text reads Mantine's variant=\"gradient\" (issue #1207)", () => {
   assert.deepStrictEqual(lines('<Title gradient={{ from: "blue", to: "cyan" }}>Hi</Title>\n'), []);
 });
 
+test("gradient-text leaves the text clip that hides an autofill background alone", () => {
+  const flags = (src, file = "a.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "gradient-text").length;
+  const clip = "-webkit-background-clip: text; -webkit-text-fill-color: #fff;";
+  assert.strictEqual(flags(`input:-webkit-autofill,\ninput:-webkit-autofill:focus { ${clip} }\n`), 0);
+  assert.strictEqual(flags(`input:autofill { background-clip: text; }\n`), 0);
+  assert.strictEqual(flags(`.field { &:-webkit-autofill { ${clip} } }\n`, "a.scss"), 0);
+  assert.strictEqual(flags(`h1 { ${clip} }\n`), 1);
+  assert.strictEqual(flags(`h1, input:-webkit-autofill { ${clip} }\n`), 1);
+  assert.strictEqual(flags(`h1:not(:-webkit-autofill) { ${clip} }\n`), 1);
+  assert.strictEqual(flags(`input:-webkit-autofill { color: red; }\nh1 { ${clip} }\n`), 1);
+  assert.strictEqual(flags(`input:-webkit-autofill { background: linear-gradient(red, blue); ${clip} }\n`), 1);
+});
+
 test("gradient-text flags a SwiftUI gradient masked by text (issue #558)", () => {
   const lines = (src) => scanSource(src, "Hero.swift", { kind: "mobile" }).filter((f) => f.rule === "gradient-text").map((f) => f.line);
   const g = "LinearGradient(colors: [.purple, .pink], startPoint: .leading, endPoint: .trailing)";
