@@ -5160,7 +5160,8 @@ const rules = [
         const cardTags = "(Card\\.Root|Card|IonCard|ion-card|VCard|v-card|mat-card|QCard|q-card|ElCard|el-card|NCard|n-card|ACard|a-card|p-card|nz-card|sl-card|fast-card|FastCard|TCard|t-card|UCard|u-card|BCard|b-card)";
         const cardName = new RegExp(`^${cardTags}$`);
         const isCard = (name, attributes) => cardName.test(name) || isClassCard(name, attributes);
-        for (const m of matches(new RegExp(`<${cardTags}(?=[\\s/>])`), code)) {
+        // useState<Card>() is a type argument, not a card: a name sits right before its "<".
+        for (const m of matches(new RegExp(`(?<!\\w(?<!\\breturn))<${cardTags}(?=[\\s/>])`), code)) {
           if (budget.spent > SCAN_BUDGET) break;
           const end = budgetedTagEnd(code, m.index + m[0].length, budget);
           if (end === -1) continue;

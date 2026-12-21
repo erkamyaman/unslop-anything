@@ -14619,6 +14619,15 @@ test("accent-word reads HTML tag and attribute names in any case", () => {
   assert.deepStrictEqual(lines("<H1>Ship invoices faster</H1>\n"), []);
 });
 
+test("nested-cards does not read a TypeScript type argument as a card", () => {
+  const flags = (src) => scanSource(src, "Deck.tsx", { kind: "web" }).filter((f) => f.rule === "nested-cards").length;
+  assert.strictEqual(flags("const [card, setCard] = useState<Card>();\nreturn <Card>{card.name}</Card>;\n"), 0);
+  assert.strictEqual(flags("const a: Options<Card> = {};\nconst b: Options<Card> = {};\n"), 0);
+  assert.strictEqual(flags("const [card, setCard] = useState<Card>();\nreturn <Card><Card>Pro</Card></Card>;\n"), 1);
+  assert.strictEqual(flags("return<Card><Card>Pro</Card></Card>;\n"), 1);
+  assert.strictEqual(flags("return <Card>\n  <p>Pro</p>\n  <Card>Team</Card>\n</Card>;\n"), 1);
+});
+
 test("nested-cards reads HTML tag and attribute names in any case", () => {
   const lines = (src, file = "index.html") =>
     scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "nested-cards").map((f) => f.line);
