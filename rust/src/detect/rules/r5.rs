@@ -1026,19 +1026,20 @@ pub fn zoom_disabled(ctx: &Ctx) -> Vec<i64> {
     if stack == "css" {
         return hits;
     }
+    let uncommented = blank_comments(code, stack, None);
     let viewport = matches(
         &re!(
             r"(?<![\w-])(?:user-scalable\s*=\s*(?:no|false|0(?!\d))|maximum-scale\s*=\s*(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)(?![\d.e]))",
             "i"
         ),
-        code,
+        &uncommented,
     );
     let props = matches(
         &re!(
             r#"(?<![\w$.])(["']?)userScalable\1\s*:\s*(?:false\b|0(?![\d.])|(["'`])(?:no|false|0)\2)|(?<![\w$.])(["']?)maximumScale\3\s*:\s*(?:(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)(?![\d.e])|(["'`])(?:1(?:\.0+)?|0(?:\.\d+)?|\.\d+)\4)"#,
             "i"
         ),
-        code,
+        &uncommented,
     );
     let mut gestures: Vec<M> = Vec::new();
     let mut executable: Option<S> = None;
@@ -1358,6 +1359,28 @@ mod tests {
                 "a.html"
             ),
             Vec::<i64>::from([3, 31, 64])
+        );
+    }
+
+    #[test]
+    fn zoom_disabled_ignores_comments() {
+        assert_eq!(
+            run(
+                zoom_disabled,
+                "<!-- <meta name=\"viewport\" content=\"user-scalable=no\"> -->\n",
+                "web",
+                "a.html"
+            ),
+            Vec::<i64>::new()
+        );
+        assert_eq!(
+            run(
+                zoom_disabled,
+                "// export const viewport = { userScalable: false, maximumScale: 1 };\n",
+                "js",
+                "a.ts"
+            ),
+            Vec::<i64>::new()
         );
     }
 }
