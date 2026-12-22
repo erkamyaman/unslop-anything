@@ -12433,6 +12433,25 @@ test("decorative-pulse and reduced-motion read a skeleton's neutral color from a
   }
 });
 
+test("decorative-pulse and reduced-motion leave a pulse that only runs while loading alone", () => {
+  const rules = (src, file = "a.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rules('<div className={cn("h-4 w-24", isUserLoading && "animate-pulse")} />\n'), []);
+  assert.deepStrictEqual(rules('<li className={clsx("rounded", selected && loading && "bg-cal-muted animate-pulse")} />\n'), []);
+  assert.deepStrictEqual(rules('<span class="size-3 {loadingChildren ? \'animate-pulse\' : \'\'}" />\n', "Row.svelte"), []);
+  assert.deepStrictEqual(rules('<div className={query.isFetching ? "animate-pulse" : ""} />\n'), []);
+  // not loading, the other branch, or a flag that only sounds alike still reports
+  assert.deepStrictEqual(rules('<span className={cn("size-2", !loading && "animate-pulse bg-green-500")} />\n'), ["decorative-pulse", "reduced-motion"]);
+  assert.deepStrictEqual(rules('<span className={loading ? "" : "animate-pulse bg-green-500"} />\n'), ["decorative-pulse", "reduced-motion"]);
+  assert.deepStrictEqual(rules('<span className={online && "animate-pulse bg-green-500"} />\n'), ["decorative-pulse", "reduced-motion"]);
+  for(const cond of ["! loading &&", "notLoading &&", "loadingDone &&", "hasFinishedLoading &&", "loadingSucceeded &&", "online || loading ?", "online ||\n  loading ?", "online || (ready) && loading ?", "false === loading ?"]) {
+    assert.deepStrictEqual(rules(`<span className={${cond} "animate-pulse bg-green-500"} />\n`), ["decorative-pulse", "reduced-motion"], cond);
+  }
+
+  // outside a tag too
+  assert.deepStrictEqual(rules('const pulse = isLoading && "animate-pulse";\n'), []);
+  assert.deepStrictEqual(rules('const pulse = online && loading ? "animate-pulse" : "";\n'), []);
+});
+
 test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issue #497)", () => {
   const rules = (src, file) => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   const shadcn = 'function Skeleton({ className, ...props }) {\n  return <div data-slot="skeleton" className={cn("bg-accent animate-pulse rounded-md", className)} {...props} />\n}\n';

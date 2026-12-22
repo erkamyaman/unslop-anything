@@ -2210,6 +2210,10 @@ function isSkeletonPulse(code, m, file, call) {
   // and a tag that closed before the string (an unrelated <Skeleton />) is passed over. Only the
   // tag name, data-slot and class or className count, so title="skeleton" does not.
   const owner = ownerTag(code, m.index);
+  if(pulsesWhileLoading(code, m.index)) {
+    return true;
+  }
+
   if (owner === null) return false;
   if (/^<[\w.:-]*skeleton/i.test(owner)) return true;
   // A wrapper announced to assistive tech as loading (Flowbite's skeleton and many hand-written
@@ -2231,6 +2235,22 @@ function isSkeletonPulse(code, m, file, call) {
     }
   }
   return false;
+}
+
+// A pulse string that only applies while something loads: isLoading && "animate-pulse",
+// loadingChildren ? "animate-pulse" : "". The flag has to be required, so !loading,
+// a || condition and a finished flag like loadingDone or hasFinishedLoading do not count.
+function pulsesWhileLoading(code, index) {
+  const from = Math.max(0, index - 200);
+  // the whole guard is plain references joined by &&, so ||, ! and === never get through
+  const flag = /(?:^|[({[,;:?]|(?<![=!<>])=(?!=))\s*(?:[A-Za-z_$][\w$.]*\s*&&\s*)*([A-Za-z_$][\w$.]*)\s*(?:&&|\?)\s*$/.exec(code.slice(from, index));
+  if(!flag || (from > 0 && flag.index === 0)) {
+    return false;
+  }
+
+  const name = flag[1].split(".").pop();
+
+  return /loading|fetching/i.test(name) && !/not|done|complete|finish|succe|error|fail|^has/i.test(name);
 }
 
 // The text of the opening tag that holds the string at `index`, or null. A candidate must look
