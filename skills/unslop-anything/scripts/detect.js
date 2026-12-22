@@ -9494,6 +9494,9 @@ const rules = [
         // Vue and Angular bindings wrap a string literal in an attribute quote.
         return /placeholder\w*\s*[=:]\s*\{?\s*["'`][^"'`\n]*$/i.test(before) ||
           /(?:^|\s)(?::placeholder|v-bind:placeholder|\[(?:attr\.)?placeholder\])\s*=\s*(?:"\s*'[^"'\n]*|'\s*"[^"'\n]*)$/i.test(before) ||
+          // an API doc example is a sample by design: @ApiProperty({ example: "John Doe" }), example: [{ name: "John Doe" }]
+          // the key has to sit where a key goes, so "For example: John Doe" in copy is still read
+          /(?:^|[{,(]|\b(?:const|let|var)\s)\s*(["']?)examples?\1\s*[:=]\s*(?:"(?:[^"\\\n]|\\.)*|'(?:[^'\\\n]|\\.)*|`(?:[^`\\\n]|\\.)*|\[[^\]\n]*)$/.test(before) ||
           // Flutter hintText, SwiftUI TextField and SecureField titles and prompt: Text(...), Compose placeholder = { Text(...) } (#1151).
           /(?:\bhintText\s*:|\b(?:TextField|SecureField)\(|\bprompt\s*:\s*Text\(|\bplaceholder\s*=\s*\{\s*Text\((?:\s*text\s*=)?)\s*["'][^"'\n]*$/.test(before);
       };

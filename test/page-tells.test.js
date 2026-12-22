@@ -560,6 +560,22 @@ test("placeholder-content leaves Vue and Angular bound input placeholders alone 
   assert.deepStrictEqual(linesFor(rule, `<input [placeholder]="'Jane Doe'" aria-label="Name" /><p>Jane Doe</p>\n`, angular), [1]);
 });
 
+test("placeholder-content leaves API documentation examples alone", () => {
+  const rule = "placeholder-content";
+  assert.deepStrictEqual(linesFor(rule, '@ApiProperty({ type: String, example: "John Doe" })\nname!: string;\n', "booking.output.ts"), []);
+  assert.deepStrictEqual(linesFor(rule, '@ApiProperty({\n  description: "The attendee name",\n  example: "Jane Doe",\n})\n', "get-bookings.input.ts"), []);
+  assert.deepStrictEqual(linesFor(rule, '@ApiProperty({ example: [{ id: 1, name: "John Doe", email: "john@example.com" }] })\n', "users.output.ts"), []);
+  assert.deepStrictEqual(linesFor(rule, 'const examples = ["Acme Inc", "Globex"];\n', "docs.ts"), []);
+  // shown text next to it is still read, and a key that only ends in example is not one
+  assert.deepStrictEqual(linesFor(rule, '@ApiProperty({ example: "x", description: "Owned by John Doe" })\n', "a.ts"), [1]);
+  assert.deepStrictEqual(linesFor(rule, '<p>Signed in as John Doe</p>\n', "page.html"), [1]);
+  assert.deepStrictEqual(linesFor(rule, 'const counterexample = "John Doe";\n', "a.ts"), [1]);
+  assert.deepStrictEqual(linesFor(rule, 'const opts = { example: ["a"], label: "John Doe" };\n', "a.ts"), [1]);
+  assert.deepStrictEqual(linesFor(rule, '@ApiProperty({ example: "It\'s John Doe" })\n', "a.ts"), []);
+  assert.deepStrictEqual(linesFor(rule, 'const spec = { "example": "Jane Doe" };\n', "spec.ts"), []);
+  assert.deepStrictEqual(linesFor(rule, '<p>For example: "John Doe" signed up today.</p>\n', "page.html"), [1]);
+});
+
 test("placeholder-content leaves Flutter, SwiftUI and Compose input hints alone (issue #1151)", () => {
   const rule = "placeholder-content";
   assert.deepStrictEqual(linesFor(rule, "TextField(\n  decoration: InputDecoration(hintText: 'John Doe'),\n)\n", "signup_form.dart"), []);
