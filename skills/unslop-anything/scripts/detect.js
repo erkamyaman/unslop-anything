@@ -1982,6 +1982,29 @@ function nestedSelector(rule) {
   return selectors.join(", ");
 }
 
+// Whether the import or export that ends at `at` brings in the Drawer itself, aliased, or the whole
+// module: `{ Drawer as SideDrawer }`, `* as DrawerLayout`, a default import. `{ DrawerGestureContext }` does not.
+function importsDrawer(code, at) {
+  let start = -1;
+  for(const k of matches(/(?<![\w$.])(?:import|export)(?![\w$])/, code.slice(0, at))) {
+    start = k.index + k[0].length;
+  }
+
+  if(start < 0) {
+    return true;
+  }
+
+  // only a leading `type` before the braces is a modifier, `import type, { x }` binds a default named type
+  const clause = code.slice(start, at).replace(/^\s*type(?=\s*\{)/, "");
+  const named = /\{([^{}]*)\}/.exec(clause);
+  const rest = clause.replace(/\{[^{}]*\}/, "").replace(/,/g, "").trim();
+  if(!named || rest) {
+    return true;
+  }
+
+  return named[1].split(",").some((spec) => /^\s*(?:type\s+)?(["']?)(?:Drawer|default)\1(?:\s+as\s+(?:[\p{ID_Continue}$]+|"[^"]*"|'[^']*'))?\s*$/u.test(spec));
+}
+
 // A border color, or a border shorthand with a visible style and width, on any side.
 function drawsBorder(css) {
   for(const m of matches(/(?<![\w$@-])border(?:-(?:top|right|bottom|left|(?:block|inline)(?:-(?:start|end))?))?(-color)?\s*:([^;]*)/i, css)) {
@@ -6118,6 +6141,12 @@ const rules = [
       const formField = /^(?:input|select|textarea|option|form|button|fieldset|output|meta|iframe|object|param|map|slot|details)$/i;
       for (const m of matches(re, code)) {
         if (/^(?:name|icon)=/.test(m[0]) && formField.test(ownerTagName(code, m.index) ?? "")) continue;
+        // only the Drawer is a drawer: import { DrawerGestureContext } from "react-native-drawer-layout"
+        // coordinates a gesture with one that is set up elsewhere
+        if(/react-native-drawer-layout/.test(m[0]) && !importsDrawer(code, m.index)) {
+          continue;
+        }
+
         return [m.index];
       }
       // #1422: react-icons names the hamburger per set, read only from a react-icons import

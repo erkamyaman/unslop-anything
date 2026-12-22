@@ -10430,6 +10430,20 @@ test("drawer-nav catches the Drawer from react-native-drawer-layout (issue #745)
   assert.deepStrictEqual(drawerLines('import { Drawer } from "vaul";\n<Drawer.Root><Drawer.Content /></Drawer.Root>\n'), []);
   assert.deepStrictEqual(drawerLines('import Drawer from "@mui/material/Drawer";\n<Drawer open={open} onClose={close} />\n'), []);
   assert.deepStrictEqual(drawerLines('import { Drawer } from "react-native-drawer-layout-extra";\n'), []);
+
+  // A file that only reads the drawer's gesture or progress works with a drawer set up elsewhere.
+  assert.deepStrictEqual(drawerLines("import {DrawerGestureContext} from 'react-native-drawer-layout'\n"), []);
+  assert.deepStrictEqual(drawerLines('import { useDrawerProgress, type DrawerProps } from "react-native-drawer-layout";\n'), []);
+  assert.deepStrictEqual(drawerLines('import { DrawerGestureContext, Drawer } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines('import DrawerLayout, { useDrawerProgress } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines('import { importantFlag, DrawerGestureContext } from "react-native-drawer-layout";\n'), []);
+  assert.deepStrictEqual(drawerLines('export { DrawerGestureContext } from "react-native-drawer-layout";\n'), []);
+  assert.deepStrictEqual(drawerLines('import { Drawer as TiroirÉ } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines('import { default as Layout } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines('import { "Drawer" as Layout } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines('export { Drawer as "side-drawer" } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines('import type, { useDrawerProgress } from "react-native-drawer-layout";\n'), [1]);
+  assert.deepStrictEqual(drawerLines('import type { DrawerProps } from "react-native-drawer-layout";\n'), []);
 });
 
 test("decorative-pulse does not read a percent sign after a loop class", () => {
