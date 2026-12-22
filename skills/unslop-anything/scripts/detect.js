@@ -10783,6 +10783,11 @@ function clipSnippet(text) {
 function scanSource(text, file, options = {}) {
   const stack = options.stack || stackForFile(file);
   if (!stack) return [];
+  // Tailwind's build writes this banner: every utility it emits is a definition, not a use
+  if(stack === "css" && /^\s*\/\*\s*!\s*tailwindcss v\d[\w.-]*\s*\|\s*MIT License/.test(text)) {
+    return [];
+  }
+
   let code = blankComments(blankTemplateComments(text, file), commentStack(file, stack), file);
   // Android's tools: attributes exist only in the layout preview; the build strips them and the
   // user never sees the value. Keep the offsets, blank the value (issue #1041).

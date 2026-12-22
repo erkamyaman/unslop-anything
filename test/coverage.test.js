@@ -63,6 +63,17 @@ test("files named .min.css are not scanned in a folder but are read when named d
   });
 });
 
+test("compiled Tailwind CSS is not scanned", () => {
+  const rules = (css) => scanSource(css, "globals.css").map((f) => f.rule);
+  const utilities = ".backdrop-blur-lg {\n  --tw-backdrop-blur: blur(16px);\n  backdrop-filter: blur(16px);\n}\n.transition-all {\n  transition: all .3s;\n}\n";
+  assert.deepStrictEqual(rules(`/*! tailwindcss v4.1.15 | MIT License | https://tailwindcss.com */\n${utilities}`), []);
+  assert.deepStrictEqual(rules(`/*\n! tailwindcss v3.4.1 | MIT License | https://tailwindcss.com\n*/\n${utilities}`), []);
+  // a source stylesheet that imports Tailwind or mentions it later is still read
+  assert.ok(rules(`@import "tailwindcss";\n${utilities}`).length > 0);
+  assert.ok(rules(`${utilities}/*! tailwindcss v4.1.15 | MIT License */\n`).length > 0);
+  assert.ok(rules(`/*! tailwindcss v4 migration notes */\n${utilities}`).length > 0);
+});
+
 test("test files and test folders are skipped unless --include-tests is given", () => {
   const files = {
     "src/App.ts": OOPS,
