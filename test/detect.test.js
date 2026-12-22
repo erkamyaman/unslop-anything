@@ -2388,6 +2388,22 @@ test("reduced-motion reads a motion variant in another string of the same cn() c
   assert.deepStrictEqual(motionLines('<div className={cn("animate-bounce")} /><p className={cn("motion-reduce:hidden")}>Scroll</p>\n'), [1]);
 });
 
+test("reduced-motion reads animation timing modifiers as part of the animation, not one of their own", () => {
+  const reduced = (src, file = "a.vue") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "reduced-motion").length;
+  assert.strictEqual(reduced('<span class="animate-spin animate-duration-[2.5s]" />\n'), 0);
+  assert.strictEqual(reduced('<span class="animate-spin animate-delay-100 animate-ease-in animate-fill-forwards" />\n'), 0);
+  assert.strictEqual(reduced('<span class="animate-spin animate-iteration-count-infinite" />\n'), 0);
+  // a real animation next to a modifier still reports, and so does a keyframe whose name only starts alike
+  assert.strictEqual(reduced('<span class="animate-shake-x animate-delay-100" />\n'), 1);
+  assert.strictEqual(reduced('<span class="animate-fill-up" />\n'), 1);
+  assert.strictEqual(reduced('<span class="animate-durationbar" />\n'), 1);
+  for(const name of ["duration-reveal", "duration-3d", "direction-normalize", "fill-forwards-in", "play-running-x"]) {
+    assert.strictEqual(reduced(`<span class="animate-${name}" />\n`), 1, name);
+  }
+
+  assert.strictEqual(reduced('<span class="animate-spin animate-direction-alternate-reverse animate-ease-in-out" />\n'), 0);
+});
+
 test("reduced-motion covers a CSS spinner written with animation-name (issue #625)", () => {
   const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   // Issue repro: the longhand names a spinner's keyframes and stays quiet; `none` does not claim them.

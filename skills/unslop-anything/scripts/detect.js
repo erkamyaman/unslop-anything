@@ -2324,6 +2324,10 @@ function animationShorthand(value) {
   });
 }
 
+// An animate- class that starts motion: not animate-spin (a loader), animate-none, or a timing
+// modifier from UnoCSS or tailwindcss-animated like animate-duration-[2.5s] or animate-delay-100.
+const STILL_ANIMATE = String.raw`(?!spin\b)(?!none\b)(?!(?:(?:duration|delay)-(?:\d+(?:\.\d+)?(?:m?s)?|none)|ease-(?:linear|in|out|in-out)|(?:count|iteration(?:-count)?)-(?:\d+|infinite)|fill-(?:none|forwards|backwards|both)|direction-(?:normal|reverse|alternate|alternate-reverse)|play-(?:running|paused)|(?:duration|delay|ease|count|iteration(?:-count)?)-\[[^\]\s]*\])(?![\w-]))`;
+
 // Selectors that look like loading UI, same test decorative-pulse uses (#383 / #580):
 // `.spinner`, `.loader`, `.loading-dots`, `.skeleton`, `.shimmer`. Every comma-separated
 // member must match; a mixed list (`.spinner, .card`) still counts as motion to report.
@@ -7507,7 +7511,7 @@ const rules = [
       // `animate-hero.svg`) stay quiet while real `animate-*` classes and variants still match.
       const calls = tailwindCallScopes(code);
       const callState = { next: 0 };
-      for (const m of matches(/["'`][^"'`\n]*(?<![\w/-])animate-(?:(?!spin\b)(?!none\b)[\w-]+(?![\w./-])|\[[^\s"'`\]]+\])[^"'`\n]*["'`]/, code)) {
+      for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*(?<![\w/-])animate-(?:${STILL_ANIMATE}[\w-]+(?![\w./-])|\[[^\s"'\`\]]+\])[^"'\`\n]*["'\`]`), code)) {
         const call = callHolding(calls, m.index, callState);
         if (call && call[2] === undefined) call[2] = /(?<![\w/-])motion-(?:safe|reduce):/.test(code.slice(call[0], call[1]));
         if (call ? call[2] : /(?<![\w/-])motion-(?:safe|reduce):/.test(m[0])) continue;
@@ -7518,7 +7522,7 @@ const rules = [
       // A Tailwind v3 sheet applies the animation from a class: @apply animate-bounce
       // has no motion-safe: or motion-reduce: variant on its line, and reads like the
       // same class in a className. A spinner and a skeleton keep their exemption.
-      const applyAnim = /(?<![\w/-])animate-(?:(?!spin\b)(?!none\b)[\w-]+(?![\w./-])|\[[^\s\]"'`]+\])/;
+      const applyAnim = new RegExp(String.raw`(?<![\w/-])animate-(?:${STILL_ANIMATE}[\w-]+(?![\w./-])|\[[^\s\]"'\`]+\])`);
       for (const m of applyDirectives(code, stack)) {
         if (!applyAnim.test(m[0])) continue;
         if (/(?<![\w/-])motion-(?:safe|reduce):/.test(m[0])) continue;
@@ -7528,7 +7532,7 @@ const rules = [
       }
 
       if(stack !== "css") {
-        for(const m of matches(/(?<=[\s<])(?:class:|\[class\.)animate-(?:(?!spin\b)(?!none\b)[\w-]+|\[[^\s"'`\]]+\])/, code)) {
+        for(const m of matches(new RegExp(String.raw`(?<=[\s<])(?:class:|\[class\.)animate-(?:${STILL_ANIMATE}[\w-]+|\[[^\s"'\`\]]+\])`), code)) {
           if(isSkeletonPulse(code, m, file)) continue;
 
           hits.push(m.index);
