@@ -1892,6 +1892,67 @@ function focusTarget(selector, keepStates = false) {
     .replace(/:(?:is|where)\(\s*\)/g, "");
 }
 
+// The selector of the CSS block that `at` sits in, read back to its opening brace past
+// child blocks and ${...}, or null when it cannot be read whole within the window.
+function enclosingSelector(code, at) {
+  const from = Math.max(0, at - 600);
+  // comments and quoted text keep their length but lose their braces and semicolons
+  const buf = code.slice(from, at).replace(/\/\*[\s\S]*?\*\/|"[^"\n]*"|'[^'\n]*'/g, (s) => "x".repeat(s.length));
+  const open = unmatchedOpen(buf);
+  // a backtick between the brace and the declaration means another literal, not the same block
+  if(open < 0 || buf.includes("`", open)) {
+    return null;
+  }
+
+  const head = buf.slice(0, open);
+  const start = Math.max(head.lastIndexOf("}"), head.lastIndexOf("{"), head.lastIndexOf(";"), head.lastIndexOf("`"));
+  // the selector list has to start inside the window, and not right after a ${...} that is part of it
+  if((start < 0 && from > 0) || closesInterpolation(code.slice(from, from + open), start)) {
+    return null;
+  }
+
+  return code.slice(from + start + 1, from + open).trim();
+}
+
+// Whether the "}" at `at` in text ends a ${...} interpolation, nested braces included.
+function closesInterpolation(text, at) {
+  if(text[at] !== "}") {
+    return false;
+  }
+
+  for(const m of matches(/\$\{/, text.slice(0, at))) {
+    const end = closeIndex(text, m.index + 1, true);
+    if(end < 0 || end === at + 1) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// The last "{" in text that no later "}" closes, or -1.
+function unmatchedOpen(text) {
+  let depth = 0;
+  for(let i = text.length - 1; i >= 0; i--) {
+    if(text[i] === "}") {
+      depth++;
+      continue;
+    }
+
+    if(text[i] !== "{") {
+      continue;
+    }
+
+    if(depth === 0) {
+      return i;
+    }
+
+    depth--;
+  }
+
+  return -1;
+}
+
 // Whether a stylesheet nests style rules (SCSS, Less, CSS nesting). Rules
 // inside @media, @supports and other at-rules do not count.
 function nestsRules(css) {
@@ -8265,6 +8326,7 @@ const rules = [
       const fileHasFocusVisible = /focus-visible/.test(code);
       // An image takes no focus, and ::-moz-focus-inner is Firefox's old inner border, not the outline.
       const unfocusable = (s) => /^(?!@)(?:[^]*[\s>+~])?img(?:[.#][\w-]+)*$|::-moz-focus-inner$/i.test(s);
+      const mentionsUnfocusable = /img|focus-inner/i.test(code);
       for (const at of removals) {
         const rule = ruleAt(at);
         if(rule?.parts.every(unfocusable)) {
@@ -8272,6 +8334,14 @@ const rules = [
         }
 
         if (!rule) {
+          // a <style>{`img { outline: none }`}</style> or lit css`` block is read by its selector too
+          // a JS style object (outline: "none", outlineWidth: 0) is read by its owner tag below
+          const cssSyntax = !/^[\w-]*\s*:\s*["'`]|^outline[A-Z]/.test(code.slice(at, at + 40));
+          const selector = mentionsUnfocusable && cssSyntax && enclosingSelector(code, at);
+          if(selector && splitCssValue(selector, ",").every((s) => unfocusable(s.trim()))) {
+            continue;
+          }
+
           const tag = ownerTag(code, at, true);
           if(tag && /^<img(?![\w.:-])/i.test(tag) && !/tabindex|contenteditable|\{\s*\.\.\./i.test(tag)) {
             continue;

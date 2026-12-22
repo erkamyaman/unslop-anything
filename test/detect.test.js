@@ -14604,6 +14604,9 @@ test("focus-removed leaves an image and ::-moz-focus-inner alone", () => {
     ["button::-moz-focus-inner { outline: 0; }\n"],
     ['<img alt="Logo" src="logo.png" style="border:0;outline:none;">\n', "email.html"],
     ['const Logo = () => <img alt="" src={logo} style={{ outline: "none" }} />;\n', "Logo.tsx"],
+    ['export const Head = () => <style>{`\n  img {\n    border: 0;\n    outline: none;\n  }\n`}</style>;\n', "EmailHead.tsx"],
+    ["static styles = css`\n  .card img.logo { outline: none; }\n`;\n", "logo-card.ts"],
+    ["static styles = css`\n  img {\n    border: ${b};\n    &:hover { opacity: 0.8; }\n    outline: none;\n  }\n`;\n", "logo-card.ts"],
   ]) {
     assert.strictEqual(flags(src, file), 0, src);
   }
@@ -14618,6 +14621,15 @@ test("focus-removed leaves an image and ::-moz-focus-inner alone", () => {
     ['const Zoom = (props) => <img alt="" {...props} style={{ outline: "none" }} />;\n', "Zoom.tsx"],
     ['<img alt="Zoom" tabindex="0" style="outline:none">\n', "a.html"],
     ['<a href="/"><img alt="Home" src="a.png"></a><a href="/x" style="outline:none">x</a>\n', "a.html"],
+    ["static styles = css`\n  video,\n  img {\n    outline: none;\n  }\n`;\n", "player.ts"],
+    ['export const Head = () => <style>{`\n  a {\n    outline: none;\n  }\n`}</style>;\n', "EmailHead.tsx"],
+    ["const styles = css`a { /* img { */ outline: none; }`;\n", "a.ts"],
+    ["const styles = css`button,\n" + " ".repeat(700) + "img { outline: none; }`;\n", "a.ts"],
+    ["const styles = css`button, [data-label=\";\"] img { outline: none; }`;\n", "a.ts"],
+    ['const B = () => <button style={{ content: `img {`, outline: "none" }}>x</button>;\n', "B.tsx"],
+    ["const B = () => <button style={{ content: `img {`, outline: 0 }}>x</button>;\n", "B.tsx"],
+    ["static styles = css`button, .${cls} img { outline: none; }`;\n", "a.ts"],
+    ["static styles = css`button, .${({ a: 'x' }).a} img { outline: none; }`;\n", "a.ts"],
   ]) {
     assert.strictEqual(flags(src, file), 1, src);
   }
