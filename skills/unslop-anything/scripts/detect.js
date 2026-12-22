@@ -8772,6 +8772,11 @@ const rules = [
         // `unleash.isEnabled(...)`, `{ unleash }`, `{ unleash: cfg }`.
         if (/^unleash(?:es|ed|ing)?$/i.test(m[0]) && /\b(?:const|let|var|new)\s+$/.test(before)) continue;
         if (/^all[- ]in[- ]one$/i.test(m[0]) && /^\s+(?:apps|tools|suites|platforms)\b/i.test(code.slice(m.index + m[0].length, m.index + m[0].length + 12))) continue;
+        // search keywords are never shown: keywords: "lightning fast zap", <meta name="keywords" content="...">
+        if(/(?<![\w$-])keywords["']?\s*[:=]\s*\{?\s*\[?(?:\s*(?:"[^"\n]*"|'[^'\n]*')\s*,)*\s*["'`][^"'`\n]*$|\bname\s*=\s*["']keywords["'][^<>]*\bcontent\s*=\s*["'][^"'\n]*$/i.test(back)) {
+          continue;
+        }
+
         // An object key or destructured name needs a brace or a key colon, so `Dream, unleash, create.` is copy.
         if (/^unleash(?:es|ed|ing)?$/.test(m[0]) && (/^\.[A-Za-z_$]/.test(after) || (/\{[^{}]*$/.test(before) && /[{,]\s*$/.test(before) && /^\s*[:,}]/.test(after)))) continue;
         // A phrase without a space that sits inside a URL slug, a file path, a class

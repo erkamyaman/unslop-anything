@@ -13994,6 +13994,20 @@ test("buzzword-copy flags blazing fast and lightning-fast (issue #848)", () => {
   assert.deepStrictEqual(lines('<div className="lightning-fast-banner" />\n'), []);
 });
 
+test("buzzword-copy leaves search keywords alone, they are never shown", () => {
+  const lines = (src, file = "IconLibrary.tsx") => scanSource(src, file, { kind: "web" })
+    .filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  assert.deepStrictEqual(lines('const icons = {\n  lightning: { component: Icon, keywords: "lightning fast zap" },\n};\n'), []);
+  assert.deepStrictEqual(lines("const tags = { keywords: ['sync', 'seamless'] };\n"), []);
+  assert.deepStrictEqual(lines('const icon = {\n  keywords: [\n    "zap",\n    "lightning fast",\n  ],\n};\n'), []);
+  assert.deepStrictEqual(lines('<Command.Item keywords={["seamless", "sync"]}>Sync</Command.Item>\n'), []);
+  assert.deepStrictEqual(lines('<meta name="keywords" content="seamless scheduling, calendar" />\n', "index.html"), []);
+  // The description next to it is shown, and a name that only ends in keywords is not the key.
+  assert.deepStrictEqual(lines('<meta name="description" content="Seamless scheduling for teams" />\n', "index.html"), [1]);
+  assert.deepStrictEqual(lines('const copy = { keywordsTitle: "Seamless search" };\n'), [1]);
+  assert.deepStrictEqual(lines('const item = { keywords: "sync", label: "Seamless sync" };\n'), [1]);
+});
+
 test("sparkle-icon catches Phosphor Vue PhSparkle and web font ph-sparkle (issue #664)", () => {
   const lines = (src, file) => scanSource(src, file, { kind: "web" })
     .filter((f) => f.rule === "sparkle-icon").map((f) => f.line);
