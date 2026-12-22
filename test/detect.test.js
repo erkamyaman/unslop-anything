@@ -5592,6 +5592,20 @@ test("unverified-claim skips rating inputs and star templates, flags more rating
   assert.deepStrictEqual(rulesFor("const STARS = \"★★★★★\";\n<p>{STARS.slice(0, 3)}</p>\n"), ["unverified-claim"]);
 });
 
+test("unverified-claim skips star labels of rating filter options", () => {
+  const rulesFor = (src) => scanSource(src, "a.svelte").map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<script>\n  const options = [\n    { value: 5, label: '★★★★★' },\n    { value: 4, label: '★★★★' },\n  ];\n</script>\n"), []);
+  assert.deepStrictEqual(rulesFor('<script>\n  const options = [{ label: "★★★★★", rating: 5 }];\n</script>\n'), []);
+  // a count that does not match, extra copy, or no value still reads as a claim
+  assert.deepStrictEqual(rulesFor("<script>\n  const options = [{ value: 3, label: '★★★★★' }];\n</script>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<script>\n  const quote = { value: 5, label: 'Loved it ★★★★★' };\n</script>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<script>\n  const quote = { name: 'Ana', label: '★★★★★' };\n</script>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<script>\n  const quote = { value: 5, label: '★★★★★ Loved it' };\n</script>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<script>\n  const quote = { rating: 5, review: '★★★★★' };\n</script>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<script>\n  const quote = { label: '★★★★★', value: 5 - 1 };\n</script>\n"), ["unverified-claim"]);
+  assert.deepStrictEqual(rulesFor("<script>\n  const options = [{ value: 3, label: '★★★★★', rating: 5 }];\n</script>\n"), []);
+});
+
 test("unverified-claim flags more audience nouns and × in speed claims (issue #498)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // The issue's repro: the same invented social proof with other nouns.

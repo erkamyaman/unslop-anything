@@ -1613,6 +1613,23 @@ function insideRatingInput(entry) {
   return inside;
 }
 
+// A star label paired with a value of the same count is an option of a rating filter or
+// picker, not a claim: { value: 5, label: "★★★★★" } or { label: "★★★★", rating: 4 }.
+function isStarOption(code, start, run) {
+  const count = (run.match(/[★⭐]/g) || []).length;
+  const end = start + run.length;
+  const quote = code[start - 1];
+  if(!/["'`]/.test(quote ?? "") || code[end] !== quote) {
+    return false;
+  }
+
+  const label = /(?<![\w$])(?:label|title|text|name)\s*:\s*["'`]$/.test(code.slice(Math.max(0, start - 20), start));
+  const before = /(?<![\w$])(?:value|rating|stars)\s*:\s*(\d+)\s*,\s*(?:label|title|text|name)\s*:\s*["'`]$/.exec(code.slice(Math.max(0, start - 60), start));
+  const after = /^["'`]\s*,\s*(?:value|rating|stars)\s*:\s*(\d+)\s*[,}]/.exec(code.slice(end, end + 60));
+
+  return label && [before?.[1], after?.[1]].some((value) => value !== undefined && +value === count);
+}
+
 // True when an opening tag's own attributes mark it as a rating input
 // control: a handler that sets the rating, or a "rate this" label. A
 // class like "rating-stars" on a display element is deliberately not
@@ -7931,6 +7948,10 @@ const rules = [
       for (const m of matches(re, code)) {
         // A count that follows "up to" is a plan limit, not a claim (#716).
         if (/^[\d,.]+\s*(?:[kKmM]\+?|\+)\s/.test(m[0]) && /\bup\s+to\s*$/i.test(code.slice(Math.max(0, m.index - 12), m.index))) continue;
+        if(/^[★⭐]/.test(m[0]) && isStarOption(code, m.index, m[0])) {
+          continue;
+        }
+
         // Only the star branch has carve-outs; the numeric claims always count.
         if (/^[★⭐]/.test(m[0])) {
           if (!enclosingTags) {
