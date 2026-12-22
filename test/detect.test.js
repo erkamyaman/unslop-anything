@@ -7619,9 +7619,26 @@ test("heavy-weight leaves a font face written as a CSS-in-JS object alone", () =
   assert.deepStrictEqual(lines(`${ve}fontFace({ src: \`url(\${base}/inter-black.woff2)\`, fontWeight: 900 });\n`, "fonts.css.ts"), []);
   // A local function of the same name is not a font face, so its weight still reports (review).
   assert.deepStrictEqual(lines("const fontFace = (style) => <h1 style={style}>Title</h1>;\nfontFace({ fontWeight: 900 });\n", "Title.tsx"), [2]);
+  // So does a parameter of that name that shadows the import (review).
+  assert.deepStrictEqual(lines(`${ve}function Title(fontFace) {\n  return fontFace({ fontWeight: 900 });\n}\n`, "Title.tsx"), [3]);
+  // A regex literal's escaped parenthesis does not end the face early (review).
+  assert.deepStrictEqual(lines(`${ve}fontFace({\n  src: "url(/a.woff2)".replace(/\\)$/, "?v=1)"),\n  fontWeight: 900,\n});\n`, "fonts.css.ts"), []);
+  // An opener written inside a string is text, so it does not hide a later weight (review).
+  assert.deepStrictEqual(lines(`${ve}const hint = "fontFace(";\nconst title = style({ fontWeight: 900 });\n`, "title.css.ts"), [3]);
+  assert.deepStrictEqual(lines(`const hint = '"@font-face": {';\nconst title = { fontWeight: 900 };\n`, "Title.tsx"), [2]);
   // A 900 weight on an element is still a choice of weight, next to a face or not.
   assert.deepStrictEqual(lines(`${global}<h1 style={{ fontWeight: 900 }}>Hi</h1>\n`, "Fonts.tsx"), [10]);
   assert.deepStrictEqual(lines('const title = style({ fontWeight: 900 });\n', "title.css.ts"), [1]);
+});
+
+test("heavy-weight stays fast on many unclosed CSS-in-JS font faces", () => {
+  // Each unclosed opener used to scan to the end of the file again (review).
+  const ve = 'import { fontFace } from "@vanilla-extract/css";\n';
+  for (const src of [ve + "fontFace(".repeat(15000), '"@font-face": {'.repeat(10000)]) {
+    const started = Date.now();
+    scanSource(src, "fonts.css.ts", { kind: "web" });
+    assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  }
 });
 
 test("heavy-weight does not read a percent sign after font-black", () => {

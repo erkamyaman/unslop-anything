@@ -2717,16 +2717,15 @@ function insideSupportsCondition(code, index) {
 // A weight in @font-face says which font file to load, not a choice of weight. CSS-in-JS writes
 // the same face as an object, { "@font-face": { fontWeight: 900 } } (or a list of them), or
 // through vanilla-extract's fontFace() and globalFontFace(), read only when the file imports them
-// from @vanilla-extract/css (under any local name). Each face is blanked to spaces, so offsets
-// stay the same; its end is found past quoted values and template interpolations.
+// from @vanilla-extract/css (under any local name) and no parameter or local of that name shadows
+// the import at the call. Each face is blanked to spaces, so offsets stay the same; its end is
+// found past quoted values, template interpolations and regex literals.
 function blankFontFaces(code) {
   const spans = [];
   for (const m of matches(/@font-face\s*\{(?:[$#]\{[^{}]*\}|[^{}])*\}/i, code)) spans.push([m.index, m.index + m[0].length]);
-  const close = (open) => {
-    const end = closeIndex(code, open);
-    return end < 0 ? code.length : end;
-  };
-  for (const m of matches(/(["'`])@font-face\1\s*:\s*[{[]/, code)) spans.push([m.index, close(m.index + m[0].length - 1)]);
+  // [where the face starts, its opening bracket]
+  const openers = [];
+  for (const m of matches(/(["'`])@font-face\1\s*:\s*[{[]/, code)) openers.push([m.index, m.index + m[0].length - 1]);
   const helpers = new Set();
   for (const m of matches(/\bimport\s*\{([^{}]*)\}\s*from\s*["']@vanilla-extract\/css["']/, code)) {
     for (const spec of m[1].split(",")) {
@@ -2734,9 +2733,33 @@ function blankFontFaces(code) {
       if (names) helpers.add(names[2] ?? names[1]);
     }
   }
-  if (helpers.size) {
-    const call = new RegExp(`(?<![\\w$.])(?:${[...helpers].map((h) => h.replace(/\$/g, "\\$")).join("|")})\\s*\\(`);
-    for (const m of matches(call, code)) spans.push([m.index, close(m.index + m[0].length - 1)]);
+  for (const helper of helpers) {
+    const id = helper.replace(/\$/g, "\\$");
+    const call = new RegExp(`(?<![\\w$.])${id}\\s*\\(`);
+    for (const m of matches(call, bindingRegion(code, id))) openers.push([m.index, m.index + m[0].length - 1]);
+  }
+  if (openers.length) {
+    openers.sort((a, b) => a[0] - b[0]);
+    // An opener written inside a string ("fontFace(" as text) is not a face. A quoted "@font-face"
+    // key starts at its own quote, so it is not inside one.
+    const literals = stringLiterals(code, "js", { skipJsRegex: true })
+      .map((literal) => [literal.start, literal.from + literal.contents.length])
+      .sort((a, b) => a[0] - b[0]);
+    let next = 0;
+    let skippedUntil = 0;
+    let spent = 0;
+    for (const [start, open] of openers) {
+      // A face inside one already blanked is blanked with it, so it is not scanned again.
+      if (start < skippedUntil) continue;
+      while (next < literals.length && literals[next][1] <= start) next++;
+      if (next < literals.length && literals[next][0] < start) continue;
+      const end = closeIndex(code, open, true);
+      const to = end < 0 ? code.length : end;
+      spent += to - open;
+      if (spent > SCAN_BUDGET) break;
+      spans.push([start, to]);
+      skippedUntil = to;
+    }
   }
   const chars = code.split("");
   for (const [from, to] of spans) chars.fill(" ", from, to);
