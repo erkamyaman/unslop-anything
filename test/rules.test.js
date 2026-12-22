@@ -13,10 +13,10 @@ const linesFor = (rule, src, file) => scanSource(src, file).filter((f) => f.rule
 
 test("slop-gradient skips brand asset files, not files whose name merely contains icon, logo or brand", () => {
   const src = 'const a = <LinearGradient colors={["#7c3aed", "#ec4899"]} />;\n';
-  for (const file of ["LogoutScreen.tsx", "IconButton.tsx", "BrandedHero.tsx", "src/LoginScreen.tsx", "src/Iconography.tsx", "src/IconSet.tsx"]) {
+  for (const file of ["LogoutScreen.tsx", "IconButton.tsx", "BrandedHero.tsx", "src/LoginScreen.tsx", "src/Iconography.tsx", "src/IconSet.tsx", "src/icon-picker/Hero.tsx", "src/brand/Hero.tsx", "src/iconsets/Hero.tsx", "src/icon/Hero.tsx", "src/logo/Hero.tsx"]) {
     assert.deepStrictEqual(linesFor("slop-gradient", src, file), [1], file);
   }
-  for (const file of ["AppIcon.tsx", "src/BrandLogo.tsx", "Logo.tsx", "icon.tsx", "src/brand.js", "app-icon.js", "brand_logo.jsx", "ios/Icons.tsx", "Logos.tsx"]) {
+  for (const file of ["AppIcon.tsx", "src/BrandLogo.tsx", "Logo.tsx", "icon.tsx", "src/brand.js", "app-icon.js", "brand_logo.jsx", "ios/Icons.tsx", "Logos.tsx", "src/icons/Zitadel/components/Color.tsx", "assets/logos/Acme.tsx", "src/Icons/Github.tsx"]) {
     assert.deepStrictEqual(linesFor("slop-gradient", src, file), [], file);
   }
 });

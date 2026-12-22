@@ -297,6 +297,15 @@ function isSaturated(hex) {
 // and Flutter accent swatches (Colors.purpleAccent, ...).
 const SLOP_COLOR_NAME = /(?:\.|Colors\.|Color\.|\b)(?:system)?(purple|deepPurple|indigo|violet|pink|magenta|fuchsia|rebeccapurple|mediumpurple|blueviolet|darkviolet|darkorchid|mediumorchid|hotpink|deeppink|mediumvioletred)(?:Accent)?\b/i;
 
+// A brand asset: a file named for an icon, logo or brand (AppIcon.tsx, brand_logo.jsx), or any
+// file inside an icons or logos folder (src/icons/Zitadel/components/Color.tsx).
+function isBrandAsset(file) {
+  const stem = path.basename(file).replace(/\.[^.]+$/, "");
+  const lastWord = stem.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z\d]+/).filter(Boolean).pop();
+
+  return /^(?:icons?|logos?|brands?)$/i.test(lastWord || "") || /(?:^|[\\/])(?:icons|logos)(?:[\\/]|$)/i.test(path.dirname(file));
+}
+
 // Issue #1665: walk back over just the gap, keeping one character before url( for the word boundary.
 function followsUrlOpen(text, i) {
   while (i > 0 && /\s/.test(text[i - 1])) i--;
@@ -4242,9 +4251,10 @@ const rules = [
     message: "Purple, indigo, or pink gradient: the default AI palette.",
     fix: "Use a flat surface from the theme. Keep a gradient only if it comes from the brand (logo, icon) and record that as a Keep line under Brand in .unslop-anything/chart.md.",
     find({ code, stack, file }) {
-      const stem = path.basename(file).replace(/\.[^.]+$/, "");
-      const lastWord = stem.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z\d]+/).filter(Boolean).pop();
-      if (/^(?:icons?|logos?|brands?)$/i.test(lastWord || "")) return [];
+      if(isBrandAsset(file)) {
+        return [];
+      }
+
       const hits = [];
       let spent = 0;
       // .angularGradient and .conicGradient are the SwiftUI shape style forms (#718).
@@ -4493,9 +4503,10 @@ const rules = [
     message: "The accent is Tailwind's indigo or violet, the default color of generated pages (first use in this file).",
     fix: "Pick the product's own accent. If that indigo really is the brand, record it as a Keep line under Brand in .unslop-anything/chart.md.",
     find({ code, stack, file }) {
-      const stem = path.basename(file).replace(/\.[^.]+$/, "");
-      const lastWord = stem.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[^A-Za-z\d]+/).filter(Boolean).pop();
-      if (/^(?:icons?|logos?|brands?)$/i.test(lastWord || "")) return [];
+      if(isBrandAsset(file)) {
+        return [];
+      }
+
       if (rules.find((r) => r.id === "template-theme").find({ code, stack, file }).length) return [];
       const twCssAccent = /^(?:var\(\s*--color-(?:indigo|violet|purple)-[5-7]00\s*(?:,[^()]*)?\)|theme\(\s*["']?(?:colors\.(?:indigo|violet|purple)\.[5-7]00|--color-(?:indigo|violet|purple)-[5-7]00)["']?\s*\))$/i;
       const accent = (value) => {
