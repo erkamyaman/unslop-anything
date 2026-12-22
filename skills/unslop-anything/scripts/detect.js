@@ -1355,6 +1355,11 @@ function isOwnTagAttribute(text, from, index) {
   return ownTagAttributeScanner(text, from)(index);
 }
 
+// a tag written in a sentence: "pictures go inside the content as <img src="..."> where they appear"
+function proseExample(code, start, end) {
+  return end !== -1 && /[a-z]{2,} \(?$/i.test(code.slice(Math.max(0, start - 40), start)) && /^>\)? [a-z]/i.test(code.slice(end, end + 4));
+}
+
 // isOwnTagAttribute for one tag and rising indexes: each call carries on from
 // where the last one stopped, so the tag is read once however many are asked.
 // Chakra UI's <Avatar name="..." src="..."> renders name as its image's alt (issue #1147).
@@ -8342,6 +8347,11 @@ const rules = [
       for (const m of matches(/<(?:img|enhanced:img|Image|Picture|NuxtImg|NuxtPicture|nuxt-img|nuxt-picture|v-img|VImg|b-img|b-img-lazy|BImg|ion-img|IonImg|q-img|QImg|el-image|ElImage|StaticImage|GatsbyImage|p-image|n-image|NImage|a-image|AImage|t-image|TImage|van-image|VanImage|amp-img|AmpImg|AvatarImage|AvatarPrimitive\.Image|Avatar\.Image|Avatar|CardMedia|CldImage|LazyLoadImage|input)(?=[\s/>])/, code)) {        if (budget.spent > SCAN_BUDGET) break;
         const end = budgetedTagEnd(code, m.index, budget);
         const tag = code.slice(m.index, end === -1 ? undefined : end);
+        // <img> or <img src="..."> between words names the tag; it is an example, not a picture
+        if(/^<img(?:\s+src\s*=\s*(\\?["'])(?:\.\.\.|…)\1)?\s*$/.test(tag) && proseExample(code, m.index, end)) {
+          continue;
+        }
+
         // React Native takes the picture in source= and its label in accessibilityLabel.
         // #1420: expo-image's Image takes the same source and accessibilityLabel
         const rnFile = /\breact-native\b|\bStyleSheet\.create\b|\bfrom\s+["']expo-image["']/.test(code);

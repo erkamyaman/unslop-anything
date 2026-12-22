@@ -3812,6 +3812,19 @@ test("img-no-alt flags alt={undefined} on <img> and next/image <Image> (issue #9
   assert.deepStrictEqual(scanSource('<img src="/g.png" alt={undefined} />\n', "Hero.astro", { kind: "web" }).map((f) => f.rule), ["img-no-alt"]);
 });
 
+test("img-no-alt leaves an <img> named as an example in a sentence alone", () => {
+  const lines = (src, file = "rules.ts") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "img-no-alt").map((f) => f.line);
+  assert.deepStrictEqual(lines(String.raw`const rule = "pictures go inside the content as <img src=\"...\"> where they should appear";` + "\n"), []);
+  assert.deepStrictEqual(lines("const rule = 'pictures go inside the content as <img src=\"...\"> where they should appear';\n"), []);
+  assert.deepStrictEqual(lines("const help = `use it as the src of an <img> in the content`;\n"), []);
+  assert.deepStrictEqual(lines('<p><img src="logo.png" /></p>\n', "index.html"), [1]);
+  assert.deepStrictEqual(lines('<img src="..." class="logo" />\n', "index.html"), [1]);
+  assert.deepStrictEqual(lines("const html = `<img src=\"${logo}\" width=\"60\" />`;\n"), [1]);
+  assert.deepStrictEqual(lines("const img = $('<img>').attr('src', url);\n"), [1]);
+  assert.deepStrictEqual(lines("document.body.innerHTML = `<img>`;\n"), [1]);
+  assert.deepStrictEqual(lines("el.innerHTML = 'see <img />';\n"), [1]);
+});
+
 test("img-no-alt flags MUI <CardMedia component=\"img\"> without alt (issue #714)", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx").map((f) => f.rule);
   // Flagged: component="img" renders a plain <img>, on one line, across lines, or as {"img"}.
