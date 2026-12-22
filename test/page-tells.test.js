@@ -35,6 +35,16 @@ test("hover-no-focus flags a control styled on hover in a file with no focus sty
   assert.deepStrictEqual(linesFor("hover-no-focus", 'const css = ".btn:hover { color: red }";\n', "a.tsx"), []);
 });
 
+test("hover-no-focus counts a data-highlighted or data-focus-visible style as focus", () => {
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".menu-item {\n  &[data-highlighted],\n  &:hover {\n    background: #eee;\n  }\n}\n", "a.scss"), []);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { background: #222; }\n.btn[data-focus-visible] { outline: 2px solid; }\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".menu-item {\n  &:hover {\n    background: #eee;\n  }\n}\n", "a.scss"), [2]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { background: #222; }\n.btn[data-highlighted-row] { color: red; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { background: #222; }\n.item:not([data-highlighted]) { opacity: 0.8; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", '.btn:hover { background: #222; }\n.item[data-highlighted="false"] { opacity: 0.8; }\n', "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", '.btn:hover { background: #222; }\n.btn[data-state="open"] { color: red; }\n', "a.css"), [1]);
+});
+
 test("hover-no-focus counts opacity and background-image on a control (issue #1201)", () => {
   assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { opacity: 0.8; }\n", "buttons.css"), [1]);
   assert.deepStrictEqual(linesFor("hover-no-focus", ".btn:hover { background-image: linear-gradient(#4f46e5, #4338ca); }\n", "buttons.css"), [1]);

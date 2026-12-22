@@ -9267,7 +9267,9 @@ const rules = [
     fix: "Give every control you style on :hover a :focus-visible style in the palette, shown at once. If a shared stylesheet already draws focus for these controls, add hover-no-focus to ignoreRules.",
     find({ code, stack }) {
       const sheets = stylesheets(code, stack);
-      if (!sheets.length || sheets.some((s) => /:focus(?:-visible|-within)?(?![\w-])/.test(s.text))) return [];
+      // Radix and Base UI set data-highlighted on the item the arrow keys move to, and React Aria
+      // sets data-focus-visible, so styling either one styles keyboard focus
+      if (!sheets.length || sheets.some((s) => /:focus(?:-visible|-within)?(?![\w-])|(?<!:not\(\s*)\[data-(?:highlighted|focus-visible)(?![\w-])(?!\s*=\s*["']?false)/.test(s.text))) return [];
       // "tab" counts only as its own word, so table and stable stay quiet; camelCase is split below (issue #1029).
       const control = /(?:^|[\s>+~,(])(?:a|button|input|select|textarea|summary)(?![\w-])|\[role\s*=\s*["']?(?:button|link|tab|menuitem)|\.[\w-]*(?:btn|button|link|nav|menu|cta)[\w-]*/i;
       const tabClass = /\.[\w-]*(?<![a-z])(?:tabs?|tablist|tabbar)(?![a-z])/i;
