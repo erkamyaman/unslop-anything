@@ -7382,6 +7382,11 @@ const rules = [
         for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*(?<![\w-])animate-(?:(?:pulse|ping|bounce)(?![\w%-])|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
           calls ??= tailwindCallScopes(code);
           if (isSkeletonPulse(code, m, file, callHolding(calls, m.index, callState))) continue;
+          // removing or looking up the class starts no loop: el.classList.remove("animate-pulse")
+          if(/(?:\.classList\.(?:remove|contains)|\.(?:removeClass|hasClass|querySelector(?:All)?|closest|matches))\(\s*(?:(?:"[^"\n]*"|'[^'\n]*')\s*,\s*){0,8}(?:['"`][^'"`\n]*)?$/.test(code.slice(Math.max(0, m.index - 300), m.index))) {
+            continue;
+          }
+
           hits.push(m.index);
         }
 

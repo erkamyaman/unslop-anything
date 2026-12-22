@@ -1832,6 +1832,21 @@ test("decorative-pulse checks neutral skeleton bg- classes at token boundaries",
   );
 });
 
+test("decorative-pulse leaves a class being removed or looked up alone", () => {
+  const src = [
+    "mark.classList.add('animate-pulse');",
+    "setTimeout(() => mark.classList.remove('animate-pulse'), 1500);",
+    'el.classList.remove("ring-2", "animate-ping");',
+    "if (el.classList.contains('animate-bounce')) stop();",
+    "$(row).removeClass('animate-pulse');",
+    "document.querySelectorAll('.animate-pulse').forEach(stop);",
+    "document.querySelector('[class~=\"animate-pulse\"]');",
+    "el.classList.toggle('animate-pulse');",
+    "",
+  ].join("\n");
+  assert.deepStrictEqual(linesFor("decorative-pulse", src, "highlight.ts"), [1, 8]);
+});
+
 test("accent-word checks sr-only and clip/italic exemption classes at token boundaries", () => {
   assert.deepStrictEqual(
     linesFor("accent-word", '<h1>Ship <span className="not-sr-only text-indigo-600">faster</span> today</h1>', "Hero.tsx"),
