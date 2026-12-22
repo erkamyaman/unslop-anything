@@ -1762,6 +1762,21 @@ test("status-dot checks vendor badge dot classes at token boundaries", () => {
   );
 });
 
+test("icon-tile reads only the tint a box has at rest", () => {
+  const tile = (cls) => linesFor("icon-tile", `<span className="${cls}"><Icon /></span>\n`, "Row.tsx");
+  assert.deepStrictEqual(tile("flex h-8 w-8 cursor-grab items-center justify-center rounded-md hover:bg-foreground/5"), []);
+  assert.deepStrictEqual(tile("flex size-14 items-center justify-center rounded-full bg-primary text-light hover:bg-primary/90"), []);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg group-hover:bg-blue-50 focus-visible:bg-blue-50"), []);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg group-hover/item:bg-blue-50"), []);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg [&:hover]:bg-blue-50"), []);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg [@media(hover:hover)]:bg-blue-50"), [1]);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg [&:is(:hover,.selected)]:bg-blue-50"), [1]);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg not-hover:bg-blue-50"), [1]);
+  assert.deepStrictEqual(linesFor("icon-tile", '<span className={cn("flex size-10 items-center justify-center rounded-lg bg-blue-50","hover:bg-blue-100")} />\n', "Row.tsx"), [1]);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg bg-blue-50 hover:bg-blue-100"), [1]);
+  assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg dark:bg-blue-500/10"), [1]);
+});
+
 test("icon-tile ignores min-w/max-w/min-h/max-h utilities", () => {
   for (const cls of ["min-w-10", "max-w-10", "min-h-10", "max-h-12"]) {
     assert.deepStrictEqual(

@@ -2030,6 +2030,26 @@ function drawsFocusIndicator(body, mixins) {
   return false;
 }
 
+// A variant that only applies on interaction: hover:, group-hover/item:, focus-visible:, [&:hover]:
+// Any other arbitrary selector and a negated not-hover: still apply at rest.
+function isInteractionVariant(variant) {
+  if(/(?:^|-)not-/.test(variant)) {
+    return false;
+  }
+
+  return /^(?:\[&:|(?:[\w-]*-)?)(?:hover|focus(?:-visible|-within)?|active)(?:\]|\/[\w-]+)?:$/.test(variant);
+}
+
+// The classes of a list that apply at rest, without the ones behind an interaction variant.
+function restingClasses(classes) {
+  const ret = classes.split(/[\s"'`,]+/).filter((cls) => {
+    const variants = cls.match(/\[[^\][]*\]:|(?<![\w\/-])[\w\/-]+:/g) ?? [];
+    return !variants.some(isInteractionVariant);
+  });
+
+  return ret.join(" ");
+}
+
 function splitCssValue(value, separator) {
   const parts = [];
   let start = 0;
@@ -6920,9 +6940,11 @@ const rules = [
         // The scale names the tint and the size, so the same square written with
         // arbitrary values is the same tile: size-[40px] is what size-10 draws,
         // and bg-[#6366f1]/10 is the faint wash the /5../20 stops describe.
+        // a tint behind hover: or focus: only shows on interaction: hover:bg-foreground/5
+        const atRest = restingClasses(c);
         const tinted =
-          /(?<![\w-])(?:tw-)?bg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)(?![\w-])/.test(c) ||
-          /(?<![\w-])bg-\[[^\]\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(c);
+          /(?<![\w-])(?:tw-)?bg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/\d+|accent)(?![\w-])/.test(atRest) ||
+          /(?<![\w-])bg-\[[^\]\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(atRest);
         if (!tinted) return false;
         // 32-56px is the size-8..size-14 band, as the native branches read 28-56.
         const sized =
