@@ -44,6 +44,14 @@ test("hover-no-focus counts opacity and background-image on a control (issue #12
   assert.deepStrictEqual(linesFor("hover-no-focus", ".card:hover { opacity: 0.8; }\n", "buttons.css"), []);
 });
 
+test("hover-no-focus leaves a scrollbar's hover alone", () => {
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".side-nav-body::-webkit-scrollbar-thumb:hover {\n  background-color: #ccc;\n}\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".nav-list::-webkit-scrollbar:hover { background: #eee; }\n", "a.css"), []);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".nav::-webkit-scrollbar-thumb:hover,\n.nav a:hover {\n  color: #222;\n}\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".nav-link:hover { color: #222; }\n", "a.css"), [1]);
+  assert.deepStrictEqual(linesFor("hover-no-focus", ".menu-link:hover .scroller::-webkit-scrollbar-thumb { background: red; }\n", "a.css"), [1]);
+});
+
 test("hover-no-focus reads tab as a whole word in a class name (issue #1029)", () => {
   const hover = (sel) => linesFor("hover-no-focus", `${sel}:hover { color: #222; }
 `, "a.css");

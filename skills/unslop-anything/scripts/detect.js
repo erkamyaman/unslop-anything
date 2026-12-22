@@ -9283,6 +9283,11 @@ const rules = [
           // A nested `&:hover` is read with its parent selector, so
           // `.btn { &:hover { ... } }` names the control (issue #1150).
           const selector = nestedSelector(rule);
+          // a scrollbar's own parts take no focus: .list::-webkit-scrollbar-thumb:hover
+          if(selector.split(",").every((part) => !/:hover(?![\w-])/.test(part.replace(/::-webkit-scrollbar[\w-]*:hover(?![\w-])/gi, "")))) {
+            continue;
+          }
+
           if (!/:hover(?![\w-])/.test(selector) || !(control.test(selector) || tabClass.test(words(selector)))) continue;
           // opacity and background-image are common control hovers too (issue #1201).
           if (!/(?:^|[;\s])(?:color|background(?:-color|-image)?|opacity|border(?:-[a-z-]+)?|text-decoration(?:-[a-z-]+)?|box-shadow|outline(?:-[a-z-]+)?|fill|stroke|filter)\s*:/.test(sheet.text.slice(rule.start, rule.end))) continue;
