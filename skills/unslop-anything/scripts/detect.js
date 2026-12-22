@@ -1194,6 +1194,23 @@ function onlyStopsEvent(tag, from, count) {
   return stops === count;
 }
 
+const INTERACTIVE_ROLE = "(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\\w-])";
+
+// A role set only when the element is clickable: role={clickable ? "button" : undefined}, either arm.
+// Each arm has to be a whole value, so a role compared in the condition does not count.
+function conditionalRole(attrs) {
+  const value = /(?<![\w-])role\s*=\s*(?:\{([^{}]*)\}|"([^"]*)"|'([^']*)')/.exec(attrs);
+  const arms = value && /^\s*(?:[^?]|\?\.)+\?\s*([^:?]+?)\s*:\s*([^:?]+?)\s*$/.exec(value[1] ?? value[2] ?? value[3]);
+  if(!arms) {
+    return false;
+  }
+
+  const role = new RegExp(`^(["'\`])${INTERACTIVE_ROLE}\\1$`, "i");
+  const other = /^(?:undefined|null|(["'`])[\w-]*\1)$/;
+
+  return (role.test(arms[1]) && other.test(arms[2])) || (other.test(arms[1]) && role.test(arms[2]));
+}
+
 // An empty element marked aria-hidden is a modal backdrop: the dialog closes with Escape
 // and its own button, so the click is not the only way in (issue #1363).
 function isEmptyBackdrop(code, name, end, own) {
@@ -8088,7 +8105,7 @@ const rules = [
           },
         );
         if(
-          /(?<![\w-])role\s*=\s*["'{`]*\s*(?:button|link|checkbox|menuitem(?:checkbox|radio)?|option|radio|switch|tab|textbox|combobox|gridcell|searchbox|slider|spinbutton|treeitem|listbox|menu|menubar|tablist|radiogroup|tree|treegrid|grid)(?![\w-])/i.test(own) &&
+          (new RegExp(`(?<![\\w-])role\\s*=\\s*["'{\`]*\\s*${INTERACTIVE_ROLE}`, "i").test(own) || conditionalRole(own)) &&
           /(?:^|[\s{:[])(?:attr\.)?tab[iI]ndex\]?\s*=/.test(names)
         ) {
           continue;

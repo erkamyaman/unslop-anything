@@ -4215,6 +4215,20 @@ test("clickable-div counts composite widget roles like listbox and menu as inter
   }
 });
 
+test("clickable-div accepts an interactive role set only when the element is clickable", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "clickable-div").map((f) => f.line);
+  assert.deepStrictEqual(lines('<div role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined} onClick={onClick} onKeyDown={onKey}>Open</div>\n', "Card.tsx"), []);
+  assert.deepStrictEqual(lines(`<template>\n  <div :role="clickable ? 'link' : undefined" :tabindex="clickable ? 0 : undefined" @click="open">Open</div>\n</template>\n`, "Card.vue"), []);
+  assert.deepStrictEqual(lines("<header role={onToggle ? 'button' : undefined} tabindex={onToggle ? 0 : undefined} on:click={toggle}>Open</header>\n", "Column.svelte"), []);
+  assert.deepStrictEqual(lines('<div role={kind === "action" ? "button" : undefined} tabIndex={0} onClick={onClick}>Open</div>\n', "Card.tsx"), []);
+  assert.deepStrictEqual(lines('<div role={disabled ? undefined : "button"} tabIndex={0} onClick={onClick}>Open</div>\n', "Card.tsx"), []);
+  assert.deepStrictEqual(lines('<div role={enabled ? "button" === kind ? "group" : "presentation" : undefined} tabIndex={0} onClick={open}>Open</div>\n', "Card.tsx"), [1]);
+  // no tabIndex, a role that is not interactive, or a role passed to a child still reports
+  assert.deepStrictEqual(lines('<div role={clickable ? "button" : undefined} onClick={onClick}>Open</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(lines('<div role={open ? "dialog" : undefined} tabIndex={0} onClick={onClick}>Open</div>\n', "Card.tsx"), [1]);
+  assert.deepStrictEqual(lines('<div tabIndex={0} onClick={onClick}><Content role={editable ? "textbox" : undefined} /></div>\n', "Card.tsx"), [1]);
+});
+
 test("clickable-div flags click handlers on table rows (issue #247)", () => {
   const lines = (src, file = "Orders.tsx") => scanSource(src, file).filter((f) => f.rule === "clickable-div").map((f) => f.line);
   const repro = [
