@@ -9222,6 +9222,7 @@ const rules = [
         "g",
       );
       const hits = [];
+      const hiddenView = /\s*\)\s*\.hidden\s*\(\s*\)/y;
       for (const m of matches(re, code)) {
         if (m[0][0] === ">") {
           const open = code.lastIndexOf("<", m.index);
@@ -9233,6 +9234,14 @@ const rules = [
             continue;
           }
         }
+        // Text("100%").hidden() is never shown: it only reserves the width of the widest value
+        if(stack === "swift" && /^Text\(/.test(m[0])) {
+          hiddenView.lastIndex = m.index + m[0].length;
+          if(hiddenView.test(code)) {
+            continue;
+          }
+        }
+
         hits.push(m.index);
       }
       // The same keys written as a JSX prop on a stat component: <StatCard value="12K" />,

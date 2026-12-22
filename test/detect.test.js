@@ -13594,6 +13594,18 @@ test("invented-stat matches figures with a currency sign (issue #641)", () => {
   assert.deepStrictEqual(hits("<span>Save $10K</span>\n", "Banner.tsx"), []);
 });
 
+test("invented-stat leaves a hidden SwiftUI Text that only reserves width alone", () => {
+  const lines = (src) => scanSource(src, "PollView.swift", { kind: "mobile" }).filter((f) => f.rule === "invented-stat").map((f) => f.line);
+  assert.deepStrictEqual(lines('Text("100%").hidden().overlay(alignment: .trailing) {\n  Text(percent)\n}\n'), []);
+  assert.deepStrictEqual(lines('Text("99.9%")\n  .hidden()\n'), []);
+  assert.deepStrictEqual(lines('Text("100%")' + " ".repeat(120) + '.hidden ()\n'), []);
+  // a shown stat next to it, or a modifier that only sounds alike, still reports
+  assert.deepStrictEqual(lines('Text("100%").hidden()\nText("98%")\n'), [2]);
+  assert.deepStrictEqual(lines('Text("98%").hiddenIfEmpty()\n'), [1]);
+  const js = scanSource('keep(label.text = "98%").hidden();\n', "a.ts", { kind: "web" }).filter((f) => f.rule === "invented-stat");
+  assert.strictEqual(js.length, 1);
+});
+
 test("invented-stat reads a statistic set on a label's text, like a UIKit stat tile", () => {
   const lines = (src, file = "StatsViewController.swift", opts = { kind: "mobile" }) =>
     scanSource(src, file, opts).filter((f) => f.rule === "invented-stat").map((f) => f.line);
