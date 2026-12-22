@@ -3018,6 +3018,22 @@ test("gradient-text reads Mantine's variant=\"gradient\" (issue #1207)", () => {
   assert.deepStrictEqual(lines('<Title gradient={{ from: "blue", to: "cyan" }}>Hi</Title>\n'), []);
 });
 
+test("gradient-text reports the prefixed and the plain text clip of one rule once", () => {
+  const lines = (src, file = "a.css") => scanSource(src, file).filter((f) => f.rule === "gradient-text").map((f) => f.line);
+  const grad = "background: linear-gradient(90deg, #7c3aed, #ec4899);";
+  assert.deepStrictEqual(lines(`.title {\n  ${grad}\n  -webkit-background-clip: text;\n  background-clip: text;\n}\n`), [3]);
+  assert.deepStrictEqual(lines(`.title {\n  ${grad}\n  background-clip: text;\n  -webkit-background-clip: text;\n}\n`), [3]);
+  assert.deepStrictEqual(lines('const Title = () => <h1 style={{ backgroundClip: "text",\n  WebkitBackgroundClip: "text" }}>Hi</h1>;\n', "Title.tsx"), [1]);
+  // two rules are two gradient texts
+  assert.deepStrictEqual(lines(`.a { ${grad} background-clip: text; }\n.b { ${grad} -webkit-background-clip: text; }\n`), [1, 2]);
+  const span = `<span style="${grad} background-clip: text">A</span>`;
+  assert.deepStrictEqual(lines(`${span}\n${span}\n`, "page.html"), [1, 2]);
+  const styled = (name) => `const ${name} = styled.h1\`${grad} background-clip: text;\`;\n`;
+  assert.deepStrictEqual(lines(styled("A") + styled("B"), "Title.tsx"), [1, 2]);
+  const sass = (sel) => `${sel}\n  ${grad.slice(0, -1)}\n  -webkit-background-clip: text\n  background-clip: text\n`;
+  assert.deepStrictEqual(lines(sass(".a") + sass(".b"), "theme.sass.liquid"), [3, 7]);
+});
+
 test("gradient-text leaves the text clip that hides an autofill background alone", () => {
   const flags = (src, file = "a.css") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "gradient-text").length;
   const clip = "-webkit-background-clip: text; -webkit-text-fill-color: #fff;";
@@ -12649,6 +12665,9 @@ test("fixed-text-size reads text-size-adjust: none in a stylesheet", () => {
   assert.deepStrictEqual(scanSource('const opts = { "maxFontSizeMultiplier": 1 };\n', "App.tsx", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor('const Box = styled.div`-webkit-text-size-adjust: none;`;\n', "App.tsx"), ["fixed-text-size"]);
   assert.deepStrictEqual(rulesFor('<div style={{ WebkitTextSizeAdjust: "100%" }} />\n', "App.tsx"), []);
+  // the prefixed and the plain declaration in one rule report once, separate rules report each
+  assert.deepStrictEqual(rulesFor("html {\n  -webkit-text-size-adjust: none;\n  -moz-text-size-adjust: none;\n  text-size-adjust: none;\n}\n"), ["fixed-text-size"]);
+  assert.deepStrictEqual(rulesFor("html { -webkit-text-size-adjust: none; }\nbody { text-size-adjust: none; }\n"), ["fixed-text-size", "fixed-text-size"]);
   assert.deepStrictEqual(scanSource('Text("Hi").font(.system(size: 12))\n', "a.swift", { kind: "mobile" }).map((f) => f.rule), ["fixed-text-size"]);
 });
 

@@ -380,7 +380,7 @@ const GOLDEN = {
   "web/index.html": ["zoom-disabled:4"],
   "web/Story.html": ["hover-no-focus:6", "hidden-at-rest:7", "animate-layout:9", "tracked-caps-label:14", "rtl-physical:14", "accent-word:15", "template-punctuation:16", "template-punctuation:17", "placeholder-content:18", "rtl-physical:19"],
   "web/tokens.css": ["default-accent:2", "token-sprawl:14"],
-  "web/styles.css": ["focus-removed:12", "gradient-text:22", "gradient-text:23", "tracked-caps-label:6", "transition-all:13", "hover-scale:16", "reduced-motion:28", "slop-gradient:21", "decorative-pulse:27", "default-font:2"],
+  "web/styles.css": ["focus-removed:12", "gradient-text:22", "tracked-caps-label:6", "transition-all:13", "hover-scale:16", "reduced-motion:28", "slop-gradient:21", "decorative-pulse:27", "default-font:2"],
 };
 
 test("every slop fixture file is in the golden list", () => {

@@ -1784,6 +1784,37 @@ function stylesheets(code, stack) {
   }));
 }
 
+// Whether two declarations sit in one rule block, style attribute or template.
+function sameBlock(code, from, to) {
+  const gap = code.slice(from, to);
+  if(/[{}<>`]/.test(gap)) {
+    return false;
+  }
+
+  // indented Sass has no braces: a line indented less than the declaration starts another rule
+  const indent = (line) => line.length - line.trimStart().length;
+  const own = indent(code.slice(code.lastIndexOf("\n", to - 1) + 1, to));
+
+  return !gap.split("\n").slice(1).some((line) => line.trim() && indent(line) < own);
+}
+
+// The first of the declarations that share one rule block or one style attribute: -webkit-background-clip: text
+// next to background-clip: text is one declaration written twice for older browsers.
+function oncePerBlock(code, indices) {
+  const ret = [];
+  let prev;
+  for(const at of [...indices].sort((a, b) => a - b)) {
+    // compared with the one before it, kept or not, so a long run is read once
+    const same = prev !== undefined && sameBlock(code, prev, at);
+    prev = at;
+    if(!same) {
+      ret.push(at);
+    }
+  }
+
+  return ret;
+}
+
 // Preserve offsets while making interpolated CSS values fail static value checks.
 function readCssTemplate(code, from, to) {
   const parts = [];
@@ -4329,6 +4360,7 @@ const rules = [
       const hits = [];
       // A color's .gradient property fills text too: .foregroundStyle(.blue.gradient) (#788).
       const re = /<MaskedView|\bShaderMask\s*\(|\.foregroundStyle\(\s*(?:LinearGradient|\.linearGradient)|\.foregroundStyle\([^)]*Gradient|\.foregroundStyle\((?:[^()]|\([^()]*\))*?\.gradient\b|background-clip:\s*text|-webkit-background-clip:\s*text|(?<![\w$-])["']?(?:WebkitBackgroundClip|backgroundClip|-webkit-background-clip)["']?\s*:\s*["'`]text["'`]|(?<![\w-])(?:tw-)?bg-clip-text(?![\w%-])|\bforeground\s*:\s*\(?\s*Paint\(\s*\)(?:\s*\.\.(?!shader\b)\w+\s*=(?:[ \t]*\r?\n\s*(?=\S))?(?:[^;\n(),.\s]|[ \t]+(?!\s|\.\.)|\.(?!\.))*?(?:\((?:[^()]|\([^()]*\))*\)(?:[^;\n(),.\s]|[ \t]+(?!\s|\.\.)|\.(?!\.))*?)*?)*?\s*\.\.shader\s*=\s*\(?\s*(?:const\s+)?(?:\w+\.)?(?:(?:Linear|Radial|Sweep)Gradient\b|Gradient\.(?:linear|radial|sweep)\b)/;
+      const clips = [];
       for (const m of matches(re, code)) {
         // background-clip: text inside an @supports condition is a feature test, not a declaration:
         // the gradient inside the block reports on its own line (issue #1136), as glass-everywhere does.
@@ -4361,8 +4393,15 @@ const rules = [
           }
           if (end !== -1 && !(child !== null && textual.test(child.trim()))) continue;
         }
+        if(/background-?clip/i.test(m[0])) {
+          clips.push(m.index);
+          continue;
+        }
+
         hits.push(m.index);
       }
+      // the prefixed and the plain clip in one rule are one gradient text
+      hits.push(...oncePerBlock(code, clips));
       // Issue #1206: Chakra UI's gradient text is JSX props, bgClip="text" (or
       // backgroundClip) on a tag that also sets bgGradient. bgGradient alone is a surface.
       for (const m of matches(/(?<![\w$-])(?:bgClip|backgroundClip)\s*=\s*(?:["']text["']|\{\s*["'`]text["'`]\s*\})/, code)) {
@@ -5847,7 +5886,7 @@ const rules = [
       // A stylesheet turns the user's text size off with text-size-adjust: none, which
       // iOS and Android both honour.
       if (stack === "css" || stack === "web") {
-        return [...matches(/(?:-webkit-)?text-size-adjust\s*:\s*none\b/gi, code)].map((m) => m.index);
+        return oncePerBlock(code, [...matches(/(?:-webkit-)?text-size-adjust\s*:\s*none\b/gi, code)].map((m) => m.index));
       }
       if (stack === "swift") {
         if (macOnlySwift(code)) return [];
