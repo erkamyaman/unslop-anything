@@ -14297,6 +14297,29 @@ test("status-dot leaves the dot inside a radio or menu item indicator alone", ()
   }
 });
 
+test("status-dot leaves a switch or slider thumb and a radio indicator rule alone", () => {
+  const flags = (src, file = "switch.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "status-dot").length;
+  for(const [src, file] of [
+    ['<SwitchPrimitive.Thumb className="pointer-events-none block size-3 rounded-full bg-background" />\n'],
+    ['<Slider.Thumb className="block size-3 rounded-full bg-white" />\n'],
+    ['<SliderPrimitive.Track className="relative grow h-1 w-1 rounded-full bg-input" />\n'],
+    [".slider .slider-thumb {\n  @apply block h-3 w-3 cursor-pointer rounded-full bg-gray-700;\n}\n", "globals.css"],
+    [".cn-radio-group-indicator-icon {\n  @apply bg-foreground absolute size-2 rounded-full;\n}\n", "style.css"],
+  ]) {
+    assert.strictEqual(flags(src, file), 0, src);
+  }
+
+  for(const [src, file] of [
+    ['<Switch.Root><span className="size-2 rounded-full bg-green-500" /></Switch.Root>\n'],
+    ['<Slider.Thumb />\n<span className="size-2 rounded-full bg-green-500" />\n'],
+    [".status-dot {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
+    [".thumbnail-status {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
+    [".slider-thumb, .status-dot {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
+  ]) {
+    assert.strictEqual(flags(src, file), 1, src);
+  }
+});
+
 test("status-dot ignores Tailwind spinners (animate-spin), which are loading indicators", () => {
   const dots = (src) => scanSource(src, "Spinner.tsx").filter((f) => f.rule === "status-dot").length;
   const spinner = 'export const S = () => <span className="w-3 h-3 border-2 border-t-slate-500 rounded-full animate-spin" />;';

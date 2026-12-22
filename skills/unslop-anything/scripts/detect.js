@@ -2267,10 +2267,11 @@ function ownerTag(code, index, raw = false) {
   return null;
 }
 
-// The dot in <RadioGroup.Indicator> or <DropdownMenu.ItemIndicator> is the control's selected mark.
+// The dot in <RadioGroup.Indicator> or <DropdownMenu.ItemIndicator> is the control's selected mark,
+// and the knob of <Switch.Thumb> or <Slider.Thumb> is the control itself.
 function insideSelectionIndicator(code, index) {
   const before = code.slice(Math.max(0, index - 1000), index);
-  const open = [...before.matchAll(/<([A-Za-z][\w.]*)/g)].filter((m) => /Radio[\w.]*Indicator$|^(?:[\w.]*(?:Menu|Select|Listbox|Combobox)[\w.]*)?ItemIndicator$/.test(m[1])).pop();
+  const open = [...before.matchAll(/<([A-Za-z][\w.]*)/g)].filter((m) => /Radio[\w.]*Indicator$|^(?:[\w.]*(?:Menu|Select|Listbox|Combobox)[\w.]*)?ItemIndicator$|(?:Switch|Slider)[\w.]*(?:Thumb|Track)$/.test(m[1])).pop();
   if(!open) {
     return false;
   }
@@ -4979,6 +4980,14 @@ const rules = [
       for (const m of applyDirectives(code, stack)) {
         const c = m[0];
         if (!/(?<![\w-])rounded-full(?![\w-])/.test(c) || /(?<![\w-])animate-spin(?![\w-])/.test(c)) continue;
+        // a rule for a slider or switch thumb, or a radio's checked mark, styles a control part
+        const near = code.slice(Math.max(0, m.index - 600), m.index);
+        const head = near.slice(0, Math.max(0, near.lastIndexOf("{")));
+        const selector = head.slice(Math.max(head.lastIndexOf("}"), head.lastIndexOf(";"), head.lastIndexOf("{")) + 1);
+        if(/\S/.test(selector) && selector.split(",").every((part) => /(?<![a-z])thumb(?![a-z])|radio[\w-]*indicator/i.test(part))) {
+          continue;
+        }
+
         const dim = "(?:1|1\\.5|2|2\\.5|3)(?![\\w./])";
         const both = new RegExp(`(?<![\\w:-])w-${dim}`).test(c) && new RegExp(`(?<![\\w:-])h-${dim}`).test(c);
         const size = new RegExp(`(?<![\\w:-])size-${dim}`).test(c);
