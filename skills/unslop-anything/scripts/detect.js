@@ -8673,12 +8673,47 @@ const rules = [
       // inline or as a function named in the same file: function stop(e) { e.preventDefault(); }.
       const gestures = [];
       const cancels = (text) => /\.\s*preventDefault\s*\(/.test(text);
+      // where the statement at from ends: a block, an if with its else, or the next ;
+      const statementEnd = (text, from, depth = 0) => {
+        const head = /\s*(?:(\{)|if\s*(\())?/y;
+        head.lastIndex = from;
+        const m = head.exec(text);
+        if(depth > 20) {
+          return text.length;
+        }
+
+        if(!m[1] && !m[2]) {
+          const semi = text.indexOf(";", from);
+
+          return semi === -1 ? text.length : semi + 1;
+        }
+
+        const close = closeIndex(text, from + m[0].length - 1);
+        if(close === -1 || m[1]) {
+          return close === -1 ? text.length : close + 1;
+        }
+
+        const body = statementEnd(text, close + 1, depth + 1);
+        const alt = /\s*else(?![\w$])/y;
+        alt.lastIndex = body;
+
+        return alt.test(text) ? statementEnd(text, alt.lastIndex, depth + 1) : body;
+      };
       const pinches = (text) => {
         const check = /\.\s*(?:scale\s*(?:!==|!=|>)\s*1(?![\d.])|touches\s*\.\s*length\s*>\s*1(?!\d))/.exec(text);
         if (!check) return false;
-        const cancel = /\.\s*preventDefault\s*\(/g;
-        cancel.lastIndex = check.index + check[0].length;
-        return cancel.test(text);
+        // the else of the pinch check is the one-finger path: if (e.touches.length > 1) stop(); else e.preventDefault();
+        let pos = check.index + check[0].length;
+        for(let depth = 0; pos < text.length && depth >= 0; pos++) {
+          depth += text[pos] === "(" ? 1 : text[pos] === ")" ? -1 : 0;
+        }
+
+        const body = statementEnd(text, pos);
+        const alt = /\s*else(?![\w$])/y;
+        alt.lastIndex = body;
+        const rest = alt.test(text) ? text.slice(statementEnd(text, alt.lastIndex)) : text.slice(body);
+
+        return /\.\s*preventDefault\s*\(/.test(text.slice(check.index, body) + rest);
       };
       let executable;
       for (const m of matches(/(?<![\w$.])(?:document(?:\.(?:body|documentElement))?|window)\s*\.\s*addEventListener\s*\(\s*(["'`])(?:gesture(?:start|change|end)|touchmove)\1\s*,/, code)) {
