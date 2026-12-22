@@ -891,4 +891,13 @@ test("rtl-physical flags left, right and the corner radii in CSS on a right-to-l
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="ltr">\n<style>\n.close { left: 0; }\n</style>\n', "index.html"), []);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<style>\n.close { left: 0; }\n[dir="rtl"] .close { left: auto; right: 0; }\n</style>\n', "index.html"), []);
   assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<style>\n.close { left: 0; }\n.close:dir(rtl) { right: 0; }\n</style>\n', "index.html"), []);
+  // An rtl class on the root is the same override: html.rtl { direction: rtl; .avatar { float: right; } }
+  assert.deepStrictEqual(linesFor("rtl-physical", "html.rtl {\n  direction: rtl;\n\n  .avatar {\n    float: right;\n  }\n}\n", "rtl.scss"), []);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<html dir="rtl">\n<style>\nbody.rtl .close { right: 0; }\n</style>\n', "index.html"), []);
+  assert.deepStrictEqual(linesFor("rtl-physical", ".page {\n  direction: rtl;\n}\n\n.avatar {\n  float: right;\n}\n", "page.scss"), [6]);
+  assert.deepStrictEqual(linesFor("rtl-physical", ".page {\n  direction: rtl;\n}\n\n.rtl-list {\n  float: right;\n}\n", "page.scss"), [6]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '<div dir="rtl" className="rtl ml-4">x</div>\n', "Card.tsx"), [1]);
+  // .rtl in a value or an import is not a selector
+  assert.deepStrictEqual(linesFor("rtl-physical", 'body {\n  direction: rtl;\n  margin-left: 8px;\n  background: url("layout.rtl.png");\n}\n', "page.css"), [3]);
+  assert.deepStrictEqual(linesFor("rtl-physical", '@import "theme.rtl.css";\nbody {\n  direction: rtl;\n  float: right;\n}\n', "page.css"), [4]);
 });

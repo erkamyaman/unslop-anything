@@ -9682,6 +9682,12 @@ const rules = [
       const rtl = /\bdir\b[^\n]{0,60}["'`]rtl["'`]|(?<![\w-])direction\s*:\s*rtl\b/.test(code) || new RegExp(`${rtlScript.source}{3}`).test(code);
       if (!rtl) return [];
       if (/(?<![\w-])(?:rtl|ltr):|\[dir\s*=\s*["']?rtl|:dir\(\s*rtl\s*\)|\bI18nManager\b/.test(code)) return [];
+      // a sheet scoped to an rtl class (html.rtl, body.rtl) is the override itself, like [dir=rtl]
+      const sheets = stylesheets(code, stack);
+      if(sheets.some((s) => /\.rtl(?![\w-])[^{};"'()]*\{/.test(s.text))) {
+        return [];
+      }
+
       const hits = [];
       // A responsive or state variant (md:, lg:, hover:) does not make the physical side right
       // to left, so the lookbehind no longer skips a class behind one (issue #1034). The rtl:
@@ -9750,7 +9756,6 @@ const rules = [
       // margins (reference/rtl.md); the logical inset-inline-*, inset and
       // border-start-start-radius forms do not match (issue #1033).
       const physicalCss = /(?<![\w-])(?:(?:scroll-)?(?:margin|padding)-(?:left|right)\s*:|border-(?:left|right)(?:-(?:width|color|style))?\s*:|(?:left|right)\s*:|border-(?:top|bottom)-(?:left|right)-radius\s*:|text-align\s*:\s*(?:left|right)\b|float\s*:\s*(?:left|right)\b)/;
-      const sheets = stylesheets(code, stack);
       for (const sheet of sheets) {
         const hit = physicalCss.exec(sheet.text);
         if (hit) {
