@@ -2340,6 +2340,17 @@ test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #5
   assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
 });
 
+test("reduced-motion reads a rule nested inside a loading selector as the loader", () => {
+  const reduced = (src, file = "Spinner.scss") => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  const keyframes = "@keyframes rotate {\n  100% { transform: rotate(360deg); }\n}\n";
+  assert.deepStrictEqual(reduced(`.app {\n  .Spinner {\n    svg { animation: rotate 1.6s linear infinite; }\n  }\n}\n${keyframes}`), []);
+  assert.deepStrictEqual(reduced(`.passkey-loader {\n  svg {\n    animation: rotate 2s infinite linear;\n  }\n}\n${keyframes}`), []);
+  assert.deepStrictEqual(reduced(`.spinner {\n  &__icon { animation: rotate 1s linear infinite; }\n}\n${keyframes}`), []);
+  // a nested rule under a plain parent still reports, and so does a sibling of the loader
+  assert.deepStrictEqual(reduced(`.card {\n  svg { animation: rotate 1s linear infinite; }\n}\n${keyframes}`), [2]);
+  assert.deepStrictEqual(reduced(`.app {\n  .spinner svg { animation: rotate 1s infinite; }\n  .card { animation: rotate 1s infinite; }\n}\n${keyframes}`), [3]);
+});
+
 test("reduced-motion reads an animation written with the animation-name longhand (issue #783)", () => {
   const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   // Issue repro: the longhands set a looping animation and stay quiet.

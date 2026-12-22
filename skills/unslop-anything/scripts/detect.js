@@ -2368,11 +2368,14 @@ function loadingCssMotion(code, stack) {
   const keyframes = new Set();
   const animations = new Set();
   for (const sheet of stylesheets(code, stack)) {
-    for (const m of matches(/(?<![^{};])[^{};]*\{([^{}]*)\}/, sheet.text)) {
-      const body = m[1];
-      const selector = m[0].slice(0, m[0].indexOf("{"));
-      if (!isLoadingCssSelector(selector)) continue;
-      const bodyAt = sheet.offset + m.index + m[0].indexOf("{") + 1;
+    // a rule nested in a loader is the loader too: .Spinner { svg { animation: rotate 1s infinite; } }
+    for(const rule of styleRules(sheet.text)) {
+      if(!isLoadingCssSelector(nestedSelector(rule))) {
+        continue;
+      }
+
+      const body = sheet.text.slice(rule.start, rule.end);
+      const bodyAt = sheet.offset + rule.start;
       for (const a of matches(/(?:(?<![\w-])|(?<=(?<![\w-])-(?:webkit|moz)-))animation\s*:\s*["'`]?(?!none\b)(?:[^;"'`\n]{0,500}?\d*\.?\d+m?s\b|[^;"'`\n]{0,500}?\bvar\(\s*--animate-(?!spin\b|none\b)[\w-]+\s*\))/, body)) {
         animations.add(bodyAt + a.index);
       }
