@@ -2144,6 +2144,21 @@ function motionLoops(code, file) {
   return hits;
 }
 
+// A file that only draws a loading skeleton: skeleton.tsx, SkeletonLoader.vue, DataTableSkeleton.tsx.
+// The word opens or closes the name, so no-skeleton-here.tsx and Exoskeleton.tsx are not one.
+function isSkeletonFile(file) {
+  if(/(?:^|[\\/])skeleton\.[\w.]+$/i.test(file || "")) {
+    return true;
+  }
+
+  const name = (file || "").split(/[\\/]/).pop();
+
+  // after a trailing Skeleton only the extension may follow, with a .stories or .module before it
+  const ext = String.raw`(?:\.(?:stories|story|module|styles?))?\.\w+$`;
+
+  return new RegExp(String.raw`^skeleton[-_][\w-]*\.|[-_.]skeleton${ext}`, "i").test(name) || new RegExp(String.raw`^[Ss]keleton[A-Z][\w-]*\.|[A-Za-z\d]Skeleton${ext}`).test(name);
+}
+
 // A background color in a class string, with or without a variant: bg-green-500, bg-[#0f0], dark:bg-white.
 // The other bg- utilities (bg-cover, bg-clip-text, bg-gradient-to-r, bg-[url(...)]) set no color.
 const PULSE_OWN_BG = /(?<![\w-])bg-(?!(?:fixed|local|scroll|clip|origin|repeat|no-repeat|auto|cover|contain|center|top|bottom|left|right|none|gradient|linear|radial|conic|blend|opacity|size|position|attachment)(?!\w)|\[url\()[\w[]/;
@@ -2203,7 +2218,10 @@ function isSkeletonPulse(code, m, file, call) {
     }
     if (m.index < nested[lo]) return true;
   }
-  if (/(?:^|[\\/])skeleton\.[\w.]+$/i.test(file || "")) return true;
+  if(isSkeletonFile(file)) {
+    return true;
+  }
+
   // Otherwise, the opening tag that owns the class string: the nearest "<Name" before it whose
   // tag, read by walkTag, is still open at the string. walkTag skips quoted values and {...}
   // expressions, so count > 0, () => x and a nested icon={<Icon />} do not end the tag early,

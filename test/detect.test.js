@@ -12443,6 +12443,14 @@ test("decorative-pulse and reduced-motion leave shadcn/ui's Skeleton alone (issu
   assert.deepStrictEqual(rules('<Skeleton className="h-4 w-32 animate-pulse bg-white/10" />\n', "a.tsx"), []);
   assert.deepStrictEqual(rules('<div data-slot="skeleton" className="animate-pulse bg-white/10" />\n', "a.tsx"), []);
   assert.deepStrictEqual(rules('<div className="animate-pulse bg-white/10" />\n', "src/Skeleton.tsx"), []);
+  // The name may carry more words: SkeletonLoader.vue, DataTableSkeleton.tsx, appearance-skeleton.tsx.
+  for(const file of ["components/SkeletonLoader.tsx", "DataTableSkeleton.tsx", "my-account/appearance-skeleton.tsx", "UISkeleton.tsx", "Profile.Skeleton.tsx", "SKELETON.tsx", "src\\Skeleton.tsx", "src\\SkeletonLoader.tsx", "SKELETON-LOADER.tsx", "profile-SKELETON.vue", "DataTableSkeleton.stories.tsx", "card-skeleton.module.tsx"]) {
+    assert.deepStrictEqual(rules('<div className="bg-subtle h-4 animate-pulse rounded-md" />\n', file), [], file);
+  }
+
+  for(const file of ["skeletons/Badge.tsx", "skeletonize.ts", "no-skeleton-here.tsx", "Exoskeleton.tsx", "Profile.Skeleton.Badge.tsx"]) {
+    assert.deepStrictEqual(rules('<div className="bg-subtle h-4 animate-pulse rounded-md" />\n', file), ["decorative-pulse", "reduced-motion"], file);
+  }
   // An arrow inside an attribute does not end the tag early.
   assert.deepStrictEqual(rules('<div ref={(el) => track(el)} data-slot="skeleton" className="animate-pulse bg-white/10" />\n', "a.tsx"), []);
   // Nor does a comparison in an expression, a ">" in a quoted value, or a "<" comparison inside the tag.
