@@ -2714,6 +2714,35 @@ function insideSupportsCondition(code, index) {
   return true;
 }
 
+// A weight in @font-face says which font file to load, not a choice of weight. CSS-in-JS writes
+// the same face as an object, { "@font-face": { fontWeight: 900 } } (or a list of them), or
+// through vanilla-extract's fontFace() and globalFontFace(), read only when the file imports them
+// from @vanilla-extract/css (under any local name). Each face is blanked to spaces, so offsets
+// stay the same; its end is found past quoted values and template interpolations.
+function blankFontFaces(code) {
+  const spans = [];
+  for (const m of matches(/@font-face\s*\{(?:[$#]\{[^{}]*\}|[^{}])*\}/i, code)) spans.push([m.index, m.index + m[0].length]);
+  const close = (open) => {
+    const end = closeIndex(code, open);
+    return end < 0 ? code.length : end;
+  };
+  for (const m of matches(/(["'`])@font-face\1\s*:\s*[{[]/, code)) spans.push([m.index, close(m.index + m[0].length - 1)]);
+  const helpers = new Set();
+  for (const m of matches(/\bimport\s*\{([^{}]*)\}\s*from\s*["']@vanilla-extract\/css["']/, code)) {
+    for (const spec of m[1].split(",")) {
+      const names = /^\s*(globalFontFace|fontFace)(?:\s+as\s+([\w$]+))?\s*$/.exec(spec);
+      if (names) helpers.add(names[2] ?? names[1]);
+    }
+  }
+  if (helpers.size) {
+    const call = new RegExp(`(?<![\\w$.])(?:${[...helpers].map((h) => h.replace(/\$/g, "\\$")).join("|")})\\s*\\(`);
+    for (const m of matches(call, code)) spans.push([m.index, close(m.index + m[0].length - 1)]);
+  }
+  const chars = code.split("");
+  for (const [from, to] of spans) chars.fill(" ", from, to);
+  return chars.join("");
+}
+
 function closeOf(text, open) {
   const end = closeIndex(text, open);
   return end < 0 ? text.length : end;
@@ -10279,11 +10308,7 @@ const rules = [
       if (!re) return [];
       // the font shorthand puts the weight before the size: font: 900 48px/1.1 Inter
       const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
-      // A weight in @font-face says which font file to load, not a choice of weight. CSS-in-JS writes
-      // the same face as an object, { "@font-face": { fontWeight: 900 } } (or a list of them), or
-      // through vanilla-extract's fontFace() and globalFontFace().
-      const face = /@font-face\s*\{(?:[$#]\{[^{}]*\}|[^{}])*\}|(["'`])@font-face\1\s*:\s*(?:\{[^{}]*\}|\[(?:[^[\]{}]|\{[^{}]*\})*\])|(?<![\w$.])(?:globalFontFace|fontFace)\s*\((?:[^(){}[\]]|\{[^{}]*\}|\[(?:[^[\]{}]|\{[^{}]*\})*\])*\)/gi;
-      const text = shorthand ? code.replace(face, (block) => " ".repeat(block.length)) : code;
+      const text = shorthand ? blankFontFaces(code) : code;
       const found = [re.exec(text), shorthand?.exec(text)].filter(Boolean).map((m) => m.index);
       if (stack === "css") {
         for (const m of applyDirectives(code, stack)) {
