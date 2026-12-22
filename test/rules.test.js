@@ -2021,6 +2021,16 @@ test("glow-shadow ignores zero-blur drop-shadow filters", () => {
   assert.deepStrictEqual(linesFor("glow-shadow", ".btn { filter: drop-shadow(0 2px 0 #6366f1); }", "app.css"), []);
   assert.deepStrictEqual(linesFor("glow-shadow", ".btn { filter: drop-shadow(0 4px 12px #6366f1); }", "app.css"), [1]);
 });
+
+test("glow-shadow reads a styled-components color interpolation as the color, not the blur", () => {
+  const css = (value) => `const Icon = styled.div\`\n  filter: ${value};\n\`;\n`;
+  assert.deepStrictEqual(linesFor("glow-shadow", css("drop-shadow(2px 0 ${cyan})"), "Glitch.tsx"), []);
+  assert.deepStrictEqual(linesFor("glow-shadow", css("drop-shadow(0 0 12px ${cyan})"), "Glitch.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("glow-shadow", css("drop-shadow(0 0 ${blur}px #6366f1)"), "Glitch.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("glow-shadow", css('drop-shadow(0 0 ${(p) => (p.active ? "12px cyan" : "8px blue")})'), "Glitch.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("glow-shadow", css("${purpleGlow}").replace("filter", "box-shadow"), "Glitch.tsx"), []);
+  assert.deepStrictEqual(linesFor("glow-shadow", css("drop-shadow(${theme.shadow})"), "Glitch.tsx"), []);
+});
 test("placeholder-label ignores type=hidden and id= buried inside another attribute", () => {
   assert.deepStrictEqual(
     linesFor("placeholder-label", '<input placeholder="Email" title="example type=\'hidden\'" />', "App.tsx"),

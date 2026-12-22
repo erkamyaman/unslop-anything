@@ -3316,6 +3316,15 @@ function glowLayers(list, stack) {
   }
   return layers.filter((layer) => {
     const tokens = shadowTokens(layer);
+    // a ${cyan} after numeric lengths is the color, not the blur: drop-shadow(2px 0 ${cyan})
+    const lead = tokens.slice(0, -1);
+    const last = tokens[tokens.length - 1] ?? "";
+    if(lead.length >= 2 && /^\$\{[^\d{}]+\}$/.test(last) && isGlowValue(last, stack) && lead.every((t) => CSS_NUM_LENGTH.test(t) || CSS_SHADOW_KW.test(t))) {
+      const lengths = lead.filter((t) => CSS_NUM_LENGTH.test(t));
+
+      return lengths.length >= 3 && parseFloat(lengths[2]) > 0;
+    }
+
     const isFixedLength = (t) => CSS_NUM_LENGTH.test(t) || CSS_TPL_LENGTH.test(t) || CSS_MATH_FN.test(t);
     const hasNonVarColor = tokens.some((t) => !isFixedLength(t) && !CSS_SHADOW_KW.test(t) && !/^var\(/i.test(t));
     let colorVarIdx = -1;
