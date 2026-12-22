@@ -7626,6 +7626,12 @@ test("heavy-weight leaves a font face written as a CSS-in-JS object alone", () =
   // An opener written inside a string is text, so it does not hide a later weight (review).
   assert.deepStrictEqual(lines(`${ve}const hint = "fontFace(";\nconst title = style({ fontWeight: 900 });\n`, "title.css.ts"), [3]);
   assert.deepStrictEqual(lines(`const hint = '"@font-face": {';\nconst title = { fontWeight: 900 };\n`, "Title.tsx"), [2]);
+  // A brace inside an earlier string does not hide the imported helper's call (review).
+  assert.deepStrictEqual(lines(`${ve}const suffix = "}";\nfontFace({ fontWeight: 900 });\n`, "fonts.css.ts"), []);
+  // A call inside a template's \${...} is code, so it is still a face (review).
+  assert.deepStrictEqual(lines(`${ve}const rule = \`font-family: \${fontFace({ fontWeight: 900 })};\`;\n`, "fonts.css.ts"), []);
+  // A face whose end cannot be read is left alone instead of hiding the rest of the file (review).
+  assert.deepStrictEqual(lines(`${ve}export const black = fontFace({ fontWeight: 900 };\nexport const title = style({ fontWeight: 900 });\n`, "fonts.css.ts"), [2]);
   // A 900 weight on an element is still a choice of weight, next to a face or not.
   assert.deepStrictEqual(lines(`${global}<h1 style={{ fontWeight: 900 }}>Hi</h1>\n`, "Fonts.tsx"), [10]);
   assert.deepStrictEqual(lines('const title = style({ fontWeight: 900 });\n', "title.css.ts"), [1]);

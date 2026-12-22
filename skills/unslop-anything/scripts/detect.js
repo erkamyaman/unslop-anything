@@ -2733,18 +2733,43 @@ function blankFontFaces(code) {
       if (names) helpers.add(names[2] ?? names[1]);
     }
   }
-  for (const helper of helpers) {
-    const id = helper.replace(/\$/g, "\\$");
-    const call = new RegExp(`(?<![\\w$.])${id}\\s*\\(`);
-    for (const m of matches(call, bindingRegion(code, id))) openers.push([m.index, m.index + m[0].length - 1]);
+  // The text of each string literal; a template's ${...} expressions are code, not text.
+  const literals = [];
+  if (openers.length || helpers.size) {
+    for (const literal of stringLiterals(code, "js", { skipJsRegex: true })) {
+      const end = literal.from + literal.contents.length;
+      let from = literal.from;
+      if (code[literal.start] === "`") {
+        for (let i = literal.from; i < end; i++) {
+          if (code[i] === "\\") i++;
+          else if (code[i] === "$" && code[i + 1] === "{") {
+            const close = closeIndex(code, i + 1, true);
+            if (close < 0 || close > end) break;
+            literals.push([from, i]);
+            from = close;
+            i = close - 1;
+          }
+        }
+      }
+      literals.push([from, end]);
+    }
+    literals.sort((a, b) => a[0] - b[0]);
+  }
+  if (helpers.size) {
+    // Braces inside strings do not end the scope bindingRegion reads.
+    const chars = code.split("");
+    for (const [from, to] of literals) chars.fill(" ", from, to);
+    const text = chars.join("");
+    for (const helper of helpers) {
+      const id = helper.replace(/\$/g, "\\$");
+      const call = new RegExp(`(?<![\\w$.])${id}\\s*\\(`);
+      for (const m of matches(call, bindingRegion(text, id))) openers.push([m.index, m.index + m[0].length - 1]);
+    }
   }
   if (openers.length) {
     openers.sort((a, b) => a[0] - b[0]);
     // An opener written inside a string ("fontFace(" as text) is not a face. A quoted "@font-face"
     // key starts at its own quote, so it is not inside one.
-    const literals = stringLiterals(code, "js", { skipJsRegex: true })
-      .map((literal) => [literal.start, literal.from + literal.contents.length])
-      .sort((a, b) => a[0] - b[0]);
     let next = 0;
     let skippedUntil = 0;
     let spent = 0;
@@ -2752,13 +2777,14 @@ function blankFontFaces(code) {
       // A face inside one already blanked is blanked with it, so it is not scanned again.
       if (start < skippedUntil) continue;
       while (next < literals.length && literals[next][1] <= start) next++;
-      if (next < literals.length && literals[next][0] < start) continue;
+      if (next < literals.length && literals[next][0] <= start) continue;
       const end = closeIndex(code, open, true);
-      const to = end < 0 ? code.length : end;
-      spent += to - open;
+      spent += (end < 0 ? code.length : end) - open;
       if (spent > SCAN_BUDGET) break;
-      spans.push([start, to]);
-      skippedUntil = to;
+      // A face whose end cannot be read is left as it is, so it does not hide the rest of the file.
+      if (end < 0) continue;
+      spans.push([start, end]);
+      skippedUntil = end;
     }
   }
   const chars = code.split("");
