@@ -7604,6 +7604,20 @@ test("heavy-weight leaves the weight a font face declares alone", () => {
   assert.deepStrictEqual(lines(`h1 { font-weight: 900; }\n${face}`, "fonts.css"), [1]);
 });
 
+test("heavy-weight leaves a font face written as a CSS-in-JS object alone", () => {
+  const lines = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "heavy-weight").map((f) => f.line);
+  // Emotion's Global and Stitches' globalCss take the face as an "@font-face" key, one face or a list.
+  const global = '<Global\n  styles={{\n    "@font-face": {\n      fontFamily: "Inter",\n      fontWeight: 900,\n      src: "url(/fonts/inter-black.woff2) format(\'woff2\')",\n    },\n  }}\n/>\n';
+  assert.deepStrictEqual(lines(global, "Fonts.tsx"), []);
+  assert.deepStrictEqual(lines("globalCss({\n  '@font-face': [\n    { fontFamily: 'Inter', fontWeight: 400 },\n    { fontFamily: 'Inter', fontWeight: '900' },\n  ],\n});\n", "fonts.ts"), []);
+  // vanilla-extract declares one with fontFace() or globalFontFace().
+  assert.deepStrictEqual(lines('export const black = fontFace({ src: "url(/inter-black.woff2)", fontWeight: 900 });\n', "fonts.css.ts"), []);
+  assert.deepStrictEqual(lines('globalFontFace("Inter", { src: "url(/inter-black.woff2)", fontWeight: "900" });\n', "fonts.css.ts"), []);
+  // A 900 weight on an element is still a choice of weight, next to a face or not.
+  assert.deepStrictEqual(lines(`${global}<h1 style={{ fontWeight: 900 }}>Hi</h1>\n`, "Fonts.tsx"), [10]);
+  assert.deepStrictEqual(lines('const title = style({ fontWeight: 900 });\n', "title.css.ts"), [1]);
+});
+
 test("heavy-weight does not read a percent sign after font-black", () => {
   const rules = (src) => scanSource(src, "A.tsx", { kind: "web" }).map((f) => f.rule);
   // font-black% is not the class; the token ends after the word.

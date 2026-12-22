@@ -10279,8 +10279,11 @@ const rules = [
       if (!re) return [];
       // the font shorthand puts the weight before the size: font: 900 48px/1.1 Inter
       const shorthand = ["js", "web", "css"].includes(stack) ? /(?<![\w-])font\s*:\s*["'`]?(?:(?:italic|oblique|normal|small-caps)\s+)*(?:900|950)\s+[\d.]/ : null;
-      // A weight in @font-face says which font file to load, not a choice of weight.
-      const text = shorthand ? code.replace(/@font-face\s*\{(?:[$#]\{[^{}]*\}|[^{}])*\}/gi, (face) => " ".repeat(face.length)) : code;
+      // A weight in @font-face says which font file to load, not a choice of weight. CSS-in-JS writes
+      // the same face as an object, { "@font-face": { fontWeight: 900 } } (or a list of them), or
+      // through vanilla-extract's fontFace() and globalFontFace().
+      const face = /@font-face\s*\{(?:[$#]\{[^{}]*\}|[^{}])*\}|(["'`])@font-face\1\s*:\s*(?:\{[^{}]*\}|\[(?:[^[\]{}]|\{[^{}]*\})*\])|(?<![\w$.])(?:globalFontFace|fontFace)\s*\((?:[^(){}[\]]|\{[^{}]*\}|\[(?:[^[\]{}]|\{[^{}]*\})*\])*\)/gi;
+      const text = shorthand ? code.replace(face, (block) => " ".repeat(block.length)) : code;
       const found = [re.exec(text), shorthand?.exec(text)].filter(Boolean).map((m) => m.index);
       if (stack === "css") {
         for (const m of applyDirectives(code, stack)) {
