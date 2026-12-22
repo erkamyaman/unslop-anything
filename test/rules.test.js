@@ -1776,6 +1776,17 @@ test("icon-tile ignores min-w/max-w/min-h/max-h utilities", () => {
   );
 });
 
+test("icon-tile leaves a box whose height and width differ alone", () => {
+  const tile = (cls) => linesFor("icon-tile", `<div className="flex items-center justify-center rounded-lg bg-blue-100 ${cls}"><Star /></div>`, "Card.tsx");
+  for (const cls of ["size-10", "h-10 w-10", "w-[40px] h-[40px]", "h-12", "h-10 w-[40px]", "md:h-20 h-10 w-10"]) {
+    assert.deepStrictEqual(tile(cls), [1], cls);
+  }
+
+  for (const cls of ["h-9 w-36", "h-10 w-8", "h-[40px] w-[120px]", "w-12 h-[200px]"]) {
+    assert.deepStrictEqual(tile(cls), [], cls);
+  }
+});
+
 test("icon-tile requires rounded- to start at a class token boundary", () => {
   assert.deepStrictEqual(
     linesFor("icon-tile", '<div className="not-rounded-lg bg-blue-100 size-10 items-center"><Star /></div>', "Card.tsx"),

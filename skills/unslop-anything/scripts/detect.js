@@ -6925,9 +6925,18 @@ const rules = [
           /(?<![\w-])bg-\[[^\]\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(c);
         if (!tinted) return false;
         // 32-56px is the size-8..size-14 band, as the native branches read 28-56.
-        const sized =
-          /(?<![\w-])(?:tw-)?(?:size|h|w)-(?:8|9|10|11|12|14)(?![\w-])/.test(c) ||
-          /(?<![\w-])(?:size|h|w)-\[(?:3[2-9]|4\d|5[0-6])px\](?![\w-])/.test(c);
+        // Height and width that differ draw a pill or a bar, not a tile: h-9 w-36, h-10 w-8.
+        const side = (axis, value) => new RegExp(`(?<![\\w-])(?:tw-)?${axis}-(${value})(?![\\w-])`).exec(c)?.[1];
+        const band = "(?:8|9|10|11|12|14)|\\[(?:3[2-9]|4\\d|5[0-6])px\\]";
+        const base = (axis) => {
+          const v = new RegExp(`(?<![\\w:-])(?:tw-)?${axis}-(\\d+(?:\\.5)?|\\[[^\\]\\s]+\\])(?![\\w-])`).exec(c)?.[1];
+          const px = v && /^\[(\d+(?:\.\d+)?)px\]$/.exec(v);
+
+          return px ? +px[1] : v && /^\d/.test(v) ? +v * 4 : v;
+        };
+        const height = base("h");
+        const width = base("w");
+        const sized = side("size", band) || ((side("h", band) || side("w", band)) && !(height && width && height !== width));
         if (!sized) return false;
         // Side padding with no fixed width is a button sized by its label, not a square.
         const fixedWidth = /(?<![\w-])(?:tw-)?(?:size-|w-(?!(?:full|auto|fit)(?![\w-])))/.test(c);
