@@ -2859,11 +2859,15 @@ function motionLoops(code, file) {
 }
 
 // A pulse inside markup that only renders while something loads: {isLoading && (<div>...</div>)},
-// {#if loading} in Svelte or v-if="isFetching" in Vue. The flag reads like pulsesWhileLoading's,
-// and the block must still be open at the pulse, so an element after it does not count.
+// {#if loading} in Svelte, v-if="isFetching" in Vue, or *ngIf="loading" and @if (isLoading()) { in
+// Angular. The flag reads like pulsesWhileLoading's, and the block must still be open at the pulse,
+// so an element after it does not count.
 function insideLoadingBlock(code, index) {
-  const refs = String.raw`(?:!?[A-Za-z_$][\w$.]*\s*&&\s*)*([A-Za-z_$][\w$.]*)`;
-  const vueIf = String.raw`(?<![\w-])v-if\s*=\s*["']\s*${refs}\s*["']`;
+  // an Angular signal is read by calling it, ready() && isLoading(), and an observable through the
+  // async pipe, which can name its value: loading$ | async as pending
+  const refs = String.raw`(?:!?[A-Za-z_$][\w$.]*(?:\(\s*\))?\s*&&\s*)*([A-Za-z_$][\w$.]*)`;
+  const ngRead = String.raw`(?:\(\s*\))?(?:\s*\|\s*async(?:\s+as\s+[A-Za-z_$][\w$]*)?)?`;
+  const vueIf = String.raw`(?<![\w-])(?:v-if|\*ngIf)\s*=\s*["']\s*${refs}${ngRead}\s*(?:;[^"']*)?["']`;
   // a v-if after the class on the pulse's own element
   const own = ownerTag(code, index);
   const ownIf = own && new RegExp(vueIf).exec(own);
@@ -2873,19 +2877,49 @@ function insideLoadingBlock(code, index) {
 
   const from = Math.max(0, index - 1500);
   const back = code.slice(from, index);
-  const guard = new RegExp(String.raw`\{\s*${refs}\s*(?:&&|\?)\s*\(?\s*(?=<[A-Za-z>])|\{#if\s+${refs}\s*\}|<[A-Za-z][\w.:-]*\s[^<>]*?${vueIf}`, "g");
+  const guard = new RegExp(String.raw`\{\s*${refs}\s*(?:&&|\?)\s*\(?\s*(?=<[A-Za-z>])|\{#if\s+${refs}\s*\}|<[A-Za-z][\w.:-]*\s[^<>]*?${vueIf}|@if\s*\(\s*${refs}${ngRead}\s*(?:;[^()]*)?\)\s*\{`, "g");
   for(const m of back.matchAll(guard)) {
-    if(!isLoadingFlag(m[1] ?? m[2] ?? m[3])) {
+    if(!isLoadingFlag(m[1] ?? m[2] ?? m[3] ?? m[4])) {
       continue;
     }
 
     const start = from + m.index;
-    if(m[2] ? svelteBlockOpen(code, start + m[0].length, index) : tagOpenAt(code, m[1] ? start + m[0].length : start, index)) {
+    if(loadingBlockOpen(code, m, start, index)) {
       return true;
     }
   }
 
   return false;
+}
+
+// Whether the loading block that insideLoadingBlock's guard `m` opens at `start` is still open at `index`
+function loadingBlockOpen(code, m, start, index) {
+  const body = start + m[0].length;
+  if(m[2]) {
+    return svelteBlockOpen(code, body, index);
+  }
+
+  if(m[4]) {
+    return angularBlockOpen(code, body, index);
+  }
+
+  return tagOpenAt(code, m[1] ? body : start, index);
+}
+
+// An Angular @if block ends at its closing brace; } @else { closes it too, and {{ }} interpolations balance
+function angularBlockOpen(code, from, index) {
+  let depth = 0;
+  for(let i = from; i < index; i++) {
+    if(code[i] === "{") {
+      depth++;
+    }
+
+    if(code[i] === "}" && --depth < 0) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 // A pulse class switched on by a loading flag after it: { "animate-pulse": isLoading } in clsx, cn,
