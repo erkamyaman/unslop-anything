@@ -8420,7 +8420,7 @@ const rules = [
         const tinted =
           // primary is a wash below half opacity; bg-primary/90 is the brand color itself, like bg-blue-500/50
           /(?<![\w-])(?:tw-)?bg-(?:[a-z]+-(?:50|100)|[a-z]+(?:-\d{3})?\/(?:5|10|15|20)|primary\/(?:[1-9]|[1-4]\d)|accent)(?![\w-])/.test(atRest) ||
-          /(?<![\w-])bg-\[[^\]\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(atRest);
+          /(?<![\w-])(?:tw-)?bg-\[[^\][\s"'`]+\]\/(?:5|10|15|20)(?![\w-])/.test(atRest);
         if (!tinted) return false;
         // 32-56px is the size-8..size-14 band, as the native branches read 28-56.
         // Height and width that differ draw a pill or a bar, not a tile: h-9 w-36, h-10 w-8.
