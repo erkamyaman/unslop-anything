@@ -5620,7 +5620,7 @@ const rules = [
       // bg-gradient-x is something else. bg-linear-, bg-radial and bg-conic are Tailwind v4.
       // Prettier breaks a long template literal at a ${, so its first line can end there with no closing
       // quote: the classes before the first ${ are read, never the expression after it.
-      const gradientClass = String.raw`(?<![\w-])-?(?:tw-)?bg-(?:gradient-to-(?:[trbl]{1,2}|[xy])(?=[\s"'\x60]|$)|linear-|(?:radial|conic)(?=[-/!\s"'\x60]))`;
+      const gradientClass = String.raw`(?<![\w-])-?(?:tw-)?bg-(?:gradient-to-(?:[trbl]{1,2}|[xy])!?(?=[\s"'\x60]|$)|linear-|(?:radial|conic)(?=[-/!\s"'\x60]))`;
       const templateHead = String.raw`(?:[^\x60\n$]|\$(?!\{)){0,300}`;
       for (const m of matches(new RegExp(String.raw`["'\x60][^"'\x60\n]*${gradientClass}[^"'\x60\n]*["'\x60]|\x60${templateHead}${gradientClass}${templateHead}\$\{`), code)) {
         twCalls ??= tailwindCallScopes(code);
