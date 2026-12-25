@@ -1110,6 +1110,32 @@ test("buzzword-copy flags unlock the power of in every form (issue #1106)", () =
   assert.deepStrictEqual(buzz("<h1>\n  Unlock the\n  power button\n</h1>\n"), []);
 });
 
+test("buzzword-copy reads the other phrases when JSX wraps them across lines", () => {
+  const buzz = (src, file = "Hero.tsx") => scanSource(src, file).filter((f) => f.rule === "buzzword-copy").map((f) => f.line);
+  for(const text of [
+    "Say goodbye\n  to spreadsheets",
+    "Harness the\n  power of AI",
+    "Boost your\n  productivity with one click",
+    "Take your team to the next\n  level",
+    "Built for a fast-paced\n  world",
+    "Everything you need, all in one\n  place",
+    "Our state of the\n  art editor",
+  ]) {
+    assert.deepStrictEqual(buzz(`<p>\n  ${text}\n</p>\n`), [2], text);
+  }
+
+  // all in one still names a category when the noun wraps onto the next line
+  assert.deepStrictEqual(buzz("<p>\n  Unlike all in one\n  apps, it only does invoices.\n</p>\n"), []);
+  assert.deepStrictEqual(buzz("<p>\n  Unlike all in\n  one apps, it only does invoices.\n</p>\n"), []);
+  assert.deepStrictEqual(buzz("<p>\n    Unlike all in\n    one\n    platforms, it only does invoices.\n</p>\n"), []);
+  // a wrapped phrase still needs whole words
+  assert.deepStrictEqual(buzz("<p>\n  We empower\n  young people to code\n</p>\n"), []);
+  assert.deepStrictEqual(buzz("<p>\n  Empowering\n  your AI dreams\n</p>\n"), [2]);
+  assert.deepStrictEqual(buzz("<p>\n  Install in one\n  place and go\n</p>\n"), []);
+  // two elements are not one phrase
+  assert.deepStrictEqual(buzz("<p>Say goodbye</p>\n<p>to spreadsheets</p>\n"), []);
+});
+
 test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)", () => {
   // Issue #475: all-in-one in a URL slug, a class name, an i18n key or a CSS
   // selector is an identifier, never copy shown to a user.
