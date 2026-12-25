@@ -9671,7 +9671,13 @@ const rules = [
       // like `outline-none` does (#283). Guard against hyphens, slashes and
       // fractional widths so `btn-outline-none`, `/docs/outline-none` and
       // `focus:outline-0.5` stay quiet.
-      for (const m of matches(/["'`][^"'`\n]*(?<![\w/-])(?:tw-)?outline-(?:none|hidden|0)(?![\w./-])[^"'`\n]*["'`]/, code)) {
+      // Prettier breaks a long template literal at a ${, so its first line can end there with no closing
+      // quote: the classes before the first ${ are read, never the expression after it. A quote in the head
+      // only counts inside an arbitrary value (before:content-['']), so a quoted class inside a markup
+      // template is still read as its own string.
+      const outlineClass = String.raw`(?<![\w/-])(?:tw-)?outline-(?:none|hidden|0)(?![\w./-])`;
+      const templateHead = String.raw`(?:[^\x60\n$"'[]|\$(?!\{)|\[[^\]\x60\n$]{0,100}\]){0,300}`;
+      for (const m of matches(new RegExp(String.raw`["'\x60][^"'\x60\n]*${outlineClass}[^"'\x60\n]*["'\x60]|\x60${templateHead}${outlineClass}${templateHead}\$\{`), code)) {
         // Focus styles often sit in another string of the same cn(...) call,
         // but a replacement on a different element is not one (#398).
         // No distance cap: a long cn(...) call may start far before the matched string. A call closed before

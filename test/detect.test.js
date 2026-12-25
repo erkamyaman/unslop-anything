@@ -4685,6 +4685,19 @@ test("focus-removed flags a bare focus:outline-none, not one with a ring replace
   assert.deepStrictEqual(scanSource(".btn:focus { outline: none; --focus-border-color: blue; }\n", "a.css").map((f) => f.rule), ["focus-removed"]);
 });
 
+test("focus-removed reads a template literal Prettier wrapped at its first ${", () => {
+  const lines = (src) => scanSource(src, "a.tsx").filter((f) => f.rule === "focus-removed").map((f) => f.line);
+  assert.deepStrictEqual(lines('<button\n  className={`w-full rounded-md px-3 py-2 text-left focus:outline-none ${\n    selected ? "bg-muted" : ""\n  }`}\n>\n  Save\n</button>\n'), [2]);
+  // a ring on the same element still replaces it
+  assert.deepStrictEqual(lines('<button\n  className={`rounded-md outline-none focus-visible:ring-2 ${\n    selected ? "bg-muted" : ""\n  }`}\n>\n  Save\n</button>\n'), []);
+  // only the classes before the first ${ count, not text in the expression after it
+  assert.deepStrictEqual(lines('<button\n  className={`rounded-md ${/\\bfocus:outline-none\\b/.test(prev)} px-3 ${\n    selected ? "bg-muted" : ""\n  }`}\n>\n  Save\n</button>\n'), []);
+  assert.deepStrictEqual(lines('<button\n  className={`before:content-[\'\'] outline-none ${\n    selected ? "bg-muted" : ""\n  }`}\n/>\n'), [2]);
+  // a quoted class inside a markup template still belongs to its own element
+  const view = 'const view = html`<button class="outline-none">Save</button><button class="focus-visible:ring-2">${\n  label\n}</button>`;\n';
+  assert.deepStrictEqual(scanSource(view, "view.ts").filter((f) => f.rule === "focus-removed").map((f) => f.line), [1]);
+});
+
 test("focus-removed treats Tailwind v4 outline-hidden like outline-none", () => {
   const rulesFor = (src, file = "a.tsx") => scanSource(src, file).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<input className="rounded border px-3 focus:outline-hidden" />\n'), ["focus-removed"]);
