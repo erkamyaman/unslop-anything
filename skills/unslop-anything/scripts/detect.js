@@ -5044,15 +5044,17 @@ const TW_SIDE_WIDTH = /^(?:(?:sm|md|lg|xl|2xl|dark):)*border-([lrtbse])-(?:(\d{1
 const TW_SIDE_COLOR = new RegExp(String.raw`^(?:(?:sm|md|lg|xl|2xl|dark):)*border(?:-([lrtbse]))?-(?:${TW_HUE}(?:-\d{2,3})?(?:\/\d+)?|\[([^\]]+)\])$`);
 const CHAKRA_HUE = new RegExp(`^${TW_HUE}$`);
 const EDGE_QUIET_TAG = /^(?:blockquote|q|td|th|tr|thead|tbody|table|li|ol|ul|a|Link|NavLink|NuxtLink|RouterLink|router-link|nuxt-link|button|Button|input|textarea|select|hr|nav|[\w.]*(?:Alert|Callout|Toast|Admonition|Tab|NavItem|MenuItem|Quote|Timeline)[\w.]*)$/;
-// a tw- prefix (tw-border-l-4) is the same utility; it sits after any variants
+// a tw- prefix (tw-border-l-4) is the same utility; it sits after any variants.
+// The important marker on either side (!border-l-4, border-l-4!) doesn't change it either
 function bareTailwindTokens(tokens) {
-  return tokens.map((t) => t.replace(/^((?:[\w-]+:)*!?)tw-/, "$1"));
+  return tokens.map((t) => t.replace(/^((?:[\w-]+:)*)!?(?:tw-)?/, "$1").replace(/!$/, ""));
 }
 
 // The Tailwind width class of a thick, hued one-side border, or null.
 function tailwindStripe(tokens) {
   const widths = tokens.map((t) => TW_SIDE_WIDTH.exec(t)).filter((w) => w && (w[2] ? Number(w[2]) >= 3 : cssPixels(w[3] + w[4]) >= 3));
-  if (widths.length !== 1) {
+  // two widths on one side (border-l-4 !border-l-8) are still one stripe
+  if (new Set(widths.map((w) => w[1])).size !== 1) {
     return null;
   }
 
@@ -11805,10 +11807,12 @@ const rules = [
           for (const [start, body] of segments) {
             if (!body.includes("@apply")) continue;
             for (const m of matches(/(?<![\w-])@apply\b([^;{}]*)/, blankLiterals(body, "css"))) {
-              const tokens = bareTailwindTokens(m[1].split(/\s+/).filter(Boolean));
+              const raw = m[1].split(/\s+/).filter(Boolean);
+              const tokens = bareTailwindTokens(raw);
               const stripe = tailwindStripe(tokens);
               if (!stripe || !tailwindBox(tokens)) continue;
-              hits.push(sheet.offset + start + m.index + m[0].indexOf(stripe));
+              // the class as written, md:!border-l-4, so the finding lands on its line
+              hits.push(sheet.offset + start + m.index + m[0].indexOf(raw[tokens.indexOf(stripe)]));
             }
           }
         }
