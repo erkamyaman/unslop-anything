@@ -3233,8 +3233,12 @@ function insideRanges(ranges, index) {
 }
 
 // The dot in <RadioGroup.Indicator> or <DropdownMenu.ItemIndicator> is the control's selected mark,
-// and the knob of <Switch.Thumb> or <Slider.Thumb> is the control itself.
+// and the knob of <Switch.Thumb> or <Slider.Thumb>, or of a plain switch (slidingThumb), is the control itself.
 function insideSelectionIndicator(code, index) {
+  if(slidingThumb(code, index)) {
+    return true;
+  }
+
   const before = code.slice(Math.max(0, index - 1000), index);
   const open = [...before.matchAll(/<([A-Za-z][\w.]*)/g)].filter((m) => /Radio[\w.]*Indicator$|^(?:[\w.]*(?:Menu|Select|Listbox|Combobox)[\w.]*)?ItemIndicator$|(?:Switch|Slider)[\w.]*(?:Thumb|Track)$/.test(m[1])).pop();
   if(!open) {
@@ -3247,6 +3251,33 @@ function insideSelectionIndicator(code, index) {
   }
 
   return before[end - 1] !== "/" && !before.includes(`</${open[1]}`, end);
+}
+
+// A hand-written switch knob moves between two translate-x positions, one when on and one when off:
+// on ? "translate-x-5" : "translate-x-0", or data-[state=checked]:translate-x-4. A dot centered with
+// -translate-x-1/2 has only the one. Only the element's own class attributes count, and a translate
+// aimed at a child, a breakpoint or a hover is not a switch state.
+function slidingThumb(code, index) {
+  const tag = ownerTag(code, index);
+  if(!tag) {
+    return false;
+  }
+
+  let classes = "";
+  for(const attr of tag.matchAll(TAG_ATTRIBUTE)) {
+    if(/^(?:class|className|(?::|v-bind:)class|\[(?:class|ngClass)\])$/.test(attr[1])) {
+      classes += ` ${attr[0]}`;
+    }
+  }
+
+  const moves = new Set();
+  for(const m of ownElementClasses(classes).matchAll(/(?<![^\s"'`{(,])((?:[^\s"'`:]+:)*)!?(-?(?:tw-)?translate-x-(?:\[[^\]\s"'`]+\]|[\w./]+))/g)) {
+    if(!/(?:^|:)(?:sm|md|lg|xl|2xl|max-[^:]+|min-[^:]+|hover|focus(?:-visible|-within)?|active|group-hover|peer-hover)(?:\/[\w-]+)?:/.test(m[1])) {
+      moves.add(m[2]);
+    }
+  }
+
+  return moves.size >= 2;
 }
 
 // A function that says whether an index sits inside a table header element: the nearest <thead>
