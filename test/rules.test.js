@@ -2089,6 +2089,14 @@ test("icon-tile reads only the tint a box has at rest", () => {
   assert.deepStrictEqual(tile("flex size-10 items-center justify-center rounded-lg dark:bg-blue-500/10"), [1]);
 });
 
+test("icon-tile reads an arbitrary color wash with commas in it", () => {
+  const lines = (src) => scanSource(src, "feature.tsx", { kind: "web" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+  assert.deepStrictEqual(lines('<div className="flex h-[48px] w-[48px] items-center justify-center rounded-full bg-[rgb(97,43,211)]/10"><Star /></div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="flex size-10 items-center justify-center rounded-xl bg-[hsl(262,83%,58%)]/10"><Star /></div>\n'), [1]);
+  // a wash that only shows on hover is still not the resting tile
+  assert.deepStrictEqual(lines('<div className="flex size-10 items-center justify-center rounded-xl hover:bg-[rgb(97,43,211)]/10"><Star /></div>\n'), []);
+});
+
 test("icon-tile ignores min-w/max-w/min-h/max-h utilities", () => {
   for (const cls of ["min-w-10", "max-w-10", "min-h-10", "max-h-12"]) {
     assert.deepStrictEqual(

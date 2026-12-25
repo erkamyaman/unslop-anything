@@ -2736,12 +2736,38 @@ function isInteractionVariant(variant) {
 
 // The classes of a list that apply at rest, without the ones behind an interaction variant.
 function restingClasses(classes) {
-  const ret = classes.split(/[\s"'`,]+/).filter((cls) => {
+  const ret = classes.split(/[\s"'`]+/).flatMap(splitClassCommas).filter((cls) => {
     const variants = cls.match(/\[[^\][]*\]:|(?<![\w\/-])[\w\/-]+:/g) ?? [];
     return !variants.some(isInteractionVariant);
   });
 
   return ret.join(" ");
+}
+
+// Split a class token at the commas between cn() arguments; a comma inside an arbitrary value,
+// bg-[rgb(97,43,211)]/10 or grid-cols-[repeat(2,[col]_1fr)], is part of the class.
+function splitClassCommas(token) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for(let i = 0; i < token.length; i++) {
+    if(token[i] === "[") {
+      depth++;
+    }
+
+    if(token[i] === "]" && depth > 0) {
+      depth--;
+    }
+
+    if(token[i] === "," && depth === 0) {
+      parts.push(token.slice(start, i));
+      start = i + 1;
+    }
+  }
+
+  parts.push(token.slice(start));
+
+  return parts;
 }
 
 function splitCssValue(value, separator) {
