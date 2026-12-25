@@ -11873,14 +11873,15 @@ const rules = [
     fix: "Delete it. If it is a real policy the user weighs, state it once where they decide, with the terms: \"Cancel from Settings, billing stops at the end of the month\".",
     find({ code, stack }) {
       // Bootstrap's form helper "We'll never share your email with anyone else." is the same note
-      const reassurance = /\bno (?:credit[- ])?card(?: (?:required|needed|necessary|details))?\b|\bno (?:sign[- ]?up|account) (?:required|needed|necessary)\b|\bcancel (?:any ?time|at any time)\b|\bno spam(?:,? ever)?\b|\bunsubscribe (?:any ?time|at any time)\b|\bno strings attached\b|\bno commitments?(?: required)?\b|\bno (?:long-term )?contracts?(?: required)?\b|\bno setup fees?\b|\bno hidden fees\b|\bwe(?:\\?(?:['\u2019]|&(?:apos|rsquo|#0{0,3}39|#0{0,3}8217|#[xX]0{0,3}27|#[xX]0{0,3}2019);)ll| will)? never (?:share|sell) your (?:e-?mail(?: address)?|data|information|info|details|personal (?:data|information))(?: with (?:anyone(?: else)?|anybody|third[- ]parties))?\b/gi;
+      const reassurance = /\bno\s+(?:credit(?:-|\s+))?card(?:\s+(?:required|needed|necessary|details))?\b|\bno\s+(?:sign(?:-|\s+)?up|account)\s+(?:required|needed|necessary)\b|\bcancel\s+(?:any\s*time|at\s+any\s+time)\b|\bno\s+spam(?:,?\s+ever)?\b|\bunsubscribe\s+(?:any\s*time|at\s+any\s+time)\b|\bno\s+strings\s+attached\b|\bno\s+commitments?(?:\s+required)?\b|\bno\s+(?:long-term\s+)?contracts?(?:\s+required)?\b|\bno\s+setup\s+fees?\b|\bno\s+hidden\s+fees\b|\bwe(?:\\?(?:['\u2019]|&(?:apos|rsquo|#0{0,3}39|#0{0,3}8217|#[xX]0{0,3}27|#[xX]0{0,3}2019);)ll|\s+will)?\s+never\s+(?:share|sell)\s+your\s+(?:e-?mail(?:\s+address)?|data|information|info|details|personal\s+(?:data|information))(?:\s+with\s+(?:anyone(?:\s+else)?|anybody|third(?:-|\s+)parties))?\b/gi;
       const hits = [];
       // a non-breaking space entity keeps the last words together (No credit card&nbsp;required); every spelling is six characters
       const nbsp = /&nbsp;|&#160;|&#[xX][aA]0;/g;
       for (const run of uiTextRuns(code, stack)) {
         const spaced = run.text.replace(nbsp, " ");
         const text = spaced.trim();
-        if (!text || text.length > 100) continue;
+        // measured as shown: the indentation of a wrapped line is one space on the page
+        if (!text || text.replace(/\s+/g, " ").length > 100) continue;
         const found = [...text.matchAll(reassurance)];
         if (!found.length) continue;
         // entity names are case-sensitive, so &APOS; is shown as typed
