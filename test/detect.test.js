@@ -3923,6 +3923,17 @@ test("hover-only reads a hover reveal written in @apply (issue #1663)", () => {
   assert.deepStrictEqual(lines('<div className="translate-y-2 group-hover/card:translate-x-0">x</div>\n'), []);
 });
 
+test("hover-only reads the tw- prefix and the ! modifier", () => {
+  const lines = (src) => scanSource(src, "item.component.html", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line);
+  assert.deepStrictEqual(lines('<button class="tw-opacity-0 group-hover:tw-opacity-100">Delete</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<div class="tw-translate-y-2 group-hover:tw-translate-y-0">x</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<button class="opacity-0 group-hover:!opacity-100">Delete</button>\n'), [1]);
+  assert.deepStrictEqual(lines('<button class="hidden group-hover:flex!">Delete</button>\n'), [1]);
+  // a reset on the other axis and a half alone still stay quiet
+  assert.deepStrictEqual(lines('<div class="tw-translate-y-2 group-hover:tw-translate-x-0">x</div>\n'), []);
+  assert.deepStrictEqual(lines('<div class="!translate-y-0 group-hover:opacity-100">x</div>\n'), []);
+});
+
 test("hover-only reports a Tailwind hover reveal on the line of its class attribute", () => {
   const src = '<div>\n  <span\n    className="opacity-0 group-hover:opacity-100">Delete</span>\n</div>\n';
   assert.deepStrictEqual(scanSource(src, "a.tsx", { kind: "mobile" }).filter((f) => f.rule === "hover-only").map((f) => f.line), [3]);
