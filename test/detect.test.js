@@ -15472,6 +15472,19 @@ test("status-dot ignores Tailwind spinners (animate-spin), which are loading ind
   assert.strictEqual(dots('export const D = () => <span className="w-3 h-3 rounded-full my-animate-spin bg-green-500" />;'), 1);
 });
 
+test("status-dot reads the important marker on a loading dot's animation", () => {
+  const lines = (src, file = "Typing.svelte") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
+  // before or after the class
+  assert.deepStrictEqual(lines('<span class="size-[6px] rounded-full bg-gray-400 !animate-bounce"></span>\n'), []);
+  assert.deepStrictEqual(lines('<span class="size-[6px] rounded-full bg-gray-400 animate-bounce!"></span>\n'), []);
+  assert.deepStrictEqual(lines([
+    '<span class="size-1 rounded-full bg-gray-400 !animate-pulse"></span>',
+    '<span class="size-1 rounded-full bg-gray-400 !animate-pulse [animation-delay:150ms]"></span>',
+  ].join("\n")), []);
+  // a single important pulse is still a live dot
+  assert.deepStrictEqual(lines('<span class="size-2 rounded-full bg-green-500 !animate-pulse"></span>\n', "Live.svelte"), [1]);
+});
+
 test("status-dot ignores bouncing and staggered pulsing loading dots", () => {
   const lines = (src, file = "Loader.vue") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "status-dot").map((f) => f.line);
   assert.deepStrictEqual(lines([
