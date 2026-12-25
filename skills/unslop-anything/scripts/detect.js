@@ -12296,7 +12296,8 @@ const rules = [
       const marks = "—|&mdash;|&#8212;|&#[xX]2014;";
       // a non-breaking space next to the dash, as an entity, is the same spaced dash
       const space = String.raw`(?:\s|&nbsp;|&#160;|&#[xX][aA]0;)`;
-      const gap = `${space}?`;
+      // JSX and HTML text can wrap at the dash, so the gap can be a line break and its indentation
+      const gap = `${space}*`;
       const between = (extra) => new RegExp(String.raw`[\p{L}\p{N}%)]${gap}(?:${marks}${extra})${gap}(?=\p{L}|\p{N})`, "u");
       const dash = between("");
       // the escaped dash of a Kotlin, Dart, JS or Swift string (issue #1349)
