@@ -2988,7 +2988,7 @@ function isSkeletonFile(file) {
 const SKELETON_BG = /(?<![\w-])(?:tw-)?bg-(?:(?:n-)?(?:gray|slate|zinc|neutral|stone|muted|accent)(?:-\d+)?|base-\d+|primary\/\d+)(?![\w-])/i;
 // cal.com's light gray bg-emphasis token, only as a whole class of its own: hover:bg-emphasis,
 // bg-emphasis-red and bg-[url(/bg-emphasis.svg)] do not count.
-const SKELETON_TOKEN = /(?<![^\s"'`])bg-emphasis(?![^\s"'`])/;
+const SKELETON_TOKEN = /(?<![^\s"'`])(?:tw-)?bg-emphasis(?![^\s"'`])/;
 
 function hasSkeletonBg(text) {
   return SKELETON_BG.test(text) || SKELETON_TOKEN.test(text);
@@ -8890,7 +8890,7 @@ const rules = [
       if (stack !== "css") {
         let calls;
         const callState = { next: 0 };
-        for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*(?<![\w-])animate-(?:(?:pulse|ping|bounce)(?![\w%-])|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
+        for (const m of matches(new RegExp(String.raw`["'\`][^"'\`\n]*(?<![\w-])(?:tw-)?animate-(?:(?:pulse|ping|bounce)(?![\w%-])|${ARBITRARY_LOOP})[^"'\`\n]*["'\`]`), code)) {
           calls ??= tailwindCallScopes(code);
           if (isSkeletonPulse(code, m, file, callHolding(calls, m.index, callState))) continue;
           // removing or looking up the class starts no loop: el.classList.remove("animate-pulse")
@@ -8901,7 +8901,7 @@ const rules = [
           hits.push(m.index);
         }
 
-        const classDirective = new RegExp(String.raw`(?<=[\s<])(?:class:|\[class\.)animate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
+        const classDirective = new RegExp(String.raw`(?<=[\s<])(?:class:|\[class\.)(?:tw-)?animate-(?:(?:pulse|ping|bounce)\b|${ARBITRARY_LOOP})`);
         for(const m of matches(classDirective, code)) {
           if(isSkeletonPulse(code, m, file)) continue;
 
@@ -8912,7 +8912,7 @@ const rules = [
       // is the same loop as animate-pulse in a className. A rule for a skeleton keeps
       // its pulse, and the skeleton shapes above stay quiet the same way.
       if (stack !== "dart" && stack !== "kotlin" && stack !== "swift") {
-        const applyLoop = new RegExp(String.raw`(?<![\w-])animate-(?:(?:pulse|ping|bounce)(?![\w%-])|${ARBITRARY_LOOP})`);
+        const applyLoop = new RegExp(String.raw`(?<![\w-])(?:tw-)?animate-(?:(?:pulse|ping|bounce)(?![\w%-])|${ARBITRARY_LOOP})`);
         for (const m of applyDirectives(code, stack)) {
           if (!applyLoop.test(m[0])) continue;
           if (isSkeletonPulse(code, m, file)) continue;

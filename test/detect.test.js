@@ -2342,6 +2342,17 @@ test("transition-all flags el.style.transition = \"all ...\" with spaces around 
   }
 });
 
+test("decorative-pulse reads the tw- class prefix", () => {
+  const lines = (src, file = "status.component.html") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "decorative-pulse").map((f) => f.line);
+  assert.deepStrictEqual(lines('<span class="tw-size-2 tw-rounded-full tw-bg-green-500 tw-animate-pulse"></span>\n'), [1]);
+  assert.deepStrictEqual(lines('<div class="tw-animate-bounce"><i class="bwi bwi-angle-down"></i></div>\n'), [1]);
+  assert.deepStrictEqual(lines('<span [class.tw-animate-ping]="online" class="tw-size-2 tw-bg-green-500"></span>\n'), [1]);
+  assert.deepStrictEqual(lines(".live { @apply tw-animate-ping; }\n", "a.css"), [1]);
+  // prefixed skeletons keep their exemption, cal.com's bg-emphasis token too
+  assert.deepStrictEqual(lines('<div class="tw-h-4 tw-bg-gray-200 tw-animate-pulse"></div>\n'), []);
+  assert.deepStrictEqual(lines('<div className="tw-bg-emphasis tw-h-4 tw-w-32 tw-animate-pulse tw-rounded-md" />\n', "row.tsx"), []);
+});
+
 test("reduced-motion reads the tw- class prefix", () => {
   const lines = (src, file = "dialog.component.ts") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   assert.deepStrictEqual(lines('const classes = ["tw-animate-slide-up", "md:tw-animate-slide-down"];\n'), [1]);
