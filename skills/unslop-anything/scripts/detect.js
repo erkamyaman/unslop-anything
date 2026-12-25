@@ -1028,7 +1028,8 @@ function tagEnd(text, from, onExpression) {
   return end === -1 ? text.indexOf(">", from) : end;
 }
 
-const HIDDEN_CLASS = /(?:^|\s)(?:sr-only|visually-hidden|visuallyhidden)(?=\s|$)/;
+// Tailwind's sr-only takes the tw- prefix too, as in Bitwarden's tw-sr-only
+const HIDDEN_CLASS = /(?:^|\s)(?:(?:tw-)?sr-only|visually-hidden|visuallyhidden)(?=\s|$)/;
 const VOID_TAG = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
 const CHARACTER_REFERENCE = /&(?:#(\d{1,7})|#[xX]([\da-fA-F]{1,6})|([A-Za-z][A-Za-z\d]*));/y;
 // Named references that stand for a letter: Latin with a diacritic (&eacute;, &Lstrok;),
@@ -11233,7 +11234,7 @@ const rules = [
       const screenReaderOnly = (tag) => {
         const cls = /^<span\b/.test(tag) && ownTagAttribute(tag, /\s(?:class|className)\s*=\s*("[^"]*"|'[^']*'|\{\s*["'`][^"'`]*["'`]\s*\})/);
 
-        return !!cls && /(?<![\w:-])(?:sr-only|visually-hidden)(?![\w-])/.test(cls[1]) && !/not-sr-only/.test(cls[1]);
+        return !!cls && /(?<![\w:-])(?:(?:tw-)?sr-only|visually-hidden)(?![\w-])/.test(cls[1]) && !/not-sr-only/.test(cls[1]);
       };
       const iconAfterLabel = new RegExp(`>([^<>{}]*?)(?:</span\\s*>)?\\s*(?:${JSX_SPACE}\\s*)?<(?:\\w+\\.)?${arrowIcon}(?=[\\s/>])`, "u");
       const closeLabelTag = new RegExp(`^\\s*</(?:${ARROW_LABEL_TAGS.join("|")})\\s*>`);
