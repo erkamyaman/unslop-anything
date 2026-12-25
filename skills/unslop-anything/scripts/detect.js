@@ -5970,7 +5970,8 @@ const rules = [
           return end === -1 || end >= at;
         };
 
-        for (const m of matches(/"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, inline)) {
+        // a double-quoted class list on a button runs past 300 characters with responsive variants
+        for (const m of matches(/"[^"\n]{0,1000}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`/, inline)) {
           const tw = twAccent(m[0]);
           if (!tw) continue;
           let isAction = /(?<![\w-])(?:btn|button)(?![\w])/.test(m[0]);
