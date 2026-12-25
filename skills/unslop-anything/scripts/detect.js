@@ -11078,7 +11078,8 @@ const rules = [
       const code = lowerHtmlNames(raw, file);
       const hits = [];
       // Arbitrary colors: hex, color functions, color: and var(--x), and v4's text-(--x) (issue #1028).
-      const colorClass = /(?:^|[\s"'`{])(?:[\w-]+:)*(?:tw-)?(?:text-(?!(?:xs|sm|base|lg|xl|[2-9]xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current|transparent)\b)[a-z]+(?:-\d{2,3})?(?:\/\d+)?|text-(?:\[(?:#[\da-f]{3,8}|color:[^\]\s]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^\]\s]*\)|var\(--[^\]\s]*\))\]|\((?:color:)?--[\w-]+\))(?:\/\d+)?|bg-[a-z]+-\d{2,3}|italic|underline|font-serif|accent|highlight|brand|primary|colored)(?![\w-])/i;
+      // The important marker can lead the class too: !text-indigo-600
+      const colorClass = /(?:^|[\s"'`{])(?:[\w-]+:)*!?(?:tw-)?(?:text-(?!(?:xs|sm|base|lg|xl|[2-9]xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current|transparent)\b)[a-z]+(?:-\d{2,3})?(?:\/\d+)?|text-(?:\[(?:#[\da-f]{3,8}|color:[^\]\s]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^\]\s]*\)|var\(--[^\]\s]*\))\]|\((?:color:)?--[\w-]+\))(?:\/\d+)?|bg-[a-z]+-\d{2,3}|italic|underline|font-serif|accent|highlight|brand|primary|colored)(?![\w-])/i;
       // MUI writes the heading level in a prop: <Typography variant="h1"> is the page's h1
       // (issue #1365), and body1 or h4 to h6 are not this heading.
       // Mantine's <Title> is an h1 unless its order names 4 to 6 (issue #1414).
