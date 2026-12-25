@@ -15490,7 +15490,33 @@ test("status-dot ignores bouncing and staggered pulsing loading dots", () => {
     '  <span class="size-1 rounded-full bg-base-400 animate-pulse [animation-delay:300ms]"></span>',
     "</div>",
   ].join("\n"), "Folder.svelte"), []);
+  // the delay class with the tw- prefix or a variant, as the other dots write it
+  assert.deepStrictEqual(lines([
+    '<span class="tw-size-1 tw-rounded-full tw-bg-gray-400 tw-animate-pulse"></span>',
+    '<span class="tw-size-1 tw-rounded-full tw-bg-gray-400 tw-animate-pulse tw-[animation-delay:150ms]"></span>',
+  ].join("\n"), "Typing.svelte"), []);
+  assert.deepStrictEqual(lines([
+    '<span class="size-1 rounded-full bg-gray-400 motion-safe:animate-pulse"></span>',
+    '<span class="size-1 rounded-full bg-gray-400 motion-safe:animate-pulse motion-safe:[animation-delay:150ms]"></span>',
+  ].join("\n"), "Typing.svelte"), []);
   assert.deepStrictEqual(lines('<span class="size-[6px] rounded-full bg-gray-400 animate-bounce"></span>\n', "Typing.svelte"), []);
+  // a delay on hover, at a breakpoint, on a pseudo-element or in a custom property leaves the first dot a live dot
+  assert.deepStrictEqual(lines([
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse"></span>',
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse hover:[animation-delay:150ms]"></span>',
+  ].join("\n"), "Live.svelte"), [1]);
+  assert.deepStrictEqual(lines([
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse"></span>',
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse md:[animation-delay:150ms]"></span>',
+  ].join("\n"), "Live.svelte"), [1]);
+  assert.deepStrictEqual(lines([
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse"></span>',
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse before:[animation-delay:150ms]"></span>',
+  ].join("\n"), "Live.svelte"), [1]);
+  assert.deepStrictEqual(lines([
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse"></span>',
+    '<span class="size-2 rounded-full bg-green-500 animate-pulse [--animation-delay:150ms]"></span>',
+  ].join("\n"), "Live.svelte"), [1]);
   // the delay may come before the class
   assert.deepStrictEqual(lines('<span style="animation-delay: 150ms" class="size-1 rounded-full animate-pulse"></span>\n', "Dots.svelte"), []);
   // a live dot next to an unrelated delayed element, or one that only bounces on hover, is still a dot

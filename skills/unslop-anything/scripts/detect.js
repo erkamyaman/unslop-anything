@@ -958,7 +958,10 @@ function loadingDot(code, index, classes) {
   // the first dot of the group has no delay, the next one is the same dot with one
   const end = index + classes.length;
   const next = /["'`][^"'`\n]*\banimate-pulse\b[^"'`\n]*["'`]/.exec(code.slice(end, end + 400));
-  const bare = (text) => text.slice(1, -1).replace(delay, " ").trim().split(/\s+/).sort().join(" ");
+  // the whole delay class goes, with the tw- prefix and motion-safe:, which applies whenever the pulse
+  // runs: motion-safe:tw-[animation-delay:150ms]. A hover:, md: or before: delay isn't always the dot's
+  const delayClass = /^(?:motion-safe:)?!?(?:tw-)?\[animation-delay:[^\]\s]*\]!?$/;
+  const bare = (text) => text.slice(1, -1).split(/\s+/).filter((c) => c && !delayClass.test(c)).sort().join(" ");
 
   return Boolean(next) && delay.test(next[0]) && bare(next[0]) === bare(classes);
 }
