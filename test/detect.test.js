@@ -886,6 +886,18 @@ test("oops-error skips messages that give a cause or a next step (issue #536)", 
   assert.deepStrictEqual(oops('const title = "Oops!"; const hint = "Check your connection.";\n', "a.ts"), [1]);
 });
 
+test("oops-error reads a dead end that wraps onto the next line", () => {
+  const oops = (src, file = "ErrorState.tsx") => scanSource(src, file).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  // Prettier breaks long JSX text at any space
+  assert.deepStrictEqual(oops("<p>\n  We tried to load your dashboard, but something went\n  wrong.\n</p>\n"), [2]);
+  assert.deepStrictEqual(oops("<p>\n  Something has gone terribly\n  wrong.\n</p>\n"), [2]);
+  assert.deepStrictEqual(oops("<p>\n  Sorry, an unexpected error\n  occurred.\n</p>\n"), [2]);
+  assert.deepStrictEqual(oops("<p>\n  Lo sentimos, algo ha salido\n  mal.\n</p>\n"), [2]);
+  // a next step that wraps still answers it
+  assert.deepStrictEqual(oops("<p>\n  Something went wrong. Please sign\n  back in.\n</p>\n"), []);
+  assert.deepStrictEqual(oops("<p>\n  Something went wrong. If it keeps happening, reach\n  out to us.\n</p>\n"), []);
+});
+
 test("oops-error flags visible copy after a log call on the same line", () => {
   // CodeRabbit on #131: the old guard skipped every match after a log call
   // earlier on the line, so visible copy after the call went unflagged.
