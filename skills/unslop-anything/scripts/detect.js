@@ -9659,7 +9659,7 @@ const rules = [
         // `focus:border-none` removes the border like `focus:border-0` (#1104).
         const withoutRemovals = withoutMatch.replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):!?(?:tw-)?(?:ring-(?:0|transparent)|shadow-none|border-(?:transparent|0|none)|outline-0)(?![\w.-])!?/g, "")
           // A focus class that only sets z-index, ring offset, cursor or placeholder color draws nothing (#829).
-          .replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):-?(?:tw-)?(?:-?z-|ring-offset-|cursor-|placeholder-)[^\s"'`]+/g, "");
+          .replace(/(?<![\w:-])(?:[\w-]+:)*(?:focus|focus-visible):!?-?(?:tw-)?(?:-?z-|ring-offset-|cursor-|placeholder-)[^\s"'`]+/g, "");
         return /\b(?:focus|focus-visible|focus-within|group-focus-visible|peer-focus-visible):|data-\[(?:highlighted|selected|focus|focused)|aria-selected:|data-\[state=/.test(withoutRemovals);
       };
       // The last `<` before the match, walked forward as the matches ascend, and the tag it opens. A long call

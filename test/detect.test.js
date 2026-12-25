@@ -4818,6 +4818,10 @@ test("focus-removed treats focus:ring-0 and focus:shadow-none as removals, not r
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-offset-white" />\n'), [1]);
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:placeholder-gray-400" />\n'), [1]);
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus-visible:z-[5] sm:focus:ring-offset-gray-100" />\n'), [1]);
+  // the ! modifier on them draws nothing either, as when a shadcn input's ring is switched off
+  assert.deepStrictEqual(lines('<input className="focus-visible:!outline-none focus-visible:!ring-0 focus-visible:!ring-offset-0" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus:outline-none focus:!z-10" />\n'), [1]);
+  assert.deepStrictEqual(lines('<input className="focus-visible:outline-none focus-visible:!ring-2 focus-visible:!ring-offset-2" />\n'), []);
   // A real focus style next to them still counts.
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:z-10" />\n'), []);
   assert.deepStrictEqual(lines('<input className="focus:outline-none focus:ring-2 focus:ring-offset-2" />\n'), []);
