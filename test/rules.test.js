@@ -2668,9 +2668,9 @@ test("em-dash measures wrapped copy as shown, not with its indentation", () => {
 
 test("em-dash reads a dash where the copy wraps onto the next line", () => {
   // Prettier breaks long JSX text at any space, also the one around the dash
-  assert.deepStrictEqual(linesFor("em-dash", "<p>\n  Fast\n  &mdash; and free\n</p>\n", "Hero.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("em-dash", "<p>\n  Fast\n  &mdash; and free\n</p>\n", "Hero.tsx"), [3]);
   assert.deepStrictEqual(linesFor("em-dash", "<p>\n  Fast —\n  and free\n</p>\n", "Hero.tsx"), [2]);
-  assert.deepStrictEqual(linesFor("em-dash", "<p>\n  Our editor is fast and private\n  &mdash; and it is free for everyone.\n</p>\n", "Hero.tsx"), [2]);
+  assert.deepStrictEqual(linesFor("em-dash", "<p>\n  Our editor is fast and private\n  &mdash; and it is free for everyone.\n</p>\n", "Hero.tsx"), [3]);
   // a dash in its own element is still not between words
   assert.deepStrictEqual(linesFor("em-dash", "<p>Fast</p>\n<p>— and free</p>\n", "Hero.tsx"), []);
 });

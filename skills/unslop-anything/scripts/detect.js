@@ -12458,7 +12458,7 @@ const rules = [
           const after = code.slice(run.start + run.text.length);
           if (/^(?:<(?!\/)|\{)/.test(after)) m = styleDash(endDash, run.text);
         }
-        if (m && shownRun(code, stack, run.start + m.index)) hits.push(run.start + m.index + 1);
+        if (m && shownRun(code, stack, run.start + m.index)) hits.push(run.start + m.index + m[0].search(/—|&(?:mdash|#8212|#[xX]2014);|\\u/));
       }
       return hits;
     },
