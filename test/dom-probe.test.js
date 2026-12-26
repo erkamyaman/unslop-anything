@@ -476,6 +476,35 @@ test("a link that holds only an image with alt text is not listed as having no n
   }
 });
 
+test("the DOM probe reads TODO as a note and todo as a word", (t) => {
+  const parentElement = {
+    tagName: "P",
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 20, right: 80 }),
+  };
+  const texts = ["My todo list", "Add Todo", "TODO: real copy", "tbd"].map((nodeValue) => ({ nodeValue, parentElement }));
+  globalThis.getComputedStyle = (e) => ({
+    fontSize: "16px",
+    fontWeight: "400",
+    color: "rgb(0, 0, 0)",
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    ...e.style,
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({ nextNode: () => texts.shift() }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  assert.deepStrictEqual(require(probePath)().copy, ["TODO: real copy", "tbd"]);
+});
+
 test("DOM probe flags mockup and mock-up in product copy", (t) => {
   const probe = require(probePath);
   const p = {
