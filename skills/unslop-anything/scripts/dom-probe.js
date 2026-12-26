@@ -7,7 +7,9 @@
 (function (g) {
   var CONTROLS = "button,a[href],input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=switch],[tabindex]:not([tabindex='-1'])";
   var SEMANTIC = /^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY|LABEL|OPTION)$/;
-  var VOCAB = /\bQ-\d+\b|\bTBD\b|\bTODO\b|lorem ipsum|\bassumption\b|\bmock-?up\b/i;
+  var VOCAB = /\bQ-\d+\b|\bTBD\b|lorem ipsum|\bassumption\b|\bmock-?up\b/i;
+  // a note is written TODO; "todo" is a word in any task app
+  var NOTE = /\bTODO\b/;
 
   function probe(options) {
     var o = options || {};
@@ -165,7 +167,10 @@
         }
       }
       var low = t.toLowerCase();
-      if (VOCAB.test(t) || words.some(function (w) { return low.indexOf(w) >= 0; })) copy.push(t.slice(0, 80));
+      if(VOCAB.test(t) || NOTE.test(t) || words.some(function (w) { return low.indexOf(w) >= 0; })) {
+        copy.push(t.slice(0, 80));
+      }
+
       if (/\?$/.test(t) && t.length <= 120 && !e.closest("h1,h2,h3,h4,h5,h6,button,a,summary,label,legend")) questions.push(t.slice(0, 80));
     }
     R.sizes = sizes;
