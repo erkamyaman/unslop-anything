@@ -206,7 +206,7 @@ test("a link that holds only an image with alt text is not listed as having no n
       closest() { return null; },
       matches() { return false; },
       querySelectorAll(sel) {
-        if (sel === "img[alt]") return collectImgs(el, true);
+        if (sel.startsWith("img[alt]")) return collectImgs(el, true);
         if (sel === "img") return collectImgs(el, false);
         return [];
       }
@@ -684,6 +684,46 @@ test("dom-probe falls back to title or label when aria-label or textContent is w
 
   const out = require(probePath)();
   assert.deepStrictEqual(out.noName, []);
+});
+
+test("the DOM probe names a button from the aria-label of the icon inside it", (t) => {
+  const button = (html, icon) => {
+    const el = {
+      tagName: "BUTTON",
+      textContent: "",
+      outerHTML: html,
+      getAttribute: () => null,
+      getBoundingClientRect: () => ({ width: 20, height: 20, right: 20 }),
+      querySelectorAll: (selector) => (selector.split(",").includes("[aria-label]") ? [icon] : []),
+    };
+    icon.parentElement = el;
+
+    return el;
+  };
+  const icon = (attributes) => ({ getAttribute: (name) => attributes[name] ?? null });
+  const controls = [
+    button("<button>close</button>", icon({ "aria-label": " Close " })),
+    button("<button>both</button>", icon({ "aria-label": "Search", alt: "magnifier" })),
+    button("<button>hidden</button>", icon({ "aria-label": "Menu", "aria-hidden": "true" })),
+    button("<button>blank</button>", icon({ "aria-label": " " })),
+    { ...button("<select></select>", icon({ "aria-label": "United States" })), tagName: "SELECT" },
+  ];
+  globalThis.getComputedStyle = () => ({});
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: (selector) => (selector.startsWith("button,") ? controls : []) },
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.deepStrictEqual(out.noName, ["<button>hidden</button>", "<button>blank</button>", "<select></select>"]);
+  assert.deepStrictEqual(out.small.slice(0, 2), ["Close 20x20", "Search 20x20"]);
 });
 
 test("the DOM probe leaves decorative or otherwise named images out of imgNoAlt", (t) => {
