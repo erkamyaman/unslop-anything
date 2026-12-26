@@ -179,6 +179,33 @@ test("the DOM probe reads each aria-labelledby reference in order (issue #1282)"
   assert.deepStrictEqual(small, ["Save draft 20x20", "Cancel 20x20", "Keep override 20x20"]);
 });
 
+test("the DOM probe leaves a visually hidden input out of small targets", (t) => {
+  const input = (width, height, label) => ({
+    tagName: "INPUT",
+    labels: [{ textContent: label }],
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width, height, right: width }),
+    outerHTML: "<input>",
+  });
+  const controls = [input(1, 1, "Wifi"), input(13, 13, "Terms"), input(200, 1, "Volume")];
+  globalThis.getComputedStyle = () => ({});
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: (selector) => (selector.startsWith("button,") ? controls : []) },
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.controls, 3);
+  assert.deepStrictEqual(out.small, ["Terms 13x13", "Volume 200x1"]);
+});
+
 test("a link that holds only an image with alt text is not listed as having no name (issue #1281)", () => {
   const probe = require(probePath);
   const styles = new WeakMap();
