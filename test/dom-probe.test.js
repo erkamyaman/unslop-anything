@@ -723,6 +723,13 @@ test("dom-probe counts text over an image as unchecked", (t) => {
   const page = el({ backgroundColor: "rgb(255, 255, 255)" }, null, [0, 0, 1000, 700]);
   const hero = el({}, page, [0, 0, 1000, 300]);
   const image = el({}, hero, [0, 0, 1000, 300]);
+  const measure = image.getBoundingClientRect;
+  let reads = 0;
+  image.getBoundingClientRect = () => {
+    reads++;
+
+    return measure();
+  };
   const section = el({}, page, [0, 400, 1000, 600]);
   const clearImage = el({ opacity: "0" }, section, [0, 400, 1000, 600]);
   const card = el({ backgroundColor: "rgb(255, 255, 255)" }, hero, [40, 40, 400, 200]);
@@ -756,6 +763,7 @@ test("dom-probe counts text over an image as unchecked", (t) => {
   assert.strictEqual(out.contrastUnchecked, 1);
   assert.strictEqual(out.contrastFailTotal, 3);
   assert.strictEqual(out.contrastFails[0].sample, "On a card over it");
+  assert.strictEqual(reads, 2, "read once to see it, once to keep it, never again per text");
 });
 
 test("dom-probe handles null document.body and documentElement when root is given", (t) => {

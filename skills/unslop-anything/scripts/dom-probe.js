@@ -218,16 +218,15 @@
       return null;
     };
     var over = function (f, b) { var a = f[3]; return [f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a), 1]; };
-    var pictures = all("img,video,canvas");
+    var edges = function (e) { var r = box(e); return { el: e, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+    var pictures = all("img,video,canvas").map(edges);
     // text over a hero image: the picture covers it and lies on the background that would be measured
     var onPicture = function (e, base) {
-      var t = box(e);
+      var t = edges(e);
 
-      return pictures.some(function (m) {
-        var r = box(m);
-
-        return opacity(m) > 0 && !e.contains(m) && (!base || base.contains(m)) &&
-          r.left <= t.left + 1 && r.top <= t.top + 1 && r.right >= t.right - 1 && r.bottom >= t.bottom - 1;
+      return pictures.some(function (r) {
+        return r.left <= t.left + 1 && r.top <= t.top + 1 && r.right >= t.right - 1 && r.bottom >= t.bottom - 1 &&
+          !e.contains(r.el) && (!base || base.contains(r.el)) && opacity(r.el) > 0;
       });
     };
     var bgOf = function (e) {
