@@ -10,6 +10,7 @@ let screen = screens[0]
 let treated = false
 let draft = ''
 let scans = 0
+let turn = 0 // moves on when the code changes, so a late scan of the old code is dropped
 let worker
 let timer
 
@@ -81,16 +82,21 @@ function list(found) {
 async function check() {
   const own = !screen
   const name = own ? `code.${type.value}` : `${screen.id}.html`
-  const turn = scans + 1
+  const mine = ++turn
   try {
     const found = await scan(code.value, name, own ? platform.value : 'web')
-    if (turn === scans) list(found)
+    if(mine === turn) {
+      list(found)
+    }
   } catch {
-    $('.count').textContent = 'The scanner could not read this. Check the file type.'
+    if(mine === turn) {
+      $('.count').textContent = 'The scanner could not read this. Check the file type.'
+    }
   }
 }
 
 function show(wipe) {
+  turn++
   const now = original()
   code.value = now ? now.code : draft
   code.scrollTop = 0
@@ -131,6 +137,7 @@ $('#treat').addEventListener('click', () => {
 $('#undo').addEventListener('click', () => show())
 code.addEventListener('scroll', () => (numbers.style.transform = `translateY(${-code.scrollTop}px)`))
 code.addEventListener('input', () => {
+  turn++
   if (screen) $('#undo').hidden = code.value === original().code
   else draft = code.value
   clearTimeout(timer)
