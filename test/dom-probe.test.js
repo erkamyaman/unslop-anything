@@ -533,6 +533,46 @@ test("dom-probe treats missing or non-numeric opacity as 1 in contrast checks", 
   assert.strictEqual(out.contrastFailTotal, 1);
 });
 
+test("dom-probe reads oklab() text and background colors", (t) => {
+  const el = (style, parentElement = null) => ({
+    tagName: "P",
+    parentElement,
+    style,
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 20, right: 80 }),
+  });
+  const page = el({ backgroundColor: "rgb(255, 255, 255)" });
+  const texts = [
+    // text-white on bg-black/80
+    ["Caption", el({ color: "rgb(255, 255, 255)", backgroundColor: "oklab(0 0 0 / 0.8)" }, page)],
+    // text-black/30 on white
+    ["Pale", el({ color: "oklab(0 0 0 / 0.3)" }, page)],
+    ["Red", el({ color: "oklab(0.627955 0.224863 0.125846)" }, page)],
+  ].map(([nodeValue, parentElement]) => ({ nodeValue, parentElement }));
+  globalThis.getComputedStyle = (e) => ({
+    fontSize: "16px",
+    fontWeight: "400",
+    color: "rgb(0, 0, 0)",
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    ...e.style,
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({ nextNode: () => texts.shift() }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.contrastUnchecked, 0);
+  assert.deepStrictEqual(out.contrastFails.map((f) => [f.sample, f.ratio]), [["Pale", 2.11], ["Red", 4]]);
+});
+
 test("dom-probe treats keyword bold fontWeight as large text for contrast", (t) => {
   const parent = {
     tagName: "H2",

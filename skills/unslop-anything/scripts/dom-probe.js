@@ -100,7 +100,8 @@
       if (m) { a = m[1].split(/[ ,/]+/).filter(Boolean); return [pct(a[0], 255), pct(a[1], 255), pct(a[2], 255), a.length > 3 ? pct(a[3], 1) : 1]; }
       m = s.match(/color\(srgb ([^)]+)\)/);
       if (m) { a = m[1].split(/[ /]+/).filter(Boolean); return [pct(a[0], 1) * 255, pct(a[1], 1) * 255, pct(a[2], 1) * 255, a.length > 3 ? pct(a[3], 1) : 1]; }
-      m = s.match(/oklch\(([^)]+)\)/i);
+      // color-mix(in oklab, ...) computes to oklab(), as every bg-black/80 in Tailwind v4 does
+      m = s.match(/okl(?:ch|ab)\(([^)]+)\)/i);
       if (m) {
         var tok = m[1].trim().split(/[ /]+/).filter(Boolean);
         if (tok.length < 3) return null;
@@ -113,9 +114,13 @@
           if (/turn$/i.test(v)) return n * 2 * Math.PI;
           return n * Math.PI / 180;
         };
-        var L = num(tok[0], 1), C = num(tok[1], 0.4), H = ang(tok[2]), al = tok.length > 3 ? num(tok[3], 1) : 1;
-        if (isNaN(L) || isNaN(C) || isNaN(H) || isNaN(al)) return null;
-        var ca = C * Math.cos(H), cb = C * Math.sin(H);
+        var polar = /oklch/i.test(m[0]);
+        var L = num(tok[0], 1), C = num(tok[1], 0.4), H = polar ? ang(tok[2]) : 0, al = tok.length > 3 ? num(tok[3], 1) : 1;
+        var ca = C * Math.cos(H), cb = polar ? C * Math.sin(H) : num(tok[2], 0.4);
+        if(isNaN(L) || isNaN(ca) || isNaN(cb) || isNaN(al)) {
+          return null;
+        }
+
         var l_ = L + 0.3963377774 * ca + 0.2158037573 * cb;
         var m_ = L - 0.1055613458 * ca - 0.0638541728 * cb;
         var s_ = L - 0.0894841775 * ca - 1.2914855480 * cb;
