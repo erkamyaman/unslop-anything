@@ -35,7 +35,7 @@ export function markdown(source) {
       const code = take((l) => !l.startsWith('```'))
       i++
       out.push(block(code.join('\n'), line.slice(3).trim()))
-    } else if (/^#{2,3} /.test(line)) {
+    } else if (/^#{2,6} /.test(line)) {
       const [, marks, text] = /^(#+) (.*)$/.exec(line)
       const id = slug(text)
       if (marks.length === 2) headings.push({ id, text: text.replace(/`/g, '') })
@@ -57,7 +57,8 @@ export function markdown(source) {
     } else if (line.startsWith('<')) {
       out.push(take((l) => l.trim()).join('\n'))
     } else {
-      out.push(`<p>${inline(take((l) => l.trim() && !/^(#|```|\||- |\d+\. |> |<)/.test(l)).join(' '))}</p>`)
+      // the first line is always taken: one that starts with # and is no heading would loop forever
+      out.push(`<p>${inline([lines[i++], ...take((l) => l.trim() && !/^(#{2,6} |```|\||- |\d+\. |> |<)/.test(l))].join(' '))}</p>`)
     }
   }
   return { html: out.join('\n'), headings }
