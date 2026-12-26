@@ -1074,6 +1074,19 @@ test("reassurance-note reads a non-breaking space entity between its words", () 
   assert.deepStrictEqual(lines("<p>No credit card required for the&nbsp;trial.</p>\n"), []);
 });
 
+test("reassurance-note reads a note that wraps onto the next line", () => {
+  const lines = (src, file = "signup.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "reassurance-note").map((f) => f.line);
+  // Prettier breaks the long helper text at a space
+  assert.deepStrictEqual(lines('<small className="form-text text-muted">\n  We\'ll never share your email with\n  anyone else.\n</small>\n'), [2]);
+  assert.deepStrictEqual(lines("<p>\n  No credit card\n  required.\n</p>\n"), [2]);
+  assert.deepStrictEqual(lines("<p>\n  No spam, ever. Unsubscribe at\n  any time.\n</p>\n"), [2]);
+  // other words on the next line still make it a sentence
+  assert.deepStrictEqual(lines("<p>\n  No credit card required\n  for the first month of the trial.\n</p>\n"), []);
+  // the indentation of the wrapped lines does not count toward the length
+  const pad = " ".repeat(28);
+  assert.deepStrictEqual(lines(`<small>\n${pad}We'll never share\n${pad}your email with\n${pad}anyone else.\n</small>\n`), [2]);
+});
+
 test("staccato-slogan flags one-word sentences in a row and leaves real sentences alone", () => {
   for (const [src, file] of [
     ["<h1>Plan. Track. Ship.</h1>", "Hero.tsx"],
