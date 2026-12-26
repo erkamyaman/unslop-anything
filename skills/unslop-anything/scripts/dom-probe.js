@@ -137,6 +137,11 @@
         s = cs(n);
         if (s.backgroundImage && s.backgroundImage !== "none") return null;
         c = P(s.backgroundColor);
+        // lab() or display-p3: skipping it would measure the color behind it
+        if(!c && !/\/ 0\)$/.test(s.backgroundColor)) {
+          return null;
+        }
+
         if (c && c[3] > 0) { L.push(c); if (c[3] >= 0.99) break; }
       }
       for (i = L.length - 1; i >= 0; i--) b = over(L[i], b);
