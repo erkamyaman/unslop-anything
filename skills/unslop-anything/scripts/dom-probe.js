@@ -17,6 +17,11 @@
 
     return found.filter(function (e) {
       var r = e.getBoundingClientRect(), s = g.getComputedStyle(e);
+      if(doc.elementFromPoint) {
+        var mid = function (a, b, max) { return Math.min(Math.max((a + b) / 2, 0), max - 1); };
+
+        return e.contains(doc.elementFromPoint(mid(r.left, r.right, g.innerWidth), mid(r.top, r.bottom, g.innerHeight)));
+      }
 
       return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
     }).pop();

@@ -80,6 +80,13 @@ test("the DOM probe measures an open aria-modal dialog instead of the page behin
   assert.strictEqual(probe().controls, 2);
   modals = [area(3, "hidden")];
   assert.strictEqual(probe().controls, 5);
+
+  const drawer = { ...area(1), contains: (e) => e === drawer };
+  modals = [drawer];
+  globalThis.document.elementFromPoint = () => drawer;
+  assert.strictEqual(probe().controls, 1, "open");
+  globalThis.document.elementFromPoint = () => globalThis.document.body;
+  assert.strictEqual(probe().controls, 5, "off the screen or behind the page");
 });
 
 test("the DOM probe loads outside a browser and exports one function", () => {
