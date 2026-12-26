@@ -105,7 +105,9 @@ export function toMarkdown(html, origin) {
     if (tag === 'img') return attr(node, 'alt') && `![${attr(node, 'alt')}](${url(attr(node, 'src'))})`
     if (tag === 'br') return ' '
     if (tag === 'ul' || tag === 'ol') {
-      const items = node.children.filter((c) => c.tag === 'li')
+      // an item is one line, so a heading in it would take in the text after it
+      const bold = (c) => (/^h[1-6]$/.test(c.tag) ? { ...c, tag: 'strong' } : c)
+      const items = node.children.filter((c) => c.tag === 'li').map((item) => ({ ...item, children: item.children.map(bold) }))
       return `\n\n${items.map((item, i) => `${tag === 'ol' ? `${i + 1}.` : '-'} ${line(item)}`).join('\n')}\n\n`
     }
     if (tag === 'table') {
