@@ -5854,12 +5854,15 @@ const rules = [
         return twCssAccent.test(value.replace(/!important/i, "").trim());
       };
       const twAccent = (text) => {
-        const tw = /(?<![\w-])(?:[\w-]+:){0,8}(?:tw-)?bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\]\s]+\))\])(?![\w-])/.exec(text);
-        if(!tw || (tw[1] && !accent(tw[1].replace(/_/g, " ")))) return null;
+        if(/(?<![\w-])(?:tw-)?(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])(?:tw-)?blur-/.test(text)) {
+          return null;
+        }
 
-        if(/(?<![\w-])(?:tw-)?(?:bg-(?:gradient|linear|radial|conic)|from|via|to)-|(?<![\w-])(?:tw-)?blur-/.test(text)) return null;
+        // the first accent color, past a neutral one before it: bg-[#111] hover:bg-[#4f46e5]
+        const tw = [...matches(/(?<![\w-])(?:[\w-]+:){0,8}(?:tw-)?bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\]\s]+\))\])(?![\w-])/, text)]
+          .find((m) => !m[1] || accent(m[1].replace(/_/g, " ")));
 
-        return tw;
+        return tw ?? null;
       };
       const hits = [];
       // The accent tokens: --primary, --accent, --brand, --main, --color-primary, --primary-600 ...

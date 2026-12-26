@@ -1782,6 +1782,13 @@ test("default-accent reads a button whose long onClick handler comes before its 
   assert.deepStrictEqual(linesFor("default-accent", `<button\n  ${handler}\n>\n  Set\n</button>\n<div className="h-8 bg-[#612BD3]" />\n`, "Delay.tsx"), []);
 });
 
+test("default-accent reads an accent after a neutral arbitrary color in the same class string", () => {
+  assert.deepStrictEqual(linesFor("default-accent", '<button className="h-9 rounded hover:bg-[#5520CB] bg-[#612BD3] text-white">Set</button>\n', "Delay.tsx"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", '<button className="h-9 rounded bg-[#111827] dark:bg-[#4f46e5] text-white">Set</button>\n', "Delay.tsx"), [1]);
+  // two neutral colors stay quiet
+  assert.deepStrictEqual(linesFor("default-accent", '<button className="h-9 rounded bg-[#111827] hover:bg-[#1f2937] text-white">Set</button>\n', "Delay.tsx"), []);
+});
+
 test("default-accent reads a button in a js file's style block (issue #621)", () => {
   // The same rule in a .css file reports; a <style> block in a .tsx file did not.
   assert.ok(flags("default-accent", "<style>.btn { background: #6366f1; }</style>", "A.tsx"));
