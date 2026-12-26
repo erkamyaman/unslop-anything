@@ -72,8 +72,10 @@
     }).map(function (e) { return e.textContent.trim().slice(0, 40); }).slice(0, 8);
 
     // overflow: what pushes the page wider than the window
-    var W = g.innerWidth;
-    R.pageOverflow = doc.documentElement ? doc.documentElement.scrollWidth - W : 0;
+    // innerWidth counts the scrollbar, and a phone browser grows it to fit content that is too wide
+    var page = doc.scrollingElement || doc.documentElement;
+    var W = (page && page.clientWidth) || g.innerWidth;
+    R.pageOverflow = page ? page.scrollWidth - W : 0;
     var overflowRoot = doc.body || root;
     R.overflowOffenders = overflowRoot ? [].slice.call(overflowRoot.querySelectorAll("*")).filter(function (e) { var r = box(e); return r.width > 0 && r.right > W + 0.5; })
       .slice(0, 8).map(function (e) { return label(e) + " right=" + Math.round(box(e).right) + " " + cs(e).position + (e.closest("[style*='overflow']") ? " in-scroller?" : ""); }) : [];
