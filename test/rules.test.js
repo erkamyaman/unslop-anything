@@ -765,6 +765,17 @@ test("unverified-claim reads an apostrophe written as an HTML entity", () => {
   assert.deepStrictEqual(lines("export const Hero = () => <p>Trusted by the world&aPoS;s best teams</p>;\n"), []);
 });
 
+test("unverified-claim reads a claim that wraps onto the next line", () => {
+  const lines = (src) => scanSource(src, "hero.tsx", { kind: "web" }).filter((f) => f.rule === "unverified-claim").map((f) => f.line);
+  // Prettier breaks long JSX text at any space
+  assert.deepStrictEqual(lines("<p>\n  Our platform is trusted by over\n  10,000 teams around the world\n</p>\n"), [2]);
+  assert.deepStrictEqual(lines("<p>\n  Loved by more\n  than 500 developers\n</p>\n"), [2]);
+  assert.deepStrictEqual(lines("<p>\n  Join thousands of\n  happy customers today\n</p>\n"), [2]);
+  assert.deepStrictEqual(lines("<p>\n  Rated 4.9 out of\n  5 by our users\n</p>\n"), [2]);
+  // text in two elements is not one phrase
+  assert.deepStrictEqual(lines("<p>Trusted by</p>\n<p>10,000 teams</p>\n"), []);
+});
+
 test("unverified-claim reads each of many star runs in one file the same as on its own (#617)", () => {
   const src = [
     "<button onClick={() => setRating(5)}><span>★★★★★</span></button>",
