@@ -1834,6 +1834,10 @@ test("default-accent reads a button class list longer than 300 characters", () =
   assert.ok(longer("bg-[#612BD3]").indexOf("bg-[#612BD3]") > 300);
   assert.deepStrictEqual(linesFor("default-accent", src(longer("bg-[#612BD3]")), "Media.tsx"), [3]);
   assert.deepStrictEqual(linesFor("default-accent", src(longer("bg-[#111827]")), "Media.tsx"), []);
+  // only a class attribute may be that long
+  const words = "word ".repeat(84);
+  assert.deepStrictEqual(linesFor("default-accent", `<p>A 5" screen ${words}<button class="bg-indigo-600 text-white">Buy</button></p>\n`, "index.html"), [1]);
+  assert.deepStrictEqual(linesFor("default-accent", `<button title="${words}bg-indigo-600">Buy</button>\n`, "index.html"), []);
 });
 
 test("default-accent reads a button whose long onClick handler comes before its class", () => {
