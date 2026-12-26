@@ -164,9 +164,15 @@
       var fg = P(s.color), bg = bgOf(e);
       if (!fg || !bg) { unchecked++; }
       else {
+        // a shadow or a stroke can still paint text whose color is clear
+        if(fg[3] === 0) {
+          unchecked++;
+        }
+
         fg[3] *= opacity(e);
         var rt = ratio(over(fg, bg), bg), big = fs >= 24 || (fs >= 18.66 && (parseInt(s.fontWeight, 10) >= 700 || /^bold$/i.test(s.fontWeight || "")));
-        if (rt < (big ? 3 : 4.5)) {
+        // text nobody can see yet, such as a tooltip at opacity 0, has no contrast to fail
+        if(fg[3] > 0 && rt < (big ? 3 : 4.5)) {
           var key = s.color + "|" + bg.map(Math.round).join(",") + "|" + fs;
           (fails[key] = fails[key] || { n: 0, ratio: +rt.toFixed(2), size: fs, color: s.color, bg: bg.map(Math.round).join(","), sample: t.slice(0, 34) }).n++;
         }

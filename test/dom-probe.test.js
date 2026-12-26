@@ -648,6 +648,46 @@ test("dom-probe treats keyword bold fontWeight as large text for contrast", (t) 
   assert.deepStrictEqual(out.contrastFails, []);
 });
 
+test("dom-probe leaves fully transparent text out of the contrast fails", (t) => {
+  const el = (style, parentElement = null) => ({
+    tagName: "P",
+    parentElement,
+    style,
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 20, right: 80 }),
+  });
+  const texts = [
+    ["Tooltip", el({ opacity: "0" })],
+    ["In a hidden slide", el({}, el({ opacity: "0" }))],
+    ["Clear color", el({ color: "rgba(0, 0, 0, 0)" })],
+    ["Faded", el({ opacity: "0.3" })],
+  ].map(([nodeValue, parentElement]) => ({ nodeValue, parentElement }));
+  globalThis.getComputedStyle = (e) => ({
+    fontSize: "16px",
+    fontWeight: "400",
+    color: "rgb(0, 0, 0)",
+    backgroundColor: "rgb(255, 255, 255)",
+    opacity: "1",
+    ...e.style,
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({ nextNode: () => texts.shift() }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.contrastFailTotal, 1);
+  assert.strictEqual(out.contrastFails[0].sample, "Faded");
+  assert.strictEqual(out.contrastUnchecked, 1);
+});
+
 test("dom-probe parses percentage channels and alpha in rgb() and color(srgb ...)", (t) => {
   const parent = {
     tagName: "P",
