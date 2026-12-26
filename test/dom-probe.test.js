@@ -302,14 +302,14 @@ test("the DOM probe reads each aria-labelledby reference in order (issue #1282)"
 });
 
 test("the DOM probe leaves a visually hidden input out of small targets", (t) => {
-  const input = (width, height, label) => ({
+  const input = (width, height, label, drawn) => ({
     tagName: "INPUT",
-    labels: [{ textContent: label }],
+    labels: [{ textContent: label, ...(drawn && { getBoundingClientRect: () => drawn }) }],
     getAttribute: () => null,
     getBoundingClientRect: () => ({ width, height, right: width }),
     outerHTML: "<input>",
   });
-  const controls = [input(1, 1, "Wifi"), input(13, 13, "Terms"), input(200, 1, "Volume")];
+  const controls = [input(1, 1, "Wifi"), input(13, 13, "Terms"), input(200, 1, "Volume"), input(1, 1, "Drawn", { width: 16, height: 16 }), input(1, 1, "Row", { width: 200, height: 40 })];
   globalThis.getComputedStyle = () => ({});
   globalThis.document = {
     querySelector: () => null,
@@ -324,8 +324,8 @@ test("the DOM probe leaves a visually hidden input out of small targets", (t) =>
   });
 
   const out = require(probePath)();
-  assert.strictEqual(out.controls, 3);
-  assert.deepStrictEqual(out.small, ["Terms 13x13", "Volume 200x1"]);
+  assert.strictEqual(out.controls, 5);
+  assert.deepStrictEqual(out.small, ["Terms 13x13", "Volume 200x1", "Drawn 16x16"]);
 });
 
 test("a link that holds only an image with alt text is not listed as having no name (issue #1281)", () => {

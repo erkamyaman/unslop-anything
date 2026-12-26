@@ -103,8 +103,13 @@
       return e.tagName === "A" && !!p && [].some.call(p.childNodes || [], function (c) { return c.nodeType === 3 && c.nodeValue.trim() !== ""; });
     };
     // a visually hidden input (sr-only) is not the target, the label drawn for it is
-    R.small = controls.filter(function (e) { var r = box(e); return (r.width < min || r.height < min) && (r.width > 1 || r.height > 1) && !inText(e); })
-      .map(function (e) { var r = box(e); return name(e).slice(0, 24) + " " + Math.round(r.width) + "x" + Math.round(r.height); });
+    var aim = function (e) {
+      var r = box(e), l = r.width <= 1 && r.height <= 1 && e.labels && e.labels[0];
+
+      return l && l.getBoundingClientRect ? box(l) : r;
+    };
+    R.small = controls.filter(function (e) { var r = aim(e); return (r.width < min || r.height < min) && (r.width > 1 || r.height > 1) && !inText(e); })
+      .map(function (e) { var r = aim(e); return name(e).slice(0, 24) + " " + Math.round(r.width) + "x" + Math.round(r.height); });
     R.positiveTabindex = all("[tabindex]").filter(function (e) { return parseInt(e.getAttribute("tabindex"), 10) > 0; }).length;
     // a decorative role, aria-hidden or another accessible name is as good as an alt, like the img-no-alt rule
     R.imgNoAlt = all("img").filter(function (e) {
