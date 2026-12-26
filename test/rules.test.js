@@ -808,6 +808,20 @@ test("edge-stripe reads the tw- class prefix", () => {
   assert.strictEqual(sheet.length, 1);
 });
 
+test("edge-stripe reads the important modifier", () => {
+  const lines = (src) => scanSource(src, "Card.tsx").filter((f) => f.rule === "edge-stripe").map((f) => f.line);
+  assert.deepStrictEqual(lines('<div className="rounded-lg !border-l-4 border-blue-500 bg-white px-4 py-3">Note</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="rounded-lg! border-l-4! border-blue-500! bg-white px-4 py-3">Note</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="md:!tw-border-l-4 tw-border-blue-500 tw-rounded-lg">Note</div>\n'), [1]);
+  // an important override of the width on the same side is still one stripe
+  assert.deepStrictEqual(lines('<div className="rounded-lg border-l-4 !border-l-8 border-blue-500 px-4 py-3">Note</div>\n'), [1]);
+  // in a stylesheet the finding lands on the width class as written
+  const sheet = scanSource(".note {\n@apply rounded-lg border-blue-500\nmd:!border-l-4;\n}\n", "note.css", { kind: "web" }).filter((f) => f.rule === "edge-stripe");
+  assert.deepStrictEqual(sheet.map((f) => f.line), [3]);
+  // a hairline stays quiet with the marker too
+  assert.deepStrictEqual(lines('<div className="rounded-lg !border-l border-blue-500 px-4 py-3">Note</div>\n'), []);
+});
+
 test("edge-stripe flags a thick colored border on one side of a rounded or filled box", () => {
   const yes = [
     ['<div className="rounded-xl border border-l-4 border-l-violet-500 p-4">Tip</div>', "Tip.tsx"],
