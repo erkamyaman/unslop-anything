@@ -447,6 +447,57 @@ test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
   assert.deepStrictEqual(out.copy, []);
 });
 
+test("dom-probe counts text over an image as unchecked", (t) => {
+  const el = (style, parentElement, [left, top, right, bottom]) => {
+    const node = {
+      tagName: "DIV",
+      style,
+      parentElement,
+      closest: () => null,
+      contains: (other) => other === node || Boolean(other.parentElement && node.contains(other.parentElement)),
+      getBoundingClientRect: () => ({ left, top, right, bottom, width: right - left, height: bottom - top }),
+    };
+
+    return node;
+  };
+  const page = el({ backgroundColor: "rgb(255, 255, 255)" }, null, [0, 0, 1000, 700]);
+  const hero = el({}, page, [0, 0, 1000, 300]);
+  const image = el({}, hero, [0, 0, 1000, 300]);
+  const section = el({}, page, [0, 400, 1000, 600]);
+  const clearImage = el({ opacity: "0" }, section, [0, 400, 1000, 600]);
+  const card = el({ backgroundColor: "rgb(255, 255, 255)" }, hero, [40, 40, 400, 200]);
+  const pale = { color: "rgb(238, 238, 238)" };
+  const texts = [
+    ["Over the image", el(pale, hero, [40, 40, 400, 90])],
+    ["On a card over it", el(pale, card, [50, 50, 390, 90])],
+    ["Below it", el(pale, page, [0, 320, 1000, 340])],
+    ["Over a clear image", el(pale, section, [0, 420, 1000, 440])],
+  ].map(([nodeValue, parentElement]) => ({ nodeValue, parentElement }));
+  globalThis.getComputedStyle = (e) => ({
+    fontSize: "16px",
+    fontWeight: "400",
+    color: "rgb(0, 0, 0)",
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    ...e.style,
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: (selector) => (selector.startsWith("img,") ? [image, clearImage] : []) },
+    createTreeWalker: () => ({ nextNode: () => texts.shift() }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.contrastUnchecked, 1);
+  assert.strictEqual(out.contrastFailTotal, 3);
+  assert.strictEqual(out.contrastFails[0].sample, "On a card over it");
+});
+
 test("dom-probe handles null document.body and documentElement when root is given", (t) => {
   const root = {
     querySelectorAll: () => [],
