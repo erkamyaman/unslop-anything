@@ -3340,8 +3340,8 @@ function slidingThumb(code, index) {
 
   const moves = new Set();
   for(const m of ownElementClasses(classes).matchAll(/(?<![^\s"'`{(,])((?:[^\s"'`:]+:)*)!?(-?(?:tw-)?translate-x-(?:\[[^\]\s"'`]+\]|[\w./]+))/g)) {
-    if(!/(?:^|:)(?:sm|md|lg|xl|2xl|max-[^:]+|min-[^:]+|hover|focus(?:-visible|-within)?|active|group-hover|peer-hover)(?:\/[\w-]+)?:/.test(m[1])) {
-      moves.add(m[2]);
+    if(!/(?:^|:)@?(?:sm|md|lg|xl|2xl|max-[^:]+|min-[^:]+|hover|focus(?:-visible|-within)?|active|group-hover|peer-hover)(?:\/[\w-]+)?:/.test(m[1])) {
+      moves.add(m[2].replace(/^-/, ""));
     }
   }
 

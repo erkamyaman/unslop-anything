@@ -15554,6 +15554,10 @@ test("status-dot leaves a switch or slider thumb and a radio indicator rule alon
     ['<span className="absolute size-2 rounded-full bg-green-500 -translate-x-1/2 md:translate-x-0" />\n'],
     ['<span className="size-2 rounded-full bg-green-500 translate-x-0 hover:translate-x-1" />\n'],
     ['<span title="translate-x-1 translate-x-2" className="size-2 rounded-full bg-green-500" />\n'],
+    ['<span className="absolute size-2 rounded-full bg-green-500 -translate-x-1/2 @md:translate-x-0" />\n'],
+    // the same offset mirrored for right-to-left, or for the side it sits on, is one place and not two
+    ['<span className="absolute right-0 size-2 rounded-full bg-green-500 translate-x-1/2 rtl:-translate-x-1/2" />\n'],
+    ['<span className={cn("absolute size-2 rounded-full bg-green-500", left ? "-translate-x-1/2" : "translate-x-1/2")} />\n'],
     [".status-dot {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
     [".thumbnail-status {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
     [".slider-thumb, .status-dot {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
