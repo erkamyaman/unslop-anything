@@ -11754,7 +11754,7 @@ const rules = [
           calls ??= tailwindCallScopes(code);
           const call = callHolding(calls, m.index, state);
           const scope = call ? code.slice(call[0], call[1]) : m[1];
-          const tokens = bareTailwindTokens(scope.replace(/["'`,()]/g, " ").split(/\s+/).filter(Boolean));
+          const tokens = bareTailwindTokens(scope.replace(/![\w$.]+(?=\s*(?:&&|\|\||\?))/g, " ").replace(/["'`,()]/g, " ").split(/\s+/).filter(Boolean));
           const stripe = tailwindStripe(tokens) ?? bootstrapStripe(tokens);
           if (!stripe) continue;
           if (!tailwindBox(tokens)) continue;

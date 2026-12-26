@@ -838,6 +838,8 @@ test("edge-stripe reads the important modifier", () => {
   // in a stylesheet the finding lands on the width class as written
   const sheet = scanSource(".note {\n@apply rounded-lg border-blue-500\nmd:!border-l-4;\n}\n", "note.css", { kind: "web" }).filter((f) => f.rule === "edge-stripe");
   assert.deepStrictEqual(sheet.map((f) => f.line), [3]);
+  // !rounded before && is a condition, not a class
+  assert.deepStrictEqual(lines('<div className={cn("border-l-4 border-blue-500 pl-1", !rounded && "mt-2")}>Note</div>\n'), []);
   // a hairline stays quiet with the marker too
   assert.deepStrictEqual(lines('<div className="rounded-lg !border-l border-blue-500 px-4 py-3">Note</div>\n'), []);
 });
