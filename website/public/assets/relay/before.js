@@ -6,15 +6,17 @@ function render(){
  const matches=jobs.filter(j=>(current==='All'||j.status===current)&&[j.id,j.name,j.area,j.driver].join(' ').toLowerCase().includes($('query').value.trim().toLowerCase()));
  $('rows').innerHTML=matches.map(j=>`<article><b>#${j.id}</b><div>${j.name}<small>${j.area}</small></div><span>${j.driver}</span><span>${j.due}</span><em>${j.status}</em><button class="action" data-job="${j.id}">View details ✨</button></article>`).join('')||'<p>No shipments found.</p>';
 }
-function detail(j){
+let trigger
+function detail(j, button){
+ trigger=button
  $('info').innerHTML=`<button id="back">← Back</button><section><h1>📦 Shipment #${j.id}</h1><p>${j.name} • ${j.area}</p><p>${j.status} • Due ${j.due} • ETA ${j.eta}</p>${route(j)}<p>👤 ${j.driver} • ${j.phone}</p>${contact(j)}</section>`;
  $('board').hidden=true;$('info').hidden=false;scrollTo(0,0);$('back').focus();
 }
 function home(){ $('board').hidden=false;$('info').hidden=true;scrollTo(0,0) }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button'); if(!b)return;
- if(b.dataset.job)detail(jobs.find(j=>j.id==b.dataset.job));
- if(b.id==='dash'||b.id==='back')home();
+ if(b.dataset.job)detail(jobs.find(j=>j.id==b.dataset.job), b);
+ if(b.id==='dash'||b.id==='back'){home();if(b.id==='back')trigger?.focus()}
  if(b.id==='go'||b.id==='loads'){home();$('queue').scrollIntoView()}
  if(b.dataset.filter){current=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(el=>el.setAttribute('aria-pressed',el===b));render()}
 });

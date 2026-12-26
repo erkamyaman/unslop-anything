@@ -31,7 +31,7 @@ main{width:min(1190px,93%);margin:26px auto}section,.hero,.stat,article{backgrou
 <div class="stats"></div>
 <div class="plots"><section><h2>📊 Shipment Analytics</h2><p>Stops by delivery window</p><div class="bars"></div></section><section><h2>🎯 Delivery Breakdown</h2><div class="ring"><b>8 total</b></div></section></div>
 <section id="queue"><h1>📦 Your Shipments</h1><div class="filters"><input id="query" type="search" placeholder="🔍 Search shipments..." aria-label="Search shipments"><button data-filter="All" aria-pressed="true">All</button><button data-filter="Late">Late</button><button data-filter="On time">On time</button><button data-filter="Delivered">Delivered</button></div>
-<div id="rows"></div></section></div>
+<div id="rows" aria-live="polite"></div></section></div>
 <div id="info" hidden></div>
 </main>
 <script src="/assets/relay/jobs.js"></script>

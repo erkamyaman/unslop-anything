@@ -325,6 +325,7 @@ test('both dispatch demos share one manifest and simulate calls without dialing'
     assert.equal(response.status, 200)
     const html = await response.text()
     assert.ok(html.includes('content="noindex"'))
+    assert.ok(html.includes('id="rows" aria-live="polite"'))
     for (const script of ['jobs', side, 'demo']) {
       const path = 'assets/relay/' + script + '.js'
       assert.ok(html.includes('src="/' + path + '"'))

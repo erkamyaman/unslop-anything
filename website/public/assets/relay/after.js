@@ -29,11 +29,11 @@ function render(){
  $('rows').innerHTML=matches.map(j=>`<article><button data-job="${j.id}">${j.name}<small>#${j.id} / ${j.area}</small></button><span class="status ${j.delay?'late':j.status==='Delivered'?'done':''}">${j.delay?j.delay+' min late':j.status}</span><span>${j.driver}</span><span>${j.status==='Delivered'?'Due':'ETA'} ${j.eta}</span><a href="#call" data-call="${j.id}">Call ${j.driver.split(' ')[0]}</a></article>`).join('')||'<div class="empty">No matching shipments. <button id="clear">Clear filters</button></div>';
 }
 let last;
-function detail(j){last=document.activeElement; $('spot').replaceChildren();$('info').innerHTML=`<button id="back">Back to dispatch</button><h1>Shipment #${j.id}</h1>${focusJob(j)}`; $('board').hidden=true;$('info').hidden=false;$('back').focus();scrollTo(0,0)}
+function detail(j,button){last=button; $('spot').replaceChildren();$('info').innerHTML=`<button id="back">Back to dispatch</button><h1>Shipment #${j.id}</h1>${focusJob(j)}`; $('board').hidden=true;$('info').hidden=false;$('back').focus();scrollTo(0,0)}
 function home(){ $('board').hidden=false;$('info').hidden=true;$('info').replaceChildren();$('spot').innerHTML=focusJob(order[0]);scrollTo(0,0) }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.job)detail(jobs.find(j=>j.id==b.dataset.job));
+ if(b.dataset.job)detail(jobs.find(j=>j.id==b.dataset.job),b);
  if(b.id==='dash'||b.id==='back'){home();if(b.id==='back')last?.focus()}
  if(b.id==='go'||b.id==='loads'){home();$('queue').scrollIntoView();$('query').focus()}
  if(b.id==='clear'){$('query').value='';document.querySelector('[data-filter=All]').click();$('query').focus()}
