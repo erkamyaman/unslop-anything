@@ -82,6 +82,7 @@
     };
 
     // Radix keeps a native input for forms behind its checkbox and select, and a closed drawer is often inert
+    var unheard = function (e) { return !!e.closest && e.getAttribute("tabindex") === "-1" && !!e.closest("[aria-hidden=true]"); };
     var offLimits = function (e) {
       if(!e.closest) {
         return false;
@@ -93,11 +94,13 @@
         return true;
       }
 
-      return e.getAttribute("tabindex") === "-1" && !!e.closest("[aria-hidden=true]");
+      var r = box(e);
+
+      return unheard(e) && (cs(e).pointerEvents === "none" || (r.width <= 1 && r.height <= 1));
     };
     var controls = all(CONTROLS).filter(function (e) { return !offLimits(e); });
     var R = { viewport: [g.innerWidth, g.innerHeight], controls: controls.length };
-    R.noName = controls.filter(function (e) { return !name(e); }).map(function (e) { return e.outerHTML.slice(0, 100); });
+    R.noName = controls.filter(function (e) { return !unheard(e) && !name(e); }).map(function (e) { return e.outerHTML.slice(0, 100); });
     var inText = function (e) {
       var p = e.parentElement;
       return e.tagName === "A" && !!p && [].some.call(p.childNodes || [], function (c) { return c.nodeType === 3 && c.nodeValue.trim() !== ""; });

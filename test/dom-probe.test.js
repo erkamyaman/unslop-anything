@@ -636,20 +636,22 @@ test("DOM probe names inputs from alt or button value, not typed value or option
 
 test("the DOM probe leaves out controls that nobody can reach", (t) => {
   let holdsRoot = false;
-  const control = (id, tabindex, inside) => ({
+  const control = (id, tabindex, inside, pointerEvents) => ({
     tagName: "INPUT",
+    style: { pointerEvents },
     closest: (selector) => (selector === inside ? { contains: () => holdsRoot } : null),
     getAttribute: (name) => (name === "tabindex" ? tabindex : null),
     getBoundingClientRect: () => ({ width: 16, height: 16, right: 16 }),
     outerHTML: id,
   });
   const controls = [
-    control("Radix checkbox input", "-1", "[aria-hidden=true]"),
+    control("Radix checkbox input", "-1", "[aria-hidden=true]", "none"),
+    control("drawn for the mouse only", "-1", "[aria-hidden=true]"),
     control("in a closed drawer", null, "[inert]"),
     control("hidden but focusable", null, "[aria-hidden=true]"),
     control("only out of the tab order", "-1"),
   ];
-  globalThis.getComputedStyle = () => ({});
+  globalThis.getComputedStyle = (e) => e.style;
   globalThis.document = {
     querySelector: () => null,
     getElementById: () => null,
@@ -663,13 +665,13 @@ test("the DOM probe leaves out controls that nobody can reach", (t) => {
   });
 
   const out = require(probePath)();
-  assert.strictEqual(out.controls, 2);
+  assert.strictEqual(out.controls, 3);
   assert.deepStrictEqual(out.noName, ["hidden but focusable", "only out of the tab order"]);
-  assert.strictEqual(out.small.length, 2);
+  assert.strictEqual(out.small.length, 3);
 
   // the measured dialog sits in the inert page
   holdsRoot = true;
-  assert.strictEqual(require(probePath)().controls, 3);
+  assert.strictEqual(require(probePath)().controls, 4);
 });
 
 test("dom-probe ignores empty or whitespace-only vocab entries", (t) => {
