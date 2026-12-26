@@ -90,13 +90,15 @@ const decode = (text) => text.replace(/&(#?\w+);/g, (all, name) => plain[name] ?
 export function toMarkdown(html, origin) {
   const attr = (node, name) => decode(new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(node.attrs)?.[1] ?? '')
   const url = (href) => new URL(href, origin).href
+  // the values go first, or a link to /rules/hidden-at-rest/ reads as hidden
+  const isHidden = (node) => /\shidden(?=[\s=/]|$)/.test(node.attrs.replace(/"[^"]*"/g, '')) || attr(node, 'aria-hidden') === 'true' || attr(node, 'data-agent') === 'skip'
   const raw = (node) => (typeof node === 'string' ? decode(node) : node.children.map(raw).join(''))
   const walk = (node, list) => node.children.map((child) => show(child, list)).join('')
   const line = (node) => walk(node).replace(/\s+/g, ' ').trim()
   const show = (node, list) => {
     if (typeof node === 'string') return decode(node).replace(/\s+/g, ' ')
     const { tag } = node
-    if (silent.has(tag) || /\b(hidden|aria-hidden="true"|data-agent="skip")/.test(node.attrs)) return ''
+    if (silent.has(tag) || isHidden(node)) return ''
     if (/^h[1-6]$/.test(tag)) return `\n\n${'#'.repeat(+tag[1])} ${line(node)}\n\n`
     if (tag === 'a') return line(node) && `[${line(node)}](${url(attr(node, 'href'))})`
     if (tag === 'strong' || tag === 'b') return `**${line(node)}**`

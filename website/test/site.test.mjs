@@ -76,6 +76,13 @@ test('a page answers as HTML, and as Markdown when asked', async () => {
   }
 })
 
+test('the Markdown list of rules links to every rule', () => {
+  const text = read('rules/index.md')
+  for(const rule of rules) {
+    assert.ok(text.includes(`](${origin}${rule.path})`), rule.id)
+  }
+})
+
 test('the Accept header is weighed', () => {
   assert.equal(prefersMarkdown('text/markdown'), true)
   assert.equal(prefersMarkdown('text/html, text/markdown;q=0.5'), false)
