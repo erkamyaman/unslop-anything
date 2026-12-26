@@ -38,9 +38,13 @@
       var own = tag === "SELECT" || tag === "TEXTAREA" ? "" : tag === "INPUT" ? (/^(button|submit|reset)$/.test(type) ? e.value : type === "image" ? e.getAttribute("alt") : "") : e.textContent;
       var tr = function (v) { return (v || "").trim(); };
       var named = tr(e.getAttribute("aria-label")) || referencedName || tr(own) || tr(e.getAttribute("title")) || (e.labels && e.labels[0] && tr(e.labels[0].textContent)) || "";
-      if (named || !e.querySelectorAll) return named;
-      return [].slice.call(e.querySelectorAll("img[alt]")).map(function (i) {
-        return hiddenIn(i, e) ? "" : (i.getAttribute("alt") || "").trim();
+      // an option's label is not the name of its select
+      if(named || !e.querySelectorAll || tag === "SELECT") {
+        return named;
+      }
+
+      return [].slice.call(e.querySelectorAll("img[alt],[aria-label]")).map(function (i) {
+        return hiddenIn(i, e) ? "" : tr(i.getAttribute("aria-label")) || tr(i.getAttribute("alt"));
       }).filter(Boolean).join(" ");
     };
 
