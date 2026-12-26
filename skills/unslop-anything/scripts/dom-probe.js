@@ -161,7 +161,8 @@
       var s = cs(e), fs = parseFloat(s.fontSize);
       sizes[fs] = (sizes[fs] || 0) + 1;
       if (fs < 12) smallText++;
-      var fg = P(s.color), bg = bgOf(e);
+      // SVG text is painted with fill, over shapes that bgOf cannot see
+      var fg = e.ownerSVGElement ? null : P(s.color), bg = fg && bgOf(e);
       if (!fg || !bg) { unchecked++; }
       else {
         // a shadow or a stroke can still paint text whose color is clear
