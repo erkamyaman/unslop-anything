@@ -1146,6 +1146,10 @@ test("buzzword-copy reads the other phrases when JSX wraps them across lines", (
   assert.deepStrictEqual(buzz("<p>\n  Install in one\n  place and go\n</p>\n"), []);
   // two elements are not one phrase
   assert.deepStrictEqual(buzz("<p>Say goodbye</p>\n<p>to spreadsheets</p>\n"), []);
+  // and neither are two statements
+  assert.deepStrictEqual(buzz("fun step() {\n  queue = next\n  level++\n}\n", "Level.kt"), []);
+  assert.deepStrictEqual(buzz("package com.game.world\n\nclass Tile\n", "Tile.kt"), []);
+  assert.deepStrictEqual(buzz("<p>Empower yourself</p>\n<p>Empower yourselves</p>\n"), [1, 2]);
 });
 
 test("buzzword-copy skips all-in-one inside identifiers, not copy (issue #475)", () => {

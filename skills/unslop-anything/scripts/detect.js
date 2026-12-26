@@ -10571,13 +10571,17 @@ const rules = [
       // unlock (the full) potential and unlock the (full) power of, in every form, also when
       // JSX wraps the phrase across source lines (#1106). The other phrases can wrap the same way:
       // "Say goodbye\n  to spreadsheets", "Take your team to the next\n  level"
-      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|\ball\s+in\s+one\s+place\b|\bnext(?:-|\s+)level\b|\bnext(?:-|\s+)gen(?:eration)?\b(?!\s+of\b)|\belevat(?:e|es|ed|ing)\s+your\b|\bgame(?:(?:-|\s+)?chang(?:er|ing)|(?:-|\s+)changers)\b|\bbest(?:-|\s+)in(?:-|\s+)class\b|\bworld(?:-|\s+)class\b|\bstate(?:-|\s+)of(?:-|\s+)the(?:-|\s+)art\b|\bfuture(?:-|\s+)proof\b|\bindustry(?:-|\s+)leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\brevolutionary\s+(?:platform|app|tool|tools?|experience|approach|solution|technology|product|way|new)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)?\s+you(?:rs?)?\b|\bstreamlin(?:e|es|ed|ing)\s+your\b|\bcutting(?:-|\s+)edge\b|\bharness(?:es|ed|ing)?\s+the\s+power\b|\bfast(?:-|\s+)paced\s+world\b|\bsay\s+goodbye\s+to\b|\ball(?:-|\s+)in(?:-|\s+)one\b|\bboost(?:s|ed|ing)?\s+your\s+productivity\b|\btransform(?:s|ed|ing)?\s+the\s+way\s+you\b|\bblazing(?:ly)?(?:-|\s+)fast\b|\blightning(?:-|\s+)fast\b/i;
+      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|\ball\s+in\s+one\s+place\b|\bnext(?:-|\s+)level\b|\bnext(?:-|\s+)gen(?:eration)?\b(?!\s+of\b)|\belevat(?:e|es|ed|ing)\s+your\b|\bgame(?:(?:-|\s+)?chang(?:er|ing)|(?:-|\s+)changers)\b|\bbest(?:-|\s+)in(?:-|\s+)class\b|\bworld(?:-|\s+)class\b|\bstate(?:-|\s+)of(?:-|\s+)the(?:-|\s+)art\b|\bfuture(?:-|\s+)proof\b|\bindustry(?:-|\s+)leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\brevolutionary\s+(?:platform|app|tool|tools?|experience|approach|solution|technology|product|way|new)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)?\s+you(?:r(?:s|self|selves)?)?\b|\bstreamlin(?:e|es|ed|ing)\s+your\b|\bcutting(?:-|\s+)edge\b|\bharness(?:es|ed|ing)?\s+the\s+power\b|\bfast(?:-|\s+)paced\s+world\b|\bsay\s+goodbye\s+to\b|\ball(?:-|\s+)in(?:-|\s+)one\b|\bboost(?:s|ed|ing)?\s+your\s+productivity\b|\btransform(?:s|ed|ing)?\s+the\s+way\s+you\b|\bblazing(?:ly)?(?:-|\s+)fast\b|\blightning(?:-|\s+)fast\b/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // The line up to the match, at most 300 characters back.
         const back = code.slice(Math.max(0, m.index - 300), m.index);
         const before = back.slice(back.lastIndexOf("\n") + 1);
         const after = code.slice(m.index + m[0].length, m.index + m[0].length + 3);
+        // two statements are not one phrase: `queue = next` above `level++`, `package com.game.world` above `class`
+        if(m[0].includes("\n") && /=\s*$|\.$|\b(?:return|default)\s+$/.test(before)) {
+          continue;
+        }
         // A package name in a module string (`from "@unleash/..."`, `require("unleash-client")`, also
         // with the string on the next line), a name on an import line, or a name inside a multi-line
         // `import { ... }` clause is not copy.
