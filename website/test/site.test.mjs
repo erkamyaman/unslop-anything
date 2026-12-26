@@ -107,6 +107,14 @@ test('a missing page answers 404 and is not indexed', async () => {
   assert.doesNotMatch(read('index.html'), /noindex/)
 })
 
+test('a heading in a list item stays apart from its text in Markdown', () => {
+  for(const path of ['index.md', 'rules/index.md']) {
+    assert.doesNotMatch(read(path), /^(?:-|\d+\.) #/m, path)
+  }
+
+  assert.match(read('index.md'), /^1\. \*\*You ask\*\* Type /m)
+})
+
 test('http and www lead to the one address', async () => {
   for (const start of ['http://unslop-anything.dev', 'https://www.unslop-anything.dev']) {
     const response = await worker.fetch(new Request(`${start}/pricing/?from=x`), { ASSETS: assets })
