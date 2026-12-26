@@ -13,7 +13,7 @@
     "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@void/md": "1.10.0",
+    "@void/md": "1.21.1",
     "@void/react": "1.10.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
