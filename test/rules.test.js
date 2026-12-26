@@ -1923,6 +1923,13 @@ test("token-sprawl stays quiet on a real scale, pills, font files and repeats", 
   assert.deepStrictEqual(linesFor("token-sprawl", '<div className="rounded-[9px] rounded-[10px] rounded-[11px]" />\n', "Card.tsx"), []);
 });
 
+test("icon-tile reads an arbitrary color wash with the tw- prefix", () => {
+  const lines = (src) => scanSource(src, "feature.tsx", { kind: "web" }).filter((f) => f.rule === "icon-tile").map((f) => f.line);
+  assert.deepStrictEqual(lines('<div className="tw-flex tw-size-10 tw-items-center tw-justify-center tw-rounded-xl tw-bg-[#6366f1]/10"><Star /></div>\n'), [1]);
+  // half opacity is the color itself, not a wash
+  assert.deepStrictEqual(lines('<div className="tw-flex tw-size-10 tw-items-center tw-justify-center tw-rounded-xl tw-bg-[#6366f1]/50"><Star /></div>\n'), []);
+});
+
 test("icon-tile reads a tinted rounded square written in plain CSS", () => {
   const tile = (selector, background, extra = "") => `${selector} {\n  width: 40px; height: 40px; border-radius: 10px;\n  display: flex; align-items: center; justify-content: center;\n  background: ${background};\n}\n${extra}`;
   const yes = [
