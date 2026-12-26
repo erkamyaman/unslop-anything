@@ -941,7 +941,8 @@ function skipRegex(text, i) {
 // loading indicator, like a spinner. A single pulsing dot is still a live status dot, and so is
 // a dot that only bounces on hover.
 function loadingDot(code, index, classes) {
-  const resting = (name) => new RegExp(`(?:^|[\\s"'\`]|motion-safe:)(?:tw-)?animate-${name}(?![\\w-])`).test(classes);
+  // the important marker before the class keeps it a resting animation: !animate-bounce
+  const resting = (name) => new RegExp(`(?:^|[\\s"'\`]|motion-safe:)!?(?:tw-)?animate-${name}(?![\\w-])`).test(classes);
   if(resting("bounce")) {
     return true;
   }
