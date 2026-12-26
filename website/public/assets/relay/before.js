@@ -17,10 +17,13 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button'); if(!b)return;
  if(b.dataset.job)detail(jobs.find(j=>j.id==b.dataset.job), b);
  if(b.id==='dash'||b.id==='back'){home();if(b.id==='back')trigger?.focus()}
- if(b.id==='go'||b.id==='loads'){home();$('queue').scrollIntoView()}
+ if(b.id==='go'||b.id==='loads'){home();$('queue').scrollIntoView();$('query').focus()}
  if(b.dataset.filter){current=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(el=>el.setAttribute('aria-pressed',el===b));render()}
 });
 $('query').oninput=render;
 document.querySelector('.stats').innerHTML=['Total shipments','Delivered','On time','Late'].map((label,i)=>`<div class="stat" style="--accent:${['#864bf5','#16b88c','#3895fd','#f9418c'][i]}"><i>${['📦','✅','🚛','⏰'][i]}</i><strong>${i?jobs.filter(j=>j.status===label).length:jobs.length}</strong>${label}</div>`).join('');
-document.querySelector('.bars').innerHTML=[8,9,10,11,12].map(h=>`<span style="height:${jobs.filter(j=>parseInt(j.due)===h).length*40}%">${h}h</span>`).join('');
-render();
+document.querySelector('.bars').innerHTML = [8,9,10,11,12].map(hour => {
+  const stops = jobs.filter(job => parseInt(job.due) === hour).length
+  return `<span role="img" aria-label="${hour}:00, ${stops} stops" style="height:${stops * 40}%">${hour}h</span>`
+}).join('')
+render()

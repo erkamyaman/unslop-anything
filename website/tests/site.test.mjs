@@ -334,3 +334,16 @@ test('both dispatch demos share one manifest and simulate calls without dialing'
     assert.doesNotMatch(html, /tel:/i)
   }
 })
+
+test('the Relay player can request the first two bytes and seek to the end', async () => {
+  const url = '/relay/dispatch.mp4'
+  const clip = readFileSync(join(dist, url))
+  assert.ok(read('index.html').includes(url))
+  for (const [range, start, end] of [['0-1', 0, 1], ['-3', clip.length - 3, clip.length - 1], ['8-', 8, clip.length - 1]]) {
+    const res = await get(url, { range: 'bytes=' + range })
+    assert.equal(res.status, 206)
+    assert.equal(res.headers.get('content-range'), `bytes ${start}-${end}/${clip.length}`)
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), clip.subarray(start, end + 1))
+  }
+  assert.equal((await get(url, { range: 'bytes=' + clip.length + '-' })).status, 416)
+})

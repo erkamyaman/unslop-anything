@@ -8,4 +8,11 @@ const jobs=[
 [1083,'East End Works','Whitechapel','Ida Evans','11:45',0,false],
 [1084,'Kite Press','Clerkenwell','Ben Wood','12:00',0,false],
 [1085,'Oak & Rye','Chelsea','Ava Lane','09:15',0,true]
-].map(([id,name,area,driver,due,delay,done],i)=>({id,name,area,driver,due,delay,status:done?'Delivered':delay?'Late':'On time',phone:'+44 7700 90010'+i,eta:delay?'10:'+String(delay+Number(due.slice(-2))).padStart(2,'0'):due}));
+].map(([id, name, area, driver, due, delay, done], i) => {
+  const [hours, minutes] = due.split(':').map(Number)
+  const arrival = (hours * 60 + minutes + delay) % 1440
+  const eta = [Math.floor(arrival / 60), arrival % 60].map(n => String(n).padStart(2, '0')).join(':')
+  return { id, name, area, driver, due, delay, done, eta,
+    status: done ? 'Delivered' : delay ? 'Late' : 'On time',
+    phone: '+44 7700 90010' + i }
+})
