@@ -13,6 +13,7 @@ import { tools } from '../worker/site.mjs'
 import { assets } from '../lib/assets.mjs'
 import { detector, origin, released, rules, version } from '../lib/site.mjs'
 import { patients, samples } from '../content/data.mjs'
+import { markdown } from '../lib/text.mjs'
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const read = (path) => readFileSync(join(dist, path), 'utf8')
@@ -197,6 +198,12 @@ test('the catalogs point at things that exist', async () => {
   }
   assert.match((await get('/.well-known/api-catalog')).headers.get('content-type'), /^application\/linkset\+json/)
   assert.deepEqual(JSON.parse(read('.well-known/mcp/server-card.json')).tools, tools)
+})
+
+test('a line that starts with # and is no heading does not stop the build', () => {
+  assert.equal(markdown('#1234 is fixed\nin this version').html, '<p>#1234 is fixed in this version</p>')
+  assert.equal(markdown('**Fixed in\n#1234**\n## Next').html, '<p><strong>Fixed in #1234</strong></p>\n<h2 id="next">Next</h2>')
+  assert.equal(markdown('#### Small print\n\nText').html, '<h4 id="small-print">Small print</h4>\n<p>Text</p>')
 })
 
 test('the skill archive matches its checksum and unpacks to the skill', () => {
