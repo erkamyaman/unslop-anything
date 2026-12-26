@@ -9,10 +9,21 @@
   var SEMANTIC = /^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY|LABEL|OPTION)$/;
   var VOCAB = /\bQ-\d+\b|\bTBD\b|\bTODO\b|lorem ipsum|\bassumption\b|\bmock-?up\b/i;
 
+  // Headless UI and MUI open a dialog without <dialog>, and a closed one can stay in the page
+  function openModal(doc) {
+    var found = doc.querySelectorAll ? [].slice.call(doc.querySelectorAll("[aria-modal=true]")) : [];
+
+    return found.filter(function (e) {
+      var r = e.getBoundingClientRect(), s = g.getComputedStyle(e);
+
+      return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
+    }).pop();
+  }
+
   function probe(options) {
     var o = options || {};
     var doc = g.document;
-    var root = (o.root && doc.querySelector(o.root)) || doc.querySelector("dialog[open]") || doc.body;
+    var root = (o.root && doc.querySelector(o.root)) || doc.querySelector("dialog[open]") || openModal(doc) || doc.body;
     var min = o.minTarget || 24;
     var words = (o.vocab || []).map(function (w) { return String(w).trim().toLowerCase(); }).filter(Boolean);
     var cs = function (e) { return g.getComputedStyle(e); };
