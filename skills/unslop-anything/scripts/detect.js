@@ -10569,8 +10569,9 @@ const rules = [
       // blazing(ly) fast and lightning-fast too (#848).
       // next-gen and next-generation, but not "the next generation of" (#1425).
       // unlock (the full) potential and unlock the (full) power of, in every form, also when
-      // JSX wraps the phrase across source lines (#1106).
-      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|all in one place|\bnext[- ]level\b|\bnext[- ]gen(?:eration)?\b(?!\s+of\b)|\belevat(?:e|es|ed|ing) your\b|\bgame(?:[- ]?chang(?:er|ing)|[- ]changers)\b|\bbest[- ]in[- ]class\b|\bworld[- ]class\b|\bstate[- ]of[- ]the[- ]art\b|\bfuture[- ]proof\b|\bindustry[- ]leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\brevolutionary\s+(?:platform|app|tool|tools?|experience|approach|solution|technology|product|way|new)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)? you|\bstreamlin(?:e|es|ed|ing) your\b|\bcutting[- ]edge\b|\bharness(?:es|ed|ing)? the power\b|\bfast[- ]paced world\b|\bsay goodbye to\b|\ball[- ]in[- ]one\b|\bboost(?:s|ed|ing)? your productivity\b|\btransform(?:s|ed|ing)? the way you\b|\bblazing(?:ly)?[- ]fast\b|\blightning[- ]fast\b/i;
+      // JSX wraps the phrase across source lines (#1106). The other phrases can wrap the same way:
+      // "Say goodbye\n  to spreadsheets", "Take your team to the next\n  level"
+      const re = /\bunlock(?:s|ed|ing)?\s+(?:(?:your|the)\s+(?:full\s+)?potential|the\s+(?:full\s+)?power\s+of\b)|\bseamless(?:ly)?\b|\beffortless(?:ly)?\b|\bsupercharg(?:e|es|ed|ing)\b|\ball\s+in\s+one\s+place\b|\bnext(?:-|\s+)level\b|\bnext(?:-|\s+)gen(?:eration)?\b(?!\s+of\b)|\belevat(?:e|es|ed|ing)\s+your\b|\bgame(?:(?:-|\s+)?chang(?:er|ing)|(?:-|\s+)changers)\b|\bbest(?:-|\s+)in(?:-|\s+)class\b|\bworld(?:-|\s+)class\b|\bstate(?:-|\s+)of(?:-|\s+)the(?:-|\s+)art\b|\bfuture(?:-|\s+)proof\b|\bindustry(?:-|\s+)leading\b|\bunparalleled\b|\brevolutioni[sz](?:e|es|ed|ing)\b|\brevolutionary\s+(?:platform|app|tool|tools?|experience|approach|solution|technology|product|way|new)\b|\bunleash(?:es|ed|ing)?\b|\bempower(?:s|ing)?\s+you(?:rs?)?\b|\bstreamlin(?:e|es|ed|ing)\s+your\b|\bcutting(?:-|\s+)edge\b|\bharness(?:es|ed|ing)?\s+the\s+power\b|\bfast(?:-|\s+)paced\s+world\b|\bsay\s+goodbye\s+to\b|\ball(?:-|\s+)in(?:-|\s+)one\b|\bboost(?:s|ed|ing)?\s+your\s+productivity\b|\btransform(?:s|ed|ing)?\s+the\s+way\s+you\b|\bblazing(?:ly)?(?:-|\s+)fast\b|\blightning(?:-|\s+)fast\b/i;
       const hits = [];
       for (const m of matches(re, code)) {
         // The line up to the match, at most 300 characters back.
@@ -10589,7 +10590,7 @@ const rules = [
         // Nor is unleash used as code: `const unleash = ...`, `new Unleash(...)`,
         // `unleash.isEnabled(...)`, `{ unleash }`, `{ unleash: cfg }`.
         if (/^unleash(?:es|ed|ing)?$/i.test(m[0]) && /\b(?:const|let|var|new)\s+$/.test(before)) continue;
-        if (/^all[- ]in[- ]one$/i.test(m[0]) && /^\s+(?:apps|tools|suites|platforms)\b/i.test(code.slice(m.index + m[0].length, m.index + m[0].length + 12))) continue;
+        if (/^all(?:-|\s+)in(?:-|\s+)one$/i.test(m[0]) && /^\s+(?:apps|tools|suites|platforms)\b/i.test(code.slice(m.index + m[0].length, m.index + m[0].length + 200))) continue;
         // a line of bare identifiers with a camelCase one among them is a list of names, like the HTML
         // attribute list React libraries copy from rc-util: "reversed role rowSpan rows sandbox seamless selected"
         if(m[0] === "seamless" && inNameList(code, m.index)) {
