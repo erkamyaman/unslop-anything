@@ -622,6 +622,14 @@ test("nested-cards reads the tw- class prefix", () => {
   assert.deepStrictEqual(lines('<div class="tw-rounded-xl tw-border tw-p-6 tw-shadow-none">\n  <div class="tw-rounded-xl tw-border tw-shadow-none">x</div>\n</div>\n'), []);
 });
 
+test("nested-cards reads the important modifier", () => {
+  const lines = (src) => scanSource(src, "Settings.tsx").filter((f) => f.rule === "nested-cards").map((f) => f.line);
+  assert.deepStrictEqual(lines('<div className="!rounded-xl border p-6 shadow">\n  <div className="rounded-xl !border p-6 !shadow">x</div>\n</div>\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="rounded-xl! border! p-6 shadow">\n  <div className="rounded-xl border p-6 shadow!">x</div>\n</div>\n'), [1]);
+  // a marker doesn't turn shadow-none into a shadow
+  assert.deepStrictEqual(lines('<div className="!rounded-xl border p-6 !shadow-none">\n  <div className="!rounded-xl border !shadow-none">x</div>\n</div>\n'), []);
+});
+
 test("nested-cards does not read card names inside strings as cards", () => {
   const rule = (src, file) => linesFor("nested-cards", src, file);
   assert.deepStrictEqual(rule("<Card>{'<Card>'}</Card>", "a.tsx"), []);

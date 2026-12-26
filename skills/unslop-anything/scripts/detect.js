@@ -1432,8 +1432,9 @@ function isClassCard(name, attributes) {
   if (value === undefined) return false;
   const classes = value.split(/\s+/).filter((c) => c && !c.includes(":"));
   if (classes.includes("card")) return true;
-  // Tailwind's tw- prefix (tw-rounded-xl tw-border tw-shadow) draws the same box
-  const utils = classes.map((c) => c.replace(/^tw-/, ""));
+  // Tailwind's tw- prefix (tw-rounded-xl tw-border tw-shadow) draws the same box, and so does
+  // the important marker on either side (!rounded-xl, border!)
+  const utils = classes.map((c) => c.replace(/^!?(?:tw-)?/, "").replace(/!$/, ""));
 
   return utils.some((c) => /^rounded(?:-|$)/.test(c) && c !== "rounded-full" && c !== "rounded-none")
     && utils.some((c) => c === "border" || c === "ring-1")
