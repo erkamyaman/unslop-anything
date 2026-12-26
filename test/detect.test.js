@@ -15491,6 +15491,10 @@ test("status-dot leaves a switch or slider thumb and a radio indicator rule alon
     ['<SliderPrimitive.Track className="relative grow h-1 w-1 rounded-full bg-input" />\n'],
     [".slider .slider-thumb {\n  @apply block h-3 w-3 cursor-pointer rounded-full bg-gray-700;\n}\n", "globals.css"],
     [".cn-radio-group-indicator-icon {\n  @apply bg-foreground absolute size-2 rounded-full;\n}\n", "style.css"],
+    // a plain switch's knob slides between two translate-x positions
+    ["<span\n  className={classNames(\n    'inline-block h-3 w-3 rounded-full bg-white shadow-sm transition-transform',\n    on ? 'translate-x-[14px]' : 'translate-x-0.5'\n  )}\n/>\n", "toggle.tsx"],
+    ['<span className={`${enabled ? "translate-x-6" : "translate-x-1"} inline-block h-3 w-3 transform rounded-full bg-white transition`} />\n', "toggle.tsx"],
+    ['<span className="block size-3 rounded-full bg-white transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0" />\n', "toggle.tsx"],
   ]) {
     assert.strictEqual(flags(src, file), 0, src);
   }
@@ -15498,6 +15502,14 @@ test("status-dot leaves a switch or slider thumb and a radio indicator rule alon
   for(const [src, file] of [
     ['<Switch.Root><span className="size-2 rounded-full bg-green-500" /></Switch.Root>\n'],
     ['<Slider.Thumb />\n<span className="size-2 rounded-full bg-green-500" />\n'],
+    // a dot centered with one translate is still a dot
+    ['<span className="absolute left-1/2 size-2 -translate-x-1/2 rounded-full bg-green-500" />\n'],
+    // translates on a child, at a breakpoint or on hover, or text in another attribute, do not make it a switch
+    ['<span className="size-2 rounded-full bg-green-500 [&>svg]:translate-x-0 [&>svg]:hover:translate-x-1" />\n'],
+    ['<span className="size-2 rounded-full bg-green-500 *:translate-x-1 **:translate-x-2" />\n'],
+    ['<span className="absolute size-2 rounded-full bg-green-500 -translate-x-1/2 md:translate-x-0" />\n'],
+    ['<span className="size-2 rounded-full bg-green-500 translate-x-0 hover:translate-x-1" />\n'],
+    ['<span title="translate-x-1 translate-x-2" className="size-2 rounded-full bg-green-500" />\n'],
     [".status-dot {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
     [".thumbnail-status {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
     [".slider-thumb, .status-dot {\n  @apply size-2 rounded-full bg-green-500;\n}\n", "style.css"],
