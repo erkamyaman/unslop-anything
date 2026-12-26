@@ -331,12 +331,14 @@ function blankCentering(code) {
     return code;
   }
 
-  // tw-left-1/2 pairs with -tw-translate-x-1/2, the same prefix on both
-  return code.replace(/(?<![^\s"'`])((?:[^\s"'`:]+:)*)(tw-)?(left|right)-(?:1\/2|\[50%\])(?![^\s"'`])|(?<![\w$.-])(["']?)(left|right)\4\s*:\s*(["'`]?)50%\6/g, (str, variant, prefix, cls, keyQuote, prop, valQuote, at) => {
+  // tw-left-1/2 pairs with -tw-translate-x-1/2, the same prefix on both. Either can carry the
+  // important marker on its own: !left-1/2 -translate-x-1/2!
+  return code.replace(/(?<![^\s"'`])((?:[^\s"'`:]+:)*)!?(tw-)?(left|right)-(?:1\/2|\[50%\])!?(?![^\s"'`])|(?<![\w$.-])(["']?)(left|right)\4\s*:\s*(["'`]?)50%\6/g, (str, variant, prefix, cls, keyQuote, prop, valQuote, at) => {
     const sign = (cls || prop) === "left" ? "-" : "";
     let centered;
     if(cls) {
-      const pull = new RegExp(`(?<![^\\s"'\`])${variant.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${sign}${prefix ?? ""}translate-(?:x-)?(?:1/2|\\[50%\\])(?![^\\s"'\`])`);
+      const half = `${sign}${prefix ?? ""}translate-(?:x-)?(?:1/2|\\[50%\\])`;
+      const pull = new RegExp(`(?<![^\\s"'\`])${variant.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:!${half}|${half}!?)(?![^\\s"'\`])`);
       centered = pull.test(centeringScope(code, at, /["'`]/));
     }
 

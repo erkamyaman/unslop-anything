@@ -1060,6 +1060,24 @@ test("rtl-physical leaves a box centered with left: 50% and a translate back alo
   assert.deepStrictEqual(linesFor("rtl-physical", mixed, "Card.tsx"), [4]);
 });
 
+test("rtl-physical reads the important marker on a centered box", () => {
+  const count = (cls) => scanSource(`<html dir="rtl"><div class="${cls}">مرحبا</div></html>\n`, "index.html").filter((f) => f.rule === "rtl-physical").length;
+  for(const cls of [
+    "absolute !left-1/2 -translate-x-1/2",
+    "absolute left-1/2 !-translate-x-1/2",
+    "absolute left-1/2! -translate-x-1/2!",
+    "absolute md:!left-1/2 md:!-translate-x-1/2",
+  ]) {
+    assert.strictEqual(count(cls), 0, cls);
+  }
+
+  // a left-1/2 with no translate back is still a side
+  assert.strictEqual(count("absolute !left-1/2"), 1);
+  assert.strictEqual(count("absolute !left-1/2 !translate-x-1/2"), 1);
+  // one marker per class, not one on each end
+  assert.strictEqual(count("absolute left-1/2 !-translate-x-1/2!"), 1);
+});
+
 test("rtl-physical flags left, right and the corner radii in CSS on a right-to-left screen (issue #1033)", () => {
   const rtl = (css) => linesFor("rtl-physical", `<html dir="rtl">\n<style>\n${css}\n</style>\n`, "index.html");
   assert.deepStrictEqual(rtl(".close { position: absolute; left: 0; }"), [3]);
