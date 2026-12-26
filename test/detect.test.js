@@ -13451,6 +13451,21 @@ test("decorative-pulse and reduced-motion leave a pulse that a loading block or 
   assert.deepStrictEqual(rules('{loading && (\n  <span className="animate-bounce bg-green-500" />\n)}\n'), dot);
 });
 
+test("decorative-pulse and reduced-motion leave a pulse in an Angular loading block alone", () => {
+  const rules = (src) => scanSource(src, "list.component.html", { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rules('@if (loading) {\n  <div class="h-4 w-32 animate-pulse bg-blue-300"></div>\n}\n'), []);
+  assert.deepStrictEqual(rules('@if (isLoading()) {\n  @for (row of rows; track row) {\n    <p>{{ row }}</p>\n  }\n  <div class="h-4 w-32 animate-pulse bg-blue-300"></div>\n}\n'), []);
+  assert.deepStrictEqual(rules('<div *ngIf="loading" class="h-4 w-32 animate-pulse bg-blue-300"></div>\n'), []);
+  assert.deepStrictEqual(rules('<div *ngIf="loading$ | async">\n  <div class="h-4 w-32 animate-pulse bg-blue-300"></div>\n</div>\n'), []);
+  assert.deepStrictEqual(rules('<div *ngIf="loading$ | async as pending">\n  <div class="h-4 w-32 animate-pulse bg-blue-300"></div>\n</div>\n'), []);
+  assert.deepStrictEqual(rules('@if (ready() && isLoading()) {\n  <div class="h-4 w-32 animate-pulse bg-blue-300"></div>\n}\n'), []);
+  // the @else branch, an element after the block, or a flag that is not loading still reports
+  const dot = ["decorative-pulse", "reduced-motion"];
+  assert.deepStrictEqual(rules('@if (loading) {\n  <p>Loading</p>\n} @else {\n  <div class="h-4 w-32 animate-pulse bg-blue-300"></div>\n}\n'), dot);
+  assert.deepStrictEqual(rules('@if (loading) {\n  <p>{{ msg }}</p>\n}\n<div class="h-4 w-32 animate-pulse bg-blue-300"></div>\n'), dot);
+  assert.deepStrictEqual(rules('<div *ngIf="loadingError" class="h-4 w-32 animate-pulse bg-blue-300"></div>\n'), dot);
+});
+
 test("slop-gradient catches SwiftUI's color .gradient property (issue #559)", () => {
   const lines = (src, file = "Card.swift") => scanSource(src, file).filter((f) => f.rule === "slop-gradient").map((f) => f.line);
   assert.deepStrictEqual(lines("RoundedRectangle(cornerRadius: 16)\n  .fill(Color.purple.gradient)\n"), [2]);
