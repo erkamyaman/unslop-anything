@@ -17,7 +17,8 @@
     var words = (o.vocab || []).map(function (w) { return String(w).trim().toLowerCase(); }).filter(Boolean);
     var cs = function (e) { return g.getComputedStyle(e); };
     var box = function (e) { return e.getBoundingClientRect(); };
-    var vis = function (e) { var r = box(e), s = cs(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
+    // checkVisibility knows about a closed <details>, whose content keeps its box
+    var vis = function (e) { var r = box(e), s = cs(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && (!e.checkVisibility || e.checkVisibility()); };
     var all = function (sel) { return [].slice.call(root.querySelectorAll(sel)).filter(vis); };
     var label = function (e) { var c = e.className && typeof e.className === "string" ? e.className.trim() : ""; return e.tagName.toLowerCase() + (c ? "." + c.split(/\s+/)[0] : ""); };
     var hiddenIn = function (n, stop) {

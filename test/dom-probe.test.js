@@ -51,6 +51,47 @@ test("the DOM probe loads outside a browser and exports one function", () => {
   assert.strictEqual(typeof require(probePath), "function");
 });
 
+test("the DOM probe leaves the content of a closed details out", (t) => {
+  const el = (tagName, visible) => ({
+    tagName,
+    checkVisibility: () => visible,
+    closest: () => null,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 20, height: 9, right: 20 }),
+    style: { color: "rgb(238, 238, 238)", backgroundColor: "rgb(255, 255, 255)" },
+    textContent: "",
+    outerHTML: `<${tagName}>`,
+  });
+  const controls = [el("BUTTON", false), el("SELECT", true)];
+  const texts = [
+    { nodeValue: "Closed answer", parentElement: el("P", false) },
+    { nodeValue: "Open answer", parentElement: el("P", true) },
+  ];
+  globalThis.getComputedStyle = (e) => ({
+    fontSize: "16px",
+    fontWeight: "400",
+    color: "rgb(0, 0, 0)",
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    ...e.style,
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: (selector) => (selector.startsWith("button,") ? controls : []) },
+    createTreeWalker: () => ({ nextNode: () => texts.shift() }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.deepStrictEqual(out.noName, ["<SELECT>"]);
+  assert.strictEqual(out.small.length, 1);
+  assert.deepStrictEqual(out.contrastFails.map((f) => f.sample), ["Open answer"]);
+});
+
 test("DOM probe measures contrast for oklch() text and background colors (issue #1283)", () => {
   const probe = require(probePath);
   const styles = new WeakMap();
