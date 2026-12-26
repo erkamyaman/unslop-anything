@@ -26,7 +26,7 @@ The rules come from the version you pin, so a new release never breaks your buil
 
 | Input | Default | What it does |
 | --- | --- | --- |
-| `path` | `.` | Files or folders to scan, separated by spaces |
+| `path` | `.` | Files or folders to scan, separated by spaces or new lines |
 | `fail-on` | `minor` | The lowest level that fails the job: `minor`, `noticeable` or `critical` |
 | `platform` | from `package.json` | `mobile`, `web` or `universal` |
 | `sarif` | off | Write a SARIF file to this path |
