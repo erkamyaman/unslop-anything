@@ -91,6 +91,15 @@ test('the Accept header is weighed', () => {
   assert.equal(prefersMarkdown(''), false)
 })
 
+test('a cell that spans rows is in each of them in Markdown', () => {
+  const rows = read('examples/index.md').split('\n').filter((line) => line.startsWith('|'))
+  for(const row of rows) {
+    assert.equal(row.match(/(?<!\\)\|/g).length, 5, row)
+  }
+
+  assert.equal(rows.filter((row) => row.startsWith('| **Zones**')).length, 3)
+})
+
 test('a missing page answers 404 and is not indexed', async () => {
   const response = await get('/nothing-here/')
   assert.equal(response.status, 404)

@@ -112,7 +112,25 @@ export function toMarkdown(html, origin) {
     }
     if (tag === 'table') {
       const rows = []
-      const find = (n) => (n.tag === 'tr' ? rows.push(n.children.filter((c) => c.tag === 'th' || c.tag === 'td').map((c) => line(c).replace(/\|/g, '\\|'))) : n.children?.forEach(find))
+      const spans = []
+      // Markdown has no rowspan, so the cell is written again in each row it covers
+      const read = (row) => {
+        const cells = row.children.filter((c) => c.tag === 'th' || c.tag === 'td')
+        const texts = []
+        while(cells.length || spans[texts.length]?.left) {
+          const at = texts.length
+          if(!spans[at]?.left) {
+            const cell = cells.shift()
+            spans[at] = { text: line(cell).replace(/\|/g, '\\|'), left: Number(attr(cell, 'rowspan') || 1) }
+          }
+
+          spans[at].left--
+          texts.push(spans[at].text)
+        }
+
+        return texts
+      }
+      const find = (n) => (n.tag === 'tr' ? rows.push(read(n)) : n.children?.forEach(find))
       find(node)
       const caption = node.children.find((c) => c.tag === 'caption')
       const [head, ...body] = rows.map((r) => `| ${r.join(' | ')} |`)
