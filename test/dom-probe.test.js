@@ -223,6 +223,44 @@ test("DOM probe measures contrast for oklch() text and background colors (issue 
   }
 });
 
+test("the DOM probe leaves cards inside a scroller out of the overflow offenders", (t) => {
+  const el = (className, right, style, parentElement) => ({
+    tagName: "DIV",
+    className,
+    children: [],
+    textContent: "",
+    parentElement,
+    style: { position: "static", overflowX: "visible", ...style },
+    closest: () => null,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 200, height: 20, right }),
+  });
+  const body = el("body", 1000, { overflowX: "hidden" });
+  const row = el("row", 300, { overflowX: "auto" }, body);
+  const cards = Array.from({ length: 9 }, () => el("card", 1400, {}, row));
+  const wide = el("wide", 1200, {}, body);
+  const menu = el("menu", 1300, { position: "absolute" }, row);
+  body.querySelectorAll = (selector) => (selector === "*" ? [row, ...cards, wide, menu] : []);
+  const prevW = globalThis.innerWidth;
+  globalThis.innerWidth = 1000;
+  globalThis.getComputedStyle = (e) => e.style;
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 1300 },
+    body,
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    globalThis.innerWidth = prevW;
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  // the menu is absolute and the row does not position it, so the row does not cut it
+  assert.deepStrictEqual(require(probePath)().overflowOffenders, ["div.wide right=1200 static", "div.menu right=1300 absolute"]);
+});
+
 test("the DOM probe reads each aria-labelledby reference in order (issue #1282)", (t) => {
   const control = (attributes, textContent = "") => ({
     tagName: "BUTTON",

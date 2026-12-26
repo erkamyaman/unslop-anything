@@ -83,6 +83,25 @@
       return !SEMANTIC.test(e.tagName) && !e.getAttribute("role") && cs(e).cursor === "pointer" && !e.closest("button,a,summary,label,[role=button]") &&
         !(e.parentElement && cs(e.parentElement).cursor === "pointer");
     }).map(label).slice(0, 8);
+    // content that a scroller or a clipped box cuts off does not widen the page
+    var isCut = function (e) {
+      var pos = cs(e).position;
+      for(var p = e.parentElement; p && p !== doc.body && pos !== "fixed"; p = p.parentElement) {
+        var st = cs(p);
+        // an absolute box is only cut by the ancestors that position it
+        if(pos === "absolute" && st.position === "static") {
+          continue;
+        }
+
+        if(/^(?:auto|scroll|hidden|clip)$/.test(st.overflowX)) {
+          return true;
+        }
+
+        pos = st.position;
+      }
+
+      return false;
+    };
     R.clipped = all("*").filter(function (e) {
       return !e.children.length && e.textContent.trim() && cs(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1 && !e.getAttribute("title");
     }).map(function (e) { return e.textContent.trim().slice(0, 40); }).slice(0, 8);
@@ -93,8 +112,8 @@
     var W = (page && page.clientWidth) || g.innerWidth;
     R.pageOverflow = page ? page.scrollWidth - W : 0;
     var overflowRoot = doc.body || root;
-    R.overflowOffenders = overflowRoot ? [].slice.call(overflowRoot.querySelectorAll("*")).filter(function (e) { var r = box(e); return r.width > 0 && r.right > W + 0.5; })
-      .slice(0, 8).map(function (e) { return label(e) + " right=" + Math.round(box(e).right) + " " + cs(e).position + (e.closest("[style*='overflow']") ? " in-scroller?" : ""); }) : [];
+    R.overflowOffenders = overflowRoot ? [].slice.call(overflowRoot.querySelectorAll("*")).filter(function (e) { var r = box(e); return r.width > 0 && r.right > W + 0.5 && !isCut(e); })
+      .slice(0, 8).map(function (e) { return label(e) + " right=" + Math.round(box(e).right) + " " + cs(e).position; }) : [];
 
     // meaning by color alone: aria-hidden groups of empty, equal boxes with different fills
     R.meaningAlone = all("[aria-hidden=true]").filter(function (e) {
