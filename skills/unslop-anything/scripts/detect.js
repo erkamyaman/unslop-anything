@@ -7752,10 +7752,11 @@ const rules = [
       const found = [...matches(/\bonHoverIn\b|\bon(?:[Mm]ouse|[Pp]ointer)(?:[Ee]nter|[Oo]ver)\b|[@:](?:mouse|pointer)(?:enter|over)\b|\((?:mouse|pointer)(?:enter|over)\)|:hover\b|@HostListener\(\s*(["'])(?:mouse|pointer)(?:enter|over)\1|\baddEventListener\(\s*(["'`])(?:mouse|pointer)(?:enter|over)\2/, code)].map((m) => m.index);
       // The hidden half is as often a transform as an opacity: the card sits low (translate-y-2),
       // small (scale-95) or tilted (rotate-6) until hover (#499).
-      const hidden = /(?:^|\s)(?:opacity-0|hidden|invisible|translate-[xy]-(?!0(?:\.0+)?(?=\s|$))\S+|scale-(?!100\b)\S+|rotate-(?!0\b)\S+)(?=\s|$)/;
+      // Both sides read the tw- prefix and the ! modifier, before the class (v3) or after it (v4)
+      const hidden = /(?:^|\s)!?(?:tw-)?(?:opacity-0|hidden|invisible|translate-[xy]-(?!0(?:\.0+)?(?=[\s!]|$))[^\s!]+|scale-(?!100\b)[^\s!]+|rotate-(?!0\b)[^\s!]+)!?(?=\s|$)/;
       // A hover reveal is as often a transform as an opacity: the card lifts (translate-y-0),
       // grows (scale-100) or straightens (rotate-0) back into place (#499).
-      const revealed = /(?:^|\s)(?:[\w./-]+:)*(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:(?:opacity-100|block|inline-block|flex|inline-flex|grid|inline-grid|visible|translate-[xy]-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\])|scale-100|rotate-0)(?=\s|$)/;
+      const revealed = /(?:^|\s)(?:[\w./-]+:)*(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:!?(?:tw-)?(?:opacity-100|block|inline-block|flex|inline-flex|grid|inline-grid|visible|translate-[xy]-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\])|scale-100|rotate-0)!?(?=\s|$)/;
       // A class expression is read as one scope: the strings of a quoted attribute, or the whole
       // `{...}` expression, so `className={cn("opacity-0", "group-hover:opacity-100")}` and a template
       // literal `className={`opacity-0 group-hover:opacity-100`}` report too (#1423). Quotes are
@@ -7769,8 +7770,8 @@ const rules = [
         if (!hidden.test(classes) || !revealed.test(classes)) return false;
         // A translate on one axis is not reset by the other: translate-y-2 with
         // group-hover:translate-x-0 still sits low (#499 review).
-        const hiddenAxes = [...classes.matchAll(/(?:^|\s)translate-([xy])-(?!0(?:\.0+)?(?:\s|$))/g)].map((a) => a[1]);
-        const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:translate-([xy])-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\]|full)/g)].map((a) => a[1]);
+        const hiddenAxes = [...classes.matchAll(/(?:^|\s)!?(?:tw-)?translate-([xy])-(?!0(?:\.0+)?(?:[\s!]|$))/g)].map((a) => a[1]);
+        const shownAxes = [...classes.matchAll(/(?:^|\s)(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:!?(?:tw-)?translate-([xy])-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\]|full)/g)].map((a) => a[1]);
         return !hiddenAxes.length || hiddenAxes.every((axis) => shownAxes.includes(axis));
       };
       // The `[? index, : index, else end]` of the first ternary in `text`, skipping strings,
