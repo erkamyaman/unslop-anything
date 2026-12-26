@@ -47,6 +47,41 @@ test("the DOM probe leaves a link inside a sentence out of small targets (issue 
   assert.deepStrictEqual(require(probePath)().small, ["OK 30x19"]);
 });
 
+test("the DOM probe measures an open aria-modal dialog instead of the page behind it", (t) => {
+  const area = (controls, visibility = "visible") => ({
+    tagName: "DIV",
+    style: { visibility },
+    getBoundingClientRect: () => ({ width: 300, height: 200, right: 300 }),
+    querySelectorAll: (selector) => (selector.startsWith("button,") ? Array.from({ length: controls }, () => ({
+      tagName: "BUTTON",
+      textContent: "OK",
+      getAttribute: () => null,
+      getBoundingClientRect: () => ({ width: 90, height: 40, right: 90 }),
+    })) : []),
+  });
+  let modals = [];
+  globalThis.getComputedStyle = (e) => ({ ...e.style });
+  globalThis.document = {
+    querySelector: () => null,
+    querySelectorAll: (selector) => (selector === "[aria-modal=true]" ? modals : []),
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: area(5),
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+  const probe = require(probePath);
+
+  assert.strictEqual(probe().controls, 5);
+  modals = [area(1), area(2), area(3, "hidden")];
+  assert.strictEqual(probe().controls, 2);
+  modals = [area(3, "hidden")];
+  assert.strictEqual(probe().controls, 5);
+});
+
 test("the DOM probe loads outside a browser and exports one function", () => {
   assert.strictEqual(typeof require(probePath), "function");
 });
