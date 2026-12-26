@@ -32,17 +32,19 @@ Then tell your agent:
 
 Works in Claude Code, Codex, Cursor, OpenCode, Gemini CLI and GitHub Copilot ([install options](#install)), on mobile apps, web apps and websites. On a phone it checks you didn't build a website. On the web it checks you didn't break one.
 
-## One screen or the whole app?
+## Which driver is furthest behind?
 
-The MIT skill above reviews and fixes the screens you choose. **[Deep Clean](https://unslop-anything.dev/pricing/)** is an optional paid add-on. Pick one of three looks and your agent applies it across the app. Three runs cost $5. Your agent’s own usage costs still apply.
+[Try the original dashboard](https://unslop-anything.dev/relay/before/) · [Try the redesign](https://unslop-anything.dev/relay/after/)
 
-We built Relay, a deliberately cluttered dispatch demo, and ran Deep Clean on it. Same eight shipments at 1280 × 800. Before, you have to scroll past two charts to find the late deliveries. After, the biggest delay and the driver's call button are on the first screen.
+We built a cluttered dispatch app called Relay and ran Deep Clean on it. Both versions use the same eight deliveries. Calls are simulated.
 
-| Before | After |
-| --- | --- |
-| ![The first screen is all summary charts and counters](website/public/img/relay/home-before.jpg) | ![Borough Coffee is 47 minutes late, with a button to call Maya](website/public/img/relay/home-after.jpg) |
+[![Recording of Relay on two phones. On the left, scroll past two charts and open shipment 1080. On the right, the first screen shows the 47-minute delay and Call Maya.](docs/relay.gif)](https://unslop-anything.dev/examples/#relay)
 
-[Three looks and the shipment detail screen](https://unslop-anything.dev/examples/#report) · [How a run works](https://unslop-anything.dev/docs/deep-clean/)
+The original tells you **two deliveries are late**. To find out by how much, you open each shipment and compare the due time with the ETA. The redesign sorts by delay and puts **Call Maya** next to **47 min late**. Search, filters and shipment details still work.
+
+The **free MIT skill** fixes the screens you name. **[Deep Clean](https://unslop-anything.dev/pricing/#deep-clean)** is a separate paid add-on. You pick one of three designs and your coding agent carries it through the app. Three runs cost $5, plus your agent’s own usage.
+
+[See the three designs and shipment details](https://unslop-anything.dev/examples/#report) · [How a run works](https://unslop-anything.dev/docs/deep-clean/)
 
 > [!IMPORTANT]
 > **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.

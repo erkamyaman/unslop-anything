@@ -248,3 +248,12 @@
 .christmas-offer { position:relative; display:grid; width:fit-content; max-width:100%; margin-bottom:1.6rem; padding:1.55rem 1rem .7rem 4.5rem; border:1px solid #302713; border-radius:.75rem; background:#fff8df; font-size:.9375rem; font-weight:600; line-height:1.3; }
 .christmas-offer .spruce { top:1.25rem; left:1rem; width:2.25rem; }
 .christmas-offer strong { font-size:1.25rem; text-decoration:underline; text-underline-offset:3px; }
+
+.relay-demo { display:grid; gap:2rem; align-items:center; margin-bottom:2rem; }
+.relay-demo video { display:block; width:100%; max-width:33rem; height:auto; justify-self:center; border:2px solid; border-radius:1rem; }
+.relay-links { display:flex; gap:.75rem; margin-top:1.5rem; }
+.relay-links .button { flex:1; max-width:13rem; padding-inline:.5rem; }
+.relay-links .button:first-child { background:white; color:black; border:2px solid; }
+.relay-links .button:first-child:hover { background:#fff3ce; }
+#relay-home { scroll-margin-top:6rem; }
+@media (width >= 56rem) { .relay-demo { grid-template-columns:1fr 1fr; gap:4rem; } }

@@ -318,3 +318,18 @@ test('only the three-run pack gets the Christmas promotion', () => {
   assert.ok(read('index.html').includes('class="christmas-offer" href="/pricing/#deep-clean"'))
   assert.ok(!read('pricing/index.html').split('id="plan"')[1].includes('class="spruce"'))
 })
+
+test('both dispatch demos share one manifest and simulate calls without dialing', async () => {
+  for (const side of ['before', 'after']) {
+    const response = await get('/relay/' + side + '/')
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.ok(html.includes('content="noindex"'))
+    for (const script of ['jobs', side, 'demo']) {
+      const path = 'assets/relay/' + script + '.js'
+      assert.ok(html.includes('src="/' + path + '"'))
+      assert.doesNotMatch(read(path), /tel:/i)
+    }
+    assert.doesNotMatch(html, /tel:/i)
+  }
+})

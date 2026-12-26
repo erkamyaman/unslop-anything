@@ -5,6 +5,12 @@ description: "Choose a look, clean the whole app and review the changes in a loc
 
 Use the [free skill](/docs/) for individual screens. Deep Clean is a separate paid add-on for applying one design across your app. [Compare plans](/pricing/) or [see the Relay example](/examples/#relay).
 
+## Try a dispatch run
+
+[Open Relay before Deep Clean](/relay/before/). Two shipments are late. Find the one with the bigger delay and tap the driver’s call button. The demo checks your choice without dialing. Then [try the same job after Deep Clean](/relay/after/).
+
+Both versions use the same eight shipments. Search for Arc Studio, filter by late deliveries and open a shipment to check what stayed working. [Compare the three proposed designs](/examples/#report).
+
 ## Start a run
 
 Install the current free skill, then follow [setup with your Polar key](/start/). You need Node 20+, Chrome and a coding agent. Run your app locally with sample data. Your agent uses its own tokens and limits.

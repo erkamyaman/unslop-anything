@@ -36,11 +36,24 @@ export default function Relay({ full = false, pricing = false }: { full?: boolea
   return (
     <section id="relay" className="border-y border-line">
       <div className="wrap section">
-        <p className="mb-3 font-bold">Deep Clean on Relay</p>
-        <h2 className="title">Two deliveries are late. Who do you call?</h2>
-        <p className="intro">The original dashboard shows four counters and two charts before a single shipment. Now the first thing you see is the worst delay, the ETA and a button to call Maya.</p>
+        <div className="relay-demo">
+          <div>
+            <p className="mb-3 font-bold">Deep Clean on Relay</p>
+            <h2 className="title">Two deliveries are late. Which driver do you call first?</h2>
+            <p className="intro">Try the same dispatch job in both versions. Eight shipments, two delays. Find the driver furthest behind and tap Call.</p>
+            <div className="relay-links">
+              <a className="button" href="/relay/before/">Try before</a>
+              <a className="button" href="/relay/after/">Try after</a>
+            </div>
+            <p className="mt-3 text-muted">Sample data. Calls are simulated.</p>
+            <p className="mt-6"><strong>Before</strong> you open each late shipment and compare its due time with its ETA.</p>
+            <p className="mt-3"><strong>After</strong> the dashboard sorts by delay. The biggest delay and the driver’s call button appear together on the first screen.</p>
+            <p className="mt-5"><a className="link tap" href="#relay-home">Compare full screenshots ↓</a></p>
+          </div>
+          <video controls playsInline preload="none" poster="/img/relay/dispatch.jpg" src="/img/relay/dispatch.mp4" width="780" height="844" aria-label="Silent recording of the original dispatch task on the left and the redesign on the right" />
+        </div>
         <Pair scene="home" />
-        <p className="mt-4 text-muted">A deliberately cluttered demo with the same eight shipments in both versions. The route is illustrative. Open an image to see it full size.</p>
+        <p className="mt-4 text-muted">We built Relay as a deliberately cluttered demo. The route is illustrative. Open a screenshot to see it full size.</p>
         {full ? (
           <div id="report" className="mt-12">
             <h2 className="title">One run, three directions</h2>
