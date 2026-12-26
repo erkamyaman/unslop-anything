@@ -349,6 +349,15 @@ test("template-punctuation leaves an icon-only button with a screen reader label
   assert.deepStrictEqual(linesFor(rule, '<Button><span title="sr-only" className="font-medium">See plans</span> <ChevronRight /></Button>\n', "Pager.tsx"), [1]);
 });
 
+test("template-punctuation reads a screen reader label with the tw- prefix", () => {
+  const rule = "template-punctuation";
+  assert.deepStrictEqual(linesFor(rule, '<button type="button">\n  <span class="tw-sr-only">Go to next page</span>\n  <ChevronRight />\n</button>\n', "Pager.tsx"), []);
+  assert.deepStrictEqual(linesFor(rule, '<a href="/next"><span class="tw-sr-only">Next page</span><span aria-hidden="true">→</span></a>\n', "pager.component.html"), []);
+  // a visible label, or one that shows again from md: up, still reports
+  assert.deepStrictEqual(linesFor(rule, '<button type="button"><span class="md:tw-sr-only">See plans</span> <ChevronRight /></button>\n', "Pager.tsx"), [1]);
+  assert.deepStrictEqual(linesFor(rule, '<button type="button"><span class="tw-sr-only md:tw-not-sr-only">See plans</span> <ChevronRight /></button>\n', "Pager.tsx"), [1]);
+});
+
 test("template-punctuation reads an arrow in its own span at the end of a label (issue #1027)", () => {
   const flagged = [
     ['<a href="/docs">Read the docs <span aria-hidden="true">→</span></a>\n', "a.html", 1],
