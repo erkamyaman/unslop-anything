@@ -8881,9 +8881,9 @@ const rules = [
     stacks: ["js", "web", "css"],
     message: "Transition on every property (first use in this file).",
     fix: "Name the properties: transition-colors, or transition-[transform,opacity]. Never animate width, height, top, or left.",
-    find({ code: source }) {
-      // !important doesn't change what a shorthand animates, so blank it (same length) and `.3s ease !important` still ends a timing-only value
-      const code = source.replace(/!\s*important\b/gi, (imp) => imp.replace(/[^\n]/g, " "));
+    find({ code }) {
+      // !important doesn't change what a shorthand animates, so blank it (same length) when matching `re` so `.3s ease !important` still ends a timing-only value, while keeping `code` intact for !important override precedence checks.
+      const matchCode = code.replace(/!\s*important\b/gi, (imp) => imp.replace(/[^\n]/g, " "));
       // Reported once per file: it is usually a habit, not a one-off.
       // `all` may sit anywhere in the list, not just first:
       // `transition: color .2s, all .3s` counts, but a property name that
@@ -8908,8 +8908,337 @@ const rules = [
       // `_?` covers Tailwind's underscore-for-space escape, as in
       // `transition-[color,_all]`. Every step is bounded by the 500-character
       // value, so an unclosed `transition-[` cannot scan to the end of the file.
-      const first = matches(/(?<![\w-])(?:tw-)?transition-all(?![\w-])|(?<![\w-])(?:tw-)?transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(["']?)transition(?:-property|Property)?\1\s*(?:=\s*(?:\{\s*)?["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w$-])(["']?)transition\2\s*:\s*["'`]?\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*(?!0*\.?0+m?s\b)\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\3(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\4(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/, code).next();
-      return first.done ? [] : [first.value.index];
+      // A zero-duration shorthand (`transition: 0s`, `transition: all 0s`,
+      // `transition: all 0ms ease 200ms`) snaps without animating, like a 0s
+      // animation in reduced-motion; bare `transition: all` and longhand
+      // `transition-property: all` still report.
+      const re = /(?<![\w-])(?:tw-)?transition-all(?![\w-])|(?<![\w-])(?:tw-)?transition-\[(?=[^\]\s"'`]{1,500}\])(?=[^\]\s"'`]{0,500}?(?<![^,\[])_?all_?(?=[,\]]))[^\]\s"'`]{1,500}\]|(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(["']?)transition(?:-property|Property)?\1\s*(?:=\s*(?:\{\s*)?["'`]|:\s*["'`]?)[^;{}"'`<>]{0,1000}?(?<![\w-])all(?![\w-])|(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(["']?)transition\2\s*(?:=\s*(?:\{\s*)?["'`]|:\s*["'`]?)\s*(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)\s+)*\d*\.?\d+m?s\b(?:\s+(?:(?:ease(?:-in-out|-in|-out)?|linear(?:\([^)]*\))?|step-start|step-end|(?:cubic-bezier|steps)\([^)]*\)|allow-discrete|normal)|\d*\.?\d+m?s\b))*\s*(?=[,;}"'`\n]|$)|\btransitions\s*\.\s*create\s*\(\s*(?:\)|(["'`])all\3(?=\s*[,)])|\[(?:[^\]]{0,500}?,)?\s*(["'`])all\4(?=\s*[,\]])[^\]]{0,500}?\](?=\s*[,)]))/,
+        shorthandHead = /^(?:-(?:webkit|moz|ms|o)-)?(["']?)transition\1\s*(?:=\s*(\{\s*)?(["'`])|:\s*(["'`])?)/,
+        timingWord = /^(?:ease(?:-in-out|-in|-out)?|linear|step-start|step-end|cubic-bezier|steps|allow-discrete|normal)$/i,
+        dynamicWord = /^(?:var|calc|min|max|clamp|env)$/i,
+        timeToken = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?m?s$/i,
+        zeroTime = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?m?s$/i,
+        zeroDur = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?(?:m?s)?$/i,
+        unitlessNum = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+      const readShorthandValue = (start, quote, jsxAttr) => {
+        if (quote) {
+          for (let i = start; i < code.length; i++) {
+            const c = code[i];
+            if (!jsxAttr && c === "\\") { i++; continue; }
+            if (quote === "`" && c === "$" && code[i + 1] === "{") return { value: null, end: i };
+            if (c === quote) {
+              const end = i + 1;
+              if (!jsxAttr) {
+                let j = end;
+                while (j < code.length && /\s/.test(code[j])) j++;
+                if ("+.?|&".includes(code[j] || "")) return { value: null, end };
+              }
+              return { value: code.slice(start, i), end };
+            }
+            if (!jsxAttr && quote !== "`" && c === "\n") return { value: code.slice(start, i), end: i };
+          }
+          return { value: code.slice(start), end: code.length };
+        }
+        let i = start;
+        while (i < code.length) {
+          const c = code[i];
+          if (c === "$" && code[i + 1] === "{") return { value: null, end: i };
+          if (";{}\"'`<>:".includes(c)) break;
+          i++;
+        }
+        let end = i;
+        if (code[i] === ":") {
+          const tail = /(?:^|\s)[\w$-]+\s*$/.exec(code.slice(start, i));
+          if (tail) end = start + tail.index;
+        }
+        return { value: code.slice(start, end), end };
+      };
+      const analyzeShorthand = (value) => {
+        if (value === null) return { animates: true, allIndices: [], important: false };
+        const important = /!\s*important\s*$/i.test(value);
+        const allIndices = [];
+        let idx = 0;
+        for (const rawLayer of splitCssValue(value, ",")) {
+          const layer = rawLayer.replace(/\s*!\s*important\s*$/i, "").trim();
+          if (!layer) continue;
+          const flat = topLevelOnly(layer, "(");
+          const namesAll = /(?<![\w-])all(?![\w-])/.test(flat);
+          const tokens = flat.trim().split(/\s+/).filter(Boolean);
+          const dynamic = /\b(?:var|calc|min|max|clamp|env)\s*\(/i.test(layer);
+          const firstTime = tokens.find((t) => timeToken.test(t));
+          const zero = firstTime !== undefined && zeroTime.test(firstTime);
+          const omittedProp = tokens.length > 0 && tokens.every((t) => timingWord.test(t) || timeToken.test(t) || dynamicWord.test(t));
+          if (namesAll) {
+            if (dynamic || !firstTime || !zero) return { animates: true, allIndices, important };
+            allIndices.push(idx);
+          } else if (dynamic && (/(?<![\w-])all(?![\w-])/.test(layer) || omittedProp)) {
+            return { animates: true, allIndices, important };
+          } else if (!dynamic && firstTime && omittedProp) {
+            if (!zero) return { animates: true, allIndices, important };
+            allIndices.push(idx);
+          }
+          idx++;
+        }
+        return { animates: false, allIndices, important };
+      };
+      const hasDurationOverride = /transition(?:-duration|Duration)\b/i.test(code);
+      const readRestOfBlock = (start, mode, inlineQuote, stopOnShorthand) => {
+        const limit = code.length;
+        const keepDepth = mode === "jsx" ? 1 : 0;
+        const parts = [];
+        let segStart = start, depth = 0, q = "";
+        const flush = (end) => {
+          if (end > segStart) parts.push(code.slice(segStart, end));
+        };
+        for (let i = start; i < limit; i++) {
+          const c = code[i];
+          if (q) {
+            if (c === "\\" && !(mode === "jsx" && depth === 0 && q !== "`")) {
+              i++;
+              continue;
+            }
+            if (c === q) {
+              q = "";
+              if (mode === "css" && depth === 0) segStart = i + 1;
+            }
+            continue;
+          }
+          if (c === "/" && code[i + 1] === "*") {
+            if (depth <= keepDepth) { flush(i); parts.push(" "); }
+            const close = code.indexOf("*/", i + 2);
+            i = close === -1 ? limit - 1 : close + 1;
+            segStart = i + 1;
+            continue;
+          }
+          if (mode !== "css" && c === "/" && code[i + 1] === "/") {
+            if (depth <= keepDepth) { flush(i); parts.push("\n"); }
+            const nl = code.indexOf("\n", i + 2);
+            i = nl === -1 ? limit - 1 : nl;
+            segStart = i + 1;
+            continue;
+          }
+          if (depth === 0) {
+            if (mode === "jsx" && c === ">") { flush(i); return parts.join(""); }
+            if (mode === "css" && inlineQuote && c === inlineQuote) { flush(i); return parts.join(""); }
+            if (mode === "css" && c === "`") { flush(i); return parts.join(""); }
+            if (c === "}") { flush(i); return parts.join(""); }
+            if ((c === "t" || c === "T") && code.slice(i, i + 10).toLowerCase() === "transition") {
+              const prev = i > 0 ? code[i - 1] : "";
+              const wordStart = !prev || !/[\w$.-]/.test(prev)
+                || /(?:^|[^\w$-])-(?:webkit|moz|ms|o)-$/i.test(code.slice(Math.max(0, i - 10), i));
+              if (wordStart && /^["']?\s*[:=]/.test(code.slice(i + 10, i + 24))) {
+                if (stopOnShorthand) return null;
+                let end = i + 10;
+                while (end < limit && !";}".includes(code[end]) && !(inlineQuote && code[end] === inlineQuote)) end++;
+                if (/!\s*important\s*$/i.test(code.slice(i + 10, end))) return null;
+              }
+            }
+          }
+          if (c === "\"" || c === "'" || c === "`") {
+            if (mode === "css" && depth === 0) { flush(i); parts.push(" "); }
+            q = c;
+            continue;
+          }
+          if (c === "{") {
+            if (depth === keepDepth) flush(i);
+            depth++;
+            continue;
+          }
+          if (c === "}") {
+            depth--;
+            if (depth === keepDepth) {
+              parts.push(" ");
+              segStart = i + 1;
+            }
+            continue;
+          }
+        }
+        if (depth <= keepDepth) flush(limit);
+        return parts.join("");
+      };
+      const stripOuterQuotes = (raw) => {
+        const s = raw.trim();
+        if (s.length >= 2 && (s[0] === "\"" || s[0] === "'" || s[0] === "`") && s[s.length - 1] === s[0]) {
+          const q = s[0];
+          for (let i = 1; i < s.length - 1; i++) {
+            if (s[i] === "\\") { i++; continue; }
+            if (s[i] === q) return { text: s, quoted: "" };
+          }
+          return { text: s.slice(1, -1), quoted: q };
+        }
+        return { text: s, quoted: "" };
+      };
+      const readBeforeInBlock = (beforePos, inlineQuote) => {
+        const floor = Math.max(0, beforePos - 8192);
+        let depth = 0, q = "", blockStart = floor;
+        for (let i = beforePos - 1; i >= floor; i--) {
+          const c = code[i];
+          if (q) {
+            if (c === q && (i === 0 || code[i - 1] !== "\\")) q = "";
+            continue;
+          }
+          if (c === "\"" || c === "'" || c === "`") {
+            if (depth === 0 && (c === "`" || (inlineQuote && c === inlineQuote))) {
+              blockStart = i + 1;
+              break;
+            }
+            q = c;
+            continue;
+          }
+          if (c === "}") { depth++; continue; }
+          if (c === "{") {
+            if (depth === 0) { blockStart = i + 1; break; }
+            depth--;
+          }
+        }
+        const slice = code.slice(blockStart, beforePos);
+        const parts = [];
+        let segStart = 0;
+        depth = 0;
+        q = "";
+        for (let i = 0; i < slice.length; i++) {
+          const c = slice[i];
+          if (q) {
+            if (c === "\\") { i++; continue; }
+            if (c === q) q = "";
+            continue;
+          }
+          if (c === "/" && slice[i + 1] === "*") {
+            if (depth === 0 && i > segStart) parts.push(slice.slice(segStart, i));
+            const close = slice.indexOf("*/", i + 2);
+            i = close === -1 ? slice.length - 1 : close + 1;
+            segStart = i + 1;
+            continue;
+          }
+          if (c === "\"" || c === "'" || c === "`") {
+            if (depth === 0 && i > segStart) { parts.push(slice.slice(segStart, i)); parts.push(" "); }
+            q = c;
+            continue;
+          }
+          if (c === "{") {
+            if (depth === 0 && i > segStart) parts.push(slice.slice(segStart, i));
+            depth++;
+            continue;
+          }
+          if (c === "}") {
+            depth = Math.max(0, depth - 1);
+            if (depth === 0) { parts.push(" "); segStart = i + 1; }
+          }
+        }
+        if (depth === 0 && slice.length > segStart) parts.push(slice.slice(segStart));
+        return parts.join("");
+      };
+      const overriddenInBlock = (beforePos, start, allIndices, shorthandImportant, mode, inlineQuote) => {
+        if (!hasDurationOverride || allIndices.length === 0 || mode === "js-assign") return false;
+        const rest = readRestOfBlock(start, mode, inlineQuote, !shorthandImportant);
+        if (rest === null) return false;
+        const parsePropertyAll = (clean, quoted) => {
+          if (mode !== "css" && !quoted) return [0];
+          if (/^(?:initial|unset)$/i.test(clean)) return [0];
+          const next = [];
+          let i = 0;
+          for (const p of splitCssValue(clean, ",")) {
+            const t = p.trim();
+            if (!t) continue;
+            if (/(?<![\w-])all(?![\w-])/i.test(t) || /\b(?:var|env)\s*\(/i.test(t) || ((mode === "css" || quoted === "`") && t.includes("${"))) next.push(i);
+            i++;
+          }
+          return next;
+        };
+        const entries = [];
+        if (mode === "js-obj") {
+          const pairRe = /^\s*(["']?)(?:(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)|(?:(?:Webkit|Moz|Ms|O)T|t)(ransition(?:Duration|Property)?))\1\s*:\s*([\s\S]*)$/;
+          for (const item of splitCssValue(rest, ",")) {
+            const p = pairRe.exec(item);
+            if (p) entries.push([(p[2] || `t${p[3]}`).toLowerCase(), stripOuterQuotes(p[4])]);
+          }
+        } else {
+          const declRe = mode === "css"
+            ? /(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)\s*:\s*([^;]*)/gi
+            : /(?<![\w$-])(transition(?:Duration|Property)?)\s*=\s*(?:\{\s*([^}]*)\s*\}|"([^"]*)"|'([^']*)')/g;
+          for (const d of matches(declRe, rest)) {
+            const val = mode === "jsx"
+              ? (d[2] !== undefined ? stripOuterQuotes(d[2]) : { text: d[3] ?? d[4] ?? "", quoted: d[3] !== undefined ? "\"" : "'" })
+              : { text: d[2].trim(), quoted: "" };
+            entries.push([d[1].toLowerCase(), val]);
+          }
+        }
+        let activeAll = allIndices.slice(), lastDurs = null;
+        let propImp = shorthandImportant, durImp = shorthandImportant;
+        if (mode === "css" && !shorthandImportant) {
+          const prior = readBeforeInBlock(beforePos, inlineQuote);
+          const priorRe = /(?<![\w$-])(?:-(?:webkit|moz|ms|o)-)?(transition(?:-duration|-property)?)\s*:\s*([^;]*)/gi;
+          for (const d of matches(priorRe, prior)) {
+            const prop = d[1].toLowerCase();
+            const text = d[2].trim();
+            if (!/!\s*important\s*$/i.test(text)) continue;
+            const clean = text.replace(/\s*!\s*important\s*$/i, "").trim();
+            if (prop === "transition") {
+              return false;
+            }
+            if (prop === "transition-property") {
+              activeAll = parsePropertyAll(clean, "");
+              propImp = true;
+            } else {
+              if (clean.includes("${")) {
+                lastDurs = ["__dynamic__"];
+              } else {
+                const durs = splitCssValue(clean, ",").map((s) => s.trim()).filter(Boolean);
+                if (durs.some((s) => unitlessNum.test(s))) continue;
+                lastDurs = durs.length === 0 ? ["__dynamic__"] : durs;
+              }
+              durImp = true;
+            }
+          }
+        }
+        for (const [prop, { text, quoted }] of entries) {
+          const isImp = /!\s*important\s*$/i.test(text);
+          const clean = text.replace(/\s*!\s*important\s*$/i, "").trim();
+          if (prop === "transition") {
+            if (isImp || (!propImp && !durImp)) return false;
+            if (!propImp && !/(?<![\w-])all(?![\w-])/.test(clean)) activeAll = [];
+            continue;
+          }
+          if (prop === "transition-property" || prop === "transitionproperty") {
+            if (!isImp && propImp) continue;
+            activeAll = parsePropertyAll(clean, quoted);
+            if (isImp) propImp = true;
+          } else {
+            if (!isImp && durImp) continue;
+            if ((quoted === "`" || mode === "css" || !quoted) && clean.includes("${")) {
+              lastDurs = ["__dynamic__"];
+            } else {
+              const durs = splitCssValue(clean, ",").map((s) => s.trim()).filter(Boolean);
+              if (mode === "css" && durs.some((s) => unitlessNum.test(s))) continue;
+              lastDurs = durs.length === 0 ? ["__dynamic__"] : durs;
+            }
+            if (isImp) durImp = true;
+          }
+        }
+        if (!lastDurs || activeAll.length === 0) return false;
+        return activeAll.some((i) => !zeroDur.test(lastDurs[i % lastDurs.length]));
+      };
+      for (const m of matches(re, matchCode)) {
+        const head = shorthandHead.exec(m[0]);
+        if (!head) return [m.index];
+        const quote = head[3] || head[4] || "";
+        const isEq = !head[0].includes(":");
+        const isAssign = isEq && m.index > 0 && code[m.index - 1] === ".";
+        const jsxAttr = isEq && !head[2] && !isAssign;
+        const mode = isAssign ? "js-assign" : isEq ? "jsx" : quote ? "js-obj" : "css";
+        const inlineQuote = mode === "css"
+          ? (/\bstyle\s*=\s*(["'])[^"']*$/i.exec(code.slice(Math.max(0, m.index - 200), m.index))?.[1] || "")
+          : "";
+        const { value, end } = readShorthandValue(m.index + head[0].length, quote, jsxAttr);
+        const { animates, allIndices, important } = analyzeShorthand(value);
+        let blockStart = end;
+        if (head[2]) {
+          while (blockStart < code.length && /\s/.test(code[blockStart])) blockStart++;
+          if (code[blockStart] === "}") blockStart++;
+        }
+        if (animates || overriddenInBlock(m.index, blockStart, allIndices, important, mode, inlineQuote)) return [m.index];
+      }
+      return [];
     },
   },
   {

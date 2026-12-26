@@ -2410,6 +2410,138 @@ test("reduced-motion reads the tw- class prefix", () => {
   assert.deepStrictEqual(lines('const c = cn("tw-bg-gray-300", "tw-animate-pulse tw-bg-green-500");\n', "Dot.tsx"), [1]);
 });
 
+test("transition-all ignores zero-duration transition shorthands", () => {
+  const lines = (src, file = "a.css") =>
+    scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "transition-all").map((f) => f.line);
+
+  // Zero-duration shorthands snap instantaneously and animate nothing.
+  for (const [src, file] of [
+    [".a { transition: 0s; }\n", "a.css"],
+    [".a { transition: 0ms; }\n", "a.css"],
+    [".a { transition: 0.0s ease; }\n", "a.css"],
+    [".a { transition: .0s; }\n", "a.css"],
+    [".a { transition: ease 0s 200ms; }\n", "a.css"],
+    [".a { transition: 0s !important; }\n", "a.css"],
+    [".a { transition: all 0s; }\n", "a.css"],
+    [".a { transition: all 0ms; }\n", "a.css"],
+    [".a { transition: all 0.0s; }\n", "a.css"],
+    [".a { transition: all .0s; }\n", "a.css"],
+    [".a { transition: all 0S; }\n", "a.css"],
+    [".a { transition: all 0MS; }\n", "a.css"],
+    [".a { transition: 0s all; }\n", "a.css"],
+    [".a { transition: ease all 0s; }\n", "a.css"],
+    [".a { transition: all 0s ease 200ms; }\n", "a.css"],
+    [".a { transition: all 0s cubic-bezier(0.4, 0, 0.2, 1); }\n", "a.css"],
+    [".a { transition: all 0s !important; }\n", "a.css"],
+    [".a { transition: all 0s!important; }\n", "a.css"],
+    [".a { -webkit-transition: all 0s; }\n", "a.css"],
+    [".a { transition: opacity 0.2s, all 0s; }\n", "a.css"],
+    [".a { transition: all 0s, opacity 0.2s; }\n", "a.css"],
+    [".a { transition: 0s, 0ms; }\n", "a.css"],
+    [".a { transition: all 0s, opacity var(--dur); }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: 0ms; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition-property: opacity; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition-property: none; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition: opacity .3s; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition-duration: 0s; }\n", "a.css"],
+    [".a { transition: all 0s !important; transition-duration: .3s; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s !important; transition-property: opacity; }\n", "a.css"],
+    [".a { transition: opacity .2s, all 0s; transition-duration: .2s, 0s; }\n", "a.css"],
+    [".a { transition: all 0s; .child { transition-duration: .3s; } }\n", "a.css"],
+    ['const s = { transition: "0s" };\n', "a.tsx"],
+    ['const s = { transition: "all 0s" };\n', "a.tsx"],
+    ['const s = { transition: "all 0ms ease" };\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: "0s" };\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: 0 };\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: ".3s", transitionProperty: "opacity" };\n', "a.tsx"],
+    ['const s = { transition: "opacity .2s, all 0s", transitionDuration: ".2s, 0s" };\n', "a.tsx"],
+    ["const s = { transition: `all 0s` };\n", "a.tsx"],
+    ["const C = styled.div`transition: all 0s; color: ${fg};`;\n", "a.tsx"],
+    ['el.style.transition = "all 0s";\n', "a.js"],
+    ['<Box transition="all 0s">x</Box>\n', "a.tsx"],
+    ['<Box transition="all\n0s">x</Box>\n', "a.tsx"],
+    ['<Box transition={"all 0ms"}>x</Box>\n', "a.tsx"],
+    ['<Box transition="all 0s" transitionDuration="0s">x</Box>\n', "a.tsx"],
+    ['<Box transition="all 0s" transitionDuration={0}>x</Box>\n', "a.tsx"],
+    ['<Box transition="all 0s" transitionDuration=".3s" transitionProperty="opacity">x</Box>\n', "a.tsx"],
+    ['<Box transition="all 0s" transitionDuration=".3s" transitionProperty={"opacity"}>x</Box>\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: ".3s", transitionDuration: 0 };\n', "a.tsx"],
+    ['<div style="transition: all 0s">x</div>\n', "a.html"],
+    ['<div style="transition: all 0s">x</div><div style="transition-duration: .3s">y</div>\n', "a.html"],
+    [".a { transition: all 0s; transition-duration: 0; }\n", "a.css"],
+    [".a { transition-duration: .3s !important; transition-property: opacity !important; transition: all 0s; }\n", "a.css"],
+    [".a { transition-duration: .3s !important; transition: all 0s !important; }\n", "a.css"],
+  ]) {
+    assert.deepStrictEqual(lines(src, file), [], src);
+  }
+
+  // Non-zero durations, zero delays with non-zero durations, bare `all`,
+  // dynamic durations, later non-zero layers, template interpolations,
+  // multiline JSX attributes, duration overrides, and longhand `transition-property: all` still report.
+  for (const [src, file] of [
+    [".a { transition: 0.2s 0s; }\n", "a.css"],
+    [".a { transition: 200ms ease 0s; }\n", "a.css"],
+    [".a { transition: 0.01ms; }\n", "a.css"],
+    [".a { transition: all 0.2s 0s; }\n", "a.css"],
+    [".a { transition: all 0.01s; }\n", "a.css"],
+    [".a { transition: all; }\n", "a.css"],
+    [".a { transition: all var(--dur) 0s; }\n", "a.css"],
+    [".a { transition: var(--missing, all .3s); }\n", "a.css"],
+    [".a { transition: all calc(0s + 200ms); }\n", "a.css"],
+    [".a { transition: all 0s, all 0.3s; }\n", "a.css"],
+    [".a { transition: opacity 0s, all 0.3s; }\n", "a.css"],
+    [".a { transition: all 0s, 0.3s ease; }\n", "a.css"],
+    [".a { transition: 0s, .3s ease; }\n", "a.css"],
+    [".a { transition: 0s, var(--dur); }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition-property: initial; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition-property: unset; }\n", "a.css"],
+    [".a { transition-property: initial !important; transition: all 0s; transition-duration: .3s; }\n", "a.css"],
+    [".a { transition-property: unset !important; transition: all 0s; transition-duration: .3s; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition-duration: 0; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; transition-duration: 0 !important; }\n", "a.css"],
+    [".a { transition-duration: .3s !important; transition-duration: 0 !important; transition: all 0s; }\n", "a.css"],
+    [".a { transition-duration: 0 !important; transition: all 0s; transition-duration: .3s; }\n", "a.css"],
+    [".a { transition-duration: .3s !important; transition: all 0s; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s !important; transition-duration: 0s; }\n", "a.css"],
+    [".a { transition: all 0s !important; transition-duration: .3s !important; }\n", "a.css"],
+    [".a { transition: all 0s; transition-duration: .3s; --note: \"transition-property: opacity\"; }\n", "a.css"],
+    [`.a { transition: all 0s; ${"color: red; ".repeat(800)}transition-duration: .3s; }\n`, "a.css"],
+    [".a { transition: 0s; transition-duration: .3s; }\n", "a.css"],
+    [".a { transition: opacity .2s, all 0s; transition-duration: .3s; }\n", "a.css"],
+    [".a { transition-property: all; }\n", "a.css"],
+    ['const s = { transition: "all 0s", transitionDuration: ".3s" };\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: ".3s", transitionProperty: props };\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: ".3s", note: "transitionProperty: \'opacity\'" };\n', "a.tsx"],
+    ['const s = { transition: "all 0s, " + extra };\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: ".3s, 0s" };\n', "a.tsx"],
+    ['const s = { transition: "all 0s", transitionDuration: 300 };\n', "a.tsx"],
+    ['const s = { transition: `all ${dur}ms 0s` };\n', "a.tsx"],
+    ['const s = { transition: `all 0s ${extra}` };\n', "a.tsx"],
+    ["const C = styled.div`transition: all 0s ${extra};`;\n", "a.tsx"],
+    ['<Box transition="all 0s,\nall .3s" />\n', "a.tsx"],
+    ['<Box transition="all 0s" transitionDuration=".3s" />\n', "a.tsx"],
+    ['<Box transition={"all 0s"} transitionDuration={".3s"} />\n', "a.tsx"],
+    ['<Box transition="all 0s" transitionDuration=".3s" transitionProperty={props} />\n', "a.tsx"],
+    ['<div style="transition: all 0s; transition-duration: .3s">x</div>\n', "a.html"],
+  ]) {
+    assert.deepStrictEqual(lines(src, file), [1], src);
+  }
+
+  // A zero-duration reset earlier in the file does not hide a real all-property transition later.
+  assert.deepStrictEqual(lines(".a { transition: 0s; }\n.b { transition: all 0.3s; }\n"), [2]);
+  assert.deepStrictEqual(lines(".a { transition: all 0s; }\n.b { transition: all 0.3s; }\n"), [2]);
+
+  // Repeated !important zero-duration shorthands stay linear time.
+  const t0 = Date.now();
+  assert.deepStrictEqual(
+    lines(`.a { ${"transition: all 0s !important; ".repeat(4000)}transition-duration: 0s; }\n`, "a.css"),
+    []
+  );
+  assert.ok(Date.now() - t0 < 1500, "repeated !important shorthands must stay linear");
+  assert.deepStrictEqual(lines(".a { transition: all 0s\n  transition: all 0.3s; }\n"), [2]);
+});
+
 test("reduced-motion reads the reduced-motion hooks of Chakra UI, VueUse and Svelte (issue #1096)", () => {
   const rm = (src, file) => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
   const chakra = 'import { usePrefersReducedMotion } from "@chakra-ui/react";\nexport function Hero() {\n  const reduce = usePrefersReducedMotion();\n  return <div className={reduce ? "" : "animate-bounce"} />;\n}\n';
