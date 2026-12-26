@@ -44,7 +44,21 @@
       }).filter(Boolean).join(" ");
     };
 
-    var controls = all(CONTROLS);
+    // Radix keeps a native input for forms behind its checkbox and select, and a closed drawer is often inert
+    var offLimits = function (e) {
+      if(!e.closest) {
+        return false;
+      }
+
+      // a modal dialog still works inside an inert page
+      var inert = e.closest("[inert]");
+      if(inert && !inert.contains(root)) {
+        return true;
+      }
+
+      return e.getAttribute("tabindex") === "-1" && !!e.closest("[aria-hidden=true]");
+    };
+    var controls = all(CONTROLS).filter(function (e) { return !offLimits(e); });
     var R = { viewport: [g.innerWidth, g.innerHeight], controls: controls.length };
     R.noName = controls.filter(function (e) { return !name(e); }).map(function (e) { return e.outerHTML.slice(0, 100); });
     var inText = function (e) {
