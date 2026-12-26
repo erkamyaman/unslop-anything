@@ -27,6 +27,20 @@
       }
       return false;
     };
+    // the text a screen reader gets: an icon font's <span aria-hidden="true">close</span> is not in it
+    var said = function (n) {
+      if(!n.childNodes) {
+        return n.textContent;
+      }
+
+      return [].map.call(n.childNodes, function (c) {
+        if(c.nodeType === 3) {
+          return c.nodeValue;
+        }
+
+        return c.nodeType === 1 && !hiddenIn(c, n) ? said(c) : "";
+      }).join("");
+    };
     var name = function (e) {
       var ids = (e.getAttribute("aria-labelledby") || "").match(/\S+/g) || [];
       var referencedName = ids.map(function (id) {
@@ -35,7 +49,7 @@
       }).filter(Boolean).join(" ");
       var tag = e.tagName, type = (e.getAttribute("type") || "").toLowerCase();
       // an input's typed value or a select's option text is not its name; only button-like inputs use value, image inputs use alt
-      var own = tag === "SELECT" || tag === "TEXTAREA" ? "" : tag === "INPUT" ? (/^(button|submit|reset)$/.test(type) ? e.value : type === "image" ? e.getAttribute("alt") : "") : e.textContent;
+      var own = tag === "SELECT" || tag === "TEXTAREA" ? "" : tag === "INPUT" ? (/^(button|submit|reset)$/.test(type) ? e.value : type === "image" ? e.getAttribute("alt") : "") : said(e);
       var tr = function (v) { return (v || "").trim(); };
       var named = tr(e.getAttribute("aria-label")) || referencedName || tr(own) || tr(e.getAttribute("title")) || (e.labels && e.labels[0] && tr(e.labels[0].textContent)) || "";
       if (named || !e.querySelectorAll) return named;

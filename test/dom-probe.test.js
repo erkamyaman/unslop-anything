@@ -382,6 +382,48 @@ test("DOM probe flags mockup and mock-up in product copy", (t) => {
   ]);
 });
 
+test("the DOM probe leaves hidden text out of a button's name", (t) => {
+  const text = (nodeValue) => ({ nodeType: 3, nodeValue });
+  const el = (tagName, childNodes, attributes = {}, style = {}) => {
+    const node = {
+      nodeType: 1,
+      tagName,
+      childNodes,
+      style,
+      textContent: childNodes.map((c) => c.nodeValue ?? c.textContent).join(""),
+      outerHTML: attributes.id,
+      getAttribute: (name) => attributes[name] ?? null,
+      getBoundingClientRect: () => ({ width: 20, height: 20, right: 20 }),
+      querySelectorAll: () => [],
+    };
+    childNodes.forEach((c) => (c.parentElement = node));
+
+    return node;
+  };
+  const icon = (name) => el("SPAN", [text(name)], { "aria-hidden": "true" });
+  const controls = [
+    el("BUTTON", [icon("close")], { id: "icon only" }),
+    el("BUTTON", [el("SPAN", [text("Loading")], {}, { display: "none" })], { id: "not displayed" }),
+    el("BUTTON", [icon("add"), text(" New "), el("B", [text("note")])]),
+  ];
+  globalThis.getComputedStyle = (e) => e.style;
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: (selector) => (selector.startsWith("button,") ? controls : []) },
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.deepStrictEqual(out.noName, ["icon only", "not displayed"]);
+  assert.strictEqual(out.small[2], "New note 20x20");
+});
+
 test("DOM probe names inputs from alt or button value, not typed value or option text", (t) => {
   const control = (tagName, attributes, extra = {}) => ({
     tagName,
