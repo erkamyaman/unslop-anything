@@ -10510,10 +10510,10 @@ const rules = [
     find({ code, stack }) {
       const hits = [];
       const edge = (i) => /[<>"`{}]/.test(code[i]) || (code[i] === "'" && !proseApostrophe(code, i));
-      const answered = /\b(?:check(?:ing)?|contact|reach out|reload|refresh|restart|reconnect|(?:sign|log) (?:back in|in again)|go back|your (?:changes|work|data|draft|files?|progress) (?:is|are|was|were|has|have|will)|nothing (?:was|is|has been) lost|because|server|connection|offline|network|internet|timed out|expired|maintenance)\b/i;
+      const answered = /\b(?:check(?:ing)?|contact|reach\s+out|reload|refresh|restart|reconnect|(?:sign|log)\s+(?:back\s+in|in\s+again)|go\s+back|your\s+(?:changes|work|data|draft|files?|progress)\s+(?:is|are|was|were|has|have|will)|nothing\s+(?:was|is|has\s+been)\s+lost|because|server|connection|offline|network|internet|timed\s+out|expired|maintenance)\b/i;
       // The same answer in the languages the dead-end lines are read in; \b does not sit
       // in front of an umlaut or an accent, so these carry no word boundary.
-      const answeredOther = /revisa|inténtalo|intenta|recarga|neu lad|lade[^.]{0,20}\bneu\b|aktualisier|recharg|actualis|contacta|kontaktier|überprüf|versuch|vérifi|réessay|contactez|probeer (?:het )?opnieuw|spróbuj ponownie|tekrar dene|попробуйте|повторите|请重试|重试|检查|联系|再試行|確認|接続/i;
+      const answeredOther = /revisa|inténtalo|intenta|recarga|neu\s+lad|lade[^.]{0,20}\bneu\b|aktualisier|recharg|actualis|contacta|kontaktier|überprüf|versuch|vérifi|réessay|contactez|probeer\s+(?:het\s+)?opnieuw|spróbuj\s+ponownie|tekrar\s+dene|попробуйте|повторите|请重试|重试|检查|联系|再試行|確認|接続/i;
       // "There was a problem" and "Something odd happened" are the same dead end, but only as a
       // UI string: the lookbehind keeps a sentence in prose ("If there was a problem, we log it")
       // out of it.
@@ -10522,7 +10522,7 @@ const rules = [
       // Dutch, Polish, Turkish and Russian too; \b does not know Cyrillic, so that one uses lookarounds (#1437).
       // JSX and HTML text often spells the apostrophe as an entity: Something&apos;s gone wrong
       const apostrophe = String.raw`(?:['\u2019]|&(?:apos|rsquo|#0{0,3}39|#0{0,3}8217|#[xX]0{0,3}27|#[xX]0{0,3}2019);)`;
-      for (const m of matches(new RegExp(String.raw`\b(?:wh)?oops\b|something(?: went| has gone|${apostrophe}s gone)(?: (?:very|so|[a-z]+ly))? wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\balgo deu errado\b|\bqualcosa è andato storto\b|\bune erreur est survenue\b|\ber is iets misgegaan\b|\bcoś poszło nie tak\b|\bbir şeyler ters gitti\b|(?<![а-яё])что-то пошло не так(?![а-яё])|\bquelque chose s${apostrophe}est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'\`{]\s{0,3})There(?: (?:was|has been)|${apostrophe}s been) (?:a problem|an error)\b|(?<=[>"'\`{]\s{0,3})Something odd happened\b`, "i"), code)) {
+      for (const m of matches(new RegExp(String.raw`\b(?:wh)?oops\b|something(?:\s+went|\s+has\s+gone|${apostrophe}s\s+gone)(?:\s+(?:very|so|[a-z]+ly))?\s+wrong|\boh\s+no\b|\buh(?:-|\s+)?oh\b|\ban\s+(?:unexpected\s+|unknown\s+)?error\s+(?:has\s+)?occurred\b|\balgo\s+(?:sali[oó]|ha\s+salido)\s+mal\b|\bse\s+ha\s+producido\s+un\s+error\b|\betwas\s+ist\s+schief(?:ge)?laufen\b|\bein\s+fehler\s+ist\s+aufgetreten\b|\balgo\s+deu\s+errado\b|\bqualcosa\s+è\s+andato\s+storto\b|\bune\s+erreur\s+est\s+survenue\b|\ber\s+is\s+iets\s+misgegaan\b|\bcoś\s+poszło\s+nie\s+tak\b|\bbir\s+şeyler\s+ters\s+gitti\b|(?<![а-яё])что-то\s+пошло\s+не\s+так(?![а-яё])|\bquelque\s+chose\s+s${apostrophe}est\s+mal\s+pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'\`{]\s{0,3})There(?:\s+(?:was|has\s+been)|${apostrophe}s\s+been)\s+(?:a\s+problem|an\s+error)\b|(?<=[>"'\`{]\s{0,3})Something\s+odd\s+happened\b`, "i"), code)) {
         // Skip internal messages in log calls and error constructors.
         if (insideLogCall(code, m.index, stack)) continue;
         // entity names are case-sensitive, so &APOS; is shown as typed
