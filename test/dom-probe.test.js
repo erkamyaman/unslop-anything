@@ -469,6 +469,47 @@ test("dom-probe handles null document.body and documentElement when root is give
   assert.deepStrictEqual(out.overflowOffenders, []);
 });
 
+test("the DOM probe measures page overflow against the layout width, not innerWidth", (t) => {
+  const row = {
+    tagName: "DIV",
+    className: "row",
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 600, height: 20, right: 600 }),
+  };
+  const run = (innerWidth, clientWidth, scrollWidth) => {
+    globalThis.innerWidth = innerWidth;
+    globalThis.document.documentElement = { clientWidth, scrollWidth };
+
+    return require(probePath)();
+  };
+  const prevW = globalThis.innerWidth;
+  globalThis.getComputedStyle = () => ({ position: "static" });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    body: { querySelectorAll: (selector) => (selector === "*" ? [row] : []) },
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  row.children = [];
+  row.textContent = "";
+  row.getAttribute = () => null;
+  t.after(() => {
+    globalThis.innerWidth = prevW;
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  // a 390px phone whose browser zoomed out to show the 600px row
+  const phone = run(600, 390, 600);
+  assert.strictEqual(phone.pageOverflow, 210);
+  assert.deepStrictEqual(phone.overflowOffenders, ["div.row right=600 static"]);
+
+  // a desktop window with a 15px scrollbar and nothing too wide
+  const desktop = run(1000, 985, 985);
+  assert.strictEqual(desktop.pageOverflow, 0);
+  assert.deepStrictEqual(desktop.overflowOffenders, []);
+});
+
 test("dom-probe omits trailing dot in label when className is whitespace-only", (t) => {
   const el = {
     tagName: "DIV",
