@@ -1087,6 +1087,9 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
   for (const [src, file] of [
     ['<a href="/changelog">Changelog <Badge>New</Badge></a>', "Nav.tsx"],
     ['<span className="rounded-full bg-emerald-100 px-2 text-xs">Beta</span>', "Nav.tsx"],
+    // an arbitrary small size makes the same pill
+    ['<span className="rounded-full bg-emerald-100 px-2 text-[10px]">Beta</span>', "Nav.tsx"],
+    ['<span className="rounded-full bg-blue-500/15 px-1.5 py-px text-[0.625rem]">Beta</span>', "Nav.tsx"],
     ['<span class="badge">Hot</span>', "menu.html"],
     ['<v-chip size="small">NEW</v-chip>', "Nav.vue"],
     ['<Badge variant="secondary">AI</Badge>', "Nav.tsx"],
@@ -1125,6 +1128,7 @@ test("static-badge flags a New, Beta or Hot badge that renders whatever the stat
     ["<Badge>{label}</Badge>", "Nav.tsx"],
     ['<Badge>{isNew && "New"}</Badge>', "Nav.tsx"],
     ['<span className="text-xs uppercase tracking-wide">New</span>', "Nav.tsx"],
+    ['<span className="rounded-full px-2 text-[10px]-label">Beta</span>', "Nav.tsx"],
     ["<Badge>Paid</Badge>", "Orders.tsx"],
     // A prop that carries state is not a hard-coded badge.
     ["<Chip label={status} />", "Nav.tsx"],
