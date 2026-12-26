@@ -1778,6 +1778,17 @@ test("default-accent flags Tailwind's indigo or violet as the accent, once per f
   assert.deepStrictEqual(linesFor("default-accent", page, "index.html"), [1]);
 });
 
+test("default-accent reads a button class list longer than 300 characters", () => {
+  const classes = "cursor-pointer text-white disabled:opacity-80 disabled:cursor-not-allowed h-[52px] px-[20px] items-center justify-center bg-[#612BD3] flex rounded-[10px] mobile:h-[44px] mobile:rounded-[8px] mobile:font-[600] mobile:disabled:opacity-100 mobile:disabled:bg-btnSimple mobile:disabled:text-textItemBlur";
+  const src = (list) => `<button\n  onClick={addMedia}\n  className="${list}"\n>\n  Add\n</button>\n`;
+  assert.deepStrictEqual(linesFor("default-accent", src(classes), "Media.tsx"), [3]);
+  // one more class takes it past 300 characters, with the color moved to the end
+  const longer = (color) => `${classes.replace(" bg-[#612BD3]", "")} mobile:w-full ${color}`;
+  assert.ok(longer("bg-[#612BD3]").indexOf("bg-[#612BD3]") > 300);
+  assert.deepStrictEqual(linesFor("default-accent", src(longer("bg-[#612BD3]")), "Media.tsx"), [3]);
+  assert.deepStrictEqual(linesFor("default-accent", src(longer("bg-[#111827]")), "Media.tsx"), []);
+});
+
 test("default-accent reads a button whose long onClick handler comes before its class", () => {
   const handler = "onClick={() => {\n" + "  const value = parseInt(customValue, 10);\n  if (value > 0) {\n    handleSelectDelay(value);\n    setCustomValue('');\n    setOpen(false);\n    track('delay_custom', { value });\n  }\n".split("\n").map((l) => " ".repeat(18) + l).join("\n") + "}}";
   const src = `<button\n  ${handler}\n  className="h-8 rounded bg-[#612BD3] text-white"\n>\n  Set\n</button>\n`;
