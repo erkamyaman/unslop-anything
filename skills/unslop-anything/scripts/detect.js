@@ -5960,7 +5960,7 @@ const rules = [
         }
 
         // the first accent color, past a neutral one before it: bg-[#111] hover:bg-[#4f46e5]
-        const tw = [...matches(/(?<![\w-])(?:[\w-]+:){0,8}(?:tw-)?bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\]\s]+\))\])(?![\w-])/, text)]
+        const tw = [...matches(/(?<![\w-])(?:[\w-]+:){0,8}(?:tw-)?bg-(?:(?:indigo|violet|purple)-[5-7]00|\[(#[\da-fA-F]{3,8}|(?:rgba?|hsla?|oklch)\([^\][\s]+\))\])(?![\w-])/, text)]
           .find((m) => !m[1] || accent(m[1].replace(/_/g, " ")));
 
         return tw ?? null;

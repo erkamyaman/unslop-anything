@@ -518,6 +518,7 @@ const hostile = [
   ["decorative-blob", "css", repeat("@apply ", 300000), "app.css"],
   ["decorative-blob", "css", repeat('"a" @apply x; ', 300000), "app.css"],
   ["token-sprawl", "css", "@apply " + repeat("rounded-[", 300000)],
+  ["default-accent", "css", ".btn { @apply bg-[#111] " + repeat("bg-[rgb(", 300000) + "; }", "app.css"],
 ];
 for (const [ruleId, stack, source, file] of hostile) {
   test(`${ruleId} (${stack}) stays fast on hostile input of ${source.length} characters`, () => {
