@@ -8745,7 +8745,7 @@ const rules = [
       // A blob drawn with before: and after: variants, like create-next-app's glow, runs past 300 characters
       // in its double-quoted class attribute. A template literal keeps the shorter cap, so a long one is not
       // read through its ${...} expressions.
-      const classStrings = [...matches(/"[^"\n]{0,1000}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`|`(?:[^`\n$]|\$(?!\{)){0,300}\$\{/, code)];
+      const classStrings = [...matches(/(?<=\bclass(?:Name)?=)"[^"\n]{0,1000}"|"[^"\n]{0,300}"|'[^'\n]{0,300}'|`[^`\n]{0,300}`|`(?:[^`\n$]|\$(?!\{)){0,300}\$\{/, code)];
       let before = -1;
       const applyLines = [...applyDirectives(code, stack)].filter((a) => {
         while (before + 1 < classStrings.length && classStrings[before + 1].index < a.index) before++;

@@ -14284,6 +14284,9 @@ test("decorative-blob reads a class string longer than 300 characters", () => {
   assert.deepStrictEqual(lines(`<main>\n  <div className="${glow}">\n    <Image src="/next.svg" alt="Next.js" />\n  </div>\n</main>\n`), [2]);
   // the same long list without the blur stays quiet
   assert.deepStrictEqual(lines(`<main>\n  <div className="${glow.replace(/ (?:before|after):blur-2xl/g, "")}">\n    <Image src="/next.svg" alt="Next.js" />\n  </div>\n</main>\n`), []);
+  const words = "word ".repeat(78);
+  assert.deepStrictEqual(lines(`<div><p>A 15" screen ${words}</p><div class="absolute rounded-full bg-purple-500 blur-3xl"></div></div>\n`), [1]);
+  assert.deepStrictEqual(lines(`const html = "<div class='absolute'>${words}<i class='rounded-full bg-purple-500'></i><b class='blur-3xl'></b></div>";\n`), []);
 });
 
 test("decorative-blob reads an arbitrary Tailwind background color", () => {
