@@ -1,3 +1,5 @@
+import Relay from '../components/Relay'
+import Fernly from '../components/Fernly'
 import { builds } from '../content/data.mjs'
 import Banner from '../components/Banner'
 import { Shot } from '../components/Pair'
@@ -15,8 +17,10 @@ const Arrow = () => (
 export default function Examples() {
   return (
     <>
-      <Banner title="Before and after." lead="One real app and twelve generated screens. Nothing was changed by hand, and every report is on GitHub." />
+      <Banner title="Before and after." lead="Deep Clean runs on Relay and Fernly, followed by free skill examples from QuizHub and twelve generated screens." />
 
+      <Relay full />
+      <Fernly full />
       <section id="quizhub" className="wrap section grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="self-start lg:sticky lg:top-24">
           <h2 className="title">QuizHub, a real app.</h2>
@@ -37,7 +41,7 @@ export default function Examples() {
             <a href="/img/quizhub-after.avif" className="link tap">Whole screen after</a>
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-4 sm:gap-8">
+        <div className="grid sm:grid-cols-2 gap-4 sm:gap-8">
           <Shot label="Before" src="/img/quizhub-before-top.avif" width={750} height={1120} alt="The top of the QuizHub setup screen before: two gradient banners, one above the other, with a search field in the second one" />
           <Shot label="After" src="/img/quizhub-after-top.avif" width={750} height={1120} alt="The top of the QuizHub setup screen after: a plain title, a search field and the tests in a simple list" />
         </div>
@@ -79,7 +83,7 @@ export default function Examples() {
               <div className={phone ? 'self-start lg:sticky lg:top-24' : 'grid gap-x-8 gap-y-4 lg:grid-cols-2'}>
                 <h2 className="text-2xl font-bold sm:text-3xl">{name}, {what}.</h2>
                 <div className={phone ? 'mt-4' : ''}>
-                  <p className="text-lg">{changed}</p>
+                  <p className="text-lg">{changed} The screenshots show the first run.</p>
                   <ul className="mt-4">
                     {runs.map((_, i) => (
                       <li key={i} className="flex flex-wrap items-center gap-x-4 min-[24rem]:gap-x-5">
@@ -92,7 +96,7 @@ export default function Examples() {
                   </ul>
                 </div>
               </div>
-              <div className={`grid gap-4 sm:gap-8 ${phone ? 'grid-cols-2' : 'md:grid-cols-2'}`}>
+              <div className={`grid gap-4 sm:gap-8 md:grid-cols-2`}>
                 <Shot label="Before" src={`/img/${id}-before.avif`} width={width} height={height} alt={before} phone={crop('before')} />
                 <Shot label="After" src={`/img/${id}-after.avif`} width={width} height={height} alt={after} phone={crop('after')} />
               </div>

@@ -11,6 +11,7 @@ export const docsNav = [
     items: [
       { title: 'Start here', path: '/docs/' },
       { title: 'Install', path: '/docs/install/' },
+      { title: 'Deep Clean', path: '/docs/deep-clean/' },
       { title: 'Your first visit', path: '/docs/first-visit/' },
     ],
   },

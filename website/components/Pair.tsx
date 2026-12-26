@@ -9,10 +9,10 @@ export function Shot({ label, phone, ...picture }: Picture & { label: string; ph
   return (
     <figure className="min-w-0">
       <figcaption className="mb-3 font-semibold">{label}</figcaption>
-      <img {...picture} loading="lazy" decoding="async" className={phone ? 'shot max-md:hidden' : 'shot'} />
+      <a href={picture.src}><img {...picture} loading="lazy" decoding="async" className={phone ? 'shot max-md:hidden' : 'shot'} /></a>
       {phone && (
         <div data-agent="skip" className="max-w-[26rem] md:hidden">
-          <img {...phone} loading="lazy" decoding="async" className="shot" />
+          <a href={phone.src}><img {...phone} loading="lazy" decoding="async" className="shot" /></a>
           <p><a href={picture.src} className="link tap">On a wide screen, {label.toLowerCase()}</a></p>
         </div>
       )}

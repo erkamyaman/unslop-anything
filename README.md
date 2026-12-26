@@ -32,7 +32,17 @@ Then tell your agent:
 
 Works in Claude Code, Codex, Cursor, OpenCode, Gemini CLI and GitHub Copilot ([install options](#install)), on mobile apps, web apps and websites. On a phone it checks you didn't build a website. On the web it checks you didn't break one.
 
-![Before: a purple gradient dashboard with sparkles, an AI promo, invented stats and an ad in the middle of the screen. After: the same app as a native Android zone list with search, swipe actions for purge cache and DNS, a pending zone labeled in words, and one Add site button](docs/before-after.png)
+## One screen or the whole app?
+
+The MIT skill above reviews and fixes the screens you choose. **[Deep Clean](https://unslop-anything.dev/pricing/)** is an optional paid add-on. Pick one of three looks and your agent applies it across the app. Three runs cost $5. Your agent’s own usage costs still apply.
+
+We built Relay, a deliberately cluttered dispatch demo, and ran Deep Clean on it. Same eight shipments at 1280 × 800. Before, you have to scroll past two charts to find the late deliveries. After, the biggest delay and the driver's call button are on the first screen.
+
+| Before | After |
+| --- | --- |
+| ![The first screen is all summary charts and counters](website/public/img/relay/home-before.jpg) | ![Borough Coffee is 47 minutes late, with a button to call Maya](website/public/img/relay/home-after.jpg) |
+
+[Three looks and the shipment detail screen](https://unslop-anything.dev/examples/#report) · [How a run works](https://unslop-anything.dev/docs/deep-clean/)
 
 > [!IMPORTANT]
 > **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.

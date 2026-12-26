@@ -1,5 +1,7 @@
+import Relay from '../components/Relay'
 import { check, clean } from '../content/pricing.mjs'
 import Banner from '../components/Banner'
+import Html, { inline } from '../components/Html'
 import Questions from '../components/Questions'
 import CopyCommand from '../components/site/CopyCommand' with { island: 'load' }
 import { CheckIcon } from '../components/site/icons'
@@ -8,10 +10,24 @@ const { runs, pack, monthly, yearly } = clean
 const ends = new Date(check.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 const saved = monthly.price * 12 - yearly.price
 
+function Launch({ offer }: { offer: typeof pack }) {
+  return (
+    <>
+      {offer === pack && <span aria-hidden="true" className="festive"><i /><i /><i /></span>}
+      <span className="launch-price">
+        {offer === pack && <span aria-hidden="true" className="spruce"><i /><i /><i /></span>}
+        <s><span className="sr-only">Planned price </span>${offer.planned}</s>
+        <span>${offer.price}{offer === monthly && <span className="per">/mo</span>}</span>
+        <small>{offer === pack ? 'Christmas offer' : 'Launch offer'}. Planned price ${offer.planned}{offer === monthly ? '/mo' : ''}.</small>
+      </span>
+    </>
+  )
+}
+
 const Buy = ({ link, children }: { link: string | null; children: React.ReactNode }) =>
   link ? <a href={link} className="button">{children}</a> : <p className="button soon">Opens soon</p>
 
-const SetUp = ({ link }: { link: string | null }) => link && <> <a href="/start/" className="whitespace-nowrap underline underline-offset-2">Set it up</a></>
+const HowTo = () => <> <a href="/pricing/#run" className="whitespace-nowrap underline underline-offset-2">How to run it</a></>
 
 const Points = ({ items }: { items: string[] }) => (
   <ul className="mt-6 space-y-3 border-t border-line pt-6">
@@ -20,6 +36,13 @@ const Points = ({ items }: { items: string[] }) => (
     ))}
   </ul>
 )
+
+const steps = [
+  { title: 'Copy your key', text: 'Polar, the shop that sells it for us, shows it right after you pay. The email from Polar leads you back to it.' },
+  { title: 'Install it', text: 'Put your key where it says YOUR-KEY. This adds Deep Clean to the agents on your computer and tells you how many runs you have.', command: 'npx unslop-deep-clean@latest YOUR-KEY' },
+  { title: 'Start it in the folder of your app', text: 'Open your coding agent there and type `/deep-clean`. In Codex, type `$deep-clean`.' },
+  { title: 'Pick a look', text: 'You get three looks of your main screen. When you have picked one, it cleans every screen and ends with a report.' },
+]
 
 const questions: [string, string][] = [
   ['Three runs or a plan?', 'For one app, three runs are enough: one for the big clean and two for later. A plan is for people with several apps, or with an app that changes every week.'],
@@ -35,11 +58,11 @@ const questions: [string, string][] = [
 export default function Pricing() {
   return (
     <>
-      <Banner title="The skill is free." lead="Two things cost money: a run over your whole app, and an hour of my time." className="pb-28 sm:pb-32" />
+      <Banner title="One screen or the whole app?" lead="Fix individual screens for free. Deep Clean carries one design across your app using your coding agent." className="pb-28 sm:pb-32" />
       <div className="wrap -mt-28 sm:-mt-32">
-        <div className="offers grid gap-6 lg:grid-cols-3">
+        <div className="offers">
           <section id="skill" className="offer">
-            <h2 className="text-xl font-bold">The skill</h2>
+            <h2>Free skill</h2>
             <p className="price">$0</p>
             <p className="mt-3 text-muted">Free, with an MIT license</p>
             <p className="mt-5">It reviews and treats the screens you name, in the coding agent you already use.</p>
@@ -47,32 +70,25 @@ export default function Pricing() {
               <CopyCommand text="npx unslop-anything" />
               <p className="mt-3 text-sm text-muted">Adds the skill to the agents on your computer.</p>
             </div>
-            <Points items={['The scanner, the four styles, the hook and the GitHub action', 'Nobody asks for your email', 'What is free today stays free']} />
+            <Points items={['The scanner with all of its rules', 'Four styles, the hook and the GitHub action', 'Nobody asks for your email', 'What is free today stays free']} />
           </section>
 
           <section id="deep-clean" className="offer">
-            <h2 className="text-xl font-bold">Deep Clean, three runs</h2>
-            <p className="price">${pack.price}</p>
-            <p className="mt-3 text-muted">You pay once</p>
-            <p className="mt-5">Your whole app in one run instead of a screen or two. Your own coding agent does the work, on your computer.</p>
+            <h2>Deep Clean, {runs} runs</h2>
+            <p className="price"><Launch offer={pack} /></p>
+            <p className="mt-3 text-muted">One payment. No subscription.</p>
+            <p className="mt-5">Pick from three looks. Apply one across your app and get a before-and-after report.</p>
             <div className="mt-6">
-              <Buy link={pack.buy}>Buy {runs} runs</Buy>
-              <p className="mt-3 text-sm text-muted">Use them when you like. They don’t expire.<SetUp link={pack.buy} /></p>
+              <Buy link={pack.buy}>Get {runs} runs for ${pack.price}</Buy>
+              <p className="mt-3 text-sm text-muted">Use them when you like. They don’t expire.<HowTo /></p>
             </div>
-            <Points
-              items={[
-                'Three looks of your main screen first. You pick one, then it starts',
-                'Every screen, with what people see while it loads, when it is empty, when it fails and when they are offline',
-                'A check that every link, field, button and page is still there',
-                'A report with before and after pictures of every screen',
-              ]}
-            />
+            <Points items={['Preview looks before using a run', 'Check loading, empty and error states', 'Check for missing links and controls', 'Resume interrupted work for 30 days']} />
           </section>
 
           <section id="plan" className="offer group">
-            <h2 className="text-xl font-bold">Deep Clean, no limit</h2>
+            <h2>Deep Clean Unlimited</h2>
             <div className="price">
-              <p className="group-has-[#yearly:checked]:hidden">${monthly.price} <span className="per">a month</span></p>
+              <p className="group-has-[#yearly:checked]:hidden"><Launch offer={monthly} /></p>
               <p className="hidden group-has-[#yearly:checked]:block">${yearly.price} <span className="per">a year</span></p>
             </div>
             <fieldset data-agent="skip" className="period mt-3">
@@ -80,45 +96,55 @@ export default function Pricing() {
               <label><input type="radio" name="period" id="monthly" value="monthly" defaultChecked className="sr-only" />Monthly</label>
               <label><input type="radio" name="period" id="yearly" value="yearly" className="sr-only" />Yearly</label>
             </fieldset>
-            <p className="mt-5">The same Deep Clean, as often as you like and in all of your projects.</p>
+            <p className="mt-5">Check every release across all your projects. One license per developer.</p>
             <div className="mt-6">
               <div className="group-has-[#yearly:checked]:hidden">
                 <Buy link={monthly.buy}>Start for ${monthly.price} a month</Buy>
-                <p className="mt-3 text-sm text-muted">Stop any time. It works until the month is over.<SetUp link={monthly.buy} /></p>
+                <p className="mt-3 text-sm text-muted">Stop any time. It works until the month is over.<HowTo /></p>
               </div>
               <div className="hidden group-has-[#yearly:checked]:block">
                 <Buy link={yearly.buy}>Start for ${yearly.price} a year</Buy>
-                <p className="mt-3 text-sm text-muted">${saved} less than twelve single months.<SetUp link={yearly.buy} /></p>
+                <p className="mt-3 text-sm text-muted">${saved} less than twelve single months.<HowTo /></p>
               </div>
             </div>
-            <Points items={['Everything in the three runs', 'As many runs and projects as you like', 'Run it again after every release', 'For one person. In a team, everyone needs their own']} />
+            <Points items={['Everything in the three-run pack', 'As many runs and projects as you like', 'Run it again after every release', 'Cancel in Polar anytime']} />
           </section>
-        </div>
 
-        <section id="check" className="offer mt-6 gap-x-16 gap-y-8 lg:grid-cols-2">
-          <div>
-            <h2 className="text-xl font-bold">I look at your app</h2>
-            <p className="price">
-              <span className="sr-only">Launch price: </span>${check.now} <s className="text-2xl font-bold text-muted"><span className="sr-only">Later: </span>${check.later}</s>
-            </p>
-            <p className="mt-3 text-muted">Launch price until {ends}</p>
-            <div className="mt-6 max-w-sm">
-              <a href={check.buy} className="button">Book an hour</a>
-              <p className="mt-3 text-sm text-muted">You pay on GitHub, then you pick a time for the call.</p>
-            </div>
-          </div>
-          <div>
-            <p>I’m Erkam, I made this. I spend an hour on your website, web app or phone app.</p>
-            <Points
-              items={[
-                'Half an hour alone with your app, then half an hour on a call with you',
-                'A short list in writing: what looks AI\u2011made, what slows people down, what to fix first',
-                'The call is in English or Turkish, on a Monday or Wednesday between 16:00 and 18:00 UTC',
-              ]}
-            />
-          </div>
-        </section>
+        </div>
+        <p className="my-8 text-center">Your agent’s usage costs are separate. <a className="link" href="/examples/#report">Read a report excerpt</a>. Already bought it? <a className="link" href="/start/">Set it up</a></p>
       </div>
+      <Relay pricing />
+      <section id="check" className="wrap flex flex-wrap items-center justify-between gap-6 py-12">
+        <div className="max-w-2xl">
+          <h2 className="text-2xl font-bold">Want Erkam to review your app?</h2>
+          <p className="mt-3">I spend half an hour with your app, then we talk for 30 minutes in English or Turkish. You get a written list of fixes. Mondays and Wednesdays, 16:00–18:00 UTC.</p>
+          <p className="mt-2 text-muted">Pay on GitHub and pick a time. ${check.now} through {ends} {new Date(check.until).getUTCFullYear()}, then ${check.later}.</p>
+        </div>
+        <a className="button" href={check.buy}>Book a review for ${check.now}</a>
+      </section>
+      <section id="run" className="border-b border-line">
+        <div className="wrap section grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <div>
+            <h2 className="title">Then you run it.</h2>
+            <p className="intro">You need a coding agent such as Claude Code, Codex or Cursor, Node 20 or newer, and Chrome for the pictures.</p>
+          </div>
+          <div>
+            <ol className="space-y-8">
+              {steps.map(({ title, text, command }, i) => (
+                <li key={title} className="flex gap-4">
+                  <span aria-hidden className="step">{i + 1}</span>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold">{title}</h3>
+                    <Html html={inline(text)} className="max-w-[40rem] text-muted [&_code]:font-semibold [&_code]:whitespace-nowrap [&_code]:text-fg" />
+                    {command && <div className="long mt-4"><CopyCommand text={command} /></div>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-8">Something does not work? <a href="/start/" className="font-semibold underline underline-offset-4">The setup page</a> explains every message.</p>
+          </div>
+        </div>
+      </section>
       <section className="wrap section grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <h2 className="title">Before you pay.</h2>
         <Questions items={questions} />

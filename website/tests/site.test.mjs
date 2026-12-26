@@ -113,7 +113,7 @@ test('the set-up page is open to buyers and listed nowhere', async () => {
   const page = await (await get('/start/')).text()
   assert.match(page, /content="noindex"/)
   assert.equal(page.includes('not on sale yet'), !clean.pack.buy)
-  assert.equal(read('pricing/index.html').includes('href="/start/"'), !!clean.pack.buy)
+  for (const part of ['href="/start/"', 'id="run"', 'npx unslop-deep-clean@latest YOUR-KEY']) assert.ok(read('pricing/index.html').includes(part), part)
   assert.match(await (await get('/start/', { accept: 'text/markdown' })).text(), /npx unslop-deep-clean@latest YOUR-KEY/)
   for (const file of ['sitemap.xml', 'llms.txt', 'search-index.json']) assert.ok(!read(file).includes('/start/'), file)
 })
@@ -278,4 +278,43 @@ test('the search box knows every page and heading', () => {
     assert.ok(title && description && body, path)
     for (const { id } of headings) assert.ok(read(join(path, 'index.html')).includes(`id="${id}"`), `${path}#${id}`)
   }
+})
+
+test('Pro aliases lead to pricing with campaign parameters intact', async () => {
+  for (const alias of ['/pro', '/pro/']) {
+    const response = await get(alias + '?from=readme')
+    assert.equal(response.status, 308)
+    assert.equal(response.headers.get('location'), origin + '/pricing/?from=readme')
+  }
+})
+
+test('Relay evidence and checkout destinations ship with the site', () => {
+  for (const page of ['index.html', 'examples/index.html', 'pricing/index.html']) {
+    for (const side of ['before', 'after']) assert.ok(read(page).includes('/img/relay/home-' + side + '.jpg'))
+  }
+  for (const { buy } of [clean.pack, clean.monthly, clean.yearly]) {
+    if (buy) assert.ok(read('pricing/index.html').includes(buy))
+  }
+  assert.ok(read('docs/deep-clean/index.html').includes('/start/'))
+})
+
+test('the Relay comparison ships both sides for both viewports', () => {
+  const examples = read('examples/index.html')
+  for (const scene of ['home', 'detail']) {
+    for (const side of ['before', 'after']) {
+      for (const suffix of ['', '-mobile']) assert.ok(examples.includes(`/img/relay/${scene}-${side}${suffix}.jpg`))
+    }
+  }
+  for (const offer of [clean.pack, clean.monthly]) {
+    assert.ok(offer.planned > offer.price)
+    assert.ok(read('pricing/index.html').replaceAll('<!-- -->', '').includes(`$${offer.planned}</s>`))
+  }
+})
+
+test('only the three-run pack gets the Christmas promotion', () => {
+  for (const file of ['index.html', 'pricing/index.html']) {
+    for (const decoration of ['festive', 'spruce']) assert.equal(read(file).split(`class="${decoration}"`).length, 2)
+  }
+  assert.ok(read('index.html').includes('class="christmas-offer" href="/pricing/#deep-clean"'))
+  assert.ok(!read('pricing/index.html').split('id="plan"')[1].includes('class="spruce"'))
 })

@@ -5,6 +5,8 @@ description: "What Unslop Anything is, how to get your first review and where to
 
 Unslop Anything is a skill: a folder of instructions and a scanner that your coding agent reads when you ask it about your UI. It works on mobile apps, web apps and websites. It is free, and there is no account.
 
+For a whole app, [Deep Clean](/docs/deep-clean/) is a separate paid add-on. [See the Relay run](/examples/#relay).
+
 ## Install it
 
 ```bash

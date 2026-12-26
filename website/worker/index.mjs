@@ -180,6 +180,7 @@ export default {
     if (hostname.endsWith(host) && here !== origin) return Response.redirect(`${origin}${pathname}${query}`, 308)
     const reading = request.method === 'GET' || request.method === 'HEAD'
     let response
+    if (reading && (pathname === '/pro' || pathname === '/pro/')) return Response.redirect(`${origin}/pricing/${query}`, 308)
     if (pathname === '/mcp') response = await mcp(request, env)
     else if (!reading) response = new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
     else if (pathname === '/.well-known/search') response = await find(request, env)

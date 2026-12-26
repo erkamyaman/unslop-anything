@@ -1,3 +1,5 @@
+import { clean } from '../content/pricing.mjs'
+import Relay from '../components/Relay'
 import data from 'virtual:site-data'
 import { questions, samples } from '../content/data.mjs'
 import Complaints from '../components/home/Complaints'
@@ -52,7 +54,13 @@ export default function Home() {
     <>
       <section className="painting">
         <div className="wrap grid items-end lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-x-6">
-          <div className="pt-14 pb-10 sm:pt-20 lg:pb-20">
+          <div className="pt-7 pb-10 sm:pt-10 lg:pb-16">
+            <a className="christmas-offer" href="/pricing/#deep-clean">
+              <span aria-hidden="true" className="festive"><i /><i /><i /></span>
+              <span aria-hidden="true" className="spruce"><i /><i /><i /></span>
+              <span>Deep Clean Christmas offer</span>
+              <strong>{clean.runs} runs for ${clean.pack.price}</strong>
+            </a>
             <h1 className="display">
               <span className="block">Your app looks</span> <span className="block">AI&#8209;generated.</span> <span className="block">Van Gogh noticed.</span>
             </h1>
@@ -72,9 +80,10 @@ export default function Home() {
         </div>
       </section>
 
+      <Relay />
       <section className="wrap section">
-        <h2 className="title">You have seen this screen.</h2>
-        <p className="intro">A greeting, three numbers nobody measured, a button that says Get Started. We made up four of them and treated each one. Pick a screen.</p>
+        <h2 className="title">Try the free skill on one screen.</h2>
+        <p className="intro">These four fictional examples illustrate design choices. Pick a screen to see what the scanner found.</p>
         <div className="mt-8"><Screens screens={screens} next={next} /></div>
       </section>
 

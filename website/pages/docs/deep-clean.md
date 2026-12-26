@@ -1,0 +1,20 @@
+---
+title: "Deep Clean"
+description: "Choose a look, clean the whole app and review the changes in a local report."
+---
+
+Use the [free skill](/docs/) for individual screens. Deep Clean is a separate paid add-on for applying one design across your app. [Compare plans](/pricing/) or [see the Relay example](/examples/#relay).
+
+## Start a run
+
+Install the current free skill, then follow [setup with your Polar key](/start/). You need Node 20+, Chrome and a coding agent. Run your app locally with sample data. Your agent uses its own tokens and limits.
+
+Open the project in your agent and type `/deep-clean` or `$deep-clean` in Codex. The agent maps screens and captures the original. Review three looks for the main screen. You can ask for more before choosing.
+
+## Pick a look
+
+Choosing starts one run. Tell your agent which controls, brand colors and words must stay. It applies your choice and checks the recorded links and controls. Use `/deep-clean status` to check progress or `/deep-clean continue` in the same folder to resume for up to 30 days without spending another run.
+
+## Check the result
+
+Open `.unslop-anything/deep-clean/report.html` locally. Compare the same screens at the same size and theme. Check skipped states and rerun your tests before shipping. A share image needs a compatible main-screen pair and a supported browser. Review the pictures for private data before sharing.
