@@ -245,9 +245,10 @@ test("the DOM probe leaves cards inside a scroller out of the overflow offenders
   const body = el("body", 1000, { overflowX: "hidden" });
   const row = el("row", 300, { overflowX: "auto" }, body);
   const cards = Array.from({ length: 9 }, () => el("card", 1400, {}, row));
+  const buy = el("buy", 1100, {}, el("banner", 1000, { overflowX: "hidden" }, body));
   const wide = el("wide", 1200, {}, body);
   const menu = el("menu", 1300, { position: "absolute" }, row);
-  body.querySelectorAll = (selector) => (selector === "*" ? [row, ...cards, wide, menu] : []);
+  body.querySelectorAll = (selector) => (selector === "*" ? [row, ...cards, buy, wide, menu] : []);
   const prevW = globalThis.innerWidth;
   globalThis.innerWidth = 1000;
   globalThis.getComputedStyle = (e) => e.style;
@@ -265,7 +266,7 @@ test("the DOM probe leaves cards inside a scroller out of the overflow offenders
   });
 
   // the menu is absolute and the row does not position it, so the row does not cut it
-  assert.deepStrictEqual(require(probePath)().overflowOffenders, ["div.wide right=1200 static", "div.menu right=1300 absolute"]);
+  assert.deepStrictEqual(require(probePath)().overflowOffenders, ["div.wide right=1200 static", "div.menu right=1300 absolute", "div.buy right=1100 static cut off"]);
 });
 
 test("the DOM probe reads each aria-labelledby reference in order (issue #1282)", (t) => {

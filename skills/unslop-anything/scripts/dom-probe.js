@@ -120,7 +120,7 @@
         !(e.parentElement && cs(e.parentElement).cursor === "pointer");
     }).map(label).slice(0, 8);
     // content that a scroller or a clipped box cuts off does not widen the page
-    var isCut = function (e) {
+    var cut = function (e) {
       var pos = cs(e).position;
       for(var p = e.parentElement; p && p !== doc.body && pos !== "fixed"; p = p.parentElement) {
         var st = cs(p);
@@ -130,13 +130,13 @@
         }
 
         if(/^(?:auto|scroll|hidden|clip)$/.test(st.overflowX)) {
-          return true;
+          return /^(?:auto|scroll)$/.test(st.overflowX) ? 2 : 1;
         }
 
         pos = st.position;
       }
 
-      return false;
+      return 0;
     };
     R.clipped = all("*").filter(function (e) {
       return !e.children.length && e.textContent.trim() && cs(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1 && !e.getAttribute("title");
@@ -148,8 +148,9 @@
     var W = (page && page.clientWidth) || g.innerWidth;
     R.pageOverflow = page ? page.scrollWidth - W : 0;
     var overflowRoot = doc.body || root;
-    R.overflowOffenders = overflowRoot ? [].slice.call(overflowRoot.querySelectorAll("*")).filter(function (e) { var r = box(e); return r.width > 0 && r.right > W + 0.5 && !isCut(e); })
-      .slice(0, 8).map(function (e) { return label(e) + " right=" + Math.round(box(e).right) + " " + cs(e).position; }) : [];
+    R.overflowOffenders = overflowRoot ? [].slice.call(overflowRoot.querySelectorAll("*")).filter(function (e) { var r = box(e); return r.width > 0 && r.right > W + 0.5; })
+      .map(function (e) { return { e: e, cut: cut(e) }; }).filter(function (x) { return x.cut < 2; }).sort(function (a, b) { return a.cut - b.cut; })
+      .slice(0, 8).map(function (x) { return label(x.e) + " right=" + Math.round(box(x.e).right) + " " + cs(x.e).position + (x.cut ? " cut off" : ""); }) : [];
 
     // meaning by color alone: aria-hidden groups of empty, equal boxes with different fills
     R.meaningAlone = all("[aria-hidden=true]").filter(function (e) {
