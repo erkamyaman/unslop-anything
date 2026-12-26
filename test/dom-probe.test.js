@@ -603,6 +603,42 @@ test("dom-probe parses percentage channels and alpha in rgb() and color(srgb ...
   assert.strictEqual(out.contrastFails[0].ratio, 3.98);
 });
 
+test("dom-probe counts SVG text as unchecked instead of measuring its CSS color", (t) => {
+  const el = (tagName, more) => ({
+    tagName,
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 20, right: 80 }),
+    ...more,
+  });
+  // a white axis label in a dark chart, whose inherited color is as dark as the page
+  const texts = [
+    { nodeValue: "Jan", parentElement: el("text", { ownerSVGElement: {} }) },
+    { nodeValue: "Sales", parentElement: el("P") },
+  ];
+  globalThis.getComputedStyle = () => ({
+    fontSize: "14px",
+    fontWeight: "400",
+    color: "rgb(17, 17, 17)",
+    fill: "rgb(255, 255, 255)",
+    backgroundColor: "rgb(17, 17, 17)",
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({ nextNode: () => texts.shift() }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.contrastUnchecked, 1);
+  assert.deepStrictEqual(out.contrastFails.map((f) => f.sample), ["Sales"]);
+});
+
 test("dom-probe does not report unnamed buttons or links in dupNames", (t) => {
   const mkBtn = (label) => ({
     tagName: "BUTTON",
