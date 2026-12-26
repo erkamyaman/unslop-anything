@@ -3983,6 +3983,9 @@ test("hover-only reads the tw- prefix and the ! modifier", () => {
   // a reset on the other axis and a half alone still stay quiet
   assert.deepStrictEqual(lines('<div class="tw-translate-y-2 group-hover:tw-translate-x-0">x</div>\n'), []);
   assert.deepStrictEqual(lines('<div class="!translate-y-0 group-hover:opacity-100">x</div>\n'), []);
+  const mobile = (src, file) => scanSource(src, file, { kind: "mobile" }).filter((f) => f.rule === "hover-only").length;
+  assert.strictEqual(mobile('<div className={cn("p-1", !hidden && "group-hover:flex")}>x</div>\n', "Item.tsx"), 0);
+  assert.strictEqual(mobile(`<div :class="{ 'group-hover:flex': !hidden }">x</div>\n`, "Item.vue"), 0);
 });
 
 test("hover-only reports a Tailwind hover reveal on the line of its class attribute", () => {

@@ -7795,7 +7795,7 @@ const rules = [
       // The hidden half is as often a transform as an opacity: the card sits low (translate-y-2),
       // small (scale-95) or tilted (rotate-6) until hover (#499).
       // Both sides read the tw- prefix and the ! modifier, before the class (v3) or after it (v4)
-      const hidden = /(?:^|\s)!?(?:tw-)?(?:opacity-0|hidden|invisible|translate-[xy]-(?!0(?:\.0+)?(?=[\s!]|$))[^\s!]+|scale-(?!100\b)[^\s!]+|rotate-(?!0\b)[^\s!]+)!?(?=\s|$)/;
+      const hidden = /(?:^|\s)(?!!(?:hidden|invisible)(?![\w-]))!?(?:tw-)?(?:opacity-0|hidden|invisible|translate-[xy]-(?!0(?:\.0+)?(?=[\s!]|$))[^\s!]+|scale-(?!100\b)[^\s!]+|rotate-(?!0\b)[^\s!]+)!?(?=\s|$)/;
       // A hover reveal is as often a transform as an opacity: the card lifts (translate-y-0),
       // grows (scale-100) or straightens (rotate-0) back into place (#499).
       const revealed = /(?:^|\s)(?:[\w./-]+:)*(?:(?:group|peer)-)?hover(?:\/[\w-]+)?(?::[\w./-]+)*?:!?(?:tw-)?(?:opacity-100|block|inline-block|flex|inline-flex|grid|inline-grid|visible|translate-[xy]-(?:0(?:\.0+)?|\[0(?:px|rem|em|%)?\])|scale-100|rotate-0)!?(?=\s|$)/;
