@@ -204,6 +204,18 @@
       return null;
     };
     var over = function (f, b) { var a = f[3]; return [f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a), 1]; };
+    var pictures = all("img,video,canvas");
+    // text over a hero image: the picture covers it and lies on the background that would be measured
+    var onPicture = function (e, base) {
+      var t = box(e);
+
+      return pictures.some(function (m) {
+        var r = box(m);
+
+        return opacity(m) > 0 && !e.contains(m) && (!base || base.contains(m)) &&
+          r.left <= t.left + 1 && r.top <= t.top + 1 && r.right >= t.right - 1 && r.bottom >= t.bottom - 1;
+      });
+    };
     var bgOf = function (e) {
       var L = [], n, s, c, b = [255, 255, 255, 1], i;
       for (n = e; n; n = n.parentElement) {
@@ -212,6 +224,10 @@
         c = P(s.backgroundColor);
         if (c && c[3] > 0) { L.push(c); if (c[3] >= 0.99) break; }
       }
+      if(onPicture(e, n)) {
+        return null;
+      }
+
       for (i = L.length - 1; i >= 0; i--) b = over(L[i], b);
       return b;
     };
