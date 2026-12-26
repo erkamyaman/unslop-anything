@@ -2251,6 +2251,16 @@ test("accent-word reads the tw- class prefix", () => {
   assert.deepStrictEqual(lines('<h1 class="tw-text-5xl">Plan <span class="tw-text-xl">less</span> today</h1>\n'), []);
 });
 
+test("accent-word reads the important modifier", () => {
+  const lines = (src) => scanSource(src, "Hero.tsx", { kind: "web" }).filter((f) => f.rule === "accent-word").map((f) => f.line);
+  assert.deepStrictEqual(lines('<h1>Ship invoices <span className="!text-indigo-600">faster</span></h1>\n'), [1]);
+  assert.deepStrictEqual(lines('<h1>Ship invoices <span className="md:!text-indigo-600">faster</span></h1>\n'), [1]);
+  assert.deepStrictEqual(lines('<h1>Ship invoices <span className="!tw-text-indigo-600">faster</span></h1>\n'), [1]);
+  assert.deepStrictEqual(lines('<h1>Ship invoices <span className="text-indigo-600!">faster</span></h1>\n'), [1]);
+  // a size is still not an accent
+  assert.deepStrictEqual(lines('<h1>Ship invoices <span className="!text-xl">faster</span></h1>\n'), []);
+});
+
 test("accent-word checks sr-only and clip/italic exemption classes at token boundaries", () => {
   assert.deepStrictEqual(
     linesFor("accent-word", '<h1>Ship <span className="not-sr-only text-indigo-600">faster</span> today</h1>', "Hero.tsx"),
