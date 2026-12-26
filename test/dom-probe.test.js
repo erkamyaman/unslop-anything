@@ -1097,6 +1097,48 @@ test("dom-probe does not report unnamed buttons or links in dupNames", (t) => {
   assert.deepStrictEqual(out.dupNames, ["BUTTON:Save x2"]);
 });
 
+test("dom-probe counts text on a background it cannot read as unchecked", (t) => {
+  const el = (backgroundColor, parentElement = null) => ({
+    tagName: "P",
+    parentElement,
+    style: { color: "rgb(255, 255, 255)", backgroundColor },
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 80, height: 20, right: 80 }),
+  });
+  const page = el("rgb(255, 255, 255)");
+  const texts = [
+    ["On display-p3", el("color(display-p3 0 0 0.2)", page)],
+    ["On lab", el("lab(10 0 0)", page)],
+    ["Translucent over lab", el("rgba(255, 255, 255, 0.5)", el("lab(10 0 0)", page))],
+    ["In front of lab", el("rgb(255, 255, 255)", el("lab(10 0 0)", page))],
+    ["On a clear color", el("lab(10 0 0 / 0)", page)],
+  ].map(([nodeValue, parentElement]) => ({ nodeValue, parentElement }));
+  globalThis.getComputedStyle = (e) => ({
+    fontSize: "16px",
+    fontWeight: "400",
+    color: "rgb(0, 0, 0)",
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    ...e.style,
+  });
+  globalThis.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: () => [] },
+    createTreeWalker: () => ({ nextNode: () => texts.shift() }),
+  };
+  t.after(() => {
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+  });
+
+  const out = require(probePath)();
+  assert.strictEqual(out.contrastUnchecked, 3);
+  assert.deepStrictEqual(out.contrastFails.map((f) => f.sample), ["In front of lab"]);
+  // both are white on white, so they share one entry
+  assert.strictEqual(out.contrastFailTotal, 2);
+});
+
 test("dom-probe falls back to title or label when aria-label or textContent is whitespace-only", (t) => {
   const controls = [
     {
