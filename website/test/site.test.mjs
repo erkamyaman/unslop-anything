@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { runInNewContext } from 'node:vm'
 import { gunzipSync } from 'node:zlib'
 import worker, { prefersMarkdown } from '../worker/index.mjs'
 import { tools } from '../worker/site.mjs'
@@ -97,6 +98,54 @@ test('http and www lead to the one address', async () => {
     assert.equal(response.headers.get('location'), `${origin}/pricing/?from=x`)
   }
   assert.equal((await worker.fetch(new Request('http://localhost:4310/pricing/'), { ASSETS: assets })).status, 200)
+})
+
+test('a late scan does not replace the findings of the screen on show', async () => {
+  const element = () => {
+    const on = {}
+    return { on, dataset: {}, style: {}, options: [], value: '', textContent: '', href: '', append() {}, focus() {}, replaceWith() {}, replaceChildren() {}, setAttribute() {}, querySelector: element, addEventListener: (type, run) => (on[type] = run) }
+  }
+  const parts = {}
+  const lab = { querySelector: (selector) => (parts[selector] ??= element()), querySelectorAll: () => [] }
+  const version = { code: '<i></i>', found: [['status-dot', 1], ['status-dot', 1]] }
+  const data = { screens: [{ id: 'zones', plate: '', before: version, after: version }], titles: {}, next: [] }
+  const jobs = []
+  class Worker {
+    addEventListener(type, answer) {
+      this.answer = answer
+    }
+    removeEventListener() {}
+    postMessage(job) {
+      jobs.push({ job, answer: this.answer })
+    }
+  }
+  const document = { querySelector: (selector) => (selector === '#lab' ? lab : { textContent: JSON.stringify(data) }), createElement: element }
+  runInNewContext(readFileSync(new URL('../assets/lab.js', import.meta.url), 'utf8'), { document, Worker, Image: class {}, setTimeout() {}, clearTimeout() {} })
+  const pick = (screen) => parts['.pick'].on.click({ target: { dataset: { screen } } })
+
+  pick('own')
+  pick('zones')
+  assert.equal(parts['.count'].textContent, '2 findings')
+  jobs[0].answer({ data: { id: jobs[0].job.id, found: [['oops-error', 1]] } })
+  await new Promise(setImmediate)
+  assert.equal(parts['.count'].textContent, '2 findings')
+
+  pick('own')
+  pick('zones')
+  jobs[1].answer({ data: { id: jobs[1].job.id, error: 'SyntaxError' } })
+  await new Promise(setImmediate)
+  assert.equal(parts['.count'].textContent, '2 findings')
+
+  pick('own')
+  parts.textarea.on.input()
+  jobs[2].answer({ data: { id: jobs[2].job.id, found: [['oops-error', 1]] } })
+  await new Promise(setImmediate)
+  assert.equal(parts['.count'].textContent, '2 findings')
+
+  pick('own')
+  jobs[3].answer({ data: { id: jobs[3].job.id, found: [['oops-error', 1]] } })
+  await new Promise(setImmediate)
+  assert.equal(parts['.count'].textContent, '1 finding')
 })
 
 test('pages are limited to reading', async () => {
