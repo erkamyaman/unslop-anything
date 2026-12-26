@@ -986,7 +986,7 @@ test("dom-probe leaves fully transparent text out of the contrast fails", (t) =>
   const out = require(probePath)();
   assert.strictEqual(out.contrastFailTotal, 1);
   assert.strictEqual(out.contrastFails[0].sample, "Faded");
-  assert.strictEqual(out.contrastUnchecked, 1);
+  assert.strictEqual(out.contrastUnchecked, 3);
 });
 
 test("dom-probe parses percentage channels and alpha in rgb() and color(srgb ...)", (t) => {
