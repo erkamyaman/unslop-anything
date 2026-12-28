@@ -4664,6 +4664,18 @@ test("clickable-div reads a clickable MUI Avatar", () => {
   assert.deepStrictEqual(rulesFor("<ListItemButton onClick={go}>x</ListItemButton>\n"), []);
 });
 
+test("clickable-div reads a clickable Vuetify list item", () => {
+  const rulesFor = (src, file = "menu.vue") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<v-list-item @click="go">Inbox</v-list-item>\n'), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<v-list-item>Inbox</v-list-item>\n"), []);
+  assert.deepStrictEqual(rulesFor('<v-list-item to="/inbox" @click="go">Inbox</v-list-item>\n'), []);
+  assert.deepStrictEqual(rulesFor('<v-list-item href="/inbox" @click="go">Inbox</v-list-item>\n'), []);
+  assert.deepStrictEqual(rulesFor("<VListItem onClick={go}>Inbox</VListItem>\n", "Menu.tsx"), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor('<VListItem to="/inbox" onClick={go}>Inbox</VListItem>\n', "Menu.tsx"), []);
+  // A title or section is not the row.
+  assert.deepStrictEqual(rulesFor('<v-list-item-title @click="go">Inbox</v-list-item-title>\n'), []);
+});
+
 test("clickable-div reads a dotted sub-component with a handler", () => {
   const rulesFor = (src) => scanSource(src, "List.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<List.Item onClick={() => open(id)}>Open</List.Item>\n"), ["clickable-div"]);
