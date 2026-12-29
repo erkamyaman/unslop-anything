@@ -1041,7 +1041,7 @@ const OPENS_PATH = new RegExp(
 );
 const OPENS_OPTIONS = new RegExp(
   `(?<![\\w$.]|\\.\\s+)(?:${callsTo([
-    ...["chrome.tabs.create", "chrome.tabs.update", "chrome.windows.create", "chrome.identity.launchWebAuthFlow"],
+    ...["chrome.tabs.create", "chrome.tabs.update", "chrome.windows.create", "chrome.windows.update", "chrome.identity.launchWebAuthFlow"],
     ...["browser.tabs.create", "browser.tabs.update", "browser.windows.create", "browser.identity.launchWebAuthFlow"],
     ...["Browser.open", "Plugins.Browser.open", "Capacitor.Plugins.Browser.open", "SafariViewController.show", "swup.loadPage", "up.render", "up.navigate", "up.layer.open"],
   ])})\\s*\\(\\s*(?:(?:[^,{}()"'\`]+|"[^"\n]*"|'[^'\n]*'),\\s*)?\\{(?:[^{}]*,)?\\s*url\\s*:\\s*(["'\`])((?:(?!\\1)\\S)+)\\1(?!\\s*[+.])`,

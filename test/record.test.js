@@ -1981,6 +1981,15 @@ test("record reads chrome.windows.create as a link", () => {
   assert.deepStrictEqual(links('chrome.windows.create({ focused: true });\n', "bg.js"), []);
 });
 
+test("record reads chrome.windows.update as a link", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('chrome.windows.update({ url: "https://a.com/docs" });\n', "bg.js"), ["https://a.com/docs"]);
+  assert.deepStrictEqual(links('chrome.windows.update(id, { url: "https://a.com/help" });\n', "bg.js"), ["https://a.com/help"]);
+  assert.deepStrictEqual(links('other.windows.update({ url: "https://a.com/x" });\n', "bg.js"), []);
+  assert.deepStrictEqual(links('chrome.windows.update({ url: "https://a.com/" + id });\n', "bg.js"), []);
+  assert.deepStrictEqual(links('chrome.windows.update({ focused: true });\n', "bg.js"), []);
+});
+
 test("record reads chrome.tabs.update as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('chrome.tabs.update({ url: "https://a.com/docs" });\n', "bg.js"), ["https://a.com/docs"]);
