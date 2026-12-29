@@ -1184,6 +1184,15 @@ test("record reads past a Swift condition that spans lines or holds a closure", 
   assert.deepStrictEqual(action("if tags.contains(where: { $0.id == tag.id }) { return }\n tags.append(tag)"), ["handler action tags.append"]);
 });
 
+test("record reads Response.redirect as a link", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('return Response.redirect("/login");\n', "worker.ts"), ["/login"]);
+  assert.deepStrictEqual(links('Response.redirect("https://a.com/docs", 302);\n', "worker.ts"), ["https://a.com/docs"]);
+  assert.deepStrictEqual(links('res.redirect("/x");\n', "app.ts"), []);
+  assert.deepStrictEqual(links('other.Response.redirect("/x");\n', "worker.ts"), []);
+  assert.deepStrictEqual(links('Response.redirect("/users/" + id);\n', "worker.ts"), []);
+});
+
 test("record reads Inertia's visit as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('import { router } from "@inertiajs/react";\nrouter.visit("/users");\n', "Users.tsx"), ["/users"]);
