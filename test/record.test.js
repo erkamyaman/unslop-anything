@@ -1184,6 +1184,15 @@ test("record reads past a Swift condition that spans lines or holds a closure", 
   assert.deepStrictEqual(action("if tags.contains(where: { $0.id == tag.id }) { return }\n tags.append(tag)"), ["handler action tags.append"]);
 });
 
+test("record reads Capacitor Browser.open as a link", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('Browser.open({ url: "https://a.com/docs" });\n', "nav.ts"), ["https://a.com/docs"]);
+  assert.deepStrictEqual(links('Capacitor.Plugins.Browser.open({ url: "https://a.com/help" });\n', "nav.ts"), ["https://a.com/help"]);
+  assert.deepStrictEqual(links('other.open({ url: "https://a.com/x" });\n', "nav.ts"), []);
+  assert.deepStrictEqual(links('Browser.open({ url: "https://a.com/" + id });\n', "nav.ts"), []);
+  assert.deepStrictEqual(links('Browser.open({ windowName: "_blank" });\n', "nav.ts"), []);
+});
+
 test("record reads Inertia's visit as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('import { router } from "@inertiajs/react";\nrouter.visit("/users");\n', "Users.tsx"), ["/users"]);
