@@ -1184,6 +1184,17 @@ test("record reads past a Swift condition that spans lines or holds a closure", 
   assert.deepStrictEqual(action("if tags.contains(where: { $0.id == tag.id }) { return }\n tags.append(tag)"), ["handler action tags.append"]);
 });
 
+test("record reads parent and top location as a link", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('parent.location = "/login";\n', "nav.ts"), ["/login"]);
+  assert.deepStrictEqual(links('top.location.assign("/orders");\n', "nav.ts"), ["/orders"]);
+  assert.deepStrictEqual(links('self.location.replace("/home");\n', "nav.ts"), ["/home"]);
+  assert.deepStrictEqual(links('parent.location.href = "/inbox";\n', "nav.ts"), ["/inbox"]);
+  assert.deepStrictEqual(links('window.location = "/login";\n', "nav.ts"), ["/login"]);
+  assert.deepStrictEqual(links('other.location = "/x";\n', "nav.ts"), []);
+  assert.deepStrictEqual(links('parent.location = "/users/" + id;\n', "nav.ts"), []);
+});
+
 test("record reads Inertia's visit as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('import { router } from "@inertiajs/react";\nrouter.visit("/users");\n', "Users.tsx"), ["/users"]);
