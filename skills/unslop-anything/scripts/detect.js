@@ -10029,7 +10029,7 @@ const rules = [
       // Each opening tag is read to its real end first, so an arrow function in an earlier
       // attribute (`onKeyDown={(e) => ...}`) does not hide the click handler after it.
       // An icon written as <i> (Font Awesome, Bootstrap Icons) or an inline <svg> with a click
-      // handler is just as unreachable by keyboard (#358), and so are a <canvas>, a <video> and a <picture>;
+      // handler is just as unreachable by keyboard (#358), and so are a <canvas>, a <video>, a <picture> and a <dfn>;
       // <input>, <iframe> and <svgIcon> are other tags.
       // A tiny text link is often an inline <small> or <strong> with the handler on it, which the
       // browser does not focus either. A clickable <Card> or <Paper> renders a div too, and so do the rows
@@ -10045,7 +10045,7 @@ const rules = [
       // MUI and Chakra layout components (Box, Stack, Flex, Grid, Typography) render a div, p or span (#713),
       // and so do Chakra's HStack, VStack, Center and Text and Mantine's Group and Center (#1103).
       // A list or description list (an FAQ as <dt onClick>) is no more reachable than an <li> (#849).
-      for (const m of matches(/<(?:div|span|li|ul|ol|dl|dt|dd|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|aside|main|nav|address|small|strong|em|b|i|svg|picture|video|canvas|mark|code|time|blockquote|abbr|cite|kbd|samp|sub|sup|del|ins|Box|Stack|HStack|VStack|Center|Text|Group|Flex|Grid|Typography|Card|Paper|Avatar|Chip|VanCard|van-card|Card\.Root|FastCard|fast-card|BCard|b-card|PCard|p-card|TCard|t-card|UCard|u-card|NzCard|nz-card|mat-card|sl-card|ACard|a-card|NCard|n-card|NzListItem|nz-list-item|TListItem|t-list-item|ElCard|el-card|VCard|v-card|QCard|q-card|TableRow|IonCard|ion-card|ListGroupItem|ListGroup\.Item|BListGroupItem|b-list-group-item|VanCell|van-cell|AListItem|a-list-item|NListItem|n-list-item|ElMenuItem|el-menu-item|IonItem|ion-item|ListItem|List\.Item|Card\.Body|Tabs\.Tab|Menu\.Item|Accordion\.Item)(?=[\s/>])/, code)) {
+      for (const m of matches(/<(?:div|span|li|ul|ol|dl|dt|dd|td|th|tr|img|a|article|section|h[1-6]|p|header|footer|figure|aside|main|nav|address|small|strong|em|b|i|svg|picture|video|canvas|dfn|mark|code|time|blockquote|abbr|cite|kbd|samp|sub|sup|del|ins|Box|Stack|HStack|VStack|Center|Text|Group|Flex|Grid|Typography|Card|Paper|Avatar|Chip|VanCard|van-card|Card\.Root|FastCard|fast-card|BCard|b-card|PCard|p-card|TCard|t-card|UCard|u-card|NzCard|nz-card|mat-card|sl-card|ACard|a-card|NCard|n-card|NzListItem|nz-list-item|TListItem|t-list-item|ElCard|el-card|VCard|v-card|QCard|q-card|TableRow|IonCard|ion-card|ListGroupItem|ListGroup\.Item|BListGroupItem|b-list-group-item|VanCell|van-cell|AListItem|a-list-item|NListItem|n-list-item|ElMenuItem|el-menu-item|IonItem|ion-item|ListItem|List\.Item|Card\.Body|Tabs\.Tab|Menu\.Item|Accordion\.Item)(?=[\s/>])/, code)) {
         while (quotedIdx < quoted.length && quoted[quotedIdx][1] <= m.index) quotedIdx++;
         if (quotedIdx < quoted.length && m.index >= quoted[quotedIdx][0]) continue;
         if (budget.spent > SCAN_BUDGET) break;
