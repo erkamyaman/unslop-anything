@@ -4966,6 +4966,16 @@ test("clickable-div reads a clickable picture", () => {
   assert.deepStrictEqual(rulesFor("<svg onClick={open}></svg>\n"), ["clickable-div"]);
 });
 
+test("clickable-div reads a clickable Element Plus column", () => {
+  const rulesFor = (src, file = "home.vue") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<el-col @click="go">Inbox</el-col>\n'), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<el-col>Inbox</el-col>\n"), []);
+  assert.deepStrictEqual(rulesFor('<el-col to="/inbox" @click="go">Inbox</el-col>\n'), []);
+  assert.deepStrictEqual(rulesFor("<ElCol onClick={go}>Inbox</ElCol>\n", "Home.tsx"), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor('<ElCol href="/inbox" onClick={go}>Inbox</ElCol>\n', "Home.tsx"), []);
+  assert.deepStrictEqual(rulesFor("<div onClick={go}>Inbox</div>\n", "Home.tsx"), ["clickable-div"]);
+});
+
 test("clickable-div reads a dotted sub-component with a handler", () => {
   const rulesFor = (src) => scanSource(src, "List.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<List.Item onClick={() => open(id)}>Open</List.Item>\n"), ["clickable-div"]);
