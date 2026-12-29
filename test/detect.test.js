@@ -4966,6 +4966,15 @@ test("clickable-div reads a clickable picture", () => {
   assert.deepStrictEqual(rulesFor("<svg onClick={open}></svg>\n"), ["clickable-div"]);
 });
 
+test("clickable-div reads a clickable CardContent", () => {
+  const rulesFor = (src, file = "Home.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor("<CardContent onClick={go}>Inbox</CardContent>\n"), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<CardContent>Inbox</CardContent>\n"), []);
+  assert.deepStrictEqual(rulesFor('<CardContent component="button" onClick={go}>Inbox</CardContent>\n'), []);
+  assert.deepStrictEqual(rulesFor('<CardContent component="a" href="/inbox" onClick={go}>Inbox</CardContent>\n'), []);
+  assert.deepStrictEqual(rulesFor("<Card onClick={go}>Inbox</Card>\n"), ["clickable-div"]);
+});
+
 test("clickable-div reads a dotted sub-component with a handler", () => {
   const rulesFor = (src) => scanSource(src, "List.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<List.Item onClick={() => open(id)}>Open</List.Item>\n"), ["clickable-div"]);
