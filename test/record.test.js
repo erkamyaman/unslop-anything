@@ -1184,6 +1184,15 @@ test("record reads past a Swift condition that spans lines or holds a closure", 
   assert.deepStrictEqual(action("if tags.contains(where: { $0.id == tag.id }) { return }\n tags.append(tag)"), ["handler action tags.append"]);
 });
 
+test("record reads chrome.windows.create as a link", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('chrome.windows.create({ url: "https://a.com/docs" });\n', "bg.js"), ["https://a.com/docs"]);
+  assert.deepStrictEqual(links('chrome.windows.create({ focused: true, url: "https://a.com/help" });\n', "bg.js"), ["https://a.com/help"]);
+  assert.deepStrictEqual(links('other.windows.create({ url: "https://a.com/x" });\n', "bg.js"), []);
+  assert.deepStrictEqual(links('chrome.windows.create({ url: "https://a.com/" + id });\n', "bg.js"), []);
+  assert.deepStrictEqual(links('chrome.windows.create({ focused: true });\n', "bg.js"), []);
+});
+
 test("record reads Inertia's visit as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('import { router } from "@inertiajs/react";\nrouter.visit("/users");\n', "Users.tsx"), ["/users"]);
