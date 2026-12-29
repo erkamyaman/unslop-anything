@@ -966,6 +966,10 @@ function extract(text, file) {
   // Electron opens a page with shell.openExternal("https://...").
   // The string must be the whole URL, so a path built from parts records nothing.
   each(/(?<![\w$])shell\s*\.\s*openExternal\s*\(\s*["'`]([^"'`\s]+)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
+  // React Router v2/v3 navigates with browserHistory.push("/about").
+  // The string must be the whole URL, so "/users/" + id records nothing,
+  // and another object's push is not browserHistory's.
+  each(/(?<![\w$.]|\.\s+)browserHistory\s*\.\s*(?:push|replace)\s*\(\s*["'`]([^"'`\s]+)["'`](?!\s*[+.])/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.]|\.\s+)(?:navigate|redirect)\s*\(\s*\{\s*(?:to|pathname)\s*:\s*["'`]([^"'`\s]+)["'`](?!\s*[+.])/, (m) => add("link", m[1], m.index));
   // React Navigation also takes StackActions.push("Order"), navigation.popTo("Cart") and <Link screen="Help">
   if(stack === "js") {
