@@ -4966,6 +4966,15 @@ test("clickable-div reads a clickable picture", () => {
   assert.deepStrictEqual(rulesFor("<svg onClick={open}></svg>\n"), ["clickable-div"]);
 });
 
+test("clickable-div reads a clickable Ionic text", () => {
+  const rulesFor = (src, file = "home.html") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<ion-text onclick="go()">Inbox</ion-text>\n'), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<ion-text>Inbox</ion-text>\n"), []);
+  assert.deepStrictEqual(rulesFor("<IonText onClick={go}>Inbox</IonText>\n", "Home.tsx"), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor('<ion-text-button onclick="go()">Inbox</ion-text-button>\n'), []);
+  assert.deepStrictEqual(rulesFor("<span onClick={go}>Inbox</span>\n", "Home.tsx"), ["clickable-div"]);
+});
+
 test("clickable-div reads a dotted sub-component with a handler", () => {
   const rulesFor = (src) => scanSource(src, "List.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<List.Item onClick={() => open(id)}>Open</List.Item>\n"), ["clickable-div"]);
