@@ -966,6 +966,10 @@ function extract(text, file) {
   // Electron opens a page with shell.openExternal("https://...").
   // The string must be the whole URL, so a path built from parts records nothing.
   each(/(?<![\w$])shell\s*\.\s*openExternal\s*\(\s*["'`]([^"'`\s]+)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
+  // NW.js opens a page with nw.Shell.openExternal("https://...").
+  // The string must be the whole URL, so a path built from parts records nothing,
+  // and another object's openExternal is not NW.js.
+  each(/(?<![\w$.]|\.\s+)nw\s*\.\s*Shell\s*\.\s*openExternal\s*\(\s*["'`]([^"'`\s]+)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.]|\.\s+)(?:navigate|redirect)\s*\(\s*\{\s*(?:to|pathname)\s*:\s*["'`]([^"'`\s]+)["'`](?!\s*[+.])/, (m) => add("link", m[1], m.index));
   // React Navigation also takes StackActions.push("Order"), navigation.popTo("Cart") and <Link screen="Help">
   if(stack === "js") {
