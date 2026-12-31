@@ -351,3 +351,44 @@ test("the hook strips a leading UTF-8 BOM from cached session state JSON", () =>
     }
   });
 });
+
+test("the hook recovers when cached session state has files: null", () => {
+  const crypto = require("crypto");
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    const file = path.join(root, "Error.html");
+    fs.writeFileSync(file, SLOP);
+    const session = `null-files-${process.pid}-${Date.now()}`;
+    const stateDir = path.join(os.tmpdir(), "unslop-anything-hook");
+    const statePath = path.join(
+      stateDir,
+      crypto.createHash("sha256").update(session).digest("hex").slice(0, 32) + ".json",
+    );
+    try {
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(statePath, JSON.stringify({ files: null }));
+      const out = runHook({ session_id: session, tool_input: { file_path: file } });
+      assert.strictEqual(out.status, 0);
+      assert.notStrictEqual(out.stdout, "", "hook must not silently fail when cached files is null");
+      const context = JSON.parse(out.stdout).hookSpecificOutput.additionalContext;
+      assert.match(context, /Error\.html after the edit: 1 finding\./);
+      if (process.platform !== "win32") {
+        assert.strictEqual(fs.statSync(statePath).mode & 0o077, 0, "state file should be owner-only (0600)");
+      }
+    } finally {
+      fs.rmSync(statePath, { force: true });
+    }
+  });
+});
+
+test("the hook skips hidden folders whose names start with two dots (..cache)", () => {
+  withDir((root) => {
+    fs.mkdirSync(path.join(root, ".unslop-anything"));
+    fs.mkdirSync(path.join(root, "..cache"));
+    const file = path.join(root, "..cache", "Error.html");
+    fs.writeFileSync(file, SLOP);
+    const out = runHook({ tool_input: { file_path: file } }, [], { cwd: root });
+    assert.strictEqual(out.status, 0);
+    assert.strictEqual(out.stdout, "");
+  });
+});

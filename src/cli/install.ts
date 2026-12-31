@@ -241,7 +241,7 @@ const dir = option("--dir");
 if (dir) {
   let dest;
   try {
-    dest = copySkill(path.resolve(dir.replace(/^~(?=$|\/)/, homeFolder)));
+    dest = copySkill(path.resolve(dir.replace(/^~(?=$|[\\/])/, homeFolder)));
   } catch (e) {
     console.error(e.message);
     process.exit(1);
