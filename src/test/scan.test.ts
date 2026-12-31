@@ -537,6 +537,15 @@ test("reduced-motion stays quiet when a stylesheet has a global reduced-motion r
   assert.deepStrictEqual(flagged(`/*\n${reset(full)}*/\n`), both);
   // "screen and" still covers everyone who asks for reduced motion.
   assert.deepStrictEqual(flagged(reset(full).replace("@media (", "@media screen and (")), []);
+  // Tailwind's @layer base, the short query and animation: none cover everyone too.
+  assert.deepStrictEqual(flagged(`@layer theme, base;\n@layer base {\n${reset(full).replace('@import "tailwindcss";', "")}}\n`), []);
+  assert.deepStrictEqual(flagged(reset(full).replace(": reduce)", ")")), []);
+  assert.deepStrictEqual(flagged(reset("  *, *::before, *::after { animation: none !important; }")), []);
+  assert.deepStrictEqual(flagged(reset("  *, *::before, *::after { animation: none; }")), both);
+  assert.deepStrictEqual(flagged(reset("  *, *::before, *::after { animation: none !important; animation: fade 2s !important; }")), both);
+  assert.deepStrictEqual(flagged(reset("  *, *::before, *::after { animation: none !important; -webkit-animation: fade 2s !important; }")), both);
+  assert.deepStrictEqual(flagged(reset("  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; -webkit-animation-iteration-count: infinite !important; }")), both);
+  assert.deepStrictEqual(flagged(reset(full).replace(": reduce)", ": no-preference)")), both);
   // A query that leaves some of those users out does not cover the project (PR #1892 review):
   // negated, narrowed by width, or one entry in a list.
   assert.deepStrictEqual(flagged(reset(full).replace("@media (", "@media not all and (")), both);
