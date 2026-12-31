@@ -3071,6 +3071,13 @@ test("record --check without a record, an unknown option, and a missing target a
     const emptyFile = run(root, ["--file="]);
     assert.strictEqual(emptyFile.status, 1);
     assert.strictEqual(emptyFile.stderr, noFile.stderr);
+    for(const file of [".", path.join("a.html", "w.json")]) {
+      const unwritable = run(root, ["--file", file]);
+      assert.strictEqual(unwritable.status, 1);
+      assert.strictEqual(unwritable.stdout, "");
+      assert.ok(unwritable.stderr.startsWith(`Could not write the wiring record at ${file}. E`), unwritable.stderr);
+    }
+
     const flagAsFile = run(root, ["--check", "--file", "--json"]);
     assert.strictEqual(flagAsFile.status, 1);
     assert.match(flagAsFile.stderr, /^Missing value for --file\. Pass the path of the wiring record\./);

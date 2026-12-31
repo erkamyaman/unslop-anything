@@ -2377,8 +2377,14 @@ function main(argv: string[]): number {
       return 1;
     }
     const record = { version: 1, targets: targets.length ? targets : ["."], items };
-    fs.mkdirSync(path.dirname(path.resolve(recordFile)), { recursive: true });
-    fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
+    try {
+      fs.mkdirSync(path.dirname(path.resolve(recordFile)), { recursive: true });
+      fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
+    } catch(error) {
+      console.error(`Could not write the wiring record at ${recordFile}. ${error.message}`);
+      return 1;
+    }
+
     if (json) console.log(JSON.stringify({ recorded: items.length, file: recordFile }));
     else console.log(`Wiring recorded: ${summary(items)}.\nSaved to ${recordFile}. After the treatment, run it again with --check.`);
     return 0;
