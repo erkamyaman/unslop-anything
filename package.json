@@ -50,7 +50,7 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@types/node": "18.19.130",
+    "@types/node": "26.6.12",
     "typescript": "5.9.3"
   }
 }
