@@ -1,3 +1,4 @@
+"use strict";
 /* DOM probe for unslop-anything. One pass over a rendered page, one JSON result.
    Browser: window.unslopProbe(options). Node with a DOM: module.exports is the same function.
    options: root   CSS selector to measure (default: the open dialog, else the body)

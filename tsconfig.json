@@ -6,6 +6,7 @@
     "moduleResolution": "Node16",
     "moduleDetection": "legacy",
     "types": ["node"],
+    "strict": false,
     "rootDir": "src",
     "outDir": ".",
     "noEmitOnError": true,
