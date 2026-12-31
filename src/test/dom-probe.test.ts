@@ -1394,6 +1394,56 @@ test("the DOM probe reads every label of a control", (t) => {
   assert.deepStrictEqual(require(probePath)().noName, ["<input id=hidden-child>", "<input id=invalid>", "<input id=icon>", "<input id=bare>"]);
 });
 
+test("the DOM probe ignores wrapped textarea or select text inside a wrapping label", (t) => {
+  const textarea = {
+    nodeType: 1,
+    tagName: "TEXTAREA",
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 120, height: 60, right: 120 }),
+    querySelectorAll: () => [],
+    outerHTML: "<textarea id=unlabeled>",
+    textContent: "typed draft",
+    childNodes: [{ nodeType: 3, nodeValue: "typed draft" }],
+    labels: [] as object[],
+  };
+  textarea.labels = [{
+    getAttribute: () => null,
+    textContent: "typed draft",
+    childNodes: [textarea],
+  }];
+  const labeledSelect = {
+    nodeType: 1,
+    tagName: "SELECT",
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 120, height: 32, right: 120 }),
+    querySelectorAll: () => [],
+    outerHTML: "<select id=labeled>",
+    textContent: "Option A",
+    childNodes: [{ nodeType: 1, tagName: "OPTION", getAttribute: () => null, textContent: "Option A", childNodes: [{ nodeType: 3, nodeValue: "Option A" }] }],
+    labels: [] as object[],
+  };
+  labeledSelect.labels = [{
+    getAttribute: () => null,
+    textContent: "Country Option A",
+    childNodes: [{ nodeType: 3, nodeValue: "Country " }, labeledSelect],
+  }];
+  const controls = [textarea, labeledSelect];
+  browser.getComputedStyle = () => ({});
+  browser.document = {
+    querySelector: () => null,
+    getElementById: () => null,
+    documentElement: { scrollWidth: 0 },
+    body: { querySelectorAll: (selector) => selector.startsWith("button,") ? controls : [] },
+    createTreeWalker: () => ({ nextNode: () => null }),
+  };
+  t.after(() => {
+    delete browser.getComputedStyle;
+    delete browser.document;
+  });
+
+  assert.deepStrictEqual(require(probePath)().noName, ["<textarea id=unlabeled>"]);
+});
+
 test("the DOM probe leaves decorative or otherwise named images out of imgNoAlt", (t) => {
   const img = (attrs) => ({
     tagName: "IMG",

@@ -2056,10 +2056,19 @@ pub fn main(argv: &[S]) -> i32 {
     let targets_value = record.get("targets");
     let valid_targets =
         matches!(targets_value, Value::Undefined) || targets_value.as_arr().is_some_and(|t| t.iter().all(|x| matches!(x, Value::Str(_))));
+    let valid_items = record.get("items").as_arr().is_some_and(|items| {
+        items.iter().all(|item| {
+            matches!(item, Value::Obj(_))
+                && matches!(item.get("kind"), Value::Str(_))
+                && matches!(item.get("value"), Value::Str(_))
+                && matches!(item.get("file"), Value::Str(_))
+                && matches!(item.get("line"), Value::Num(_))
+        })
+    });
     let is_object = matches!(record, Value::Obj(_));
     if !is_object
         || !matches!(record.get("version"), Value::Num(v) if *v == 1.0)
-        || record.get("items").as_arr().is_none()
+        || !valid_items
         || !valid_targets
     {
         console_error(&cat(&[

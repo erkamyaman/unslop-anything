@@ -55,7 +55,7 @@ function withoutParens(body) {
       break;
     }
 
-    inner = inner.slice(1).trimStart();
+    inner = inner.slice(1, end - 1).trim();
   }
 
   return inner;
@@ -2398,7 +2398,11 @@ function main(argv: string[]): number {
     return 1;
   }
   const validTargets = record?.targets === undefined || (Array.isArray(record.targets) && record.targets.every((t) => typeof t === "string"));
-  if (!record || typeof record !== "object" || Array.isArray(record) || record.version !== 1 || !Array.isArray(record.items) || !validTargets) {
+  const validItems = Array.isArray(record?.items) && record.items.every((item) =>
+    item && typeof item === "object" && !Array.isArray(item) &&
+    typeof item.kind === "string" && typeof item.value === "string" &&
+    typeof item.file === "string" && typeof item.line === "number");
+  if (!record || typeof record !== "object" || Array.isArray(record) || record.version !== 1 || !validItems || !validTargets) {
     console.error(`${recordFile} is not a wiring record, so nothing was checked. Restore it from git or record again before the first edit.`);
     return 1;
   }
