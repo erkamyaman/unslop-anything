@@ -258,6 +258,34 @@ test("an unreadable directory is reported and the scan goes on", () => {
   });
 });
 
+test("a scan of paths that ignorePaths leaves out says so", () => {
+  const config = '{"ignorePaths":["src/legacy"]}';
+  withTree({ ".unslop-anything/config.json": config, "src/legacy/a.html": DIV + "\n", "docs/notes.md": "# notes\n" }, (root) => {
+    const ignored = capture(() => main([path.join(root, "src", "legacy", "a.html")]));
+    assert.strictEqual(ignored.code, 1);
+    assert.match(ignored.stderr, /^ignorePaths in the project config leaves out every source file under .*a\.html\. The scan checked nothing\./);
+
+    const real = fs.readFileSync;
+    fs.writeFileSync(path.join(root, "src", "b.html"), DIV);
+    fs.readFileSync = function (p, ...rest) {
+      if(String(p).endsWith("b.html")) {
+        throw new Error("EACCES: permission denied");
+      }
+
+      return real.call(this, p, ...rest);
+    };
+    try {
+      assert.doesNotMatch(capture(() => main([path.join(root, "src"), "--json"])).stdout, /leaves out every/);
+    } finally {
+      fs.readFileSync = real;
+    }
+
+    const unsupported = capture(() => main([path.join(root, "docs")]));
+    assert.strictEqual(unsupported.code, 1);
+    assert.match(unsupported.stderr, /^No supported source files under /);
+  });
+});
+
 const SWIFT = 'import SwiftUI\nstruct V: View { var body: some View { Text("x").font(.system(size: 14)) } }\n';
 const scannedNames = (root) => {
   const result = scan([root]);

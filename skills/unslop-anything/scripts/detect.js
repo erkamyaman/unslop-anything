@@ -16688,6 +16688,7 @@ function scan(targets, opts = {}) {
     // side went through a symlink (issue #452).
     const display = (file, real) => (relativeWithin(cwd, file) ?? relativeWithin(realCwd, real) ?? path.relative(cwd, file)) || file;
     let filesScanned = 0;
+    let ignoredFiles = 0;
     for (const target of targets) {
         const root = path.resolve(target);
         const realRoot = realPath(root);
@@ -16702,7 +16703,9 @@ function scan(targets, opts = {}) {
         const config = loadConfig(isDirectory ? root : path.dirname(root));
         const ignoreRules = [...config.ignoreRules, ...(opts.ignoreRules || [])];
         const unreadableDirs = [];
-        const files = walk(root, opts, [], unreadableDirs).filter((file) => !ignoredPath(file, config, resolved(file)));
+        const found = walk(root, opts, [], unreadableDirs);
+        const files = found.filter((file) => !ignoredPath(file, config, resolved(file)));
+        ignoredFiles += found.length - files.length;
         // A stylesheet in this target with a global reduced-motion reset covers every file (#1891).
         if (!ignoreRules.includes("reduced-motion") && files.some((file) => {
             if (stackForFile(file) !== "css")
@@ -16767,12 +16770,17 @@ function scan(targets, opts = {}) {
     // print a clean result and exit 0, reading as a pass in CI when nothing
     // was checked. Flag it the same way unreadable files make a scan incomplete.
     const where = targets.length ? targets.join(", ") : ".";
-    const message = filesScanned === 0
-        ? skipped.length
-            ? `No source files under ${where} could be scanned: ${skippedText(skipped)}. The scan checked nothing.`
-            : `No supported source files under ${where} (${[...Object.keys(STACK_BY_EXT), ...Object.keys(STACK_BY_SUFFIX)].join(", ")}). The scan checked nothing.`
-        : undefined;
+    const message = filesScanned === 0 ? `${emptyScanReason(where, skipped, unreadable.length ? 0 : ignoredFiles)} The scan checked nothing.` : undefined;
     return { version: VERSION, filesScanned, unreadable, skipped, findings, ...(message ? { message } : {}) };
+}
+function emptyScanReason(where, skipped, ignoredFiles) {
+    if (skipped.length) {
+        return `No source files under ${where} could be scanned: ${skippedText(skipped)}.`;
+    }
+    if (ignoredFiles) {
+        return `ignorePaths in the project config leaves out every source file under ${where}.`;
+    }
+    return `No supported source files under ${where} (${[...Object.keys(STACK_BY_EXT), ...Object.keys(STACK_BY_SUFFIX)].join(", ")}).`;
 }
 function skippedText(skipped) {
     const limit = MAX_FILE_CHARS.toLocaleString("en-US");
