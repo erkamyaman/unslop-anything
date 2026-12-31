@@ -239,7 +239,7 @@ function install() {
     if (dir) {
         let dest;
         try {
-            dest = copySkill(path.resolve(dir.replace(/^~(?=$|\/)/, homeFolder)));
+            dest = copySkill(path.resolve(dir.replace(/^~(?=$|[\\/])/, homeFolder)));
         }
         catch (e) {
             console.error(e.message);

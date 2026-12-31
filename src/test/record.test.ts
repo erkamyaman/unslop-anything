@@ -3261,7 +3261,13 @@ test("record names the call inside a try block", () => {
 
 test("record --check rejects wrong JSON shapes without replacing the file (issue #1307)", () => {
   const file = ".unslop-anything/wiring.json";
-  for (const content of ["[]", "null", '{"version": 1, "items": {}}']) {
+  for (const content of [
+    "[]",
+    "null",
+    '{"version": 1, "items": {}}',
+    '{"version": 1, "items": [null]}',
+    '{"version": 1, "items": [{"kind": 123, "value": "x", "file": "a.ts", "line": 1}]}',
+  ]) {
     withProject({ [file]: content }, (root) => {
       const result = run(root, ["--check"]);
       assert.strictEqual(result.status, 1, content);
@@ -3274,6 +3280,7 @@ test("record --check rejects wrong JSON shapes without replacing the file (issue
 
 test("record names the call in a handler body wrapped in parentheses", () => {
   assert.deepStrictEqual(values("<Button onClick={() => (function$())} />", "Bar.tsx"), ["handler onClick function$"]);
+  assert.deepStrictEqual(values("<Button onClick={() => ((save()))} />", "Bar.tsx"), ["handler onClick save"]);
   const tsx = `<Button onClick={() => (save())} />
 <Button onClick={async () => (await vm.load())} />
 <Button onClick={() => (isOpen = false)} />

@@ -55,7 +55,11 @@ fn is_skipped(file: &[u16], root: &[u16]) -> bool {
         return true;
     }
     let rel = path::relative(&path::resolve(&[root]), &path::dirname(&path::resolve(&[file])));
-    if rel.is_empty() || js::starts_with(&rel, &s("..")) || path::is_absolute(&rel) {
+    if rel.is_empty()
+        || js::eq(&rel, "..")
+        || js::starts_with(&rel, &s("../"))
+        || path::is_absolute(&rel)
+    {
         return false;
     }
     js::split(&rel, &s("/"))
@@ -115,36 +119,41 @@ fn tmpdir() -> String {
     p
 }
 
-enum Files {
-    Obj(Obj),
-    Null,
-}
-
 struct State {
     dir: S,
     path: S,
-    files: Files,
+    files: Obj,
 }
 
 impl State {
     fn before(&self, file: &[u16]) -> Vec<S> {
-        match &self.files {
-            Files::Null => finish(None),
-            Files::Obj(o) => match o.get_u(file) {
-                Some(Value::Arr(a)) => a.iter().filter_map(|v| v.as_str().map(<[u16]>::to_vec)).collect(),
-                _ => Vec::new(),
-            },
+        match self.files.get_u(file) {
+            Some(Value::Arr(a)) => a.iter().filter_map(|v| v.as_str().map(<[u16]>::to_vec)).collect(),
+            _ => Vec::new(),
         }
     }
 
     fn save(&mut self, file: &[u16], keys: &[S]) {
-        let Files::Obj(o) = &mut self.files else { finish(None) };
-        o.set_u(file.to_vec(), Value::Arr(keys.iter().cloned().map(Value::Str).collect()));
+        self.files
+            .set_u(file.to_vec(), Value::Arr(keys.iter().cloned().map(Value::Str).collect()));
         let mut wrap = Obj::new();
-        wrap.set("files", Value::Obj(o.clone()));
-        if std::fs::create_dir_all(path::to_os(&self.dir)).is_ok() {
+        wrap.set("files", Value::Obj(self.files.clone()));
+        let dir_os = path::to_os(&self.dir);
+        if std::fs::create_dir_all(&dir_os).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&dir_os, std::fs::Permissions::from_mode(0o700));
+            }
             let text = json::stringify(&Value::Obj(wrap), 0).unwrap_or_default();
-            let _ = std::fs::write(path::to_os(&self.path), js::lossy(&text));
+            let path_os = path::to_os(&self.path);
+            if std::fs::write(&path_os, js::lossy(&text)).is_ok() {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(&path_os, std::fs::Permissions::from_mode(0o600));
+                }
+            }
         }
     }
 }
@@ -158,14 +167,12 @@ fn session_state(session_id: &Value) -> Option<State> {
     let digest = Sha256::digest(js::lossy(id).as_bytes());
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
     let state_path = path::join(&[&dir, &s(&format!("{}.json", &hex[..32]))]);
-    let mut files = Files::Obj(Obj::new());
+    let mut files = Obj::new();
     if let Ok(text) = jfs::read_u16(&path::to_os(&state_path)) {
         let text = js::replace(&text, &mut re!(r"^\uFEFF"), &[]);
         if let Ok(parsed) = json::parse(&text) {
-            match parsed.get("files") {
-                Value::Null => files = Files::Null,
-                Value::Obj(o) => files = Files::Obj(o.clone()),
-                _ => {}
+            if let Value::Obj(o) = parsed.get("files") {
+                files = o.clone();
             }
         }
     }

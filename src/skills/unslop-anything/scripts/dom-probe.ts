@@ -50,7 +50,7 @@
       return false;
     };
     // the text a screen reader gets: an icon font's <span aria-hidden="true">close</span> is not in it
-    var said = function (n) {
+    var said = function (n, skip?: Element) {
       if(!n.childNodes) {
         return n.textContent;
       }
@@ -60,14 +60,14 @@
           return c.nodeValue;
         }
 
-        return c.nodeType === 1 && !hiddenIn(c, n) ? said(c) : "";
+        return c.nodeType === 1 && c !== skip && !hiddenIn(c, n) ? said(c, skip) : "";
       }).join("");
     };
     // a drawn switch often has an empty label for its track and another one with the words
     var labelText = function (e, tr) {
       return [].map.call(e.labels || [], function (l) {
         // A hidden native label contributes its whole subtree, unlike a visible label with a hidden icon.
-        return tr(l.getAttribute && hiddenIn(l) ? l.textContent : said(l));
+        return tr(l.getAttribute && hiddenIn(l) ? l.textContent : said(l, e));
       }).filter(Boolean).join(" ");
     };
     var name = function (e) {

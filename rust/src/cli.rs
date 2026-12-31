@@ -430,9 +430,9 @@ pub fn install_main(argv: Vec<String>) -> i32 {
 
     if let Some(Some(dir)) = option("--dir").filter(|d| d.as_ref().is_some_and(|d| !d.is_empty())) {
         let du = s(&dir);
-        let expanded = if re!(r"^~(?=$|\/)").test(&du) {
+        let expanded = if re!(r"^~(?=$|[\\/])").test(&du) {
             let home = home_folder();
-            js::replace_fn(&du, &mut re!(r"^~(?=$|\/)"), |_: &js::M| s(&home))
+            js::replace_fn(&du, &mut re!(r"^~(?=$|[\\/])"), |_: &js::M| s(&home))
         } else {
             du
         };

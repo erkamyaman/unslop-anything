@@ -34,7 +34,7 @@ function isSkipped(file: string, root: string, { SKIP_DIRS, SKIP_FILE, TEST_FILE
   }
 
   const rel = path.relative(path.resolve(root), path.dirname(path.resolve(file)));
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+  if (!rel || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     return false;
   }
 
@@ -75,15 +75,16 @@ function sessionState(sessionId: unknown) {
   let files: Record<string, string[]> = {};
   try {
     const parsed = JSON.parse(fs.readFileSync(statePath, "utf8").replace(/^\uFEFF/, ""));
-    if (parsed && typeof parsed.files === "object" && !Array.isArray(parsed.files)) files = parsed.files;
+    if (parsed && parsed.files && typeof parsed.files === "object" && !Array.isArray(parsed.files)) files = parsed.files;
   } catch {}
   return {
     before: (file: string) => new Set(Array.isArray(files[file]) ? files[file] : []),
     save: (file: string, keys: string[]) => {
       files[file] = keys;
       try {
-        fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(statePath, JSON.stringify({ files }));
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        fs.writeFileSync(statePath, JSON.stringify({ files }), { mode: 0o600 });
+        try { fs.chmodSync(statePath, 0o600); } catch {}
       } catch {}
     },
   };
