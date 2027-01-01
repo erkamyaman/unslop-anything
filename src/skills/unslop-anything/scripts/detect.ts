@@ -15983,15 +15983,16 @@ function scanSource(text: string, file: string, options: SourceOptions = {}): Fi
 // It covers every animation in the project, so reduced-motion, which reads one
 // file at a time, has to look for it first. Only a reset that covers everyone
 // who asks for reduced motion counts:
-// - the @media sits at the top level and its whole condition is the feature
-//   (optionally "all and" / "screen and"); "not ...", a list, or an extra
-//   condition such as a width covers only some of those users
+// - the @media sits at the top level or in an @layer, and its whole condition is
+//   the feature (optionally "all and" / "screen and"); "not ...", a list, or an
+//   extra condition such as a width covers only some of those users
 // - the rule is a direct child of that @media, so no parent selector narrows *
 // - its selector list reaches pseudo-elements too: * does not match ::before or
 //   ::after, and animation-duration is not inherited, so a ring drawn in ::after
 //   keeps moving under a bare * (PR #1892 follow-up)
 // - its last important animation-duration or animation declaration is a
-//   duration of 1ms or less, so a later override does not slip through
+//   duration of 1ms or less or animation: none, so a later override does not
+//   slip through
 // - a duration above zero also sets animation-iteration-count: 1 !important. A
 //   0.01ms infinite animation still loops, only faster; 0s alone ends it.
 // Comments and strings are blanked first, so quoted CSS text never counts.
@@ -16012,10 +16013,19 @@ function topLevelBlocks(code: string, from: number, to: number) {
   return blocks;
 }
 
+// Tailwind keeps its resets in @layer base { ... }, and a layer narrows nothing
+function unlayeredBlocks(code: string) {
+  return topLevelBlocks(code, 0, code.length).flatMap((block) => {
+    const isLayer = /^@layer(?![\w-])/i.test(block.prelude.replace(CSS_SPACE, ""));
+
+    return isLayer ? topLevelBlocks(code, block.open + 1, block.close - 1) : [block];
+  });
+}
+
 function globalReducedMotionReset(text: string) {
   const code = blankLiterals(blankComments(text, "css"), "css");
-  const condition = /^@media[ \t\n\r\f]+(?:(?:only[ \t\n\r\f]+)?(?:all|screen)[ \t\n\r\f]+and[ \t\n\r\f]+)?\([ \t\n\r\f]*prefers-reduced-motion[ \t\n\r\f]*:[ \t\n\r\f]*reduce[ \t\n\r\f]*\)$/i;
-  for (const media of topLevelBlocks(code, 0, code.length)) {
+  const condition = /^@media[ \t\n\r\f]+(?:(?:only[ \t\n\r\f]+)?(?:all|screen)[ \t\n\r\f]+and[ \t\n\r\f]+)?\([ \t\n\r\f]*prefers-reduced-motion[ \t\n\r\f]*(?::[ \t\n\r\f]*reduce[ \t\n\r\f]*)?\)$/i;
+  for (const media of unlayeredBlocks(code)) {
     if (!condition.test(media.prelude.replace(CSS_SPACE, ""))) continue;
     for (const rule of topLevelBlocks(code, media.open + 1, media.close - 1)) {
       const selectors = new Set(rule.prelude.split(",").map((selector) => selector.replace(CSS_SPACE, "").replace(/^\*(?=:)/, "").replace(/^:(?=(?:before|after)$)/i, "::").toLowerCase()));
@@ -16023,14 +16033,18 @@ function globalReducedMotionReset(text: string) {
       const body = code.slice(rule.open + 1, rule.close - 1);
       if (body.includes("{")) continue;
       let last;
-      for (const d of matches(/(?<![\w-])animation(-duration)?[ \t\n\r\f]*:([^;]*)!\s*important\b/i, body)) last = d;
+      for (const d of matches(/(?<![\w-])(?:-webkit-)?animation(-duration)?[ \t\n\r\f]*:([^;]*)!\s*important\b/i, body)) last = d;
+      if(last && !last[1] && /^[ \t\n\r\f]*none[ \t\n\r\f]*$/i.test(last[2])) {
+        return true;
+      }
+
       const duration = last && last[1] && /^[ \t\n\r\f]*(\d*\.?\d+)(ms|s)[ \t\n\r\f]*$/i.exec(last[2]);
       if (!duration) continue;
       const ms = Number(duration[1]) * (duration[2].toLowerCase() === "s" ? 1000 : 1);
       if (ms > 1) continue;
       if (ms === 0) return true;
       let count;
-      for (const c of matches(/(?<![\w-])animation-iteration-count[ \t\n\r\f]*:([^;]*)!\s*important\b/i, body)) count = c;
+      for (const c of matches(/(?<![\w-])(?:-webkit-)?animation-iteration-count[ \t\n\r\f]*:([^;]*)!\s*important\b/i, body)) count = c;
       if (count && /^[ \t\n\r\f]*1[ \t\n\r\f]*$/.test(count[1])) return true;
     }
   }
