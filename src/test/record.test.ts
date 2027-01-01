@@ -3058,6 +3058,34 @@ test("record --check counts a deleted file and a duplicate that lost one copy", 
   });
 });
 
+test("record names the files and folders it cannot read", () => {
+  withProject({ "src/a.html": '<a href="/a">a</a>\n', "src/b.html": '<a href="/b">b</a>\n', "src/data/c.html": '<a href="/c">c</a>\n' }, (root) => {
+    const deny = path.join(root, "deny.js");
+    fs.writeFileSync(deny, `const fs = require("fs");
+for(const name of ["readFileSync", "readdirSync"]) {
+  const real = fs[name];
+  fs[name] = (file, ...rest) => {
+    if(/b\\.html$|data$/.test(String(file))) {
+      throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+    }
+
+    return real(file, ...rest);
+  };
+}
+`);
+    const locked = (args) => spawnSync(process.execPath, ["--require", deny, recordPath, ...args], { cwd: root, encoding: "utf8" });
+    const result = locked(["src", "--json"]);
+    assert.strictEqual(result.status, 0, result.stderr);
+    assert.strictEqual(JSON.parse(result.stdout).recorded, 2);
+    assert.strictEqual(result.stderr, "Could not read src/b.html, src/data, so the wiring in there is not covered.\n");
+    assert.match(locked(["--check"]).stderr, /^Could not read src\/b\.html, src\/data,/);
+    assert.strictEqual(run(root, ["--check"]).stderr, "");
+
+    fs.writeFileSync(path.join(root, ".unslop-anything", "config.json"), '{"ignorePaths":["src/data"]}');
+    assert.strictEqual(locked(["src"]).stderr, "Could not read src/b.html, so the wiring in there is not covered.\n");
+  });
+});
+
 test("record --check without a record, an unknown option, and a missing target are errors", () => {
   withProject({ "a.html": "<p>a</p>\n" }, (root) => {
     const none = run(root, ["--check"]);

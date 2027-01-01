@@ -2297,6 +2297,8 @@ function collect(targets: string[]): RecordedWire[] {
   const cwd = process.cwd();
   const items: RecordedWire[] = [];
   const files = new Set();
+  const unreadable = new Set<string>();
+  const shown = (file: string) => path.relative(cwd, file).split(path.sep).join("/") || file;
   for (const target of targets) {
     const root = path.resolve(target);
     let stat;
@@ -2306,21 +2308,33 @@ function collect(targets: string[]): RecordedWire[] {
       throw new Error(`Cannot read ${target}`);
     }
     const config = loadConfig(stat.isDirectory() ? root : path.dirname(root));
-    for (const file of walk(root, {})) {
+    const unreadableDirs = [];
+    for (const file of walk(root, {}, [], unreadableDirs)) {
       if (ignoredPath(file, config, file)) continue;
-      const rel = path.relative(cwd, file).split(path.sep).join("/") || file;
+      const rel = shown(file);
       if (files.has(rel)) continue;
       let text;
       try {
         text = fs.readFileSync(file, "utf8");
       } catch {
+        unreadable.add(rel);
         continue;
       }
       files.add(rel);
       items.push({ kind: "file", value: rel, file: rel, line: 1 });
       for (const item of extract(text, file)) items.push({ ...item, file: rel });
     }
+
+    for(const dir of unreadableDirs.filter((d) => !ignoredPath(d, config, d))) {
+      unreadable.add(shown(dir));
+    }
   }
+
+  // a warning, since a folder nobody can read, such as a database volume, has no wiring to lose
+  if(unreadable.size) {
+    console.error(`Could not read ${[...unreadable].join(", ")}, so the wiring in there is not covered.`);
+  }
+
   return items;
 }
 
