@@ -445,6 +445,7 @@ test("a template ignore comment on its own line silences the next line (issue #5
     ["{{! unslop-anything-ignore oops-error }}", "page.hbs"],
     ["<%# unslop-anything-ignore oops-error %>", "page.ejs"],
     ["<%# unslop-anything-ignore oops-error %>", "page.html.erb"],
+    ["<%!-- unslop-anything-ignore oops-error --%>", "page.html.heex"],
     ["{% comment %} unslop-anything-ignore oops-error {% endcomment %}", "page.liquid"],
     ["{%- comment -%} unslop-anything-ignore oops-error {%- endcomment -%}", "page.liquid"],
     ["{% # unslop-anything-ignore oops-error %}", "page.liquid"],
@@ -452,6 +453,12 @@ test("a template ignore comment on its own line silences the next line (issue #5
   for (const [comment, file] of cases) {
     assert.deepStrictEqual(scanSource(`${comment}\n<p>Oops</p>\n`, file, { kind: "web" }), []);
   }
+  // the tag of a Phoenix component can go on over several lines
+  const button = '<.button\n  class="bg-gradient-to-r from-purple-500 to-pink-500"\n>Save</.button>\n';
+  const gradients = (src) => scanSource(src, "page.html.heex", { kind: "web" }).filter((f) => f.rule === "slop-gradient").length;
+  assert.strictEqual(gradients(button), 1);
+  assert.strictEqual(gradients(`<%!-- unslop-anything-ignore slop-gradient --%>\n${button}`), 0);
+
   // A bare directive silences everything on the next line, in each syntax.
   const bare = [
     ["{{-- unslop-anything-ignore --}}", "page.blade.php"],
@@ -459,6 +466,7 @@ test("a template ignore comment on its own line silences the next line (issue #5
     ["{{!-- unslop-anything-ignore --}}", "page.hbs"],
     ["{{! unslop-anything-ignore }}", "page.hbs"],
     ["<%# unslop-anything-ignore %>", "page.ejs"],
+    ["<%!-- unslop-anything-ignore --%>", "page.html.heex"],
     ["{% comment %} unslop-anything-ignore {% endcomment %}", "page.liquid"],
     ["{% # unslop-anything-ignore %}", "page.liquid"],
   ];
@@ -488,6 +496,8 @@ test("an ignore comment sharing its line with code does not silence the next lin
     ["<!-- unslop-anything-ignore oops-error --><p>safe</p>", "page.html"],
     ["{{-- unslop-anything-ignore oops-error --}}<p>safe</p>", "page.blade.php"],
     ["<%# unslop-anything-ignore oops-error %><p>safe</p>", "page.ejs"],
+    ["<%!-- unslop-anything-ignore oops-error --%><p>safe</p>", "page.html.heex"],
+    ["<%!-- unslop-anything-ignore oops-error --%><p>safe</p><%!-- note --%>", "page.html.heex"],
   ];
   for (const [comment, file] of cases) {
     assert.deepStrictEqual(

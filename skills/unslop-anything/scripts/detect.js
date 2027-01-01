@@ -16405,14 +16405,15 @@ function walk(target, opts, out = [], unreadableDirs = []) {
     return out;
 }
 const IGNORE_DIRECTIVE_RE = /(?:unslop-anything|unslopovich)-ignore(?:\s+([A-Za-z](?:[\w-]*\w)?(?:(?:\s*,\s*|\s+)[A-Za-z](?:[\w-]*\w)?)*))?/;
-// Template comment openers too (issue #502): {{--, {{!, {#, <%#, and Liquid's {% comment %} and {% # (issue #832).
+// Template comment openers too (issue #502): {{--, {{!, {#, <%#, <%!--, and Liquid's {% comment %} and {% # (issue #832).
 // A line that is ONLY a comment: the comment must close on the line with
 // only whitespace after it (CodeRabbit #537). Content after the closer
 // (e.g. `{# ... #}<p>x</p>`) means the line is not a standalone comment
 // line and must not silence the next line. `//`, `#` and `*` lines have no
 // closer, so the rest of the line is comment by definition.
-const OWN_COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/.*|\/\*.*\*\/|\{\s*\/\*.*\*\/\s*\}|\{\{--.*--\}\}|\{\{!.*\}\}|\{#.*#\}|<%#.*%>|\{%-?\s*comment\s*-?%\}.*\{%-?\s*endcomment\s*-?%\}|\{%-?\s*#.*%\}|\*.*|<!--.*-->|#.*)\s*$/;
-const OPENING_TAG_LINE_RE = /^\s*<([A-Za-z][\w:.-]*)(?=[\s/<>]|$)/;
+const OWN_COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/.*|\/\*.*\*\/|\{\s*\/\*.*\*\/\s*\}|\{\{--.*--\}\}|\{\{!.*\}\}|\{#.*#\}|<%#.*%>|<%!--(?:(?!--%>).)*--%>|\{%-?\s*comment\s*-?%\}.*\{%-?\s*endcomment\s*-?%\}|\{%-?\s*#.*%\}|\*.*|<!--.*-->|#.*)\s*$/;
+// <.button> is a Phoenix component
+const OPENING_TAG_LINE_RE = /^\s*<(\.?[A-Za-z][\w:.-]*)(?=[\s/<>]|$)/;
 // True when the text before a directive ends inside a template comment
 // opened by `opener` and not yet closed by `closer` (CodeRabbit #537).
 function insideTemplateComment(before, opener, closer) {
@@ -16445,6 +16446,9 @@ function lineMatchesIgnoreDirective(lineText, ruleId) {
         return true;
     if (/^\s*%>/.test(rest) && insideTemplateComment(before, "<%#", "%>"))
         return true;
+    if (/^\s*--%>/.test(rest) && insideTemplateComment(before, "<%!--", "--%>")) {
+        return true;
+    }
     // Liquid (issue #832): {% endcomment %} closes a {% comment %} block, and %} closes an inline {% # comment.
     const liquidTag = before.slice(before.lastIndexOf("{%"));
     if (/^\s*\{%-?\s*endcomment\s*-?%\}/.test(rest) && /^\{%-?\s*comment\s*-?%\}/.test(liquidTag))
