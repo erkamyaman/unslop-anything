@@ -3625,6 +3625,31 @@ test("slop-gradient reads oklch() and oklab() stops", () => {
   assert.deepStrictEqual(lines('<div className="bg-linear-to-r from-[oklch(0.7_0.15_180)] to-white" />\n'), []);
 });
 
+test("slop-gradient reads rgb() and hsl() stops with none or an exponent (issue #2541)", () => {
+  const rulesFor = (stops) => scanSource(`.hero { background: linear-gradient(135deg, ${stops}); }\n`, "a.css").map((f) => f.rule).filter((r) => r === "slop-gradient");
+  const flagged = [
+    "rgb(124 none 237), white",
+    "rgb(48.6% NONE 92.9% / 50%), white",
+    "rgb(1.24e2 5.8e1 2.37e2), white",
+    "rgba(1.24E+2, 580e-1, 2.37e2, 0.5), white",
+    "hsl(2.62e2 83% 58%), white",
+    "hsl(7.28e-1turn 8.3e1% 58%), white",
+  ];
+  for (const stops of flagged) assert.deepStrictEqual(rulesFor(stops), ["slop-gradient"], stops);
+  const quiet = [
+    "hsl(262 83% none), white",
+    "hsl(262 none 58%), white",
+    "hsl(none 83% 58%), white",
+    "rgb(none 185 129), white",
+    "rgb(1.6e1 1.85e2 1.29e2), white",
+    "rgb(1.24e1 5.8e1 2.37e1), white",
+  ];
+  for (const stops of quiet) assert.deepStrictEqual(rulesFor(stops), [], stops);
+  const lines = (src) => scanSource(src, "Hero.tsx").filter((f) => f.rule === "slop-gradient").map((f) => f.line);
+  assert.deepStrictEqual(lines('<div className="bg-linear-to-r from-[rgb(124_none_237)] to-white" />\n'), [1]);
+  assert.deepStrictEqual(lines('<div className="bg-linear-to-r from-[rgb(none_185_129)] to-white" />\n'), []);
+});
+
 test("slop-gradient reads the classes before a template literal's wrapped ${", () => {
   const lines = (src) => scanSource(src, "Hero.tsx").filter((f) => f.rule === "slop-gradient").map((f) => f.line);
   // Prettier's output for a long className with a conditional part

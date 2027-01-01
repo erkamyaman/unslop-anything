@@ -235,7 +235,7 @@ pub fn hex_colors(snippet: &[u16], stack: &str) -> Vec<S> {
 
 pub fn css_function_colors(snippet: &[u16]) -> Vec<S> {
     let mut out = Vec::new();
-    let num = r"([+-]?(?:\d+\.?\d*|\.\d+))";
+    let num = r"([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|none)";
     let sep = r"(?:\s+|\s*[,_]\s*)";
     let mut re = Re::new(
         &s(&format!(
@@ -243,6 +243,7 @@ pub fn css_function_colors(snippet: &[u16]) -> Vec<S> {
         )),
         "gi",
     );
+    let value = |v: &[u16]| if eq(&to_lower(v), "none") { 0.0 } else { parse_float(v) };
     let hex2 = |v: f64| pad2(&hex_of(math_round(js_min(255.0, js_max(0.0, v)))));
     while let Some(m) = re.exec(snippet) {
         let (fun, a, a_unit, b, b_pct, c, c_pct) = (
@@ -256,15 +257,15 @@ pub fn css_function_colors(snippet: &[u16]) -> Vec<S> {
         );
         let (r, g, bl);
         if to_lower(&fun[..1]) == w!("r") {
-            let channel = |v: &[u16], pct: bool| if pct { (parse_float(v) * 255.0) / 100.0 } else { parse_float(v) };
+            let channel = |v: &[u16], pct: bool| if pct { (value(v) * 255.0) / 100.0 } else { value(v) };
             r = channel(a, a_unit.is_some_and(|x| x == w!("%")));
             g = channel(b, b_pct.is_some_and(|x| !x.is_empty()));
             bl = channel(c, c_pct.is_some_and(|x| !x.is_empty()));
         } else {
             let to_deg = unit_lookup(a_unit);
-            let h = ((((parse_float(a) * to_deg) % 360.0) + 360.0) % 360.0) / 360.0;
-            let sat = js_min(1.0, js_max(0.0, parse_float(b) / 100.0));
-            let lig = js_min(1.0, js_max(0.0, parse_float(c) / 100.0));
+            let h = ((((value(a) * to_deg) % 360.0) + 360.0) % 360.0) / 360.0;
+            let sat = js_min(1.0, js_max(0.0, value(b) / 100.0));
+            let lig = js_min(1.0, js_max(0.0, value(c) / 100.0));
             let q = if lig < 0.5 { lig * (1.0 + sat) } else { lig + sat - lig * sat };
             let p = 2.0 * lig - q;
             let hue = |t: f64| {
@@ -286,15 +287,13 @@ pub fn css_function_colors(snippet: &[u16]) -> Vec<S> {
         }
         out.push(to_upper(&cat(&[&hex2(r), &hex2(g), &hex2(bl)])));
     }
-    let ok_num = r"([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|none)";
     let ok_sep = r"(?:\s+|\s*_\s*)";
     let mut ok_re = Re::new(
         &s(&format!(
-            r"\b(oklch|oklab)\(\s*{ok_num}(%)?{ok_sep}{ok_num}(%)?{ok_sep}{ok_num}(%|deg|grad|rad|turn)?"
+            r"\b(oklch|oklab)\(\s*{num}(%)?{ok_sep}{num}(%)?{ok_sep}{num}(%|deg|grad|rad|turn)?"
         )),
         "gi",
     );
-    let value = |v: &[u16]| if eq(&to_lower(v), "none") { 0.0 } else { parse_float(v) };
     let gamma = |v: f64| {
         (if v <= 0.0031308 {
             12.92 * v
@@ -1889,6 +1888,14 @@ mod tests {
             r##"[]"##,
         ),
         (r##"["cssFunctionColors","{}\n"]"##, r##"[]"##),
+        (
+            r##"["cssFunctionColors","rgb(124 none 237), rgb(1.24e2 5.8E+1 2370e-1), rgb(48.6%_NONE_92.9%)"]"##,
+            r##"["7C00ED","7C3AED","7C00ED"]"##,
+        ),
+        (
+            r##"["cssFunctionColors","hsl(262 83% none), hsl(262 none 58%), hsl(none 83% 58%), hsl(2.62e2 83% 58%)"]"##,
+            r##"["000000","949494","ED3B3B","7C3BED"]"##,
+        ),
         (
             r##"["cssFunctionColors","<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">Unslop</string>\n    <string name=\"launch\">🚀 Launch</string>\n</resources>\n"]"##,
             r##"[]"##,

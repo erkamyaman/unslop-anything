@@ -148,22 +148,23 @@ function hexColors(snippet: string, stack: string) {
 // `rgb(124_58_237)`); alpha is ignored.
 function cssFunctionColors(snippet: string) {
   const out = [];
-  const num = "([+-]?(?:\\d+\\.?\\d*|\\.\\d+))";
+  const num = "([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?|none)";
   const sep = "(?:\\s+|\\s*[,_]\\s*)";
   const re = new RegExp(`\\b(rgba?|hsla?)\\(\\s*${num}(%|deg|grad|rad|turn)?${sep}${num}(%)?${sep}${num}(%)?`, "gi");
+  const value = (v) => (v.toLowerCase() === "none" ? 0 : parseFloat(v));
   const hex2 = (v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0");
   let m;
   while ((m = re.exec(snippet))) {
     const [, fn, a, aUnit, b, bPct, c, cPct] = m;
     let r, g, bl;
     if (fn[0].toLowerCase() === "r") {
-      const channel = (v, pct) => (pct ? (parseFloat(v) * 255) / 100 : parseFloat(v));
+      const channel = (v, pct) => (pct ? (value(v) * 255) / 100 : value(v));
       [r, g, bl] = [channel(a, aUnit === "%"), channel(b, bPct), channel(c, cPct)];
     } else {
       const toDeg = { turn: 360, rad: 180 / Math.PI, grad: 0.9 }[(aUnit || "").toLowerCase()] || 1;
-      const h = ((((parseFloat(a) * toDeg) % 360) + 360) % 360) / 360;
-      const sat = Math.min(1, Math.max(0, parseFloat(b) / 100));
-      const lig = Math.min(1, Math.max(0, parseFloat(c) / 100));
+      const h = ((((value(a) * toDeg) % 360) + 360) % 360) / 360;
+      const sat = Math.min(1, Math.max(0, value(b) / 100));
+      const lig = Math.min(1, Math.max(0, value(c) / 100));
       const q = lig < 0.5 ? lig * (1 + sat) : lig + sat - lig * sat;
       const p = 2 * lig - q;
       const hue = (t) => {
@@ -181,10 +182,8 @@ function cssFunctionColors(snippet: string) {
   // L may be a percent and is clamped to 0..1, with 0 and 1 read as black and
   // white; C, a and b may be percents of 0.4; negative C is 0; `none` is 0. A
   // color with a chroma under 0.04 is a near-gray and is skipped.
-  const okNum = "([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?|none)";
   const okSep = "(?:\\s+|\\s*_\\s*)";
-  const okRe = new RegExp(`\\b(oklch|oklab)\\(\\s*${okNum}(%)?${okSep}${okNum}(%)?${okSep}${okNum}(%|deg|grad|rad|turn)?`, "gi");
-  const value = (v) => (v.toLowerCase() === "none" ? 0 : parseFloat(v));
+  const okRe = new RegExp(`\\b(oklch|oklab)\\(\\s*${num}(%)?${okSep}${num}(%)?${okSep}${num}(%|deg|grad|rad|turn)?`, "gi");
   const gamma = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255;
   while ((m = okRe.exec(snippet))) {
     const [, fn, l, lPct, x, xPct, y, yUnit] = m;
