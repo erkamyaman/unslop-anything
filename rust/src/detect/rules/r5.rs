@@ -1098,12 +1098,12 @@ pub fn oops_error(ctx: &Ctx) -> Vec<i64> {
         "i"
     );
     let mut answered_other = re!(
-        r"revisa|inténtalo|intenta|recarga|neu lad|lade[^.]{0,20}\bneu\b|aktualisier|recharg|actualis|contacta|kontaktier|überprüf|versuch|vérifi|réessay|contactez|probeer (?:het )?opnieuw|spróbuj ponownie|tekrar dene|попробуйте|повторите|请重试|重试|检查|联系|再試行|確認|接続",
+        r"revisa|inténtalo|intenta|recarga|neu lad|lade[^.]{0,20}\bneu\b|aktualisier|recharg|actualis|contacta|kontaktier|überprüf|versuch|vérifi|réessay|contactez|probeer (?:het )?opnieuw|spróbuj ponownie|tekrar dene|попробуйте|повторите|verifique|tente\s+(?:novamente|de\s+novo)|recarregue|entre\s+em\s+contato|请重试|重试|检查|联系|再試行|確認|接続",
         "i"
     );
     for m in matches(
         &re!(
-            r#"\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone)(?: (?:very|so|[a-z]+ly))? wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\balgo deu errado\b|\bqualcosa è andato storto\b|\bune erreur est survenue\b|\ber is iets misgegaan\b|\bcoś poszło nie tak\b|\bbir şeyler ters gitti\b|(?<![а-яё])что-то пошло не так(?![а-яё])|\bquelque chose s[’']est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There(?: (?:was|has been)|['\u2019]s been) (?:a problem|an error)\b|(?<=[>"'`{]\s{0,3})Something odd happened\b"#,
+            r#"\b(?:wh)?oops\b|something(?: went| has gone|['\u2019]s gone)(?: (?:very|so|[a-z]+ly))? wrong|\boh no\b|\buh[- ]?oh\b|\ban (?:unexpected |unknown )?error (?:has )?occurred\b|\balgo (?:sali[oó]|ha salido) mal\b|\bse ha producido un error\b|\betwas ist schief(?:ge)?laufen\b|\bein fehler ist aufgetreten\b|\balgo deu errado\b|\bqualcosa è andato storto\b|\bune erreur est survenue\b|\ber is iets misgegaan\b|\bcoś poszło nie tak\b|\bbir şeyler ters gitti\b|(?<![а-яё])что-то пошло не так(?![а-яё])|\bquelque chose s[’']est mal pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'`{]\s{0,3})There(?: (?:was|has been)|['\u2019]s been) (?:a problem|an error)\b|(?<=[>"'`{]\s{0,3})Something odd happened\b|(?<!\b(?:se|quando)\s)\bocorreu\s+um\s+erro\b|(?<=[>"'`{]\s{0,3})Houve\s+um\s+(?:erro|problema)\b|(?<![\w,]\s?|[-.])ops!"#,
             "i"
         ),
         code,
@@ -1112,6 +1112,9 @@ pub fn oops_error(ctx: &Ctx) -> Vec<i64> {
         let m0 = m.s();
         let mlen = m0.len() as i64;
         if inside_log_call(code, mi, stack) {
+            continue;
+        }
+        if eq(m0, "ops!") {
             continue;
         }
         if re!(r"^(?:wh)?oops$", "i").test(m0) {
@@ -1358,6 +1361,41 @@ mod tests {
                 "a.html"
             ),
             Vec::<i64>::from([3, 31, 64])
+        );
+    }
+
+    #[test]
+    fn oops_error_3() {
+        assert_eq!(
+            run(
+                oops_error,
+                "<p>Ocorreu um erro.</p>\n<p>Desculpe, ocorreu um erro.</p>\n<p>Houve um erro.</p>\n<p>Houve um problema 😀</p>\n<h1>Ops!</h1>\n<h1>Erro 404 - Ops! Página não encontrada</h1>",
+                "js",
+                "a.tsx"
+            ),
+            Vec::<i64>::from([3, 37, 61, 83, 112, 137])
+        );
+    }
+
+    #[test]
+    fn oops_error_4() {
+        assert_eq!(
+            run(
+                oops_error,
+                "<p>Ocorreu um erro. Verifique sua conexão.</p>\n<p>Houve um problema. Tente novamente.</p>\n<h2>Ops</h2>\n<p>Ops dashboard</p>\n<p>Se houve um erro no pagamento, o valor volta em dois dias.</p>\n<p>Se ocorreu um erro, o pedido continua salvo.</p>\n<h1>Dev Ops!</h1>\n<p>{ops!.length} ops</p>",
+                "js",
+                "a.tsx"
+            ),
+            Vec::<i64>::new()
+        );
+        assert_eq!(
+            run(
+                oops_error,
+                "val n = ops!!.size\nText(\"Ops!\")\nText(\"${ops!!.size} ops\")",
+                "kotlin",
+                "a.kt"
+            ),
+            Vec::<i64>::from([25])
         );
     }
 }
