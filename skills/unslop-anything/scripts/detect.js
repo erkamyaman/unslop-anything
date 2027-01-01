@@ -13734,13 +13734,16 @@ const rules = [
                 String.raw `\byou(?:${apostrophe}ll|\s+will)?\s+need\s+to\b`,
                 String.raw `(?:\bwe${apostrophe}ll|\bwill)\s+(?:be\s+retried|retry|try\s+again)\b`,
             ].join("|"), "i");
-            // Portuguese dead ends at the start of a UI string; "Ops" needs its exclamation mark (#2540).
-            for (const m of matches(new RegExp(String.raw `\b(?:wh)?oops\b|something(?:\s+went|\s+has\s+gone|${apostrophe}s\s+gone)(?:\s+(?:very|so|[a-z]+ly))?\s+wrong|\boh\s+no\b|\buh(?:-|\s+)?oh\b|\ban\s+(?:unexpected\s+|unknown\s+)?error\s+(?:has\s+)?occurred\b|\balgo\s+(?:sali[oó]|ha\s+salido)\s+mal\b|\bse\s+ha\s+producido\s+un\s+error\b|\betwas\s+ist\s+schief(?:ge)?laufen\b|\bein\s+fehler\s+ist\s+aufgetreten\b|\balgo\s+deu\s+errado\b|\bqualcosa\s+è\s+andato\s+storto\b|\bune\s+erreur\s+est\s+survenue\b|\ber\s+is\s+iets\s+misgegaan\b|\bcoś\s+poszło\s+nie\s+tak\b|\bbir\s+şeyler\s+ters\s+gitti\b|(?<![а-яё])что-то\s+пошло\s+не\s+так(?![а-яё])|\bquelque\s+chose\s+s${apostrophe}est\s+mal\s+pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'\`{]\s{0,3})There(?:\s+(?:was|has\s+been)|${apostrophe}s\s+been)\s+(?:a\s+problem|an\s+error)\b|(?<=[>"'\`{]\s{0,3})Something\s+odd\s+happened\b|(?<=[>"'\`{]\s{0,3})(?:Ocorreu\s+um\s+erro|Houve\s+um\s+(?:erro|problema))\b|\bops!`, "i"), code)) {
+            // Portuguese dead ends; "Ops" needs its exclamation mark (#2540).
+            for (const m of matches(new RegExp(String.raw `\b(?:wh)?oops\b|something(?:\s+went|\s+has\s+gone|${apostrophe}s\s+gone)(?:\s+(?:very|so|[a-z]+ly))?\s+wrong|\boh\s+no\b|\buh(?:-|\s+)?oh\b|\ban\s+(?:unexpected\s+|unknown\s+)?error\s+(?:has\s+)?occurred\b|\balgo\s+(?:sali[oó]|ha\s+salido)\s+mal\b|\bse\s+ha\s+producido\s+un\s+error\b|\betwas\s+ist\s+schief(?:ge)?laufen\b|\bein\s+fehler\s+ist\s+aufgetreten\b|\balgo\s+deu\s+errado\b|\bqualcosa\s+è\s+andato\s+storto\b|\bune\s+erreur\s+est\s+survenue\b|\ber\s+is\s+iets\s+misgegaan\b|\bcoś\s+poszło\s+nie\s+tak\b|\bbir\s+şeyler\s+ters\s+gitti\b|(?<![а-яё])что-то\s+пошло\s+не\s+так(?![а-яё])|\bquelque\s+chose\s+s${apostrophe}est\s+mal\s+pass[ée](?![a-z])|出错了|发生错误(?!时)|出现了一个错误|エラーが発生しました|問題が発生しました|(?<=[>"'\`{]\s{0,3})There(?:\s+(?:was|has\s+been)|${apostrophe}s\s+been)\s+(?:a\s+problem|an\s+error)\b|(?<=[>"'\`{]\s{0,3})Something\s+odd\s+happened\b|(?<!\b(?:se|quando)\s)\bocorreu\s+um\s+erro\b|(?<=[>"'\`{]\s{0,3})Houve\s+um\s+(?:erro|problema)\b|(?<![\w,]\s?|[-.])ops!`, "i"), code)) {
                 // Skip internal messages in log calls and error constructors.
                 if (insideLogCall(code, m.index, stack))
                     continue;
                 // entity names are case-sensitive, so &APOS; is shown as typed
                 if (/&[a-z]+;/i.test(m[0]) && !/&[a-z]+;/.test(m[0])) {
+                    continue;
+                }
+                if (m[0] === "ops!") {
                     continue;
                 }
                 // "oops" glued to a path, file name, class name or selector is not shown text:

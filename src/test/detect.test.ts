@@ -854,6 +854,23 @@ test("oops-error reads more Portuguese dead ends (issue #2540)", () => {
   for (const src of negative) assert.deepStrictEqual(lines(src + "\n"), [], src);
 });
 
+test("oops-error tells the Portuguese Ops! from a variable and a team (issue #2540)", () => {
+  const lines = (src, file = "Errors.tsx") => scanSource(src, file, { kind: "web" }).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  assert.deepStrictEqual(lines("<p>\n            Ocorreu um erro ao carregar os dados.\n</p>\n"), [2]);
+  assert.deepStrictEqual(lines("<p>Desculpe, ocorreu um erro.</p>\n"), [1]);
+  assert.deepStrictEqual(lines("<h2>\n            Ops! Algo aconteceu\n</h2>\n"), [2]);
+  const quiet = [
+    ["list.ts", "this.ops!.push(op);\nconst text = `${ops!.length} ops`;\n"],
+    ["List.tsx", "<p>{ops!.length} ops</p>\n"],
+    ["List.swift", "import SwiftUI\nlet n = ops!.count\n"],
+    ["List.kt", "val n = ops!!.size\n"],
+    ["Team.tsx", "<h1>Welcome to Dev Ops!</h1>\n"],
+  ];
+  for(const [file, src] of quiet) {
+    assert.deepStrictEqual(lines(src, file), [], src);
+  }
+});
+
 test("oops-error reads a dead-end problem line in a UI string only", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
