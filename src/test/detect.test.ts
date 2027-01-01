@@ -831,6 +831,29 @@ test("oops-error reads the next step in every language it reads the dead end in"
   }
 });
 
+test("oops-error reads more Portuguese dead ends (issue #2540)", () => {
+  const lines = (src) => scanSource(src, "Errors.tsx", { kind: "web" }).filter((f) => f.rule === "oops-error").map((f) => f.line);
+  const positive = [
+    "<p>Ocorreu um erro.</p>",
+    "<p>Ocorreu um erro inesperado.</p>",
+    "<p>Houve um erro.</p>",
+    "<p>Houve um problema.</p>",
+    "<p>Ops!</p>",
+  ];
+  assert.deepStrictEqual(lines(positive.join("\n") + "\n"), [1, 2, 3, 4, 5]);
+  assert.deepStrictEqual(lines("export const message = \"Houve um problema.\";\n"), [1]);
+  const negative = [
+    "<p>Ocorreu um erro. Verifique sua conexão.</p>",
+    "<p>Houve um problema. Tente novamente.</p>",
+    "<h2>Ops</h2>",
+    "<p>Ops dashboard</p>",
+    "<p>Se houve um erro no pagamento, o valor volta em dois dias.</p>",
+    "<p>Se ocorreu um erro, o pedido continua salvo.</p>",
+    "<p>Opsico! DevOps!</p>",
+  ];
+  for (const src of negative) assert.deepStrictEqual(lines(src + "\n"), [], src);
+});
+
 test("oops-error reads a dead-end problem line in a UI string only", () => {
   const rulesFor = (src) => scanSource(src, "a.tsx", { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<p>There was a problem.</p>\n"), ["oops-error"]);
