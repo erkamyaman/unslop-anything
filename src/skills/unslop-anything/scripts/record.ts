@@ -1197,7 +1197,7 @@ function extract(text: string, file: string): Wire[] {
   // The string must be the whole URL, so "/users/" + id records nothing, and
   // another object's visit (supervisor.visit) is not Inertia's.
   each(/(?<![\w$.]|\.\s+)(?:router|Inertia|(?:this\s*\.\s*)?\$inertia)\s*\.\s*visit\s*\(\s*["'`]([^"'`\s]+)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
-  each(/(?<![\w$.]|\.\s+)Livewire\s*\.\s*visit\s*\(\s*["'`]([^"'`\s]+)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
+  each(/(?<![\w$.]|\.\s+)Livewire\s*\.\s*visit\s*\(\s*(["'`])((?:(?!\1)[^\\\s])+)\1(?=\s*[,)])/, (m) => add("link", m[2], m.index));
   each(/(?<![\w$.]|\.\s+)(?:Inertia|(?:this\s*\.\s*)?\$inertia)\s*\.\s*(?:get|post)\s*\(\s*["'`]([^"'`\s]+)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
   each(/(?<![\w$.]|\.\s+)(?:Inertia|(?:this\s*\.\s*)?\$inertia)\s*\.\s*(?:put|patch|delete)\s*\(\s*["'`]([^"'`\s]+)["'`](?=\s*[,)])/, (m) => add("link", m[1], m.index));
   // Hotwire visits a page with Turbo.visit and window.Turbo.visit.
