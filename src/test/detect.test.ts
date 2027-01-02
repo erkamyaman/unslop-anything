@@ -6302,6 +6302,14 @@ test("clickable-div reads a clickable Sidebar", () => {
   assert.deepStrictEqual(rulesFor('<Sidebar component="a" href="/inbox" onClick={go}>Inbox</Sidebar>\n'), []);
 });
 
+test("clickable-div reads a clickable Ionic content", () => {
+  const rulesFor = (src, file = "home.vue") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('<ion-content @click="go">Inbox</ion-content>\n'), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<ion-content>Inbox</ion-content>\n"), []);
+  assert.deepStrictEqual(rulesFor('<ion-content href="/inbox" @click="go">Inbox</ion-content>\n'), []);
+  assert.deepStrictEqual(rulesFor("<IonContent onClick={go}>Inbox</IonContent>\n", "Home.tsx"), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<div onClick={go}>Inbox</div>\n", "Home.tsx"), ["clickable-div"]);
+});
 test("clickable-div reads a clickable Navbar", () => {
   const rulesFor = (src, file = "Home.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor("<Navbar onClick={go}>Inbox</Navbar>\n"), ["clickable-div"]);

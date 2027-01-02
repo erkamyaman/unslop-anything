@@ -5809,7 +5809,7 @@ const TEMPLATE_BOXES = {
     BootstrapVue: ["b-card", "b-list-group-item"],
     "Element Plus": ["el-card", "el-row", "el-col", "el-alert", "el-menu-item", "el-header"],
     FAST: ["fast-card"],
-    Ionic: ["ion-card", "ion-item", "ion-row", "ion-col", "ion-label", "ion-note", "ion-text", "ion-thumbnail", "ion-toolbar"],
+    Ionic: ["ion-card", "ion-item", "ion-row", "ion-col", "ion-label", "ion-note", "ion-text", "ion-thumbnail", "ion-toolbar", "ion-content"],
     "Naive UI": ["n-card", "n-alert", "n-list-item"],
     "NG-ZORRO": ["nz-card", "nz-list-item", "nz-alert"],
     "Nuxt UI": ["u-card", "u-alert"],
