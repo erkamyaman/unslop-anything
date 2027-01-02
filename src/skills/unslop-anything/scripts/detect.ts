@@ -5864,7 +5864,7 @@ const SCAN_BUDGET = 10_000_000;
 const REACT_BOXES = {
   "Chakra, Mantine, MUI, Bootstrap, shadcn": [
     ...["Box", "Stack", "HStack", "VStack", "Wrap", "Center", "Text", "Group", "Flex", "Grid", "SimpleGrid", "Typography", "Heading", "Paper", "Surface"],
-    ...["Avatar", "Chip", "Toolbar", "AppBar", "Sidebar", "Alert", "Banner", "ListItem", "List.Item", "ListGroupItem", "ListGroup.Item"],
+    ...["Avatar", "Chip", "Toolbar", "AppBar", "Navbar", "Sidebar", "Alert", "Banner", "ListItem", "List.Item", "ListGroupItem", "ListGroup.Item"],
     ...["Card", "Card.Root", "Card.Header", "Card.Body", "CardBody", "CardHeader", "CardContent", "CardMedia", "CardActions", "CardFooter"],
     ...["Accordion", "Accordion.Item", "AccordionDetails", "TabPanel", "TableContainer", "TableHead", "TableBody", "TableRow", "TableCell", "ImageListItem", "Container"],
   ],
@@ -5941,7 +5941,10 @@ function componentsOf(code: string) {
     if (drawn.has(name) || !reactNames.includes(name)) continue;
     const body = code.slice(m.index, m.index + 4000).split(/\n(?:[})]|(?:export|const|let|var|function|class)\b)/)[0];
     const roots = [...matches(/(?:\breturn|=>)\s*\(?\s*<([\w.]+)/, body)].map((r) => r[1].replace(/^(?:motion|m|animated)\./, ""));
-    if (roots.length > 0 && roots.every(isControl)) drawn.set(name, roots[0]);
+    if (roots.length > 0 && roots.every(isControl)) {
+      if (roots.includes("a") && !/<a\b[^>]*\shref\s*=/.test(body)) continue;
+      drawn.set(name, roots[0]);
+    }
   }
 
   return drawn;
