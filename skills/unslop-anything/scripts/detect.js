@@ -5879,7 +5879,9 @@ function componentsOf(code) {
         const returns = [...matches(/(?:\breturn|=>)\s*\(?\s*<([\w.]+)/, body)];
         // A JSX child callback can return an anchor inside a button. Only
         // the component's own arrow can introduce an implicit root.
-        const roots = returns.filter((r) => r.index >= paramsEnd && (!r[0].startsWith("=>") || (!m[1] && r.index === arrow)))
+        const direct = returns.filter((r) => r.index >= paramsEnd && (!r[0].startsWith("=>") || (!m[1] && r.index === arrow)));
+        // A returned map has no direct JSX tag. Its callback supplies the root controls.
+        const roots = (direct.length ? direct : returns.filter((r) => r.index >= paramsEnd && /(?:\breturn|=>)\s*\(?\s*[\w$.]+\.map\(\s*(?:[\w$]+|\([^()]*\))\s*$/.test(body.slice(paramsEnd, r.index))))
             .map((r) => {
             const tag = r[1].replace(/^(?:motion|m|animated)\./, "");
             if (tag === "a") {
