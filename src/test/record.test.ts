@@ -2026,6 +2026,15 @@ test("record reads Livewire.visit as a link", () => {
   assert.deepStrictEqual(links('vm.Livewire.visit("/x");\n', "nav.js"), []);
   assert.deepStrictEqual(links('Livewire.visit("/users/" + id);\n', "nav.js"), []);
 });
+test("record reads App.openUrl as a link", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('App.openUrl({ url: "/prefix" as string + id });', "nav.ts"), []);
+  assert.deepStrictEqual(links('App.openUrl({ url: "https://a.com/docs" });\n', "nav.ts"), ["https://a.com/docs"]);
+  assert.deepStrictEqual(links('Capacitor.App.openUrl({ url: "https://a.com/help" });\n', "nav.ts"), ["https://a.com/help"]);
+  assert.deepStrictEqual(links('Plugins.App.openUrl({ url: "https://a.com/about" });\n', "nav.ts"), ["https://a.com/about"]);
+  assert.deepStrictEqual(links('other.openUrl({ url: "https://a.com/x" });\n', "nav.ts"), []);
+  assert.deepStrictEqual(links('App.openUrl({ url: "https://a.com/" + id });\n', "nav.ts"), []);
+});
 
 test("record reads useHistory().push as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);

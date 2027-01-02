@@ -5797,7 +5797,7 @@ const SCAN_BUDGET = 10_000_000;
 const REACT_BOXES = {
     "Chakra, Mantine, MUI, Bootstrap, shadcn": [
         ...["Box", "Stack", "HStack", "VStack", "Wrap", "Center", "Text", "Group", "Flex", "Grid", "SimpleGrid", "Typography", "Heading", "Paper", "Surface"],
-        ...["Avatar", "Chip", "Toolbar", "AppBar", "Alert", "Banner", "ListItem", "List.Item", "ListGroupItem", "ListGroup.Item"],
+        ...["Avatar", "Chip", "Toolbar", "AppBar", "Navbar", "Alert", "Banner", "ListItem", "List.Item", "ListGroupItem", "ListGroup.Item"],
         ...["Card", "Card.Root", "Card.Header", "Card.Body", "CardBody", "CardHeader", "CardContent", "CardMedia", "CardActions", "CardFooter"],
         ...["Accordion", "Accordion.Item", "AccordionDetails", "TabPanel", "TableContainer", "TableHead", "TableBody", "TableRow", "TableCell", "ImageListItem", "Container"],
     ],
@@ -5809,7 +5809,7 @@ const TEMPLATE_BOXES = {
     BootstrapVue: ["b-card", "b-list-group-item"],
     "Element Plus": ["el-card", "el-row", "el-col", "el-alert", "el-menu-item", "el-header"],
     FAST: ["fast-card"],
-    Ionic: ["ion-card", "ion-item", "ion-row", "ion-col", "ion-label", "ion-note", "ion-text", "ion-thumbnail", "ion-toolbar"],
+    Ionic: ["ion-card", "ion-item", "ion-row", "ion-col", "ion-label", "ion-note", "ion-text", "ion-thumbnail", "ion-toolbar", "ion-content"],
     "Naive UI": ["n-card", "n-alert", "n-list-item"],
     "NG-ZORRO": ["nz-card", "nz-list-item", "nz-alert"],
     "Nuxt UI": ["u-card", "u-alert"],
