@@ -2019,6 +2019,7 @@ test("record reads pjax.load as a link", () => {
 
 test("record reads App.openUrl as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links('App.openUrl({ url: "/prefix" as string + id });', "nav.ts"), []);
   assert.deepStrictEqual(links('App.openUrl({ url: "https://a.com/docs" });\n', "nav.ts"), ["https://a.com/docs"]);
   assert.deepStrictEqual(links('Capacitor.App.openUrl({ url: "https://a.com/help" });\n', "nav.ts"), ["https://a.com/help"]);
   assert.deepStrictEqual(links('Plugins.App.openUrl({ url: "https://a.com/about" });\n', "nav.ts"), ["https://a.com/about"]);

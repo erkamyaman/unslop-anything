@@ -984,7 +984,7 @@ const OPENS_OPTIONS = new RegExp(`(?<![\\w$.]|\\.\\s+)(?:${callsTo([
     ...["chrome.tabs.create", "chrome.tabs.update", "chrome.windows.create", "chrome.windows.update", "chrome.identity.launchWebAuthFlow"],
     ...["browser.tabs.create", "browser.tabs.update", "browser.windows.create", "browser.windows.update", "browser.identity.launchWebAuthFlow"],
     ...["Browser.open", "Plugins.Browser.open", "Capacitor.Plugins.Browser.open", "App.openUrl", "Capacitor.App.openUrl", "Plugins.App.openUrl", "Capacitor.Plugins.App.openUrl", "SafariViewController.show", "swup.loadPage", "up.render", "up.navigate", "up.layer.open"],
-])})\\s*\\(\\s*(?:(?:[^,{}()"'\`]+|"[^"\n]*"|'[^'\n]*'),\\s*)?\\{(?:[^{}]*,)?\\s*url\\s*:\\s*(["'\`])((?:(?!\\1)\\S)+)\\1(?!\\s*[+.])`);
+])})\\s*\\(\\s*(?:(?:[^,{}()"'\`]+|"[^"\n]*"|'[^'\n]*'),\\s*)?\\{(?:[^{}]*,)?\\s*url\\s*:\\s*(["'\`])((?:(?!\\1)\\S)+)\\1(?=\\s*[,}])`);
 function extract(text, file) {
     const stack = stackForFile(file);
     if (!stack)
