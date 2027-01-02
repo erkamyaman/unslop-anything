@@ -104,7 +104,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 [[package]]
 name = "js-compat"
 version = "0.1.0"
-source = "git+https://github.com/erkamyaman/rust-anything?rev=85197e28b303f184fb8ca3b779fccb1c74d7658e#85197e28b303f184fb8ca3b779fccb1c74d7658e"
+source = "git+https://github.com/erkamyaman/rust-anything?rev=c33c15ffef0709aea1408cc8e2adf896af71c55f#c33c15ffef0709aea1408cc8e2adf896af71c55f"
 dependencies = [
  "num-bigint",
  "num-traits",
