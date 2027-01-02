@@ -5940,13 +5940,19 @@ function componentsOf(code: string) {
     const name = m[1] ?? m[2];
     if (drawn.has(name) || !reactNames.includes(name)) continue;
     const body = code.slice(m.index, m.index + 4000).split(/\n(?:[})]|(?:export|const|let|var|function|class)\b)/)[0];
+    const paramsEnd = closeIndex(body, m[0].length - 1, true);
+    const arrow = skipSpaces(body, paramsEnd + 1);
     const returns = [...matches(/(?:\breturn|=>)\s*\(?\s*<([\w.]+)/, body)];
     // A JSX child callback can return an anchor inside a button. Only
     // the component's own arrow can introduce an implicit root.
-    const roots = returns.filter((r) => !r[0].startsWith("=>") || (!m[1] && r.index === body.indexOf("=>")))
+    const roots = returns.filter((r) => r.index > paramsEnd && (!r[0].startsWith("=>") || (!m[1] && r.index === arrow)))
       .map((r) => {
         const tag = r[1].replace(/^(?:motion|m|animated)\./, "");
-        if (tag === "a" && !/^[^>]*\shref\s*=/.test(body.slice(r.index + r[0].length))) return "";
+        if (tag === "a") {
+          const start = r.index + r[0].length;
+          const end = jsxTagEnd(body, start);
+          if (end < 0 || !ownTagAttribute(body.slice(start, end), /(?<![\w-])href\s*=/)) return "";
+        }
         return tag;
       });
     if (roots.length > 0 && roots.every(isControl)) {
