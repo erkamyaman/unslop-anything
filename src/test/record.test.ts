@@ -2017,6 +2017,15 @@ test("record reads pjax.load as a link", () => {
   assert.deepStrictEqual(links('pjax.load("/users/" + id);\n', "nav.js"), []);
 });
 
+test("record reads Livewire.visit as a link", () => {
+  const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
+  assert.deepStrictEqual(links(`Livewire.visit("/docs/a'),b");`, "nav.js"), ["/docs/a'),b"]);
+  assert.deepStrictEqual(links('Livewire.visit("/about");\n', "nav.js"), ["/about"]);
+  assert.deepStrictEqual(links('Livewire.visit("/login");\n', "nav.js"), ["/login"]);
+  assert.deepStrictEqual(links('other.visit("/x");\n', "nav.js"), []);
+  assert.deepStrictEqual(links('vm.Livewire.visit("/x");\n', "nav.js"), []);
+  assert.deepStrictEqual(links('Livewire.visit("/users/" + id);\n', "nav.js"), []);
+});
 test("record reads App.openUrl as a link", () => {
   const links = (src, file) => extract(src, file).filter((i) => i.kind === "link").map((i) => i.value);
   assert.deepStrictEqual(links('App.openUrl({ url: "/prefix" as string + id });', "nav.ts"), []);
