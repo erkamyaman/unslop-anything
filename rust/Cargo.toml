@@ -9,7 +9,7 @@ repository = "https://github.com/erkamyaman/unslop-anything"
 publish = false
 
 [dependencies]
-js-compat = { git = "https://github.com/erkamyaman/rust-anything", rev = "72249378450c899748c0cf36c75409e3af74efb4" }
+js-compat = { git = "https://github.com/erkamyaman/rust-anything", rev = "3072181f44838e614480da2050f151576e5a424f" }
 regress = { version = "0.13", features = ["utf16"] }
 indexmap = "2"
 unicode-normalization = "0.1"
