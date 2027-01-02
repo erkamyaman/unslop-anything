@@ -6292,6 +6292,23 @@ test("clickable-div reads a clickable Surface", () => {
   assert.deepStrictEqual(rulesFor("<Paper onClick={go}>Inbox</Paper>\n"), ["clickable-div"]);
 });
 
+test("clickable-div reads a clickable Sidebar", () => {
+  const rulesFor = (src, file = "Home.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('function Card(props) { return items.map(item => <button key={item.id} {...props}>{item.label}</button>); }\n<Card onClick={go}>Inbox</Card>'), []);
+  assert.deepStrictEqual(rulesFor('const Card = (props)=><button {...props} />;\n<Card onClick={go}>Inbox</Card>'), []);
+  assert.deepStrictEqual(rulesFor('const Card = (props: Props): JSX.Element => <button {...props} />;\n<Card onClick={go}>Inbox</Card>'), []);
+  assert.deepStrictEqual(rulesFor('const Card = ({ render = () => <button />, ...props }) => <div {...props} />;\n<Card onClick={go}>Inbox</Card>'), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor('const Card = ({ render = () => null, ...props }) => <button {...props} />;\n<Card onClick={go}>Inbox</Card>'), []);
+  assert.deepStrictEqual(rulesFor('function Card(props) { return <a onClick={() => go()} href="/x" {...props} />; }\n<Card onClick={go}>Inbox</Card>'), []);
+  assert.deepStrictEqual(rulesFor('function Card(props) { return <button {...props}>{items.map(item => <a>{item}</a>)}</button>; }\n<Card onClick={go}>Inbox</Card>'), []);
+  assert.deepStrictEqual(rulesFor('function Sidebar(props) { return <a {...props} /> }\n<Sidebar onClick={go}>Inbox</Sidebar>'), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor('function Sidebar(props) { return <a href="/inbox" {...props} /> }\n<Sidebar onClick={go}>Inbox</Sidebar>'), []);
+  assert.deepStrictEqual(rulesFor("<Sidebar onClick={go}>Inbox</Sidebar>\n"), ["clickable-div"]);
+  assert.deepStrictEqual(rulesFor("<Sidebar>Inbox</Sidebar>\n"), []);
+  assert.deepStrictEqual(rulesFor('<Sidebar component="button" onClick={go}>Inbox</Sidebar>\n'), []);
+  assert.deepStrictEqual(rulesFor('<Sidebar component="a" href="/inbox" onClick={go}>Inbox</Sidebar>\n'), []);
+});
+
 test("clickable-div reads a clickable Ionic content", () => {
   const rulesFor = (src, file = "home.vue") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
   assert.deepStrictEqual(rulesFor('<ion-content @click="go">Inbox</ion-content>\n'), ["clickable-div"]);

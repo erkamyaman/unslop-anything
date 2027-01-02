@@ -5797,7 +5797,7 @@ const SCAN_BUDGET = 10_000_000;
 const REACT_BOXES = {
     "Chakra, Mantine, MUI, Bootstrap, shadcn": [
         ...["Box", "Stack", "HStack", "VStack", "Wrap", "Center", "Text", "Group", "Flex", "Grid", "SimpleGrid", "Typography", "Heading", "Paper", "Surface"],
-        ...["Avatar", "Chip", "Toolbar", "AppBar", "Navbar", "Alert", "Banner", "ListItem", "List.Item", "ListGroupItem", "ListGroup.Item"],
+        ...["Avatar", "Chip", "Toolbar", "AppBar", "Navbar", "Sidebar", "Alert", "Banner", "ListItem", "List.Item", "ListGroupItem", "ListGroup.Item"],
         ...["Card", "Card.Root", "Card.Header", "Card.Body", "CardBody", "CardHeader", "CardContent", "CardMedia", "CardActions", "CardFooter"],
         ...["Accordion", "Accordion.Item", "AccordionDetails", "TabPanel", "TableContainer", "TableHead", "TableBody", "TableRow", "TableCell", "ImageListItem", "Container"],
     ],
@@ -5871,9 +5871,30 @@ function componentsOf(code) {
         if (drawn.has(name) || !reactNames.includes(name))
             continue;
         const body = code.slice(m.index, m.index + 4000).split(/\n(?:[})]|(?:export|const|let|var|function|class)\b)/)[0];
-        const roots = [...matches(/(?:\breturn|=>)\s*\(?\s*<([\w.]+)/, body)].map((r) => r[1].replace(/^(?:motion|m|animated)\./, ""));
-        if (roots.length > 0 && roots.every(isControl))
+        const paramsEnd = closeIndex(body, m[0].length - 1, true);
+        if (paramsEnd < 0)
+            continue;
+        const afterParams = skipSpaces(body, paramsEnd);
+        const arrow = body[afterParams] === ":" ? body.indexOf("=>", afterParams) : afterParams;
+        const returns = [...matches(/(?:\breturn|=>)\s*\(?\s*<([\w.]+)/, body)];
+        // A JSX child callback can return an anchor inside a button. Only
+        // the component's own arrow can introduce an implicit root.
+        const direct = returns.filter((r) => r.index >= paramsEnd && (!r[0].startsWith("=>") || (!m[1] && r.index === arrow)));
+        // A returned map has no direct JSX tag. Its callback supplies the root controls.
+        const roots = (direct.length ? direct : returns.filter((r) => r.index >= paramsEnd && /(?:\breturn|=>)\s*\(?\s*[\w$.]+\.map\(\s*(?:[\w$]+|\([^()]*\))\s*$/.test(body.slice(paramsEnd, r.index))))
+            .map((r) => {
+            const tag = r[1].replace(/^(?:motion|m|animated)\./, "");
+            if (tag === "a") {
+                const start = r.index + r[0].length;
+                const end = jsxTagEnd(body, start);
+                if (end < 0 || !ownTagAttribute(body.slice(start, end), /(?<![\w-])href\s*=/))
+                    return "";
+            }
+            return tag;
+        });
+        if (roots.length > 0 && roots.every(isControl)) {
             drawn.set(name, roots[0]);
+        }
     }
     return drawn;
 }
