@@ -6294,6 +6294,8 @@ test("clickable-div reads a clickable Surface", () => {
 
 test("clickable-div reads a clickable Sidebar", () => {
   const rulesFor = (src, file = "Home.tsx") => scanSource(src, file, { kind: "web" }).map((f) => f.rule);
+  assert.deepStrictEqual(rulesFor('const Card = (props)=><button {...props} />;\n<Card onClick={go}>Inbox</Card>'), []);
+  assert.deepStrictEqual(rulesFor('const Card = (props: Props): JSX.Element => <button {...props} />;\n<Card onClick={go}>Inbox</Card>'), []);
   assert.deepStrictEqual(rulesFor('const Card = ({ render = () => <button />, ...props }) => <div {...props} />;\n<Card onClick={go}>Inbox</Card>'), ["clickable-div"]);
   assert.deepStrictEqual(rulesFor('const Card = ({ render = () => null, ...props }) => <button {...props} />;\n<Card onClick={go}>Inbox</Card>'), []);
   assert.deepStrictEqual(rulesFor('function Card(props) { return <a onClick={() => go()} href="/x" {...props} />; }\n<Card onClick={go}>Inbox</Card>'), []);

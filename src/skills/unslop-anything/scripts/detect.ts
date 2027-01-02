@@ -5941,11 +5941,13 @@ function componentsOf(code: string) {
     if (drawn.has(name) || !reactNames.includes(name)) continue;
     const body = code.slice(m.index, m.index + 4000).split(/\n(?:[})]|(?:export|const|let|var|function|class)\b)/)[0];
     const paramsEnd = closeIndex(body, m[0].length - 1, true);
-    const arrow = skipSpaces(body, paramsEnd + 1);
+    if (paramsEnd < 0) continue;
+    const afterParams = skipSpaces(body, paramsEnd);
+    const arrow = body[afterParams] === ":" ? body.indexOf("=>", afterParams) : afterParams;
     const returns = [...matches(/(?:\breturn|=>)\s*\(?\s*<([\w.]+)/, body)];
     // A JSX child callback can return an anchor inside a button. Only
     // the component's own arrow can introduce an implicit root.
-    const roots = returns.filter((r) => r.index > paramsEnd && (!r[0].startsWith("=>") || (!m[1] && r.index === arrow)))
+    const roots = returns.filter((r) => r.index >= paramsEnd && (!r[0].startsWith("=>") || (!m[1] && r.index === arrow)))
       .map((r) => {
         const tag = r[1].replace(/^(?:motion|m|animated)\./, "");
         if (tag === "a") {
